@@ -2,8 +2,8 @@
 # Notes for this release. The release tag's version must match.
 version = "0.2"
 status = "Prototype"
-status_details = ["ready to order", "copper identical to v0.1: 10 boards built and brought up"]
-prerelease_note = "silkscreen changes only from v0.1, whose copper is fully brought up. J3 with a ZH cable and the reverse-polarity test are still to do."
+status_details = ["not yet ordered: no v0.2 board has been built", "copper identical to v0.1 (10 boards built and brought up)"]
+prerelease_note = "not yet built. v0.2 changes only the silkscreen; its copper is v0.1's, which is fully brought up, so it should behave the same. J3 with a ZH cable and the reverse-polarity test are still to do."
 
 [bringup]
 "Power (12 V in, 3.3 V rail)" = "pass"
@@ -28,6 +28,9 @@ v0.2 changes the silkscreen only; the copper is v0.1's, which was built (10 boar
 
 - Board name on the top side; the JP1 label reads `BUS END ONLY`.
 - Bottom-side pin names on J3 (motor) and J5 (hall) fixed (v0.1 printed them mirrored).
+
+No v0.2 board has been ordered yet. The bring-up results below come from the ten v0.1 boards, which
+have the same copper.
 - Fab files carry the revision in their names.
 
 Measured supply current at 12 V (one module up to two rows of three): per 33 mm module about 15 mA
