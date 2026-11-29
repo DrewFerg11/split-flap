@@ -122,6 +122,16 @@ net (four attempts, 1–4 open each). Now each signal leaves the side of U2 that
 
 | # | Item |
 |---|---|
-| 1 | JLC placement preview: U2's rotation correction (+270 for the STM32's TSSOP-20 model) may differ for the Puya model |
+| 1 | ~~JLC placement preview: U2's rotation for the Puya model~~ **checked 2026-11-29** (JLC upload of this fab package): all 24 BOM lines matched; U1–U4, Q1, D1, DZ1 and the connectors sit correctly with the existing `jlc_cpl.py` corrections, none added |
 | 2 | Programmer: buy a WCH-LinkE or DAPLink before boards arrive |
 | 3 | The routing script now retries until DRC shows nothing unconnected, and scores Freerouting tries by importing them (its own count was logged before routing ended). v0.2's `scripts/autoroute.py` has the old scoring |
+
+## Next steps
+
+1. Order 10 single boards: JLCPCB, LeadFree HASL, Economic PCBA, top side, with `fab/`'s
+   `split-flap-module-board-v0.3-*` files (no panel under 50 boards). C1 from LCSC, hand-soldered.
+2. Get a CMSIS-DAP probe (WCH-LinkE in ARM/DAP mode, or a DAPLink).
+3. Port the firmware to `firmware/module-py32/` (see "Firmware differences from v0.2" above).
+4. Bring-up as v0.2 (DESIGN-1 §14): power, SWD, LED/hall/encoder, motor, ISEN, RS-485, ENUM.
+5. If it works: move this folder into `pcb/module-board/`, write RELEASE-NOTES for 0.3, update the v0.3
+   entry in `pcb/module-board/README.md` → Revisions, release `pcb/module-board/v0.3`.
