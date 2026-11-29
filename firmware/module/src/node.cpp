@@ -370,7 +370,8 @@ void loop() {
   static uint32_t adcMs = 0;
   if (now - adcMs >= 5) {
     adcMs = now;
-    uint32_t mA = (uint32_t)analogRead(D_ISEN) * 10000u / 4095u;   // 3.3 V / 0.33 ohm full scale
+    // analogRead() wants the analog pin name (PA4 = A2); the digital number from pinNametoDigitalPin() reads as no pin and returns 0
+    uint32_t mA = (uint32_t)analogRead(PA4) * 10000u / 4095u;   // 3.3 V / 0.33 ohm full scale
     milliamps = (milliamps * 3 + mA) / 4;
     bool running = mode == M_DRIVE || mode == M_MOVE || mode == M_HOMING;
     if (running && milliamps > peakmA) peakmA = milliamps;
