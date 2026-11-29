@@ -41,5 +41,5 @@ firmware stops a stalled motor). The 5-pin chain carries it. See `design/current
   a magnifier on new boards.
 - Not yet tested: J3 with a ZH cable and a motor (J3 and J4 are continuity-checked), and Q1 blocking
   a reversed 12 V plug.
-- Motor current reads 0 mA with firmware built before the ISEN fix (the firmware read the wrong pin);
-  use current module firmware.
+- Motor current reads 0 mA with the module firmware on `main` (it reads ISEN through the wrong pin);
+  the fix is in a separate firmware PR. Reflash once it lands.

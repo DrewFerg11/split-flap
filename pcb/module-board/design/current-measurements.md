@@ -91,5 +91,7 @@ current is set by the DRV8870 limit (~1.0 A), not by the drum, so the 33 mm stal
   Moves should keep ramping, and broadcast commands should not start every module at full duty at once.
 - **Jam detection:** a jam (0.2–1.0 A) is above normal running but below the unramped start-up surge,
   so the jam threshold has to ignore the first few hundred ms of a move.
-- **ISEN:** the board's own reading tracks the meter. (Before this test the firmware read ISEN through
-  the wrong pin number and always reported 0 mA; fixed in `firmware/module`.)
+- **ISEN:** the board's own reading tracks the meter. The firmware on `main` reads ISEN through the
+  wrong pin number and always reports 0 mA; these readings were taken with a local build that reads
+  `analogRead(PA4)`. That fix lands in a separate firmware PR, and modules flashed before it read 0 mA
+  until reflashed.
