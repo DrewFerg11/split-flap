@@ -2,6 +2,7 @@
 
 **Board:** one small MCU board per split-flap module (digit and name) for the league-table display.
 **Status:** steps 1–4 done (2026-10-15): schematic ERC-clean, board laid out and routed, DRC-clean, **fab package in `fab/`**. Step 5 done: **Ordered 2026-10-19:** JLCPCB, 10 boards, Economic PCBA top side (green, 1.6 mm, HASL), est. ship 2026-10-23; C1 hand-solder caps from LCSC (20× C3151830, separate shipment).
+**v0.2 (2026-11-22):** a silkscreen-only revision of this design (board name, JP1 label, J3/J5 bottom pin names); the copper, and everything in this document, is unchanged. Not yet built; see the board README.
 **Date:** 2026-10-14
 **Target:** KiCad 10, fabricated and assembled by JLCPCB.
 
@@ -17,7 +18,7 @@ ordered or brought up as of 2026-10-14, so its choices are reviewed but not yet 
 | 2 | Board outline from the digit enclosure (Fusion), connector reach between modules | **done for now, §8** (Drew: "works for now") |
 | 3 | Schematic in KiCad, ERC-clean | **done, §13a** |
 | 4 | Layout, DRC, verify scripts, fab package in `fab/` | **done, §13b** (JLC preview check is part of step 5) |
-| 5 | Order 5 boards, bench one digit module (ESP32 + RS-485 adapter as host) | |
+| 5 | Order 5 boards, bench one digit module (ESP32 + RS-485 adapter as host) | **done:** ordered 2026-10-19 (10 boards), brought up (§14) |
 
 ---
 
