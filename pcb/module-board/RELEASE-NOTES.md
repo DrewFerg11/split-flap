@@ -2,8 +2,8 @@
 # Notes for this release. The release tag's version must match.
 version = "0.2"
 status = "Prototype"
-status_details = ["ready to order", "copper identical to v0.1: 10 boards built and brought up"]
-prerelease_note = "silkscreen changes only from v0.1, whose copper is fully brought up. J3 with a ZH cable and the reverse-polarity test are still to do."
+status_details = ["not yet ordered: no v0.2 board has been built", "copper identical to v0.1 (10 boards built and brought up)"]
+prerelease_note = "not yet built. v0.2 changes only the silkscreen; its copper is v0.1's, which is fully brought up, so it should behave the same. J3 with a ZH cable and the reverse-polarity test are still to do."
 
 [bringup]
 "Power (12 V in, 3.3 V rail)" = "pass"
@@ -30,6 +30,9 @@ v0.2 changes the silkscreen only; the copper is v0.1's, which was built (10 boar
 - Bottom-side pin names on J3 (motor) and J5 (hall) fixed (v0.1 printed them mirrored).
 - Fab files carry the revision in their names.
 
+No v0.2 board has been ordered yet. The bring-up results on this page come from the ten v0.1 boards,
+which have the same copper.
+
 Measured supply current at 12 V (one module up to two rows of three): per 33 mm module about 15 mA
 idle, 45 mA in ramped moves, 89 mA at full duty and 1.0 A stalled (the driver's current limit; the
 firmware stops a stalled motor). The 5-pin chain carries it. See `design/current-measurements.md`.
@@ -41,5 +44,5 @@ firmware stops a stalled motor). The 5-pin chain carries it. See `design/current
   a magnifier on new boards.
 - Not yet tested: J3 with a ZH cable and a motor (J3 and J4 are continuity-checked), and Q1 blocking
   a reversed 12 V plug.
-- Motor current reads 0 mA with the module firmware on `main` (it reads ISEN through the wrong pin);
-  the fix is in a separate firmware PR. Reflash once it lands.
+- Module firmware without the ISEN fix (PR #36) reads ISEN through the wrong pin and reports 0 mA;
+  reflash with firmware that includes it.
