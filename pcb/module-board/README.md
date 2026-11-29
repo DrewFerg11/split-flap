@@ -2,7 +2,7 @@
 
 **Status (2026-11-29): v0.2 designed, not yet built.** Silkscreen-only changes from v0.1 (board name, JP1 label, J3/J5 bottom pin names); the copper is the ten v0.1 boards' copper, now fully brought up (ENUM, ISEN, current measured: [`design/current-measurements.md`](design/current-measurements.md)). v0.1's ordered files are on its release, `pcb/module-board/v0.1`.
 
-**History:** v0.1 ordered 2026-10-19 (JLCPCB, 10 boards, Economic PCBA top side; C1 hand-soldered), board #1 brought up 2026-10-27; bus, enumeration and current sense proven on up to six modules by 2026-11-22 (see `design/DESIGN-1.md` section 14 and [`firmware/bringup`](../../firmware/bringup/)).
+**History:** v0.1 ordered 2026-10-19 (JLCPCB, 10 boards, Economic PCBA top side; C1 hand-soldered), board #1 brought up 2026-10-27; all ten powered and working, with bus, enumeration and current sense proven on up to six modules together by 2026-11-22 (see `design/DESIGN-1.md` section 14 and [`firmware/bringup`](../../firmware/bringup/)).
 
 ![top](fab/images/split-flap-module-board-v0.2-top.png)
 Start with [`design/DESIGN-1.md`](design/DESIGN-1.md).
