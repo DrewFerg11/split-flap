@@ -17,13 +17,14 @@ sensor leads plug in.
 ## Revisions
 
 The record of every module-board version: what changed from the one before, its status, and where
-its files and notes are. Each release page has the full details for that version; the design
-documents explain the decisions.
+its files and notes are. Each release page has the full details for that version, and links to the source at
+that version's tag; the design documents explain the decisions. This folder always holds the newest
+version.
 
 | Version | Date | Status | Change from the previous version | Copper | Files |
 |---|---|---|---|---|---|
 | **v0.1** | ordered 2026-10-19 | 10 built (JLCPCB), all working | first board | new | [release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board/v0.1) |
-| **v0.2** | released 2026-11-29 | released, not yet built | silkscreen only: board name on the front, JP1 label, J3/J5 back pin names | same as v0.1 | [release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board/v0.2), this folder |
+| **v0.2** | released 2026-11-29 | released, not yet built | silkscreen only: board name on the front, JP1 label, J3/J5 back pin names | same as v0.1 | [release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board/v0.2) |
 
 In development: **v0.3**, the same board with a PY32F003 MCU, in
 [PR #37](https://github.com/DrewFerg11/split-flap/pull/37). It gets a row here when it is released.
@@ -39,13 +40,15 @@ In development: **v0.3**, the same board with a PY32F003 MCU, in
 - **Built:** 10 boards, JLCPCB Economic PCBA, top side. All ten powered and working; bus,
   enumeration and current sense proven on up to six modules together (DESIGN-1 §14,
   [`design/current-measurements.md`](design/current-measurements.md)).
-- **Silkscreen:** board name on the back only (`LEAGUE-TABLE MODULE`, `v0.1 2026-10`); JP1 labelled
-  `120R TERM, BENCH ONLY`.
+- **Silkscreen (as ordered):** board name on the back only (`LEAGUE-TABLE MODULE`, `v0.1 2026-10`);
+  JP1 labelled `120R TERM, BENCH ONLY`. The project was renamed after the order, so the scripts at the
+  `pcb/module-board/v0.1` tag print `SPLIT-FLAP MODULE` there; the ordered boards and the fab files at
+  that tag carry the old name.
 - **Known issues:** the back-side pin names on J3 and J5 are mirrored (count from the square pin-1
   pad; the copper is correct). One board had U2 pin 20 unsoldered (an assembly defect; reflowed).
-- **Files:** fab files named `league-table-module-v0.1-*`, on the
-  [v0.1 release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board/v0.1) and at
-  the `pcb/module-board/v0.1` tag.
+- **Files:** on the [v0.1 release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board/v0.1)
+  as `split-flap-module-board-v0.1-*`; the same files at the `pcb/module-board/v0.1` tag keep the names
+  they were ordered under, `league-table-module-v0.1-*`.
 
 ### v0.2 — silkscreen fixes (released 2026-11-29)
 
@@ -59,9 +62,9 @@ In development: **v0.3**, the same board with a PY32F003 MCU, in
   - Fab files carry the board name and revision: `split-flap-module-board-v0.2-*`.
 - **Unchanged:** copper (tracks, pours, footprints), parts, BOM (24 lines) and placement (41 parts
   placed by JLC, C1 hand-soldered). Same firmware as v0.1.
-- **Status:** released, not yet built. Its bring-up results are the v0.1 boards'.
-- **Files:** this folder and the
-  [v0.2 release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board/v0.2).
+- **Status:** released, not yet built.
+- **Files:** the [v0.2 release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board/v0.2)
+  (`split-flap-module-board-v0.2-*`) and the `pcb/module-board/v0.2` tag.
 
 ### Firmware
 
