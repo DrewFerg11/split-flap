@@ -1,6 +1,6 @@
 # Split-flap module board v0.2
 
-**Status (2026-11-22): v0.2 ready to order.** Silkscreen-only changes from v0.1 (board name, JP1 label, J3/J5 bottom pin names); the copper is the ten v0.1 boards' copper, now fully brought up (ENUM, ISEN, current measured: [`design/current-measurements.md`](design/current-measurements.md)). v0.1's ordered files are on its release, `pcb/module-board/v0.1`.
+**Status (2026-11-29): v0.2 designed, not yet built.** Silkscreen-only changes from v0.1 (board name, JP1 label, J3/J5 bottom pin names); the copper is the ten v0.1 boards' copper, now fully brought up (ENUM, ISEN, current measured: [`design/current-measurements.md`](design/current-measurements.md)). v0.1's ordered files are on its release, `pcb/module-board/v0.1`.
 
 **Status (2026-10-27): board #1 brought up** (power, SWD flash, LED, hall, encoder, motor drive all pass; see `design/DESIGN-1.md` section 14 and [`firmware/bringup`](../../firmware/bringup/)). **Next:** other 9 boards, ISEN, RS-485 + enumeration firmware.
 

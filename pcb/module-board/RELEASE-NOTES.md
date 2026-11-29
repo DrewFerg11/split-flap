@@ -28,10 +28,10 @@ v0.2 changes the silkscreen only; the copper is v0.1's, which was built (10 boar
 
 - Board name on the top side; the JP1 label reads `BUS END ONLY`.
 - Bottom-side pin names on J3 (motor) and J5 (hall) fixed (v0.1 printed them mirrored).
-
-No v0.2 board has been ordered yet. The bring-up results below come from the ten v0.1 boards, which
-have the same copper.
 - Fab files carry the revision in their names.
+
+No v0.2 board has been ordered yet. The bring-up results on this page come from the ten v0.1 boards,
+which have the same copper.
 
 Measured supply current at 12 V (one module up to two rows of three): per 33 mm module about 15 mA
 idle, 45 mA in ramped moves, 89 mA at full duty and 1.0 A stalled (the driver's current limit; the
