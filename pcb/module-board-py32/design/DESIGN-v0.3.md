@@ -1,0 +1,127 @@
+# Split-flap module board v0.3 — PY32F003 prototype
+
+**Status (2026-11-28): steps 1–2 done, step 3 built** with the final J6/debug arrangement (below). Not ordered.
+**Folder:** `pcb/module-board-py32/` while v0.3 is being proven; v0.2 stays untouched in
+[`../../module-board/`](../../module-board/). If v0.3 works it moves into `pcb/module-board/` and is
+released as `pcb/module-board/v0.3`; if not, this folder goes.
+
+v0.3 is v0.2 with a cheaper MCU, kept as close to v0.2 as the MCU allows: same functions, same J6
+pads (SWD + debug UART), same flashing method (SWD). Everything not listed here is unchanged from v0.2, and
+[`../../module-board/design/DESIGN-1.md`](../../module-board/design/DESIGN-1.md) still describes it:
+outline, connectors, power, protection, motor driver, sensors, bus and enumeration.
+
+## Steps
+
+| Step | What | Status |
+|---|---|---|
+| 1 | Schematic: MCU swap, Preferred diodes, R16 BOOT0 pull-down, R17 RO pull-up; ERC clean | **done 2026-11-23**, revised 2026-11-28 |
+| 2 | Layout: v0.2 placement plus R16/R17; C5/C6/C7 and R2 moved to the PY32 pins; DRC clean | **done 2026-11-27**, re-routed 2026-11-28 |
+| 3 | Fab package (single board + 2 × 2 panel), JLC quote, order 5–10 boards | package built; quote/order next |
+| 4 | Firmware port (`firmware/module-py32/`), programmer, bring-up as v0.2 | |
+
+## Why
+
+Cost per board. The MCU was ~46 % of v0.2's parts cost. JLC prices 2026-11-23:
+
+| MCU | JLC stock | Price at 96+ |
+|---|---|---|
+| STM32G031F8P6 (v0.2) | 12 k (Aug) | ~$1.00 |
+| **PY32F003F18P6TU** (v0.3, C5379864) | **11,803** | **$0.17** (48+: $0.21) |
+
+Saving ~$0.80 per board, ~$65 on an 80-board order. Two protection diodes also move to JLC
+Preferred parts, which carry no $3 extended-part fee on Economic PCBA ($6 per order):
+
+| Ref | v0.2 | v0.3 |
+|---|---|---|
+| D1 | SMAJ18A `C908771` | SMAJ18A `C19077538` (same part, Preferred) |
+| DZ1 | MM1Z10 10 V `C107591` | BZT52C10 10 V `C19077408` (Preferred, same SOD-123) |
+
+Considered and not changed:
+
+| Idea | Why not |
+|---|---|
+| DRV8870 → TMI8870 (`C2889167`, pin-compatible) | JLC prices 2026-11-28: TI DRV8870 $0.26 at 50+, $0.22 at 150+; TMI8870 $0.31 at 30+, $0.26 at 100+, and 1.1 k in stock against 16.9 k. No saving |
+| SM712 TVS on A/B | GM3085E is rated ±15 kV ESD on the bus pins; an indoor bus needs no surge part ($0.07) |
+| Ceramic bulk instead of C1 (no hand soldering) | loses the electrolytic's damping on hot-plug; HT7533 is rated to 30 V |
+| Back-side LED (DESIGN-1 open item 12) | two-sided assembly |
+| USB-serial flashing through the ROM bootloader (BOOT0 pads, bus on its UART) | built and then removed 2026-11-28: SWD does everything it does, and it cost J6's debug UART |
+
+## MCU choice
+
+Puya's PY32F0 parts come in several 20-pin pinouts, and **the digit after `F` selects the pinout**,
+per family: PY32F003**F1**8P6 is pinout 1 of the F003, which is the same pin-for-pin as
+PY32F030**F2**8P6, not PY32F030F18P6. The BOM must carry the exact order code.
+
+| Candidate | Result |
+|---|---|
+| PY32F030F18P6TU | works (odd pinout, only 2 ADC pins), but 193 in stock at JLC |
+| PY32F030F28P6TU | clean pinout, but 21 orderable at JLC |
+| **PY32F003F18P6TU** | same clean pinout as the F030F28, 11.8 k in stock; 32 MHz rated (run at the 24 MHz HSI) |
+
+PY32F003F18P6 (datasheet Rev 1.3, Table 1-1): Cortex-M0+, 32 MHz, 64 KB flash (128-byte pages, 4 KB
+sectors), 8 KB RAM, TIM1 (advanced) + TIM3 + TIM14/16/17 (all 16-bit), 2 USARTs, 12-bit ADC (8
+external channels on this pinout), DMA, 1.7–5.5 V, −40 to 85 °C.
+
+## Pin map (PY32F003 datasheet Figure 3-3 / Table 3-2)
+
+Second map (2026-11-27). The first one kept v0.2's signal-to-side habits and would not auto-route on
+two layers: the motor PWM left from U2's top-right corner for U4 at the bottom right, and the bus left
+from the right side for U3 at the top left, so Freerouting kept closing off GND pockets or dropping a
+net (four attempts, 1–4 open each). Now each signal leaves the side of U2 that faces its part:
+
+| Pin | Port | Net | Function |
+|---|---|---|---|
+| 1 / 2 | PA2 / PA3 | RS485_TX / RS485_RX | USART2, straight up to U3's DI/RO; R17 10 k pulls RX up |
+| 3 | PA4 | RS485_DE | GPIO (the USART has no hardware DE); R2 100 k holds it low through reset |
+| 4 | PA5 | ISEN_ADC | ADC_IN5 |
+| 5 / 6 | PA6 / PA7 | ENC_A / ENC_B | TIM3_CH1 / CH2, encoder mode |
+| 7 / 9 | VSS / VCC | GND / +3V3 | C5/C6 beside them |
+| 8 | PA12 | HALL | GPIO + EXTI |
+| 10 / 11 | PA13 / PA14 | SWDIO / SWCLK | SWD on J6 |
+| 12 | PB5 | LED | GPIO |
+| 13 | PB6 | MOT_IN1 | TIM1_CH3 PWM (set `BDTR.MOE`) |
+| 14 | PB7 | DBG_RX | USART1_RX, J6 pad 7 |
+| 15 | PF4 | BOOT0 | R16 10 k to GND: always boots the main flash |
+| 16 | PF0 | MOT_IN2 | TIM14_CH1 PWM |
+| 17 | PF1 | DBG_TX | USART1_TX, J6 pad 6 |
+| 18 | PF2 | NRST | reset, C7 100 nF beside it, J6 pad 4. Keep it a reset pin (option byte) |
+| 19 / 20 | PA0 / PA1 | ENUM_IN / ENUM_OUT | GPIO, toward R4/R5 (top right) |
+
+* **J6 is as on v0.2:** pads 2–4 SWD, pads 6/7 the second UART (debug console, or the ESP32 side
+  when a spare board acts as an RS-485 bridge). Only the MCU pins behind the pads changed.
+* **R17 (10 k) pulls RX up.** DE and /RE are tied, so U3's RO lets go while this node transmits;
+  R17 holds the line idle then, and before the firmware has enabled PA3's internal pull-up.
+* **Motor PWM on two timers** (TIM1_CH3 + TIM14_CH1): each runs at 20 kHz; one input is held high
+  while the other PWMs, as in v0.2's slow-decay drive.
+* **No spare pins.** The board revision (DESIGN-1 open item 15) goes in software: a revision word in
+  a reserved flash page, written at the first SWD flash and checked by the bus bootloader. A v0.2
+  (STM32) and a v0.3 (PY32) module also report different chip IDs.
+
+## Programming
+
+* **SWD** (J6 pads 1–5, wired as for v0.2): needs a CMSIS-DAP probe (WCH-LinkE in ARM/DAP mode, or
+  a DAPLink) with pyOCD + Puya's device pack. The ST-Link V2 clone used for v0.2 is not supported by
+  Puya's tools (`tinyocd` claims ST-Link support for PY32F0; untested). A WCH-LinkE also has a
+  USB-serial port for J6 pads 6/7.
+* Updates in the field go over the bus (the planned bus bootloader), as for v0.2.
+* Never reassign both the SWD pins and NRST in firmware: the chip can't be recovered then.
+
+## Firmware differences from v0.2 (step 4)
+
+* 16-bit encoder counter: extend to 32 bits in software (signed deltas each loop; the hall ISR
+  captures the extended count).
+* RS-485 DE by GPIO (PA4): raise before the first byte, drop after transmit-complete.
+* Motor: TIM1_CH3 (PB6) and TIM14_CH1 (PF0) instead of one timer's two channels.
+* Debug/bridge UART is USART1 on PF1/PB7 (v0.2: USART2 on PA2/PA3).
+* Clock: 24 MHz HSI (±2 % over 0–85 °C; fine for 250 kbaud against the host's crystal).
+* Flash writes (bootloader): load the erase/program timings for the clock in use from the factory
+  area at 0x1FFF0F00 first (reference manual §4.8), as Puya's HAL does.
+* No Arduino core: Puya's LL/CMSIS with GCC. `shared/sfbus.h` and `motion.h` carry over.
+
+## Open items
+
+| # | Item |
+|---|---|
+| 1 | JLC placement preview: U2's rotation correction (+270 for the STM32's TSSOP-20 model) may differ for the Puya model |
+| 2 | Programmer: buy a WCH-LinkE or DAPLink before boards arrive |
+| 3 | The routing script now retries until DRC shows nothing unconnected, and scores Freerouting tries by importing them (its own count was logged before routing ended). v0.2's `scripts/autoroute.py` has the old scoring |
