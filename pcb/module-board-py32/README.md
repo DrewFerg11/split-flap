@@ -6,8 +6,10 @@ two protection diodes moved to JLC Preferred parts. Start with
 [`design/DESIGN-v0.3.md`](design/DESIGN-v0.3.md); everything it doesn't list is as v0.2's
 [`DESIGN-1.md`](../module-board/design/DESIGN-1.md).
 
-This folder holds v0.3 while it's being proven; v0.2 stays as ordered in `../module-board/`. If v0.3
-works it replaces `pcb/module-board/` and is released as `pcb/module-board/v0.3`.
+This folder holds v0.3 while it's being proven; v0.2 (released, not yet built) stays in `../module-board/`. If v0.3
+works it replaces `pcb/module-board/` and is released as `pcb/module-board/v0.3`; its entry in
+[`../module-board/README.md` → Revisions](../module-board/README.md#revisions) is the summary of what
+changed from v0.2.
 
 ```
 design/DESIGN-v0.3.md     what changed from v0.2, MCU choice, pin map, programming, firmware notes
