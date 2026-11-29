@@ -46,7 +46,9 @@ change list since the previous tag of the same component.
 1. **Build locally** (`pcb`/`hw` only): run the component's build, check the outputs, commit
    them. For a PCB: ERC/DRC reports in `fab/` at 0 errors.
 2. **Update** `release.toml` if the file list changed, and write `RELEASE-NOTES.md` with the
-   new version.
+   new version. For a PCB, also add the version to the **Revisions** section of the board's
+   `README.md` (a row in the table, plus a short section listing exactly what changed from the
+   previous version): it is the one record of how the board versions differ.
 3. **Preview**: `python tools/release/release.py preview <tag>` runs every gate (and, for
    `fw`/`app`, a fresh PlatformIO build) and writes `dist/notes.md` + `dist/assets/` exactly as
    the release will get them (links point at HEAD).
