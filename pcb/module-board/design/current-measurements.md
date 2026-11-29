@@ -11,7 +11,7 @@ the estimates in [DESIGN-1 §6](DESIGN-1.md#6-power).
 - Boards: module-board v0.1, chained J1 into J2, placed with `enum`. The ESP32 controller is powered
   over USB and is not in the measured current.
 - Firmware: `firmware/module` `node` image (20 kHz slow-decay PWM), `fast` = 30 on every module.
-- "Peak" readings use the meter's MAX hold; "running" readings are live values taken a few seconds in.
+- "Peak" readings use the meter's MAX hold, cleared before each test (meter switched off and on); "running" readings are live values taken a few seconds in.
 - `I` is the board's own motor-current reading (R_ISEN 0.33 Ω on PA4), shown by the console's `w`.
   It sees motor current only, so it reads about the meter value minus the idle current.
 
