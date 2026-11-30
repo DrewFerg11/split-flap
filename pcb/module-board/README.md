@@ -25,7 +25,7 @@ version; a prototype in development has its own folder until it is released.
 |---|---|---|---|---|---|
 | **v0.1** | ordered 2026-10-19 | 10 built (JLCPCB), all working | first board | new | [release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board/v0.1) |
 | **v0.2** | released 2026-11-29 | released, not yet built | silkscreen only: board name on the front, JP1 label, J3/J5 back pin names | same as v0.1 | [release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board/v0.2) |
-| **v0.3** | designed 2026-11-28 | prototype: fab package built, not ordered, not released | PY32F003 MCU in place of the STM32G031, new pin map, R16/R17, Preferred D1/DZ1; needs its own firmware | new | [`../module-board-py32/`](../module-board-py32/) |
+| **v0.3** | designed 2026-11-28 | prototype: fab package rebuilt 2026-11-30, not ordered, not released | PY32F003 MCU in place of the STM32G031, new pin map, R16/R17, Preferred D1/DZ1; needs its own firmware | new | [`../module-board-py32/`](../module-board-py32/) |
 
 ### v0.1 — first board (ordered 2026-10-19)
 
@@ -86,6 +86,11 @@ reasoning, pin map and rejected options:
     BZT52C10 `C19077408` (same types and packages).
   - **Layout:** re-routed for the new pin map; C5/C6 moved beside the PY32's supply pins, C7 beside
     its reset pin, R2 and R17 left of U3. Silkscreen reads `v0.3`.
+  - **Silkscreen (2026-11-30):** references re-placed: centred above each part (below when above
+    is taken, beside upright parts), none hidden; C1's label moved outside its outline.
+  - **Motor driver (2026-11-30):** R7, the current-sense shunt, moved beside U4 pin 7 (sense path
+    about 3 mm instead of 21 mm); C10, a VM bypass, moved beside U4 pin 5 with no vias in its
+    connection.
 - **Unchanged:** outline, J1–J6 and their pinouts (J6 still SWD + debug UART), power and protection,
   DRV8870, GM3085E, HT7533, hall and encoder inputs. BOM still 24 lines; 43 parts placed by JLC, C1
   hand-soldered.

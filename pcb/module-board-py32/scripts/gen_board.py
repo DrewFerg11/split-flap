@@ -76,9 +76,9 @@ place("C3", 30.3, 34.8, 270)            # LDO in, + pad toward pin 2 (VIN)
 
 # motor driver + sense (right, lower)
 place("U4", 24.8, 40.0, 0)
-place("C10", 29.7, 44.2, 0)
+place("C10", 25.825, 43.65, 180)
 place("C2", 29.7, 46.0, 0)
-place("R7", 24.2, 45.4, 0)
+place("R7", 30.66, 40.8275, 270)
 place("J3", 21.5, 49.5, 0, anchor="1")  # ZH 6p motor, pads along +x
 
 # RS-485 (left, under the band)

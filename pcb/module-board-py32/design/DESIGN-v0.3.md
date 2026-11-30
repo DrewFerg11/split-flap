@@ -16,7 +16,8 @@ outline, connectors, power, protection, motor driver, sensors, bus and enumerati
 |---|---|---|
 | 1 | Schematic: MCU swap, Preferred diodes, R16 BOOT0 pull-down, R17 RO pull-up; ERC clean | **done 2026-11-23**, revised 2026-11-28 |
 | 2 | Layout: v0.2 placement plus R16/R17; C5/C6/C7 and R2 moved to the PY32 pins; DRC clean | **done 2026-11-27**, re-routed 2026-11-28 |
-| 3 | Fab package (single board + 2 × 2 panel), JLC quote, order 5–10 boards | package built; quote/order next |
+| 2b | Motor-driver layout revision: R7 beside U4 pin 7, C10 beside pin 5 (open item 4) | **done 2026-11-30**, JLC preview checked 2026-11-30 |
+| 3 | Fab package (single board + 2 × 2 panel), JLC quote, order 5–10 boards | package rebuilt 2026-11-30; quote/order next |
 | 4 | Firmware port (`firmware/module-py32/`), programmer, bring-up as v0.2 | |
 
 ## Why
@@ -116,6 +117,12 @@ net (four attempts, 1–4 open each). Now each signal leaves the side of U2 that
 * Clock: 24 MHz HSI (±2 % over 0–85 °C; fine for 250 kbaud against the host's crystal).
 * Flash writes (bootloader): load the erase/program timings for the clock in use from the factory
   area at 0x1FFF0F00 first (reference manual §4.8), as Puya's HAL does.
+* Motor outputs: drive both low at start-up, before enabling the timers; TIM1 needs its main-output
+  enable (BDTR.MOE) set before PB6 produces PWM.
+* Safety: brownout reset on, and a watchdog that stops the motor if the main loop hangs (a stalled
+  motor must not stay driven).
+* Module identity: read the chip's 96-bit UID (STM32 UID address is different) and re-do any
+  address-keyed storage in the PY32's flash.
 * No Arduino core: Puya's LL/CMSIS with GCC. `shared/sfbus.h` and `motion.h` carry over.
 
 ## Open items
@@ -125,6 +132,16 @@ net (four attempts, 1–4 open each). Now each signal leaves the side of U2 that
 | 1 | ~~JLC placement preview: U2's rotation for the Puya model~~ **checked 2026-11-29** (JLC upload of this fab package): all 24 BOM lines matched; U1–U4, Q1, D1, DZ1 and the connectors sit correctly with the existing `jlc_cpl.py` corrections, none added |
 | 2 | Programmer: buy a WCH-LinkE or DAPLink before boards arrive |
 | 3 | The routing script now retries until DRC shows nothing unconnected, and scores Freerouting tries by importing them (its own count was logged before routing ended). v0.2's `scripts/autoroute.py` has the old scoring |
+| 3a | Silkscreen references re-placed 2026-11-30 (`scripts/silk.py`): centred above each part, below when above is taken, beside upright parts; none hidden |
+| 4 | Motor-driver layout revised 2026-11-30 (`scripts/apply_reroute.py`, applied to the routed board; `gen_board.py` carries the new positions). **R7** moved beside U4 pin 7: the current-sense path U4 ISEN to R7 is about 3 mm instead of 21 mm, R8's sense tap stays on the old route. **C10** moved beside U4 pin 5 on the +12V stub, so the VM bypass has no vias. C9 stays where it was (the MCU's left side has no room). Copper DRC clean. R7 and C10 checked in JLC's placement preview 2026-11-30 (BOM unchanged, all 24 lines matched) |
+| 5 | Left as is on purpose. **C9** (ADC filter) stays beside R8, about 30 mm from the ADC pin; moving it means re-routing the MCU's crowded left side, and v0.1 works with the same arrangement. **Bus A/B** stay mixed 0.25/0.30 mm: a uniform 0.3 mm fails clearance at U3 pad 8 and the +3V3 via, and the width is irrelevant at 250 kbps. **R16** stays (the chip's BOOT0 pull-down is also internal; the resistor is insurance) |
+| 6 | Not designed in: a clamp on the hall input. A wiring fault that puts 12 V on HALL_RAW is limited only by R14, and the PY32's absolute maximum on a pin is VCC + 0.3 V. Sensors are wired one way, so v0.3 relies on that. Add a clamp in a later revision if the fault must be survived |
+| 7 | To measure on the first boards: U1's temperature and 3.3 V under sustained bus traffic and in a warm enclosure (the 60 mA budget drops 8.7 V, 0.52 W, in a SOT-89); +12V_LOCAL on a scope at connection, motor start and stop (SMAJ18A clamps at 29.2 V, above the 28 V absolute maximum of a bare A3144-family sensor). Many hot-swaps of v0.1 boards at 12 V, with the same protection and sensors, have caused no damage, which makes this low risk; one scope capture of a hot-plug on the final supply and cabling would close it |
+| 8 | Before first power: J3 with the new ZH cable (meter 3V3 against GND with no motor attached, check continuity end to end and that reversing the cable does not swap the encoder supplies); the reverse-polarity test (1 kΩ in series, meter on the output) on one board. v0.1 has only had J3 and J4 continuity-checked, never the motor through the cable |
+| 9 | Order-time: re-check stock (D2 `C2286` in particular); JP1 header is DNP and not in the BOM, so fit it with a shunt on the far-end module of each row from stock; look at U2/U3 under a magnifier after assembly |
+| 10 | JLC rotation for J5 corrected 2026-11-30: +90 → **+270** (`scripts/jlc_cpl.py`). The v0.3 preview showed the housing's open slot at the bottom edge, 180° from the footprint and from a built board; both +90 and +270 lie along the pads, so the 2026-10-15 check could not tell them apart. Checked in JLC's preview 2026-11-30: slot toward the board interior |
+
+
 
 ## Next steps
 

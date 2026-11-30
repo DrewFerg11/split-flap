@@ -4,6 +4,10 @@ top-side board name.
 
     "C:/Program Files/KiCad/10.0/bin/python.exe" silk.py
 
+Reference rule: centred above the part, else centred below; upright SMD parts (taller than wide)
+go beside the part with horizontal text, else above/below; then corners, rotated text, a ring.
+Text may sit over vias (tented) and in other parts' courtyard margins, never on pads or part silk.
+
 References that find no room are hidden on silk (they stay on the Fab layer).
 """
 import os
@@ -13,14 +17,16 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PCB = os.path.join(os.path.dirname(HERE), "split-flap-module-board.kicad_pcb")
 W, H = 32.0, 54.0
 TXT, THK, GAP = 0.8, 0.12, 0.12
-# main parts whose automatic spot was ambiguous (Drew, 2026-10-15): (x, y, rotation), board mm
+SHRINK = 0.25          # courtyards sit ~0.25 mm outside the part; text may use that margin
+# parts whose automatic spot crowds a neighbour's label (U1/U4 stack, C1 beside C13): (x, y, rotation), board mm
 PINNED = {
-    "U2": (10.0, 31.0, 0),       # MCU: under the chip, left of R16
-    "U3": (11.0, 22.35, 0),      # RS-485: in the gap between it and U2 (R17/R2 took its left side)
-    "U1": (24.8, 29.5, 0),       # 3.3 V regulator: above it, under D1, left of C4's label
-    "U4": (24.8, 36.7, 0),       # motor driver: between U1 and the chip
-    "C1": (19.8, 31.5, 90),      # hand-soldered cap: inside its outline, visible until it's fitted
-    "D1": (31.1, 26.9, 90),      # TVS: right of it (C1 now fills the space on its left)
+    "U1": (26.8, 29.75, 0),       # 3.3 V regulator: centred above it, under D1
+    "U4": (24.8, 36.7, 0),       # motor driver: above it, between U1 and the chip
+    "C1": (18.0, 27.3, 0),       # hand-soldered cap: top-left, outside its outline (a label inside is hidden once it is fitted)
+    "R1": (21.3, 26.4, 0),       # centred below it (the auto spot is 0.15 mm inside C1's pad margin)
+    "J1": (27.6, 9.08, 0),       # chain headers: beside the pad column, level with the middle pin
+    "J2": (4.4, 9.08, 0),
+    "D1": (31.1, 26.9, 90),      # TVS: right of it
 }
 
 
@@ -64,17 +70,13 @@ def main():
         for g in fp.GraphicalItems():          # the footprints' own outline silk
             if g.GetLayer() in blocked and g.GetClass() != "PCB_TEXT" and not any(g == d for _, d in doomed):
                 blocked[g.GetLayer()].append(rect(g.GetBoundingBox(), 0.05))
-    for t in b.GetTracks():                     # vias: keep silk off the holes
-        if t.GetClass() == "PCB_VIA":
-            r = rect(t.GetBoundingBox(), 0.1)
-            blocked[pcbnew.F_SilkS].append(r); blocked[pcbnew.B_SilkS].append(r)
     crt = {}
     for fp in fps:
         side = pcbnew.B_CrtYd if fp.IsFlipped() else pcbnew.F_CrtYd
         crt[fp.GetReference()] = (fp.IsFlipped(), rect(fp.GetCourtyard(side).BBox()))
 
     placed = hidden = 0
-    for fp in sorted(fps, key=lambda f: -rect(f.GetCourtyard(pcbnew.B_CrtYd if f.IsFlipped() else pcbnew.F_CrtYd).BBox())[2]):
+    for fp in sorted(fps, key=lambda f: (round(crt[f.GetReference()][1][1], 1), crt[f.GetReference()][1][0])):
         ref = fp.Reference()
         layer = pcbnew.B_SilkS if fp.IsFlipped() else pcbnew.F_SilkS
         ref.SetLayer(layer)
@@ -83,11 +85,15 @@ def main():
         flipped, (x0, y0, x1, y1) = crt[fp.GetReference()]
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
         n = len(fp.GetReference())
+        tall = (y1 - y0) > 1.15 * (x1 - x0) and all(q.GetAttribute() == pcbnew.PAD_ATTRIB_SMD for q in fp.Pads())
         w, h = n * TXT * 0.75 + 0.2, TXT + 0.2
         cands = []
         for rot, tw, th in ((0, w, h), (90, h, w)):
-            cands += [(cx, y0 - th / 2 - GAP, rot, tw, th), (cx, y1 + th / 2 + GAP, rot, tw, th),
-                      (x0 - tw / 2 - GAP, cy, rot, tw, th), (x1 + tw / 2 + GAP, cy, rot, tw, th),
+            above, below = (cx, y0 - th / 2 - GAP, rot, tw, th), (cx, y1 + th / 2 + GAP, rot, tw, th)
+            left, right = (x0 - tw / 2 - GAP, cy, rot, tw, th), (x1 + tw / 2 + GAP, cy, rot, tw, th)
+            # wide parts: label above, then below; upright parts (taller than wide): beside, then above/below
+            cands += ([right, left, above, below] if tall and rot == 0 else [above, below, left, right])
+            cands += [
                       (x0 + tw / 2, y0 - th / 2 - GAP, rot, tw, th), (x1 - tw / 2, y0 - th / 2 - GAP, rot, tw, th),
                       (x0 + tw / 2, y1 + th / 2 + GAP, rot, tw, th), (x1 - tw / 2, y1 + th / 2 + GAP, rot, tw, th)]
         for rot, tw, th in ((0, w, h), (90, h, w)):          # wider search: a ring 0.5-3 mm out
@@ -112,7 +118,7 @@ def main():
                 continue
             if any(hit(r, q) for q in blocked[layer]):
                 continue
-            if any(hit(r, c) for other, (fl, c) in crt.items() if other != fp.GetReference() and fl == flipped) or                     (not fp.IsDNP() and hit(r, (x0, y0, x1, y1))):
+            if any(hit(r, (c[0] + SHRINK, c[1] + SHRINK, c[2] - SHRINK, c[3] - SHRINK)) for other, (fl, c) in crt.items() if other != fp.GetReference() and fl == flipped and not other.startswith("J")) or                     (not fp.IsDNP() and hit(r, (x0, y0, x1, y1))):
                 continue
             ok = (x, y, rot, r)
             break
