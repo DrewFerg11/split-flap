@@ -125,6 +125,31 @@ net (four attempts, 1–4 open each). Now each signal leaves the side of U2 that
   address-keyed storage in the PY32's flash.
 * No Arduino core: Puya's LL/CMSIS with GCC. `shared/sfbus.h` and `motion.h` carry over.
 
+## Revision 2026-11-30: layout changes before the first order
+
+The first v0.3 fab package (2026-11-28/29) was revised before ordering. Copper DRC clean; the JLC
+placement preview was re-checked the same day. Reasons below; script: `scripts/apply_reroute.py`.
+
+| Change | Why | Result |
+|---|---|---|
+| **R7** (0.33 ohm shunt) moved beside U4 pin 7 | The autorouter had taken U4 ISEN to R7 about 21 mm round the board on B.Cu (v0.1/v0.2: about 11 mm). That copper is in series with the 330 mohm shunt (about 17 mohm at 1 oz, plus two vias), so the real current limit read low, and a long route in the motor-current path picks up switching noise | Motor-current path about 3 mm. R8's sense tap keeps the old route (no current in it) |
+| **C10** (100 nF VM bypass) moved beside U4 pin 5 | Both VM capacitors reached U4 through one shared connection with two vias, which adds inductance in front of the bypass | C10 joins the VM stub directly, no vias. C2 keeps its old connection |
+| **Silkscreen references** re-placed (`scripts/silk.py`) | Labels were scattered, some stacked or misleading (C6/R9, R17/R2, C1 inside its own outline, hidden once fitted) | Centred above each part, below when above is taken, beside upright parts; none hidden. C1, U1, U4, D1, R1, J1, J2 pinned. Text may sit over tented vias and in courtyard margins, never on pads |
+| **J5 JLC rotation** +90 to +270 (`scripts/jlc_cpl.py`) | JLC's model showed J5's open slot at the bottom edge, 180 degrees from the footprint and the built boards. +90 and +270 both lie along the pads, so the earlier check could not tell them apart | Slot faces the board interior; checked in the preview |
+| `fab/README.md` | Still said U2's rotation was unverified | Says it was checked 2026-11-29 |
+
+### Considered and left as is
+
+| Item | Why |
+|---|---|
+| C9 (ADC filter) next to the MCU | R8/C9 are about 30 mm from the ADC pin. The MCU's left side is full of signal routing; moving C9 means re-routing it, for little gain. v0.1 works with the same arrangement |
+| Uniform 0.3 mm bus A/B width | Tried: fails clearance at U3 pad 8 and the +3V3 via. Irrelevant at 250 kbps over a few centimetres |
+| Second VM capacitor 1-4.7 uF | Optional; C1 (100 uF) is already on the rail |
+| R16 (BOOT0 pull-down) | The chip also pulls BOOT0 down internally; the resistor stays as insurance |
+| Clamp on the hall input | Only matters if 12 V reaches HALL_RAW by a wiring fault; sensors are wired one way. Add in a later revision if the fault must be survived |
+| Lower stand-off TVS than SMAJ18A | It clamps at 29.2 V, above a bare sensor's 28 V maximum. Many hot-swaps of v0.1 boards caused no damage, so the risk is low; scope one hot-plug on the final supply to close it |
+| U1 (HT7533, SOT-89) heat | The 60 mA budget drops 8.7 V, about 0.52 W, with almost no margin on paper; measured current is far lower. Measure temperature on the first boards |
+
 ## Open items
 
 | # | Item |
