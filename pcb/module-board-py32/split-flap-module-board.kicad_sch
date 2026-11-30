@@ -6568,7 +6568,7 @@
 		)
 		(uuid "a4fe0207-abc0-4d15-9fc6-970523bc9d34")
 	)
-	(text "ENUMERATION  1k series both ways (hot-plug into an unpowered MCU); 10k pull-down on ENUM_IN"
+	(text "ENUMERATION  1k series both ways (hot-plug into an unpowered MCU); 100k pull-down on ENUM_IN"
 		(exclude_from_sim no)
 		(at 172.72 180.34 0)
 		(effects
@@ -12170,7 +12170,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "10k"
+		(property "Value" "100k"
 			(at 215.39 196.85 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12203,7 +12203,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C25804"
+		(property "LCSC" "C25803"
 			(at 213.36 195.58 0)
 			(hide yes)
 			(show_name no)

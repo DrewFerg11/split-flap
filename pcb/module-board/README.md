@@ -86,6 +86,8 @@ reasoning, pin map and rejected options:
     BZT52C10 `C19077408` (same types and packages).
   - **Layout:** re-routed for the new pin map; C5/C6 moved beside the PY32's supply pins, C7 beside
     its reset pin, R2 and R17 left of U3. Silkscreen reads `v0.3`.
+  - **ENUM input (2026-11-30):** R5, the ENUM_IN pull-down, 10 k → 100 k (value only), for input-high
+    margin when many rows share the ENUM wire.
   - **Silkscreen (2026-11-30):** references re-placed: centred above each part (below when above
     is taken, beside upright parts), none hidden; C1's label moved outside its outline.
   - **Motor driver (2026-11-30):** R7, the current-sense shunt, moved beside U4 pin 7 (sense path
