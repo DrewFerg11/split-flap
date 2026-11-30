@@ -11,7 +11,8 @@
    Second upload (same day): all three now sit correctly. J3 (ZH), D1, DZ1, Q1, U1-U4 checked fine.
    v0.3 preview (2026-11-30): J5 was 180 degrees off. +90 and +270 both lay the housing along its pads,
    but the open slot must face the board interior (up, as in the footprint silk and KiCad's 3D model);
-   +90 put it at the bottom edge. J5 is now +270.
+   +90 put it at the bottom edge. J5 is now +270. This also explains the v0.1 order (2026-10-19, uploaded
+   with +90): JLC's own "Corrected Part Placement" rotated J5, and all ten v0.1 boards have the slot up.
    Passives / C1 not checked (C1 is hand-soldered).
    ALWAYS check pin 1 / polarity of every part in JLC's preview after uploading.
 2. Position: for through-hole parts KiCad's origin is pin 1, but JLC centres its model on the CPL
