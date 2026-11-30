@@ -43,6 +43,9 @@ Changes from v0.2:
   label sits outside the capacitor so it stays visible once fitted.
 - **Unchanged:** outline, J1–J6 and their pinouts, power and protection, DRV8870, GM3085E, HT7533,
   hall and encoder inputs. 24 BOM lines, 43 placed by JLC, C1 hand-soldered.
+- **ENUM input:** R5, the pull-down on ENUM_IN, is 100 k instead of 10 k. With 10 k the MCU pin saw only
+  10/11 of the driven level and each module loaded the shared ENUM wire with 11 k, which leaves little
+  margin against the 2.31 V input-high threshold at 21 rows. With 100 k the chained level is about 3.2 V.
 - **Fab files:** JLC rotation for J5 is +270 (its slot faces the board interior).
 
 Programming is over SWD on J6 with a CMSIS-DAP probe (WCH-LinkE in ARM mode, or a DAPLink); an

@@ -12170,7 +12170,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "10k"
+		(property "Value" "100k"
 			(at 215.39 196.85 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12203,7 +12203,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C25804"
+		(property "LCSC" "C25803"
 			(at 213.36 195.58 0)
 			(hide yes)
 			(show_name no)
