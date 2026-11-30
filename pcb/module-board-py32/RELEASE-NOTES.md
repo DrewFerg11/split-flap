@@ -53,6 +53,9 @@ ST-Link clone does not work with the PY32.
 - No v0.3 board has been built and the module firmware has not been ported (`firmware/module-py32/`).
   v0.2's bring-up results come from the ten v0.1 boards and do not transfer to the new MCU.
 - Not yet tested: J3 with a ZH cable and a motor, and Q1 blocking a reversed 12 V plug.
+- Before plugging a hall cable into a new board, check that J5's open slot faces the board interior
+  (as on v0.1). The plug is keyed to the housing, so a J5 soldered 180° off would still accept it but
+  put +12 V on the signal pad.
 - JP1 (the 120 Ω terminator header) is not in the BOM; the bus is terminated at the two trunk ends
   only (120 Ω at the host, and JP1 bridged with a shunt on the one module at the far end of the trunk),
   so one JP1 per display, not one per row.
