@@ -60,8 +60,9 @@ ST-Link clone does not work with the PY32.
   absolute maximum on a pin is VCC + 0.3 V. Sensors are wired one way, so v0.3 does not clamp it.
 - The 3.3 V regulator (SOT-89) has little thermal margin at the 60 mA worst case; temperature is to
   be measured on the first boards.
-- SMAJ18A clamps at 29.2 V, above the 28 V absolute maximum of a bare A3144-family sensor. Hot-swaps
-  of v0.1 boards at 12 V have caused no damage; scope one hot-plug on the final supply to close this.
+- SMAJ18A clamps at 29.2 V, above the 28 V absolute maximum of a bare A3144-family sensor. Connection
+  transients on v0.1 boards have caused no damage in bench use; scope the supply at connection on the
+  final setup to close this.
 
 See `design/DESIGN-v0.3.md` for the pin map, the reasoning, and the changes that were considered
 and left out.
