@@ -53,8 +53,9 @@ ST-Link clone does not work with the PY32.
 - No v0.3 board has been built and the module firmware has not been ported (`firmware/module-py32/`).
   v0.2's bring-up results come from the ten v0.1 boards and do not transfer to the new MCU.
 - Not yet tested: J3 with a ZH cable and a motor, and Q1 blocking a reversed 12 V plug.
-- JP1 (the 120 Ω terminator header) is not in the BOM; fit it with a shunt on the far-end module of
-  each row.
+- JP1 (the 120 Ω terminator header) is not in the BOM; the bus is terminated at the two trunk ends
+  only (120 Ω at the host, and JP1 bridged with a shunt on the one module at the far end of the trunk),
+  so one JP1 per display, not one per row.
 - Check U2 and U3 under a magnifier on new boards: one v0.1 board had U2 pin 20 unsoldered.
 - Hall input: a wiring fault that puts 12 V on the signal pin is limited only by R14; the PY32's
   absolute maximum on a pin is VCC + 0.3 V. Sensors are wired one way, so v0.3 does not clamp it.
