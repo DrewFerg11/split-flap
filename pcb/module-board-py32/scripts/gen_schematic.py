@@ -266,7 +266,7 @@ part("JP1", "Connector_Generic:Conn_01x02", 274.32, 152.4, {"1": "TERM_B", "2": 
      value="JP_TERM bench only", fp="Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical",
      lcsc="C492401", dnp=True, ref_at=(276.86, 147.32), val_at=(276.86, 157.48), justify="left")
 
-T("ENUMERATION  1k series both ways (hot-plug into an unpowered MCU); 10k pull-down on ENUM_IN", 172.72, 180.34, 1.0, True)
+T("ENUMERATION  1k series both ways (hot-plug into an unpowered MCU); 100k pull-down on ENUM_IN", 172.72, 180.34, 1.0, True)
 R("R4", 182.88, 190.5, "ENUM_IN_RAW", "ENUM_IN", "1k", LCSC["r1k"], horizontal=True)
 R("R5", 213.36, 195.58, "ENUM_IN", "GND", "100k", LCSC["r100k"])
 R("R6", 238.76, 190.5, "ENUM_OUT", "ENUM_OUT_RAW", "1k", LCSC["r1k"], horizontal=True)
