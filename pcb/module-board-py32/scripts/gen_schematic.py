@@ -220,7 +220,7 @@ two("DZ1", "Device:D_Zener", 127, 55.88, "+12V_LOCAL", "Q1_GATE", "BZT52C10 10V"
 R("R1", 127, 76.2, "Q1_GATE", "GND", "100k", LCSC["r100k"])
 two("D1", "Diode:SMAJ18A", 144.78, 55.88, "+12V_LOCAL", "GND", "SMAJ18A", "Diode_SMD:D_SMA", "C19077538")
 two("C1", "Device:C_Polarized", 162.56, 55.88, "+12V_LOCAL", "GND", "100u 35V", "Capacitor_SMD:CP_Elec_6.3x5.4", "C3151830")
-C("C2", 180.34, 55.88, "+12V_LOCAL", "GND", "100n 50V (VM)", LCSC["c100n"])
+C("C2", 180.34, 55.88, "+12V_LOCAL", "GND", "100n 50V", LCSC["c100n"])
 
 # ============================================================================= B  3.3 V logic rail
 T("B  3.3 V LOGIC RAIL  HT7533-1 (30 V in, 100 mA)", 200.66, 30.48)
