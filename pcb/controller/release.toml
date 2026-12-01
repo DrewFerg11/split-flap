@@ -1,0 +1,91 @@
+# Release manifest: what a pcb/controller/vX.Y release ships. See .github/RELEASING.md.
+# Paths are relative to this folder. Update with fab/ whenever the board is rebuilt.
+name = "Split-flap controller"
+component = "controller"
+asset_prefix = "split-flap-controller"      # release files: <prefix>-v<version>-<name>
+notes = "RELEASE-NOTES.md"
+image_width = 280
+
+[[checks]]
+kind = "kicad-erc"
+path = "fab/erc-report.txt"
+
+[[checks]]
+kind = "kicad-drc"
+path = "fab/drc-report.txt"
+
+# ---- images (renders, then real photos when there are some: design/images/photo-*.jpg)
+[[images]]
+path = "fab/images/split-flap-controller-v0.1-3d.png"
+caption = "3D render"
+[[images]]
+path = "fab/images/split-flap-controller-v0.1-top.png"
+caption = "Top"
+[[images]]
+path = "fab/images/split-flap-controller-v0.1-bottom.png"
+caption = "Bottom"
+[[images]]
+path = "fab/images/split-flap-controller-v0.1-assembly-top.png"
+caption = "Top copper + references"
+[[images]]
+path = "fab/images/split-flap-controller-v0.1-copper-bottom.png"
+caption = "Bottom copper (ground plane)"
+
+# ---- release files (committed; renamed on upload)
+[[assets]]
+path = "fab/split-flap-controller-v0.1-gerbers.zip"
+name = "gerbers.zip"
+description = "**Upload this to JLCPCB**: Gerbers + Excellon drill"
+[[assets]]
+path = "fab/split-flap-controller-v0.1-bom-jlc.csv"
+name = "bom-jlc.csv"
+description = "JLC assembly BOM (LCSC part numbers)"
+[[assets]]
+path = "fab/split-flap-controller-v0.1-cpl-jlc.csv"
+name = "cpl-jlc.csv"
+description = "JLC placement file (rotations corrected where known)"
+[[assets]]
+path = "fab/split-flap-controller-ibom.html"
+name = "ibom.html"
+description = "Interactive BOM: download and open in a browser to find each part on the board"
+[[assets]]
+path = "split-flap-controller-schematic.pdf"
+name = "schematic.pdf"
+description = "Schematic"
+[[assets]]
+path = "fab/split-flap-controller-v0.1-layers.pdf"
+name = "layers.pdf"
+description = "Copper, silk and fab layers, one per page"
+[[assets]]
+path = "fab/split-flap-controller-v0.1.step"
+name = "board.step"
+description = "3D model for enclosure fit checks"
+
+[specs]
+"Size" = "57.5 × 66.2 mm, four M3 holes"
+"Layers" = "2 (GND pours both sides), 1.6 mm, HASL"
+"MCU" = "ESP32-S3 dev board (WROOM-1 N16R8, pin rows 25.4 mm apart), plugged into two 1×22 sockets (not included)"
+"Bus" = "RS-485 (GM3085E), trunk end: 120 Ω termination + fail-safe bias; ENUM driver (74LVC1G125)"
+"Power" = "12 V in (polyfuse, reverse-polarity FET, TVS), TPS54202 buck to 5 V for the dev board"
+"Monitor" = "INA226: 12 V supply voltage; whole-display current with an optional external shunt"
+
+[order]
+steps = [
+  "Upload `gerbers.zip`, pick the settings above, and enable PCB assembly (assemble 2 of 5).",
+  "Add `bom-jlc.csv` and `cpl-jlc.csv`.",
+  "In the placement preview, check pin 1 / polarity of U1, U3, U4, U5, Q1, D1, D2, D3, DZ1, and that the screw terminals' wire entries face the top edge and J5 (a vertical socket) is flat with its pins along the bottom band.",
+  "Buy an ESP32-S3 dev board with the WROOM-1 N16R8 module and pin rows 25.4 mm apart (the README says how to check; the official Espressif DevKitC-1 has 22.86 mm rows and does not fit) and plug it in, USB ports toward the left edge.",
+]
+
+[order.settings]
+"Fab" = "JLCPCB"
+"Layers / thickness" = "2 / 1.6 mm"
+"Surface finish" = "HASL"
+"Silkscreen" = "high-precision characters if offered (the labels are 0.8 mm tall, 0.15 mm strokes)"
+"Assembly" = "Economic PCBA, top side, 2 of 5 boards"
+"Upload" = "`gerbers.zip`, then `bom-jlc.csv` + `cpl-jlc.csv`"
+
+[links]
+"Design notes" = "design/DESIGN-1.md"
+"Board README" = "README.md"
+"Fab notes" = "fab/README.md"
