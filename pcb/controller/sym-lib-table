@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "sfct")(type "KiCad")(uri "${KIPRJMOD}/split-flap-controller.kicad_sym")(options "")(descr "Split-flap controller symbols (+12V_IN, +12V_FUSED, +5V_BUCK, GM3085E)"))
+)

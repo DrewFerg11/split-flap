@@ -1,0 +1,69 @@
++12V                     C1.1 C2.1 D1.1[A1_1] D6.1[K_1] DZ1.1[K_1] J5.1 J9.1 Q1.2[S_2] R19.1 R24.1 TP1.1[1_1] U1.3[VIN_3]
++12V_FUSED               F1.2 Q1.3[D_3]
++12V_IN                  F1.1 J1.1
++3V3                     C10.1 C7.1 C8.1 J10.1 J2.1 J2.2 J7.1 J8.1 R13.1 R15.1 R16.1 R17.1 R18.1 R20.1 R5.1 R6.1 TP3.1[1_1] U3.8[VCC_8] U4.5[VCC_5] U5.6[VS_6]
++5V                      C6.1 D2.1[K_1] J10.7 J2.21 J8.7 TP2.1[1_1]
++5V_BUCK                 C12.1 C4.1 C5.1 D2.2[A_2] L1.2[2_2] R2.1
+/BTN_2                   J2.11 R20.2 R28.1
+/BTN_SETUP               C11.1 J2.9 R16.2 R27.1 SW1.1[1_1]
+/BUCK_BOOT               C3.1 U1.6[BOOT_6]
+/BUCK_FB                 C12.2 R2.2 R3.1 U1.4[FB_4]
+/BUCK_SW                 C3.2 L1.1[1_1] U1.2[SW_2]
+/ENUM                    J4.4 J5.5 R10.2 TP6.1[1_1]
+/ENUM_BUF                R10.1 U4.4
+/ENUM_GPIO               J2.7 R9.1 U4.2
+/ESP_EN                  J2.3 R23.1
+/EXP_IO10                J2.16 J8.2
+/EXP_IO11                J2.17 J8.3
+/EXP_IO12                J2.18 J8.4
+/EXP_IO13                J2.19 J8.5
+/EXP_IO38                J10.6 J3.10
+/EXP_IO39                J10.2 J3.9
+/EXP_IO40                J10.3 J3.8
+/EXP_IO41                J10.4 J3.7
+/EXP_IO47                J10.5 J3.17
+/EXP_IO48                J3.16 J8.6
+/FAN_G                   Q2.1[G_1] R25.2 R26.1
+/FAN_GPIO                J3.6 R25.1
+/FAN_N                   D6.2[A_2] J9.2 Q2.3[D_3]
+/I2C_SCL                 J2.15 J7.4 R18.2 U5.5[SCL_5]
+/I2C_SDA                 J2.12 J7.3 R17.2 U5.4[SDA_4]
+/INA_ALERT               J2.10 R13.2 U5.3[~{Alert}_3]
+/INA_INN                 C9.2 R12.2 U5.9[Vin-_9]
+/INA_INP                 C9.1 R11.2 U5.10[Vin+_10]
+/INA_VBUS                R19.2 U5.8[Vbus_8]
+/LED_STATUS              J2.8 R14.1
+/LED_STATUS_A            D4.2[A_2] R14.2
+/PANEL_DO                J7.6 R28.2
+/PANEL_LED1              J7.9 R22.2
+/PANEL_LED1_GPIO         J3.4 R22.1
+/PANEL_LED2              J7.10 R21.2
+/PANEL_LED2_GPIO         J2.20 R21.1
+/PANEL_LED3              J7.11 R24.2
+/PANEL_NEXT              J7.5 R27.2
+/PANEL_RESET             J7.7 R23.2
+/PANEL_SPARE1            J3.5 J7.12
+/PANEL_SPARE2            J3.18 J7.13
+/PWR_LED_A               D5.2[A_2] R15.2
+/Q1_GATE                 DZ1.2[A_2] Q1.1[G_1] R1.1
+/RS485_A                 D3.1[A1_1] J4.2 J5.3 R6.2 R8.1 TP4.1[1_1] U3.6[A_6]
+/RS485_B                 D3.2[A2_2] J4.3 J5.4 JP1.2[B_2] R7.1 TP5.1[1_1] U3.7[B_7]
+/RS485_DE                J2.4 R4.1 U3.2[~{RE}_2] U3.3[DE_3]
+/RS485_RX                J2.5 R5.2 U3.1[RO_1]
+/RS485_TX                J2.6 U3.4[DI_4]
+/SHUNT_N                 J6.2 R12.1
+/SHUNT_P                 J6.1 R11.1
+/TERM_B                  JP1.1[A_1] R8.2
+GND                      C1.2 C10.2 C11.2 C2.2 C4.2 C5.2 C6.2 C7.2 C8.2 D1.2[A2_2] D3.3[common_3] D4.1[K_1] D5.1[K_1] J1.2 J10.8 J2.22 J3.1 J3.21 J3.22 J4.1 J5.2 J7.14 J7.2 J7.8 J8.8 Q2.2[S_2] R1.2 R26.2 R3.2 R4.2 R7.2 R9.2 SW1.2[2_2] TP7.1[1_1] U1.1[GND_1] U3.5[GND_5] U4.1 U4.3[GND_3] U5.1[A1_1] U5.2[A0_2] U5.7[GND_7]
+unconnected-(J2-Pin_13-Pad13) J2.13
+unconnected-(J2-Pin_14-Pad14) J2.14
+unconnected-(J3-Pin_11-Pad11) J3.11
+unconnected-(J3-Pin_12-Pad12) J3.12
+unconnected-(J3-Pin_13-Pad13) J3.13
+unconnected-(J3-Pin_14-Pad14) J3.14
+unconnected-(J3-Pin_15-Pad15) J3.15
+unconnected-(J3-Pin_19-Pad19) J3.19
+unconnected-(J3-Pin_2-Pad2) J3.2
+unconnected-(J3-Pin_20-Pad20) J3.20
+unconnected-(J3-Pin_3-Pad3) J3.3
+unconnected-(U1-EN-Pad5) U1.5[EN_5]

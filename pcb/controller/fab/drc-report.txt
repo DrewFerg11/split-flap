@@ -1,0 +1,30 @@
+** Drc report for split-flap-controller.kicad_pcb **
+** Created on 2026-11-30T17:23:18 **
+** Report includes: Errors, Warnings, Exclusions **
+
+** Found 4 DRC violations **
+[lib_footprint_mismatch]: Footprint 'IDC-Header_2x07_P2.54mm_Vertical' does not match copy in library 'Connector_IDC'
+    Local override; warning
+    @(12.8000 mm, 62.1700 mm): Footprint J7
+[lib_footprint_mismatch]: Footprint 'TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal' does not match copy in library 'TerminalBlock_Phoenix'
+    Local override; warning
+    @(21.5500 mm, 5.5000 mm): Footprint J1
+[lib_footprint_mismatch]: Footprint 'TerminalBlock_Phoenix_PT-1,5-4-3.5-H_1x04_P3.50mm_Horizontal' does not match copy in library 'TerminalBlock_Phoenix'
+    Local override; warning
+    @(48.0000 mm, 5.4000 mm): Footprint J4
+[lib_footprint_mismatch]: Footprint 'TerminalBlock_Phoenix_PT-1,5-2-3.5-H_1x02_P3.50mm_Horizontal' does not match copy in library 'TerminalBlock_Phoenix'
+    Local override; warning
+    @(31.7000 mm, 5.4000 mm): Footprint J6
+
+** Found 0 unconnected pads **
+
+** Found 0 Footprint errors **
+
+** Ignored checks **
+    - Footprint has no courtyard defined
+    - Track endpoint not centered on via
+    - Tuning profile track geometries
+    - Footprint doesn't match symbol's footprint filters
+    - Footprint component type doesn't match footprint pads
+
+** End of Report **
