@@ -1,13 +1,13 @@
 # Split-flap controller v0.1
 
-**Status (2026-11-23): v0.1 designed, not yet ordered.** ERC 0; DRC 0 errors / 0 unconnected; fab package in
+**Status (2026-11-30): v0.1 designed, not yet ordered.** ERC 0; DRC 0 errors / 0 unconnected; fab package in
 `fab/`. Before ordering: review in KiCad and in JLC's placement preview. Tracking issue: #28.
 
 ![top](fab/images/split-flap-controller-v0.1-top.png)
 
 Start with [`design/DESIGN-1.md`](design/DESIGN-1.md).
 
-The display's controller: a carrier for an ESP32-S3-DevKitC-1 (N16R8) that plugs into two 1×22 sockets.
+The display's controller: a carrier for an ESP32-S3 dev board (WROOM-1 N16R8, pin rows 25.4 mm apart) that plugs into two 1×22 sockets.
 It is the master and one end of the RS-485 trunk (termination and fail-safe bias), drives the shared ENUM
 wire through a buffer, takes 12 V from the PSU on its own leads (fuse, reverse-polarity block, TVS, 5 V
 buck for the dev board), and monitors the 12 V supply with an INA226 (whole-display current with an

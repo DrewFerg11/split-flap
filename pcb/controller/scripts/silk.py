@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PCB = os.environ.get("SILK_PCB") or os.path.join(os.path.dirname(HERE), "split-flap-controller.kicad_pcb")
 sys.path.insert(0, HERE)
 from gen_board import W, H  # noqa: E402
-TXT, THK, GAP = 0.8, 0.12, 0.12
+TXT, THK, GAP = 0.8, 0.15, 0.12      # JLC: stroke >= 0.15 mm; 0.8 mm text needs "high-precision silkscreen"
 # hand-placed (never moved by the search): hole names on the edge side of each hole (above H1/H2, below H3/H4);
 # connector references: J1/J6/J4 at the start of their pin-label row, J5 right of its pins
 PINNED = {"H1": (3.6, 1.2, 0), "H2": (53.9, 1.2, 0), "H3": (3.6, 65.0, 0), "H4": (53.9, 65.0, 0),
@@ -104,6 +104,10 @@ def main():
                 if x0 < 0.2 or x1 > W - 0.2 or y0 < 0.2 or y1 > H - 0.2:
                     doomed.append((fp, g))
     doomed_ids = {id(g) for _, g in doomed}
+    for fp in fps:                              # JLC's minimum silk line is 0.15 mm
+        for g in fp.GraphicalItems():
+            if g.GetLayer() in (pcbnew.F_SilkS, pcbnew.B_SilkS) and g.GetClass() != "PCB_TEXT" and g.GetWidth() < mm(0.15):
+                g.SetWidth(mm(0.15))
 
     blocked = {pcbnew.F_SilkS: [], pcbnew.B_SilkS: []}
     for fp in fps:
@@ -125,7 +129,7 @@ def main():
     for text, x, y, size, angle, layer in LABELS:
         t = pcbnew.PCB_TEXT(b)
         t.SetText(text); t.SetLayer(layer)
-        t.SetTextSize(pcbnew.VECTOR2I(mm(size), mm(size))); t.SetTextThickness(mm(max(0.12, size * 0.15)))
+        t.SetTextSize(pcbnew.VECTOR2I(mm(size), mm(size))); t.SetTextThickness(mm(max(0.15, size * 0.15)))
         t.SetPosition(pcbnew.VECTOR2I(mm(x), mm(y))); t.SetTextAngleDegrees(angle)
         t.SetMirrored(layer == BOT)
         t.SetHorizJustify(pcbnew.GR_TEXT_H_ALIGN_CENTER)

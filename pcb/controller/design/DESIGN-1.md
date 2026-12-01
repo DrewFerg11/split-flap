@@ -102,7 +102,7 @@ One shared ENUM wire runs from the controller up the rail to pin 5 of every row
   pin, so the MCU sees only R5 / (1 k + R5) of the rail, and the buffer's own output resistance (about 30 Ω up to 85 °C, ~40 Ω at 125 °C,
   estimated from the Nexperia 74LVC1G125 V_OH minimum of 2.3 V / 2.0 V at −24 mA and 3.0 V; not a guaranteed figure) adds to R10. The PY32F003's V_IH is 0.7 × VCC = 2.31 V (datasheet). With R5 = 10 k
   (module v0.3 as drawn): 21 rows ≈ 2.4 V at the MCU pin, almost no margin; 30 rows fails. With **R5 = 100 k**
-  (module change agreed 2026-11-30): 21 rows ≈ 3.2 V, 45 rows ≈ 3.1 V, and under 1 mA on the wire.
+  (module change agreed 2026-11-30): 21 rows ≈ 3.2 V, 45 rows ≈ 3.1 V, and the wire carries about 0.7 mA (21 rows) to 1.4 mA (45 rows).
   **Do not lower R10** to 47 Ω: a short on the wire could then exceed U4's ±50 mA absolute maximum (Nexperia Rev 17).
   Module firmware must leave `ENUM_IN`'s internal pull-up off; test that it defaults low with the controller disconnected and during power sequencing.
 
