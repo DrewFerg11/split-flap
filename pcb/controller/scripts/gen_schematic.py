@@ -194,7 +194,7 @@ C("C12", 270.51, 53.34, "+5V_BUCK", "BUCK_FB", "75p C0G", LCSC["c75p"])      # f
 C("C4", 304.8, 63.5, "+5V_BUCK", "GND", "22u 25V", LCSC["c22u25"], fp=C1206)
 C("C5", 322.58, 63.5, "+5V_BUCK", "GND", "22u 25V", LCSC["c22u25"], fp=C1206)
 two("D2", "Device:D_Schottky", 347.98, 55.88, "+5V", "+5V_BUCK", "SS34", "Diode_SMD:D_SMA", "C8678", horizontal=True)
-C("C6", 370.84, 63.5, "+5V", "GND", "10u", LCSC["c10u"])
+C("C6", 370.84, 63.5, "+5V", "GND", "10u 10V", LCSC["c10u"])
 
 # ============================================================================= C  ESP32-S3 dev board
 T("C  ESP32-S3-DevKitC-1 (N16R8) in two 1x22 sockets", 20.32, 106.68)

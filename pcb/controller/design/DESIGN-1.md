@@ -150,7 +150,7 @@ One shared ENUM wire runs from the controller up the rail to pin 5 of every row
   board feed the computer's USB VBUS is not yet verified** (the clone's schematic is unknown): check VBUS at both USB
   connectors with 12 V on and no cable (open item 9) before connecting a computer while externally powered.
 * **+3V3 on this board comes from the dev board's 3V3 pins** (its LDO). This board adds ~80 mA.
-* C6 10 µF on +5V at the socket.
+* **C6** 10 µF 10 V X5R 0603 (`C19702`, Basic) on +5V at the socket. At 5 V DC bias an X5R part loses a large fraction of its nominal capacitance; accepted because C6 is extra local capacitance beside the dev board's own and the buck output already has C4/C5 (2 × 22 µF 25 V). The BOM value carries the voltage ("10u 10V") so a substitution cannot drop the rating unnoticed.
 
 ## 7. Blocks
 
@@ -432,8 +432,8 @@ and the pour refilled. Everything by Freerouting, ~76 vias.
 * **R19** 10 Ω feeds INA226 Vbus from +12V so that net can be 0.2 mm (830 kΩ input: 0.001 % error).
 * **Antenna:** no tracks or pour in x 53–57.5 between the rows; the module's antenna is past the right edge.
 
-**Checks (2026-11-28, final layout):** ERC 0/0. DRC **0 errors, 0 unconnected, schematic parity clean**; 4 warnings,
-all `lib_footprint_mismatch` on J1, J4, J5, J6, J7 (their silk past the board edge was trimmed, as on the module board).
+**Checks (2026-11-30, final layout):** ERC 0/0. DRC **0 errors, 0 unconnected, schematic parity clean**; 4 warnings,
+all `lib_footprint_mismatch` on J1, J4, J6, J7 (their silk past the board edge was trimmed, as on the module board; J1 also has enlarged 1.5 mm drill holes).
 
 **Pipeline:** `python scripts/build.py` (schematic + ERC), then `python scripts/route_all.py` (place →
 GND fan-out → Freerouting → finish → prune → stitch/fill → silk → width audit → DRC → fab outputs →
@@ -442,8 +442,8 @@ leaves something unrouted (it once imported a worse route over a complete one). 
 T-junctions (an end landing on another segment's middle), which it used to delete. Freerouting ignores its pass limit while
 anything is unrouted, so each try also has a 6-minute job timeout (`autoroute.py`).
 
-**Fab package (`fab/`):** Gerbers + drill (zipped), JLC BOM (37 lines, all with LCSC numbers) and CPL (63
-placed parts; DNP J8, solder jumper, test points and mounting holes excluded), STEP, layers PDF, iBOM,
+**Fab package (`fab/`):** Gerbers + drill (zipped), JLC BOM (37 lines, all with LCSC numbers) and CPL (64
+placed parts; DNP J8 and J10, solder jumper, test points and mounting holes excluded), STEP, layers PDF, iBOM,
 renders and review images, ERC/DRC reports, `netlist.txt`. Nothing is hand-soldered.
 
 ## 13. Open questions

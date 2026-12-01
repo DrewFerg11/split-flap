@@ -16121,7 +16121,7 @@
 				)
 			)
 		)
-		(property "Value" "10u"
+		(property "Value" "10u 10V"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(uuid "4cc06d52-abab-4a68-bec7-5563a3c024ff")
