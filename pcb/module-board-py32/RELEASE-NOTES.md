@@ -2,8 +2,8 @@
 # Notes for this release. The release tag's version must match.
 version = "0.3"
 status = "Prototype"
-status_details = ["not yet ordered: no v0.3 board has been built", "v0.2's circuit with a cheaper MCU and a revised motor-driver layout"]
-prerelease_note = "not yet built. v0.3 swaps the MCU for a PY32F003 and moves two parts next to the motor driver; the rest is v0.2's circuit. It needs its own firmware (not yet written)."
+status_details = ["ordered 2026-11-30 (10 boards, JLCPCB Economic PCBA); not yet received or built", "v0.2's circuit with a cheaper MCU and a revised motor-driver layout"]
+prerelease_note = "ordered, not yet built or tested. v0.3 swaps the MCU for a PY32F003 and moves two parts next to the motor driver; the rest is v0.2's circuit. It needs its own firmware (not yet written)."
 
 [bringup]
 "Power (12 V in, 3.3 V rail)" = "pending"
@@ -53,7 +53,7 @@ ST-Link clone does not work with the PY32.
 
 ## Known issues
 
-- No v0.3 board has been built and the module firmware has not been ported (`firmware/module-py32/`).
+- v0.3 was ordered on 2026-11-30 (10 boards, JLCPCB Economic PCBA); none has been received or built yet, and the module firmware has not been ported (`firmware/module-py32/`).
   v0.2's bring-up results come from the ten v0.1 boards and do not transfer to the new MCU.
 - Not yet tested: J3 with a ZH cable and a motor, and Q1 blocking a reversed 12 V plug.
 - Before plugging a hall cable into a new board, check that J5's open slot faces the board interior

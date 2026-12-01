@@ -1,6 +1,6 @@
 # Split-flap module board v0.3 — PY32F003 prototype
 
-**Status (2026-11-28): steps 1–2 done, step 3 built** with the final J6/debug arrangement (below). Not ordered.
+**Status (2026-11-28): steps 1–2 done, step 3 built** with the final J6/debug arrangement (below). **Ordered 2026-11-30** (10 boards, JLCPCB Economic PCBA, LeadFree HASL, top side); not yet received.
 **Folder:** `pcb/module-board-py32/` while v0.3 is being proven; v0.2 stays untouched in
 [`../../module-board/`](../../module-board/). If v0.3 works it moves into `pcb/module-board/` and is
 released as `pcb/module-board/v0.3`; if not, this folder goes.
@@ -17,7 +17,7 @@ outline, connectors, power, protection, motor driver, sensors, bus and enumerati
 | 1 | Schematic: MCU swap, Preferred diodes, R16 BOOT0 pull-down, R17 RO pull-up; ERC clean | **done 2026-11-23**, revised 2026-11-28 |
 | 2 | Layout: v0.2 placement plus R16/R17; C5/C6/C7 and R2 moved to the PY32 pins; DRC clean | **done 2026-11-27**, re-routed 2026-11-28 |
 | 2b | Motor-driver layout revision: R7 beside U4 pin 7, C10 beside pin 5 (open item 4) | **done 2026-11-30**, JLC preview checked 2026-11-30 |
-| 3 | Fab package (single board + 2 × 2 panel), JLC quote, order 5–10 boards | package rebuilt 2026-11-30; quote/order next |
+| 3 | Fab package (single board + 2 × 2 panel), JLC quote, order 5–10 boards | **ordered 2026-11-30** (10 single boards); package rebuilt 2026-11-30 |
 | 4 | Firmware port (`firmware/module-py32/`), programmer, bring-up as v0.2 | |
 
 ## Why
@@ -171,8 +171,9 @@ placement preview was re-checked the same day. Reasons below; script: `scripts/a
 
 ## Next steps
 
-1. Order 10 single boards: JLCPCB, LeadFree HASL, Economic PCBA, top side, with `fab/`'s
-   `split-flap-module-board-v0.3-*` files (no panel under 50 boards). C1 from LCSC, hand-soldered.
+1. ~~Order 10 single boards~~ **done 2026-11-30** (JLCPCB, LeadFree HASL, Economic PCBA, top side, `fab/`'s
+   `split-flap-module-board-v0.3-*` files, no panel). Still to order: C1 from LCSC (hand-soldered), and the
+   JP1 header and shunt for the one far-end trunk module.
 2. Get a CMSIS-DAP probe (WCH-LinkE in ARM/DAP mode, or a DAPLink).
 3. Port the firmware to `firmware/module-py32/` (see "Firmware differences from v0.2" above).
 4. Bring-up as v0.2 (DESIGN-1 §14): power, SWD, LED/hall/encoder, motor, ISEN, RS-485, ENUM.
