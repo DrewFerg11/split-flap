@@ -81,6 +81,17 @@ for fp in b.GetFootprints():
     cpl.append((ref, round(x, 3), round(-y, 3), "Bottom" if fp.IsFlipped() else "Top", round(rot % 360, 1)))
 
 
+def group_label(labels):
+    """One BOM comment for parts that share an LCSC number. If the labels only differ by qualifiers ("100n" and
+    "100n 50V"), the fullest one wins so the voltage or tolerance reaches the order. If they differ in meaning,
+    keep only the words they all share."""
+    longest = max(labels, key=len)
+    if all(longest.startswith(v) for v in labels):
+        return longest
+    common = [t for t in labels[0].split() if all(t in v.split() for v in labels)]
+    return " ".join(common) or min(labels, key=len)
+
+
 def natural(r):
     import re
     m = re.match(r"([A-Z]+)(\d+)", r)
@@ -92,7 +103,7 @@ with open(os.path.join(FAB, OUT + "-bom-jlc.csv"), "w", newline="", encoding="ut
     w.writerow(["Comment", "Designator", "Footprint", "LCSC"])
     for (lcsc, fpn), items in sorted(groups.items(), key=lambda kv: natural(sorted(r for r, _ in kv[1])[0])):
         refs = sorted((r for r, _ in items), key=natural)
-        val = min((v for _, v in items), key=len)          # shortest label, e.g. "100nF" not "C_BS 100nF"
+        val = group_label([v for _, v in items])
         w.writerow([val, ",".join(refs), fpn, lcsc])
 with open(os.path.join(FAB, OUT + "-cpl-jlc.csv"), "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f)

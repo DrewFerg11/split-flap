@@ -7113,7 +7113,7 @@
 				)
 			)
 		)
-		(property "Value" "100n 50V (VM)"
+		(property "Value" "100n 50V"
 			(at 0 1.43 0)
 			(layer "F.Fab")
 			(uuid "abe402e5-f530-4864-8992-27f2415670b3")
