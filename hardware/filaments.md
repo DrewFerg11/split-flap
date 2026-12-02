@@ -18,7 +18,8 @@ and digit flaps.
 | 6 | yellow | colour flaps | Polymaker Panchroma PLA Refill, Yellow | ordered 2026-11-30 |
 | 7 | Conference green | colour flaps | Polymaker Panchroma PLA Refill, Green | ordered 2026-11-30 |
 
-Slots 3–7 only print on the colour flaps (flaps 46–51), so each needs far less filament than black or white.
+Slots 3–7 only print on the colour flaps 46–50 (yellow, CL blue, Europa orange, Conference green, red). Flap 51
+is the white colour flap and uses slot 2. So each of slots 3–7 needs far less filament than black or white.
 
 ## What to look for
 
