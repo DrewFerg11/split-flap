@@ -1,6 +1,6 @@
 # Split-flap module board v0.3 (PY32F003 prototype)
 
-**Status (2026-11-28): schematic (ERC 0) and layout (DRC 0 errors / 0 unconnected) done, fab package built (2 × 2 panel: generated when v0.3 is ordered in bulk); not yet ordered.** v0.3 is
+**Status (2026-11-28): schematic (ERC 0) and layout (DRC 0 errors / 0 unconnected) done, fab package built (2 × 2 panel: generated when v0.3 is ordered in bulk); ordered 2026-11-30 (10 boards, JLCPCB Economic PCBA), not yet received or built.** v0.3 is
 [v0.2](../module-board/) with the STM32G031 replaced by a PY32F003F18P6 (~$0.80 less per board) and
 two protection diodes moved to JLC Preferred parts. Start with
 [`design/DESIGN-v0.3.md`](design/DESIGN-v0.3.md); everything it doesn't list is as v0.2's

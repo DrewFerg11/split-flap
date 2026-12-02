@@ -25,7 +25,7 @@ version; a prototype in development has its own folder until it is released.
 |---|---|---|---|---|---|
 | **v0.1** | ordered 2026-10-19 | 10 built (JLCPCB), all working | first board | new | [release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board/v0.1) |
 | **v0.2** | released 2026-11-29 | released, not yet built | silkscreen only: board name on the front, JP1 label, J3/J5 back pin names | same as v0.1 | [release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board/v0.2) |
-| **v0.3** | designed 2026-11-28 | prototype: fab package rebuilt 2026-11-30, not ordered, not released | PY32F003 MCU in place of the STM32G031, new pin map, R16/R17, Preferred D1/DZ1; needs its own firmware | new | [`../module-board-py32/`](../module-board-py32/) |
+| **v0.3** | designed 2026-11-28 | prototype: ordered 2026-11-30 (10 boards), not yet received or built, not released | PY32F003 MCU in place of the STM32G031, new pin map, R16/R17, Preferred D1/DZ1; needs its own firmware | new | [`../module-board-py32/`](../module-board-py32/) |
 
 ### v0.1 — first board (ordered 2026-10-19)
 
@@ -98,7 +98,7 @@ reasoning, pin map and rejected options:
   hand-soldered.
 - **Programming:** SWD on J6 as before, but with a CMSIS-DAP probe (WCH-LinkE in ARM mode, or a
   DAPLink); the ST-Link clone used for v0.1/v0.2 isn't supported by Puya's tools.
-- **Status:** ERC/DRC clean (two J1/J2 library warnings, as v0.2), fab package built, not ordered.
+- **Status:** ERC/DRC clean (two J1/J2 library warnings, as v0.2), fab package built; ordered 2026-11-30 (10 boards), not yet received.
 - **Files:** [`../module-board-py32/fab/`](../module-board-py32/fab/) (single boards; the 2 × 2 panel
   is generated when ordering in bulk).
 
