@@ -15,6 +15,11 @@
 
 #include "sfctl.h"
 
+// Arduino WebServer's verbose parser logs POST arguments before the request handler runs.
+#if ARDUHAL_LOG_LEVEL >= ARDUHAL_LOG_LEVEL_VERBOSE
+#error "Verbose Arduino core logging exposes Wi-Fi setup form values"
+#endif
+
 namespace sfctl {
 namespace network {
 namespace {

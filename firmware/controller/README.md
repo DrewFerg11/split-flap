@@ -206,7 +206,8 @@ The USB console also accepts these commands:
 | `wifi set <ssid> <pass>` | Try a network and save it after connecting. Double-quote either value if it contains spaces. Use `""` for an open network. |
 | `wifi forget` | Clear the network profile and start the hotspot |
 
-Use the PlatformIO monitor with local echo disabled for password entry. The profile is stored in
+Use the PlatformIO monitor with local echo disabled for password entry. Keep Arduino core logging
+below verbose because its HTTP parser traces form values at that level. The profile is stored in
 the `sfnet` NVS namespace and survives an app reflash or OTA update. Improv Wi-Fi clients can also
 provision the same profile using the USB serial port at 115200 baud.
 
