@@ -4,6 +4,7 @@
 #include <atomic>
 #include "display_commit.h"
 #include "sfctl.h"
+#include "network.h"
 
 namespace sfctl {
 
@@ -34,6 +35,8 @@ class Runtime {
  public:
   bool begin(App *app = nullptr, HardwareSerial &bus = defaultBus(), Pins pins = defaultPins());
   void loop();
+  bool networkUp() const;
+  ClockReading clock() const;
   uint16_t rows() const { return model.rows(); }
   uint16_t columns() const { return model.columns(); }
 

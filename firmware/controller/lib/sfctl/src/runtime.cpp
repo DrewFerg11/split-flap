@@ -11,10 +11,12 @@ void consoleLoopUs(uint32_t elapsed);
 #endif
 
 bool Runtime::begin(App *app, HardwareSerial &bus, Pins pins) {
+  const bool networkStarted = network::begin(pins);
   Serial.begin(115200);
 #if ARDUINO_USB_CDC_ON_BOOT
   while (!Serial && millis() < 3000) delay(10);
 #endif
+  if (!networkStarted) Serial.println("could not start the network task");
   if (!sfctl::begin(bus, pins)) { Serial.println("could not start the bus worker"); return false; }
   application = app;
   if (application) loadBoard();
@@ -66,6 +68,9 @@ bool Runtime::openAppSettings(Preferences &settings, bool readOnly) const {
   return settings.begin(name.c_str(), readOnly);
 }
 
+bool Runtime::networkUp() const { return network::up(); }
+ClockReading Runtime::clock() const { return network::clock(); }
+
 void Runtime::loop() {
 #ifdef SFCTL_PROFILE_LOOP
   const uint32_t started = micros();
@@ -75,6 +80,8 @@ void Runtime::loop() {
     if (application) application->onCommitDone({failures, failed});
     phase.store(Phase::idle, std::memory_order_release);
   }
+  const uint32_t now = millis();
+  network::tickLed(now, busRecentlyUp(now));
   if (application) application->loop();
   vTaskDelay(1);
 #ifdef SFCTL_PROFILE_LOOP

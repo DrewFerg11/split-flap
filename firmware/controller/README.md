@@ -185,6 +185,48 @@ result's failed-cell view is available during the callback. Stage new targets in
 and call `commit()` in the following app loop. Console commands that change the display take
 precedence and report unfinished cells in an interrupted commit.
 
+## Network setup
+
+On first boot, join the controller's `split-flap-XXXX` setup hotspot from a phone. The suffix is
+the last four hexadecimal digits of its Wi-Fi MAC address. Open the captive portal, or open
+`http://192.168.4.1/` while connected to the hotspot. Select a scanned network or type its SSID.
+Enter the password, hostname and POSIX time zone, then save. The controller restarts after joining
+and saving the profile. The setup form is available through the hotspot interface.
+
+When a saved network drops, the controller retries with increasing delays. It opens the setup
+hotspot after about a minute offline. To force setup on the S3, hold SETUP / NEXT during power-up and
+release it once the hotspot appears. A separate ten-second hold clears the network profile and opens
+setup. Module settings, app settings and files on LittleFS stay in place.
+
+The USB console also accepts these commands:
+
+| Command | Action |
+|---|---|
+| `wifi` | Show connection state, hostname, IP address and signal strength when connected |
+| `wifi set <ssid> <pass>` | Try a network and save it after connecting. Double-quote either value if it contains spaces. Use `""` for an open network. |
+| `wifi forget` | Clear the network profile and start the hotspot |
+
+Use the PlatformIO monitor with local echo disabled for password entry. The profile is stored in
+the `sfnet` NVS namespace and survives an app reflash or OTA update. Improv Wi-Fi clients can also
+provision the same profile using the USB serial port at 115200 baud.
+
+Once connected, the default hostname is `split-flap-XXXX.local` and mDNS advertises `_http._tcp`
+on port 80 for the controller web UI. `runtime.networkUp()` reports Wi-Fi connectivity and
+`runtime.clock()` returns a sync flag, Unix time and local time. Use the timestamp only after the
+first SNTP sync. The default time zone is UK time, with POSIX rules
+`GMT0BST,M3.5.0/1,M10.5.0`.
+
+The controller carrier LED uses GPIO15. The C3 Super Mini uses active-low GPIO8. A bench sketch can
+override `Pins.statusLed` and `Pins.statusLedActiveLow`. The indicator uses these patterns in order
+of priority.
+
+| Condition | Pattern |
+|---|---|
+| Setup hotspot | 500 ms on, 500 ms off |
+| Connecting | 125 ms on, 125 ms off |
+| No recent module reply | Two short flashes every two seconds |
+| Connected | A short heartbeat every two seconds |
+
 ## Tests
 
     pio test -e native      controller logic and the S3 flash layout

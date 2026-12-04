@@ -26,6 +26,7 @@ static int32_t        saved[MAX_ADDR + 1][K_COUNT];
 static bool           savedValid[MAX_ADDR + 1];
 static bool           pushPending[MAX_ADDR + 1];   // reset seen, stored settings not fully pushed yet
 static std::atomic<uint32_t> timeoutCount{0};
+static std::atomic<uint32_t> lastBusReply{0};
 
 struct BusJob {
   uint8_t addr, cmd, len;
@@ -72,6 +73,9 @@ Pins defaultPins() {
   p.panelLed1 = 1;
   p.panelLed2 = 14;
   p.fanPwm = 42;
+#elif CONFIG_IDF_TARGET_ESP32C3
+  p.statusLed = 8;
+  p.statusLedActiveLow = true;
 #endif
   return p;
 #endif
@@ -212,6 +216,11 @@ bool request(uint8_t addr, uint8_t cmd, Frame &out, const void *p, uint8_t n, in
   return result.ok;
 }
 
+bool busRecentlyUp(uint32_t now) {
+  const uint32_t last = lastBusReply.load();
+  return last != 0 && now - last <= 10000;
+}
+
 uint32_t timeouts() { return timeoutCount; }
 void clearTimeouts() { timeoutCount = 0; }
 
@@ -226,6 +235,7 @@ bool known(uint8_t addr) { return inRange(addr) && modules[addr].known; }
 static void noteReply(uint8_t addr) {
   modules[addr].known = true;
   modules[addr].lastSeen = millis();
+  lastBusReply.store(modules[addr].lastSeen);
 }
 
 void trackMotion(uint8_t addr) {
