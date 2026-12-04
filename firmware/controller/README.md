@@ -16,19 +16,53 @@ builds on the same library.
 | Env | Board | Bus UART | Console |
 |---|---|---|---|
 | `esp32dev` (default) | ESP32-WROOM DevKit V1 | UART2: RX GPIO16, TX GPIO17 | USB-serial bridge |
-| `s3` | ESP32-S3 | UART1: RX GPIO5, TX GPIO6 | native USB (port marked USB) |
+| `s3` | Controller carrier with ESP32-S3-DevKitC-1-N16R8 | UART1: RX GPIO5, TX GPIO6 | native USB (port marked USB) |
 | `c3` | ESP32-C3 Super Mini | UART1: RX GPIO5, TX GPIO6 | native USB |
 
-DE+RE is GPIO4 on all three, for a MAX3485 adapter; unused with the bridge board (a spare module board
-flashed with the module's `bridge` env, wired to its J6 pads 5-7). Wiring pages:
+DE+RE is GPIO4 on all three. The controller carrier has its own RS-485 transceiver. With a bench
+board, use a MAX3485 adapter or the bridge board (a spare module board flashed with the module's
+`bridge` env, wired to its J6 pads 5-7). The bridge board handles DE+RE itself. Wiring pages:
 [`wiring/bench-max3485.html`](wiring/bench-max3485.html) (MAX3485 adapter) and
 [`wiring/bench-bridge.html`](wiring/bench-bridge.html) (bridge board); open them in a browser.
 
-    pio run -e c3 -t upload        build + flash (your board's env)
-    pio device monitor -e c3       console, then type ? for commands
+    pio run -e s3 -t upload        build + flash (substitute your board's env)
+    pio device monitor -e s3       console, then type ? for commands
 
 The serial port is autodetected; add `upload_port` / `monitor_port` to an env to pin one. At boot it places
 the modules (below) and selects the first one.
+
+### S3 controller carrier
+
+Use the DevKitC-1 port marked **USB** for the native USB console. With 12 V on and neither USB
+port connected, check isolation and verify 0 V on VBUS at both ports before connecting a computer.
+See [the board design and bring-up checks](../../pcb/controller/design/DESIGN-1.md#13-open-questions).
+At reset, the console reports the flash size, free heap and total/free PSRAM. Expect 16 MiB of
+flash (16,777,216 bytes) and about 8 MiB of usable PSRAM.
+
+| Signal | GPIO |
+|---|---:|
+| RS-485 DE+RE | 4 |
+| RS-485 RX / TX (UART1) | 5 / 6 |
+| ENUM | 7 |
+| Status LED | 15 |
+| SETUP / panel NEXT | 16 |
+| Panel DO | 18 |
+| I²C SDA / SCL | 8 / 9 |
+| INA226 alert | 17 |
+| Panel LED1 / LED2 | 1 / 14 |
+| Fan PWM | 42 |
+
+For a custom bench setup, start with `sfctl::defaultPins()`, adjust the required fields, and pass the
+map to `sfctl::begin(sfctl::defaultBus(), pins)` in the sketch. The console configures only the bus
+and ENUM pins. The LED, button, I²C, alert and fan assignments are available for board services.
+
+The [16 MiB partition table](partitions-s3.csv) reserves NVS at its existing offset, an OTA selection
+partition, two 4 MiB app slots and 7.94 MiB for LittleFS (web assets, `board.json` and module images).
+LittleFS uses the `spiffs` partition label and subtype expected by Arduino-ESP32. OTA and rollback
+will use these slots in a later phase. A regular USB upload with this layout writes the boot files
+and app while leaving NVS and LittleFS in place. A full flash erase clears both data partitions,
+and a filesystem upload replaces LittleFS contents. The first switch from the old S3 layout moves
+the filesystem to a new offset.
 
 ## Placing modules (ENUM chain)
 

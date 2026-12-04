@@ -17,10 +17,24 @@ const uint32_t REPLY_MS = 25;     // wait this long for a reply before a retry
 // de: the transceiver's DE+RE pin (unused with the bridge board).
 // enumHead: drives the first module's ENUM_IN (pin 5 of the row's plug) for enumerate(); -1 = not wired,
 // tie that pin to 3.3 V yourself.
-struct Pins { int rx, tx, de, enumHead; };
+struct Pins {
+  Pins() = default;
+  Pins(int rx, int tx, int de, int enumHead) : rx(rx), tx(tx), de(de), enumHead(enumHead) {}
 
-// Pins and UART for this chip: ESP32 UART2 on GPIO16/17, S3/C3 UART1 on GPIO5/6; DE+RE on GPIO4;
-// ENUM head on GPIO18 (ESP32) / GPIO7 (S3, C3).
+  int rx, tx, de, enumHead;
+  // Controller carrier peripherals. -1 on bench boards without these connections.
+  int statusLed = -1;
+  int setupNext = -1;
+  int panelDo = -1;
+  int i2cSda = -1;
+  int i2cScl = -1;
+  int inaAlert = -1;
+  int panelLed1 = -1;
+  int panelLed2 = -1;
+  int fanPwm = -1;
+};
+
+// Bus defaults for this chip and peripheral defaults for the S3 controller carrier.
 Pins defaultPins();
 HardwareSerial &defaultBus();
 

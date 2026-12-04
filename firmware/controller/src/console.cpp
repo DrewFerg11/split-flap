@@ -279,6 +279,11 @@ void setup() {
   sfctl::setAbort(xTyped);
   sfctl::begin();
   Serial.println("\n=== Split-flap controller (modules over RS-485) ===  ? for commands");
+#if CONFIG_IDF_TARGET_ESP32S3
+  Serial.printf("Flash %lu bytes, free heap %lu bytes, PSRAM %lu bytes (%lu free)\n",
+                (unsigned long)ESP.getFlashChipSize(), (unsigned long)ESP.getFreeHeap(),
+                (unsigned long)ESP.getPsramSize(), (unsigned long)ESP.getFreePsram());
+#endif
   place();
   for (int a = 1; a <= MAX_ADDR; a++) if (sfctl::known(a)) { cur = a; break; }
   Serial.printf("selected module %u\n", cur);
