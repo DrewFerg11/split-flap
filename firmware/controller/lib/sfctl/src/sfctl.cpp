@@ -1,7 +1,12 @@
 #include "sfctl.h"
 #include <Preferences.h>
 #include <stdarg.h>
+#include <atomic>
+#include <freertos/queue.h>
+#include <freertos/semphr.h>
+#include <freertos/task.h>
 #include "calib.h"
+#include "runtime_timing.h"
 
 using namespace sfbus;
 
@@ -15,11 +20,30 @@ static HardwareSerial *Bus = nullptr;
 static Pins           pins;
 static Parser         parser;
 static Preferences    prefs;
-static bool           knownAddr[MAX_ADDR + 1];
+static Module         modules[MAX_ADDR + 1];
+static StatusSchedule<MAX_ADDR> statusSchedule;
 static int32_t        saved[MAX_ADDR + 1][K_COUNT];
 static bool           savedValid[MAX_ADDR + 1];
 static bool           pushPending[MAX_ADDR + 1];   // reset seen, stored settings not fully pushed yet
-static uint32_t       timeoutCount = 0;
+static std::atomic<uint32_t> timeoutCount{0};
+
+struct BusJob {
+  uint8_t addr, cmd, len;
+  int tries;
+  uint8_t payload[MAX_PAYLOAD];
+  ReplyFn callback;
+  void *context;
+  void (*exclusive)(void *context);
+};
+
+static constexpr unsigned BUS_QUEUE_DEPTH = 8;
+static QueueHandle_t jobs = nullptr;
+static TaskHandle_t busTask = nullptr;
+static bool busExclusive = false;   // accessed only on the UART worker
+
+static void runBus(void *);
+static bool requestOnBus(uint8_t addr, uint8_t cmd, Frame &out, const void *p, uint8_t n, int tries);
+static bool onBusTask() { return xTaskGetCurrentTaskHandle() == busTask; }
 
 static void serialLog(const char *fmt, ...) {
   char buf[256];
@@ -29,12 +53,9 @@ static void serialLog(const char *fmt, ...) {
   va_end(ap);
   Serial.print(buf);
 }
-static bool neverAbort() { return false; }
 static LogFn   say = serialLog;
-static AbortFn shouldAbort = neverAbort;
 
 void setLog(LogFn fn) { say = fn ? fn : serialLog; }
-void setAbort(AbortFn fn) { shouldAbort = fn ? fn : neverAbort; }
 
 Pins defaultPins() {
 #if CONFIG_IDF_TARGET_ESP32
@@ -75,15 +96,45 @@ static void loadSaved() {
   prefs.end();
 }
 
-void begin(HardwareSerial &bus, Pins p) {
+bool begin(HardwareSerial &bus, Pins p) {
+  if (jobs) return false;
   Bus = &bus;
   pins = p;
+  loadSaved();
+  jobs = xQueueCreate(BUS_QUEUE_DEPTH, sizeof(BusJob));
+  if (!jobs) return false;
+#if CONFIG_IDF_TARGET_ESP32S3 && !CONFIG_FREERTOS_UNICORE
+  const BaseType_t result = xTaskCreatePinnedToCore(runBus, "sfbus", 6144, nullptr,
+                                                  tskIDLE_PRIORITY + 2, &busTask,
+                                                  ARDUINO_RUNNING_CORE == 0 ? 1 : 0);
+#else
+  const BaseType_t result = xTaskCreate(runBus, "sfbus", 6144, nullptr, tskIDLE_PRIORITY + 2, &busTask);
+#endif
+  if (result == pdPASS) return true;
+  vQueueDelete(jobs);
+  jobs = nullptr;
+  return false;
+}
+
+static void runBus(void *) {
   pinMode(pins.de, OUTPUT);
   digitalWrite(pins.de, LOW);
   if (pins.enumHead >= 0) { pinMode(pins.enumHead, OUTPUT); digitalWrite(pins.enumHead, LOW); }
   Bus->begin(BAUD, SERIAL_8N1, pins.rx, pins.tx);
-  delay(300);
-  loadSaved();
+  vTaskDelay(pdMS_TO_TICKS(300));
+  for (;;) {
+    BusJob job;
+    xQueueReceive(jobs, &job, portMAX_DELAY);
+    if (job.exclusive) {
+      busExclusive = true;
+      job.exclusive(job.context);
+      busExclusive = false;
+      continue;
+    }
+    Frame reply{};
+    bool ok = requestOnBus(job.addr, job.cmd, reply, job.payload, job.len, job.tries);
+    if (job.callback) job.callback(job.context, ok, reply);
+  }
 }
 
 // ---------------------------------------------------------------- bus ---
@@ -91,7 +142,7 @@ void begin(HardwareSerial &bus, Pins p) {
 static void sendFrame(uint8_t addr, uint8_t cmd, const void *p, uint8_t n) {
   uint8_t buf[MAX_FRAME];
   size_t len = encode(buf, addr, cmd, p, n);
-  while (Bus->available()) Bus->read();        // drop stale bytes
+  for (int pending = Bus->available(); pending > 0; pending--) Bus->read();   // drop stale bytes
   digitalWrite(pins.de, HIGH);
   Bus->write(buf, len);
   Bus->flush();                                // returns after the last bit
@@ -107,12 +158,12 @@ static bool waitReply(uint8_t addr, uint8_t cmd, Frame &out) {
         if (f.addr == addr && f.cmd == (cmd | REPLY)) { out = f; return true; }
       }
     }
-    delayMicroseconds(100);
+    vTaskDelay(1);
   }
   return false;
 }
 
-bool request(uint8_t addr, uint8_t cmd, Frame &out, const void *p, uint8_t n, int tries) {
+static bool requestOnBus(uint8_t addr, uint8_t cmd, Frame &out, const void *p, uint8_t n, int tries) {
   if (addr == ADDR_BCAST) { sendFrame(addr, cmd, p, n); return true; }
   for (int i = 0; i < tries; i++) {
     sendFrame(addr, cmd, p, n);
@@ -120,6 +171,45 @@ bool request(uint8_t addr, uint8_t cmd, Frame &out, const void *p, uint8_t n, in
     timeoutCount++;
   }
   return false;
+}
+
+static bool queueRequest(uint8_t addr, uint8_t cmd, const void *p, uint8_t n, int tries,
+                         ReplyFn callback, void *context, TickType_t wait) {
+  if (!jobs || n > MAX_PAYLOAD || (n && !p) || tries < 1) return false;
+  BusJob job{};
+  job.addr = addr;
+  job.cmd = cmd;
+  job.len = n;
+  job.tries = tries;
+  if (n) memcpy(job.payload, p, n);
+  job.callback = callback;
+  job.context = context;
+  return xQueueSend(jobs, &job, wait) == pdPASS;
+}
+
+bool postRequest(uint8_t addr, uint8_t cmd, const void *p, uint8_t n, int tries,
+                 ReplyFn callback, void *context) {
+  return queueRequest(addr, cmd, p, n, tries, callback, context, 0);
+}
+
+bool request(uint8_t addr, uint8_t cmd, Frame &out, const void *p, uint8_t n, int tries) {
+  if (n > MAX_PAYLOAD || (n && !p) || tries < 1) return false;
+  if (onBusTask()) return busExclusive && requestOnBus(addr, cmd, out, p, n, tries);
+  StaticSemaphore_t storage;
+  struct Result {
+    SemaphoreHandle_t ready;
+    Frame &reply;
+    bool ok;
+  } result{xSemaphoreCreateBinaryStatic(&storage), out, false};
+  auto complete = [](void *context, bool ok, const Frame &reply) {
+    auto &result = *static_cast<Result *>(context);
+    result.ok = ok;
+    if (ok) result.reply = reply;
+    xSemaphoreGive(result.ready);
+  };
+  if (!queueRequest(addr, cmd, p, n, tries, complete, &result, portMAX_DELAY)) return false;
+  xSemaphoreTake(result.ready, portMAX_DELAY);
+  return result.ok;
 }
 
 uint32_t timeouts() { return timeoutCount; }
@@ -130,8 +220,27 @@ void clearTimeouts() { timeoutCount = 0; }
 // One module's address (not broadcast): everything indexed per address checks this first.
 static bool inRange(uint8_t addr) { return addr >= 1 && addr <= MAX_ADDR; }
 
-bool known(uint8_t addr) { return inRange(addr) && knownAddr[addr]; }
-void setKnown(uint8_t addr, bool k) { if (inRange(addr)) knownAddr[addr] = k; }
+const Module *module(uint8_t addr) { return inRange(addr) ? &modules[addr] : nullptr; }
+bool known(uint8_t addr) { return inRange(addr) && modules[addr].known; }
+
+static void noteReply(uint8_t addr) {
+  modules[addr].known = true;
+  modules[addr].lastSeen = millis();
+}
+
+void trackMotion(uint8_t addr) {
+  if (!known(addr)) return;
+  modules[addr].moving = true;
+  statusSchedule.defer(addr, millis());
+}
+
+uint8_t pollStatus(Status &s) {
+  const uint8_t addr = statusSchedule.next(millis(), modules);
+  if (!addr) return 0;
+  const bool received = getStatus(addr, s);
+  statusSchedule.defer(addr, millis());
+  return received ? addr : 0;
+}
 
 bool hasSaved(uint8_t addr) { return inRange(addr) && savedValid[addr]; }
 
@@ -155,12 +264,19 @@ bool getStatus(uint8_t addr, Status &s, uint8_t cmd, const void *p, uint8_t n) {
   Frame f;
   if (!request(addr, cmd, f, p, n) || f.len < sizeof(Status)) return false;
   memcpy(&s, f.data, sizeof s);
-  knownAddr[addr] = true;
+  noteReply(addr);
   if (((s.flags & F_FRESH) || pushPending[addr]) && savedValid[addr]) {
     pushSaved(addr);
     Frame g;
-    if (request(addr, C_STATUS, g) && g.len >= sizeof s) memcpy(&s, g.data, sizeof s);
+    if (request(addr, C_STATUS, g) && g.len >= sizeof s) {
+      memcpy(&s, g.data, sizeof s);
+      noteReply(addr);
+    }
   }
+  auto &m = modules[addr];
+  m.status = s;
+  m.hasStatus = true;
+  m.moving = s.mode != M_IDLE;
   return true;
 }
 
@@ -183,14 +299,14 @@ bool ping(uint8_t addr, Ping &p, int tries) {
   Frame f;
   if (!request(addr, C_PING, f, nullptr, 0, tries) || f.len < sizeof(Ping)) return false;
   memcpy(&p, f.data, sizeof p);
-  knownAddr[addr] = true;
+  noteReply(addr);
   return true;
 }
 
 int scan(int maxAddr, void (*found)(uint8_t addr, const Ping &p)) {
   int count = 0;
   for (int a = 1; a <= maxAddr && a <= MAX_ADDR; a++) {
-    knownAddr[a] = false;
+    modules[a] = Module{};
     Ping p;
     if (ping(a, p, 1)) {
       count++;
@@ -221,7 +337,7 @@ static int collect(uint8_t cmd, Frame *out, int max, bool &sawBytes) {
         if (f.addr == ADDR_NEW && f.cmd == (cmd | REPLY) && n < max) out[n++] = f;
       }
     }
-    delayMicroseconds(100);
+    vTaskDelay(1);
   }
   return n;
 }
@@ -247,7 +363,7 @@ static int placeAll(const Frame *r, int n, uint8_t &next, int position, FoundFn 
     if (!ok) ok = ping(next, q, 2);          // the module may have taken the address and lost only its reply
     if (!ok) { say("module %08lx-%08lx-%08lx did not confirm address %u\n", (unsigned long)p.uid[0],
                    (unsigned long)p.uid[1], (unsigned long)p.uid[2], next); lost = true; return placed; }
-    knownAddr[next] = true;
+    noteReply(next);
     placed++;
     if (found) found(next, position, p);
     restoreIfReset(next);
@@ -256,8 +372,8 @@ static int placeAll(const Frame *r, int n, uint8_t &next, int position, FoundFn 
   return placed;
 }
 
-int enumerate(FoundFn found) {
-  for (int a = 1; a <= MAX_ADDR; a++) knownAddr[a] = false;
+static int enumerateOnBus(FoundFn found) {
+  for (int a = 1; a <= MAX_ADDR; a++) modules[a] = Module{};
 
   // everyone forgets their address and drops ENUM_OUT; the head drops too so the whole chain is low
   if (pins.enumHead >= 0) digitalWrite(pins.enumHead, LOW);
@@ -271,28 +387,50 @@ int enumerate(FoundFn found) {
   int count = 0;
   uint8_t next = 1;
   for (int position = 0; next <= MAX_ADDR; position++) {
-    int placed = 0, silent = 0, clashed = 0, rounds = 0;
+    int placed = 0;
     bool lost = false;
-    while (!lost && next <= MAX_ADDR && silent < 2 && clashed < 6 && rounds++ < 24) {
+    DiscoveryRounds rounds;
+    while (!lost && next <= MAX_ADDR && rounds.retry()) {
       uint8_t seed = (uint8_t)esp_random();
       sendFrame(ADDR_NEW, C_DISCOVER, &seed, 1);
       Frame r[MAX_PER_ROUND];
       bool heard;
-      int n = collect(C_DISCOVER, r, MAX_PER_ROUND, heard);
-      if (n == 0) { if (heard) clashed++; else silent++; continue; }   // nothing = everyone here is placed
-      silent = clashed = 0;
-      placed += placeAll(r, n, next, position, found, lost);
+      const int n = collect(C_DISCOVER, r, MAX_PER_ROUND, heard);
+      const int assigned = placeAll(r, n, next, position, found, lost);
+      placed += assigned;
+      // Crowded rows can need many rounds. Bound retries without progress at this position.
+      rounds.observe(heard, assigned > 0);
     }
     count += placed;
-    if (lost || (silent < 2 && next <= MAX_ADDR)) {   // someone unplaced or unconfirmed: advancing would misplace them
+    if (lost || (!rounds.quiet() && next <= MAX_ADDR)) {   // an unconfirmed assignment would make advancing unsafe
       say("position %d: some modules could not be placed; stopped here, run enum again\n", position);
       break;
     }
-    if (placed == 0) break;                    // nothing at this position = the end of every row
+    if (placed == 0 || next > MAX_ADDR) break;                    // nothing at this position = the end of every row
     for (int i = 0; i < 2; i++) { sendFrame(ADDR_BCAST, C_ADVANCE, nullptr, 0); delay(2); }
   }
   timeoutCount = 0;
   return count;
+}
+
+int enumerate(FoundFn found) {
+  if (!jobs || onBusTask()) return 0;
+  StaticSemaphore_t storage;
+  struct Result {
+    SemaphoreHandle_t ready;
+    FoundFn found;
+    int count;
+  } result{xSemaphoreCreateBinaryStatic(&storage), found, 0};
+  BusJob job{};
+  job.context = &result;
+  job.exclusive = [](void *context) {
+    auto &result = *static_cast<Result *>(context);
+    result.count = enumerateOnBus(result.found);
+    xSemaphoreGive(result.ready);
+  };
+  if (xQueueSend(jobs, &job, portMAX_DELAY) != pdPASS) return 0;
+  xSemaphoreTake(result.ready, portMAX_DELAY);
+  return result.count;
 }
 
 // ------------------------------------------------------------ settings ---
@@ -335,53 +473,57 @@ bool restoreIfReset(uint8_t addr) {
   Status s;
   if (addr != ADDR_BCAST) { getStatus(addr, s); return !inRange(addr) || !pushPending[addr]; }
   bool ok = true;
-  for (int a = 1; a <= MAX_ADDR; a++) if (knownAddr[a]) { getStatus(a, s); ok = ok && !pushPending[a]; }
+  for (int a = 1; a <= MAX_ADDR; a++) if (known(a)) { getStatus(a, s); ok = ok && !pushPending[a]; }
   return ok;
 }
 
 // --------------------------------------------------------- procedures ---
 
-bool waitIdle(uint8_t addr, Status &s, uint32_t maxMs) {
-  uint32_t t0 = millis();
-  while (millis() - t0 < maxMs) {
-    if (shouldAbort()) { Frame f; request(ADDR_BCAST, C_STOP, f); say("stopped\n"); return false; }
-    delay(60);
-    if (getStatus(addr, s) && s.mode == M_IDLE) return true;
-  }
-  say("[%u] timed out\n", addr);
-  return false;
+struct Calibration {
+  uint8_t addr = 0;
+  bool homing = false;
+  HomeWait wait;
+  int revs = 0, homes = 0;
+  int32_t v[K_COUNT], edges[33];
+};
+static Calibration cal;
+
+bool calibrating() { return cal.addr != 0; }
+
+static void abandonCalibration() {
+  const uint8_t addr = cal.addr;
+  bool restored = setKey(addr, K_CPR, cal.v[K_CPR]);
+  restored = setKey(addr, K_REST, cal.v[K_REST]) && restored;   // attempt both
+  if (restored) say("[%u] calibration abandoned, settings restored\n", addr);
+  else say("[%u] calibration abandoned; restoring cpr/rest failed: check 'cfg' (cpr should be %ld)\n",
+           addr, (long)cal.v[K_CPR]);
+  cal.addr = 0;
 }
 
-// Home, then home 'revs' more times; each home is exactly one drum rev between hall edges.
-// The hall edge count is the stop count minus how far it ran past the edge (Status.aux).
 void calibrate(uint8_t addr, int revs) {
-  if (revs < 1 || revs > 32) { say("[%u] cal needs 1..32 revs\n", addr); return; }   // edges[] holds revs + 1
-  int32_t v[K_COUNT];
-  if (!getCfg(addr, v)) { say("[%u] no reply\n", addr); return; }
-  int32_t oldCpr = v[K_CPR];
-  // stay at the magnet after each home; a huge cpr so the "no hall edge in 2 revs" guard can't trip
-  bool ok = setKey(addr, K_REST, -1) && setKey(addr, K_CPR, 200000);
-  if (ok) say("[%u] calibrating: %d drum revs at home duty %ld%% ('x' stops)\n", addr, revs, (long)v[K_HOME]);
-  else say("[%u] no reply while preparing\n", addr);
+  if (calibrating()) return;
+  if (revs < 1 || revs > 32) { say("[%u] cal needs 1..32 revs\n", addr); return; }
+  if (!getCfg(addr, cal.v)) { say("[%u] no reply\n", addr); return; }
 
-  int32_t edges[33];
-  Status s;
-  Frame f;
-  for (int i = 0; i <= revs && ok; i++) {
-    ok = request(addr, C_HOME, f) && waitIdle(addr, s, 60000);
-    if (ok && s.stop != R_HOMED) { say("[%u] home failed: %s\n", addr, STOP_NAMES[s.stop]); ok = false; }
-    if (!ok) break;
-    edges[i] = s.count - s.aux;
-    if (i) say("  rev %d: %ld counts\n", i, (long)(edges[i] - edges[i - 1]));
-  }
-  if (!ok) {
-    bool restored = setKey(addr, K_CPR, oldCpr);
-    restored = setKey(addr, K_REST, v[K_REST]) && restored;   // both attempted, whatever the first did
-    if (restored) say("[%u] calibration abandoned, settings restored\n", addr);
-    else say("[%u] calibration abandoned; restoring cpr/rest failed: check 'cfg' (cpr should be %ld)\n", addr, (long)oldCpr);
+  cal.addr = addr;
+  cal.revs = revs;
+  cal.homes = 0;
+  cal.homing = false;
+  // Stay at the magnet. The temporary cpr keeps the missing-edge guard clear.
+  if (!setKey(addr, K_REST, -1) || !setKey(addr, K_CPR, 200000)) {
+    say("[%u] no reply while preparing\n", addr);
+    abandonCalibration();
     return;
   }
+  say("[%u] calibrating: %d drum revs at home duty %ld%% ('x' stops)\n", addr, revs, (long)cal.v[K_HOME]);
+}
 
+static void finishCalibration() {
+  const uint8_t addr = cal.addr;
+  auto &v = cal.v;
+  auto &edges = cal.edges;
+  const int revs = cal.revs;
+  const int32_t oldCpr = v[K_CPR];
   int32_t cpr = calib::cprFromEdges(edges, revs);
   int32_t spread = calib::revSpread(edges, revs, cpr);
   // The slow zone, decel zone and brake lead were tuned in counts for 10856/rev: keep them the same share of a flap.
@@ -405,6 +547,52 @@ void calibrate(uint8_t addr, int revs) {
        addr, (long)cpr, (long)oldCpr, (long)spread, (float)cpr / v[K_FLAPS]);
   say("[%u] scaled zone %ld, dzone %ld, lead %ld, foff %ld. Next: f 0, nudge with 'go <counts>', then 'here 0'. 'save' when done\n",
        addr, (long)zone, (long)dzone, (long)lead, (long)foff);
+}
+
+void serviceCalibration(bool abort) {
+  if (!calibrating()) return;
+  const uint8_t addr = cal.addr;
+  Frame f;
+  if (abort) {
+    request(ADDR_BCAST, C_STOP, f);
+    say("stopped\n");
+    abandonCalibration();
+    return;
+  }
+  if (!cal.homing) {
+    if (!request(addr, C_HOME, f)) { abandonCalibration(); return; }
+    cal.wait.start(millis());
+    cal.homing = true;
+    return;
+  }
+
+  const auto step = cal.wait.next(millis());
+  if (step == HomeWait::WAITING) return;
+  if (step == HomeWait::EXPIRED) {
+    request(addr, C_STOP, f);
+    say("[%u] timed out\n", addr);
+    abandonCalibration();
+    return;
+  }
+  Status s{};
+  const bool received = getStatus(addr, s);
+  const auto result = HomeWait::reply(received, s);
+  if (result == HomeWait::WAITING) return;
+  if (result == HomeWait::FAILED) {
+    const char *why = s.stop < sizeof STOP_NAMES / sizeof STOP_NAMES[0] ? STOP_NAMES[s.stop] : "?";
+    say("[%u] home failed: %s\n", addr, why);
+    abandonCalibration();
+    return;
+  }
+
+  const int i = cal.homes++;
+  cal.edges[i] = s.count - s.aux;
+  if (i) say("  rev %d: %ld counts\n", i, (long)(cal.edges[i] - cal.edges[i - 1]));
+  cal.homing = false;
+  if (i == cal.revs) {
+    finishCalibration();
+    cal.addr = 0;
+  }
 }
 
 void markHere(uint8_t addr, int n) {
