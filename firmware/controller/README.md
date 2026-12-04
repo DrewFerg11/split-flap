@@ -198,7 +198,7 @@ hotspot after about a minute offline. To force setup on the S3, hold SETUP / NEX
 release it once the hotspot appears. A separate ten-second hold clears the network profile and opens
 setup. Module settings, app settings and files on LittleFS stay in place.
 
-The USB console also accepts these commands:
+Enter each Wi-Fi command on its own line in the USB console.
 
 | Command | Action |
 |---|---|
@@ -227,6 +227,62 @@ of priority.
 | Connecting | 125 ms on, 125 ms off |
 | No recent module reply | Two short flashes every two seconds |
 | Connected | A short heartbeat every two seconds |
+
+## Local web UI
+
+Once Wi-Fi is up, open the controller's `.local` hostname or its IP address. Serve the bundled
+assets by uploading the `data/` directory as LittleFS with the board's environment.
+
+    pio run -e s3 -t uploadfs
+
+A filesystem upload replaces the LittleFS contents. Keep a backup of `board.json` and any other
+files before uploading an image. The ESP32 DevKit and C3 bench environments use the standard
+4 MiB `min_spiffs.csv` layout to fit the web firmware. The switch keeps the NVS offset and moves the
+bench filesystem. The S3 keeps its 16 MiB layout.
+
+The editable web assets are in `web/`. Regenerate the deterministic gzip copies after editing from
+the controller directory:
+
+    for file in index.html style.css app.js; do gzip -9n -c "web/$file" > "data/$file.gz"; done
+
+### JSON API
+
+Send write requests with `Content-Type: application/json`. When an admin password is set, include it
+in `X-Admin-Password` for writes. This is a local HTTP service. Enable it on a LAN you trust. The
+optional password is stored in NVS as a salted PBKDF2-HMAC-SHA256 hash. Read endpoints exclude Wi-Fi
+and admin passwords. Password fields in app settings must be write-only.
+
+| Method and route | Payload or response |
+|---|---|
+| GET `/api/status` | Build, uptime, Wi-Fi, clock and bus health |
+| GET `/api/modules` | Address, UID when known, layout position, last status and saved-settings marker |
+| POST `/api/modules/{address}/{action}` | Use `identify`, `home`, `test`, `stop`, `forget` or `flap`. Send `{"flap":3}` for a flap move or `{}` for other actions. |
+| POST `/api/modules/scan`, `/api/modules/home-all` | Empty JSON object |
+| GET or PUT `/api/modules/{address}/settings` | GET queues a read. PUT accepts an object of key/value edits such as `{"fast":40}`. |
+| GET or PUT `/api/board` | Read or replace `board.json`. Restart after replacing it to load the layout in the app. |
+| GET or PUT `/api/settings/network` | SSID, hostname and POSIX time zone. Omit `password` to keep it when the SSID stays the same. Use `""` for an open network. |
+| GET or PUT `/api/settings/admin` | GET reports whether protection is enabled. PUT accepts `{"password":"…"}`. Use an empty string to disable protection. |
+| GET or PUT `/api/settings/app` | Optional app-provided settings object |
+| GET, POST or PUT `/api/app/{route}` | Optional routes selected by the app |
+| GET or PUT `/api/backup` | Board layout, observed UID-to-cell mappings and stored module settings. Scan connected modules before export and restore. |
+| GET `/api/events` | Server-Sent Events. Each `modules` event carries the current module list. |
+| GET `/api/jobs/{id}` | Read the result of a queued request |
+
+Bus commands, backup restores and board writes return HTTP 202 with `{"job":id}`. Poll the job URL
+until it returns a completed result. Successful results have `ok:true`. A completed failure carries
+an `error` message. Bus-action success confirms the command was sent or accepted. Watch module state
+for motion completion. Reads of module settings report whether values came from the module, saved
+settings or defaults.
+
+On restore, a matching observed UID takes precedence over its old address. Missing UIDs stop the
+restore before writes begin. Entries for modules without a recorded UID use their stored address.
+Power-cycle the modules to apply restored settings through the normal push-after-reset flow.
+MQTT, controller updates and module firmware management are covered by their own roadmap issues.
+
+An app can opt in to the settings page with `App::hasWebSettings()` and implement
+`App::webRequest(route, write, input, output)`. The `settings` route supplies the app's JSON settings
+section. The callback runs on the console task, so synchronize application data shared with
+`App::loop()` and keep the callback short.
 
 ## Tests
 

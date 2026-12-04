@@ -14,6 +14,7 @@
 #include <freertos/semphr.h>
 
 #include "sfctl.h"
+#include "web.h"
 
 // Arduino WebServer's verbose parser logs POST arguments before the request handler runs.
 #if ARDUHAL_LOG_LEVEL >= ARDUHAL_LOG_LEVEL_VERBOSE
@@ -42,6 +43,9 @@ struct Request {
   uint32_t token;
   char ssid[33];
   char password[65];
+  char hostname[64];
+  char timezone[96];
+  bool preservePassword;
 };
 
 QueueHandle_t requests = nullptr;
@@ -175,6 +179,8 @@ void Service::publish() {
   current.ip = online ? uint32_t(WiFi.localIP()) : serving ? uint32_t(WiFi.softAPIP()) : 0;
   current.rssi = online ? WiFi.RSSI() : 0;
   strlcpy(current.hostname, active.hostname, sizeof current.hostname);
+  strlcpy(current.ssid, active.ssid, sizeof current.ssid);
+  strlcpy(current.timezone, active.timezone, sizeof current.timezone);
   state.store(current.state);
   if (xSemaphoreTake(snapshotLock, 0) == pdTRUE) {
     snapshot = current;
@@ -263,6 +269,13 @@ void Service::redirectPortal() {
 
 void Service::portal() {
   if (serving) return;
+  // Let the station server release port 80 before bringing up the captive portal.
+  state.store(NetworkState::offline);
+  if (web::occupiesHttpPort()) {
+    portalRetryAt = millis() + 200;
+    portalRetryPending = true;
+    return;
+  }
   WiFi.mode(WIFI_AP_STA);
   if (!WiFi.softAP(deviceName)) {
     portalRetryAt = millis() + 1000;
@@ -365,8 +378,15 @@ void Service::request(const Request &input) {
   if (input.type == RequestType::forget) { clear(); return; }
   token = input.token;
   candidate = active;
+  if (input.preservePassword && strcmp(input.ssid, active.ssid)) {
+    provision = Provision::failed;
+    provisioning.store(false);
+    return;
+  }
   strlcpy(candidate.ssid, input.ssid, sizeof candidate.ssid);
-  strlcpy(candidate.password, input.password, sizeof candidate.password);
+  if (!input.preservePassword) strlcpy(candidate.password, input.password, sizeof candidate.password);
+  if (input.hostname[0]) strlcpy(candidate.hostname, input.hostname, sizeof candidate.hostname);
+  if (input.timezone[0]) strlcpy(candidate.timezone, input.timezone, sizeof candidate.timezone);
   provision = Provision::joining;
   pending = true;
   rebootOnSave = false;
@@ -527,8 +547,24 @@ uint32_t setCredentials(const char *ssid, const char *password) {
 }
 
 bool forget() {
-  const Request input{RequestType::forget, 0, {}, {}};
+  const Request input{RequestType::forget};
   if (!requests || !claimProvisioning()) return false;
+  if (xQueueSend(requests, &input, 0) == pdTRUE) return true;
+  provisioning.store(false);
+  return false;
+}
+
+bool setProfile(const char *ssid, const char *password, const char *hostname, const char *timezone) {
+  Request input{};
+  if (!requests || !validCredentials(ssid, password ? password : "") ||
+      !validHostname(hostname) || strlen(timezone) >= sizeof input.timezone || !validTimezone(timezone) ||
+      (!password && strcmp(ssid, status().ssid)) || !claimProvisioning()) return false;
+  input.type = RequestType::credentials;
+  input.preservePassword = !password;
+  strlcpy(input.ssid, ssid, sizeof input.ssid);
+  if (password) strlcpy(input.password, password, sizeof input.password);
+  strlcpy(input.hostname, hostname, sizeof input.hostname);
+  strlcpy(input.timezone, timezone, sizeof input.timezone);
   if (xQueueSend(requests, &input, 0) == pdTRUE) return true;
   provisioning.store(false);
   return false;

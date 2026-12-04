@@ -68,9 +68,11 @@ void clearTimeouts();
 bool known(uint8_t addr);         // answered since the last scan
 struct Module {
   sfbus::Status status{};
+  sfbus::Ping ping{};
   uint32_t lastSeen = 0;
   bool known = false;
   bool hasStatus = false;
+  bool hasUid = false;
   bool moving = false;
 };
 const Module *module(uint8_t addr);   // owned by the console/runtime task
@@ -97,6 +99,7 @@ bool setKey(uint8_t addr, uint8_t key, int32_t value);
 
 // ---- settings kept on the ESP32 (flash), one set per address
 bool hasSaved(uint8_t addr);
+bool getSaved(uint8_t addr, int32_t *out);
 bool storeSettings(uint8_t addr, const int32_t *v);   // false if the flash write failed
 bool autoSave(uint8_t addr);      // read the module's settings and store them
 bool forget(uint8_t addr);         // false if the flash delete failed

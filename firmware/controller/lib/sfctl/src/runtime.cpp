@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "web.h"
 
 #include <LittleFS.h>
 #include <freertos/task.h>
@@ -20,8 +21,9 @@ bool Runtime::begin(App *app, HardwareSerial &bus, Pins pins) {
   if (!sfctl::begin(bus, pins)) { Serial.println("could not start the bus worker"); return false; }
   application = app;
   if (application) loadBoard();
-  if (!startConsole(*this)) return false;
   if (application) application->begin(*this);
+  web::begin(application);
+  if (!startConsole(*this)) return false;
   return true;
 }
 

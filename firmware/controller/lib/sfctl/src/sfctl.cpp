@@ -253,6 +253,11 @@ uint8_t pollStatus(Status &s) {
 }
 
 bool hasSaved(uint8_t addr) { return inRange(addr) && savedValid[addr]; }
+bool getSaved(uint8_t addr, int32_t *out) {
+  if (!hasSaved(addr)) return false;
+  memcpy(out, saved[addr], sizeof saved[addr]);
+  return true;
+}
 
 // The module clears F_FRESH on the first SET it accepts, so F_FRESH can't tell whether a push finished:
 // pushPending stays set until every key has gone through, and getStatus() retries until it has.
@@ -311,6 +316,8 @@ bool ping(uint8_t addr, Ping &p, int tries) {
   Frame f;
   if (!request(addr, C_PING, f, nullptr, 0, tries) || f.len < sizeof(Ping)) return false;
   memcpy(&p, f.data, sizeof p);
+  modules[addr].ping = p;
+  modules[addr].hasUid = true;
   noteReply(addr);
   return true;
 }
@@ -375,6 +382,8 @@ static int placeAll(const Frame *r, int n, uint8_t &next, int position, FoundFn 
     if (!ok) ok = ping(next, q, 2);          // the module may have taken the address and lost only its reply
     if (!ok) { say("module %08lx-%08lx-%08lx did not confirm address %u\n", (unsigned long)p.uid[0],
                    (unsigned long)p.uid[1], (unsigned long)p.uid[2], next); lost = true; return placed; }
+    modules[next].ping = p;
+    modules[next].hasUid = true;
     noteReply(next);
     placed++;
     if (found) found(next, position, p);
