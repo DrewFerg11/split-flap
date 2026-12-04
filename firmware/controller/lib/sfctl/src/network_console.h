@@ -22,7 +22,7 @@ class NetworkConsole {
   void packet(uint8_t version, uint8_t type, const uint8_t *data, size_t len, bool checksum);
   NetworkSerial decoder;
   bool waiting = false;
-  uint32_t started = 0, token = 0, scanStarted = 0;
+  uint32_t started = 0, token = 0, scanStarted = 0, scanToken = 0;
   bool waitingScan = false;
 };
 

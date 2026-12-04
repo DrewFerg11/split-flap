@@ -54,7 +54,14 @@ Status snapshot{};
 ScanItem scanned[MAX_SCAN_ITEMS]{};
 size_t scannedCount = 0;
 bool scanReady = false;
-std::atomic<bool> scanDemand{false};
+uint32_t publishedScan = 0;
+std::atomic<uint32_t> requestedScan{0};
+std::atomic<bool> provisioning{false};
+
+bool claimProvisioning() {
+  bool expected = false;
+  return provisioning.compare_exchange_strong(expected, true);
+}
 std::atomic<uint32_t> nextToken{0};
 int ledPin = -1, setupPin = -1;
 bool ledActiveLow = false, heldAtBoot = false;
@@ -133,6 +140,7 @@ class Service {
   bool joining = false, serving = false, online = false, portalRetryPending = false;
   bool pending = false, rebootOnSave = false, forcedPortal = heldAtBoot;
   bool scanRequested = true, scanning = false;
+  uint32_t activeScan = 0;
   time_t lastClockEpoch = 0;
 };
 
@@ -221,7 +229,6 @@ void Service::showPortal() {
 
 void Service::submitPortal() {
   if (!onPortalInterface()) return;
-  if (pending) { server.send(409, "text/plain", "A connection attempt is in progress."); return; }
 
   const auto ssid = server.arg("ssid");
   const auto password = server.arg("password");
@@ -234,6 +241,7 @@ void Service::submitPortal() {
     server.send(400, "text/plain", "Check the network name, password, hostname and time zone.");
     return;
   }
+  if (!claimProvisioning()) { server.send(409, "text/plain", "A connection attempt is in progress."); return; }
   candidate = active;
   strlcpy(candidate.ssid, ssid.c_str(), sizeof candidate.ssid);
   strlcpy(candidate.password, password.c_str(), sizeof candidate.password);
@@ -301,6 +309,7 @@ void Service::connected() {
     if (!save(candidate)) {
       provision = Provision::failed;
       pending = rebootOnSave = false;
+      provisioning.store(false);
       candidate = {};
       WiFi.disconnect();
       policy.failed(millis());
@@ -310,6 +319,7 @@ void Service::connected() {
     candidate = {};
     pending = forcedPortal = false;
     provision = Provision::saved;
+    provisioning.store(false);
     if (rebootOnSave) { ESP.restart(); return; }
   }
   closePortal();
@@ -332,6 +342,7 @@ void Service::clear() {
   Preferences prefs;
   if (!(prefs.begin(SETTINGS_NS, false) && (prefs.remove("profile") || !prefs.isKey("profile")))) {
     provision = Provision::failed;
+    if (!pending) provisioning.store(false);
     return;
   }
   offline();
@@ -342,6 +353,7 @@ void Service::clear() {
   strlcpy(active.timezone, DEFAULT_TZ, sizeof active.timezone);
   candidate = {};
   pending = joining = rebootOnSave = false;
+  provisioning.store(false);
   provision = Provision::idle;
   token = 0;
   forcedPortal = true;
@@ -372,6 +384,7 @@ void Service::tick() {
       policy.failed(now);
       if (pending) {
         pending = rebootOnSave = false;
+        provisioning.store(false);
         candidate = {};
         provision = Provision::failed;
         if (!active.ssid[0]) forcedPortal = true;
@@ -388,12 +401,14 @@ void Service::tick() {
 }
 
 void Service::serviceScan() {
-  if (scanDemand.exchange(false)) scanRequested = true;
+  const uint32_t desiredScan = requestedScan.load();
+  if (desiredScan != activeScan) scanRequested = true;
   if (joining) return;
   if (!scanning && scanRequested) {
     WiFi.scanDelete();
     WiFi.scanNetworks(true);
     scanning = true;
+    activeScan = desiredScan;
     scanRequested = false;
   }
   if (!scanning) return;
@@ -412,6 +427,7 @@ void Service::serviceScan() {
     entry.secured = WiFi.encryptionType(i) != WIFI_AUTH_OPEN;
   }
   scanReady = true;
+  publishedScan = activeScan;
   scanning = false;
   xSemaphoreGive(snapshotLock);
 }
@@ -499,30 +515,30 @@ Status status() {
 }
 
 uint32_t setCredentials(const char *ssid, const char *password) {
-  if (!requests || !validCredentials(ssid, password)) return 0;
+  if (!requests || !validCredentials(ssid, password) || !claimProvisioning()) return 0;
   Request input{};
   input.type = RequestType::credentials;
   do { input.token = ++nextToken; } while (!input.token);
   strlcpy(input.ssid, ssid, sizeof input.ssid);
   strlcpy(input.password, password, sizeof input.password);
-  return xQueueSend(requests, &input, 0) == pdTRUE ? input.token : 0;
+  if (xQueueSend(requests, &input, 0) == pdTRUE) return input.token;
+  provisioning.store(false);
+  return 0;
 }
 
 bool forget() {
   const Request input{RequestType::forget, 0, {}, {}};
-  return requests && xQueueSend(requests, &input, 0) == pdTRUE;
+  if (!requests || !claimProvisioning()) return false;
+  if (xQueueSend(requests, &input, 0) == pdTRUE) return true;
+  provisioning.store(false);
+  return false;
 }
 
-void requestScan() {
-  if (snapshotLock && xSemaphoreTake(snapshotLock, portMAX_DELAY) == pdTRUE) {
-    if (!scanReady) scanDemand.store(true);
-    xSemaphoreGive(snapshotLock);
-  }
-}
+uint32_t requestScan() { return ++requestedScan; }
 
-bool scanResults(ScanItem *items, size_t &count) {
+bool scanResults(uint32_t scan, ScanItem *items, size_t &count) {
   if (!snapshotLock || xSemaphoreTake(snapshotLock, 0) != pdTRUE) return false;
-  const bool ready = scanReady;
+  const bool ready = scanReady && int32_t(publishedScan - scan) >= 0;
   if (ready) {
     count = scannedCount;
     memcpy(items, scanned, count * sizeof(ScanItem));

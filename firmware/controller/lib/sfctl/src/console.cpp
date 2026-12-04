@@ -297,7 +297,9 @@ static sfctl::NetworkConsole networkConsole;
 
 static void serviceInput() {
   static std::string line;
-  static bool overflow = false;
+  // Leave room for 'wifi set', a quoted 32-byte SSID and a quoted 64-byte password.
+  constexpr size_t MAX_LINE = 128;
+  static uint16_t overflow = 0;
   static std::vector<std::string> commands;
   static size_t nextCommand = 0;
   if (nextCommand < commands.size()) {
@@ -316,11 +318,12 @@ static void serviceInput() {
       delivered = overflow || !line.empty();
       line.clear();
       overflow = false;
-    } else if (!overflow && (ch == 0x08 || ch == 0x7f)) {
-      if (!line.empty()) line.pop_back();
+    } else if (ch == 0x08 || ch == 0x7f) {
+      if (overflow) --overflow;
+      else if (!line.empty()) line.pop_back();
     } else if (ch >= 0x20 && ch < 0x7f) {
-      if (line.size() < 128) line += static_cast<char>(ch);
-      else overflow = true;
+      if (line.size() < MAX_LINE) line += static_cast<char>(ch);
+      else if (overflow < UINT16_MAX) ++overflow;
     }
   };
   while (Serial.available() && !delivered)

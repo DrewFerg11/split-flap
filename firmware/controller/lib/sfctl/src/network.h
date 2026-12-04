@@ -36,8 +36,8 @@ Status status();
 uint32_t setCredentials(const char *ssid, const char *password);
 struct ScanItem { char ssid[33]; int32_t rssi; bool secured; };
 constexpr size_t MAX_SCAN_ITEMS = 24;
-void requestScan();
-bool scanResults(ScanItem *items, size_t &count);
+uint32_t requestScan();
+bool scanResults(uint32_t scan, ScanItem *items, size_t &count);
 bool forget();
 
 }  // namespace network

@@ -131,7 +131,7 @@ void NetworkConsole::packet(uint8_t version, uint8_t type, const uint8_t *data, 
       break;
     }
     case improv::GET_WIFI_NETWORKS:
-      network::requestScan();
+      scanToken = network::requestScan();
       scanStarted = millis();
       waitingScan = true;
       break;
@@ -144,7 +144,7 @@ void NetworkConsole::service() {
   if (waitingScan) {
     network::ScanItem items[network::MAX_SCAN_ITEMS];
     size_t count = 0;
-    if (network::scanResults(items, count) || millis() - scanStarted >= 12000) {
+    if (network::scanResults(scanToken, items, count) || millis() - scanStarted >= 12000) {
       for (size_t i = 0; i < count; ++i)
         rpc(improv::GET_WIFI_NETWORKS, {items[i].ssid, std::to_string(items[i].rssi), items[i].secured ? "YES" : "NO"});
       rpc(improv::GET_WIFI_NETWORKS);
