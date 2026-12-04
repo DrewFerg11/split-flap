@@ -167,7 +167,8 @@ tests (`pio test -e native`) for everything hardware-free; CI stays green.
 | Phase | What | Requirements | Issue today |
 |---|---|---|---|
 | 0 | **S3 bring-up env.** `s3` env for the N16R8 (16 MB, octal PSRAM, custom partition table with two OTA slots + LittleFS), controller-board pin map, console working on the new board, bus to modules, ENUM chain. | B1, part of U4 | new |
-| 1 | **Runtime.** Bus worker, non-blocking procedures, module registry sized by config, display model + `board.json`, app API, `ADDR_MAX` raised in `sfbus.h` / module / controller. Console unchanged. | R1–R6 | #10 |
+| 1a | **Bus runtime.** Bus worker, non-blocking console, configurable module registry and expanded address limits. | R1, R2, R5 (console behavior), R6 | #10 |
+| 1b | **Display model and app API.** Load `board.json`, track display commits and run the console alongside the app. | R3, R4, R5 (app integration) | #51 |
 | 2 | **Network.** Wi-Fi, setup hotspot + captive portal, Improv serial, mDNS, SNTP, status LED, `wifi` commands. | N1–N7 | #11 |
 | 3 | **Web UI and API.** API, pages (without the update pages), SSE, password, config backup/restore. | W1–W7 | #12 |
 | 4 | **Home Assistant.** MQTT discovery, controller entities, app entity API, `display/set`. | H1, H2, H4–H6 | #14 |
