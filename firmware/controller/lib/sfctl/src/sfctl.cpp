@@ -280,6 +280,8 @@ bool getStatus(uint8_t addr, Status &s, uint8_t cmd, const void *p, uint8_t n) {
   return true;
 }
 
+bool settingsReady(uint8_t addr) { return inRange(addr) && !pushPending[addr]; }
+
 bool getCfg(uint8_t addr, int32_t *out) {
   if (!inRange(addr)) return false;
   Frame f;

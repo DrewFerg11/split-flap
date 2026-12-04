@@ -1,0 +1,68 @@
+#pragma once
+
+#include <Preferences.h>
+#include <atomic>
+#include "display_commit.h"
+#include "sfctl.h"
+
+namespace sfctl {
+
+class Runtime;
+
+struct MoveFailure {
+  CellPosition cell;
+  MoveError error;
+};
+
+struct CommitResult {
+  const MoveFailure *failed;
+  size_t count;
+  bool ok() const { return count == 0; }
+};
+
+class App {
+ public:
+  virtual ~App() = default;
+  virtual const char *name() const = 0;
+  virtual void begin(Runtime &runtime) = 0;
+  virtual void loop() = 0;
+  virtual void onCommitDone(const CommitResult &) {}
+};
+
+// The application calls these methods from setup() and loop(). Console task hooks are internal.
+class Runtime {
+ public:
+  bool begin(App *app = nullptr, HardwareSerial &bus = defaultBus(), Pins pins = defaultPins());
+  void loop();
+  uint16_t rows() const { return model.rows(); }
+  uint16_t columns() const { return model.columns(); }
+
+  CellError setCell(uint16_t row, uint16_t column, const std::string &item);
+  std::vector<CellError> setRow(uint16_t row, const std::vector<std::string> &items);
+  bool commit();                      // false while a previous commit is running; staged cells stay pending
+  bool busy() const;
+  bool openAppSettings(Preferences &settings, bool readOnly = false) const;  // use from setup()
+
+ private:
+  friend void runConsole(void *);
+
+  enum class Phase : uint8_t { idle, queued, active, done };
+  enum class MovePhase : uint8_t { ready, moving, unconfirmed, finished };
+  struct Progress { uint32_t sentAt; MovePhase phase; };
+
+  void loadBoard();
+  void serviceCommit(uint32_t now, uint8_t address, const sfbus::Status &status, bool consoleBusy);
+  void cancelCommit();
+  void finish(size_t index, MoveError error);
+  void dispatch(size_t index);
+
+  App *application = nullptr;
+  DisplayModel model;
+  DisplayMove plan[MAX_ADDR];
+  Progress progress[MAX_ADDR];
+  MoveFailure failures[MAX_ADDR];
+  size_t count = 0, next = 0, completed = 0, failed = 0;
+  std::atomic<Phase> phase{Phase::idle};
+};
+
+}  // namespace sfctl

@@ -8,7 +8,8 @@ builds on the same library.
 |---|---|
 | [`lib/sfctl/`](lib/sfctl/src/sfctl.h) | the controller library: bus requests and replies, scan, module status, each module's settings kept on the ESP32 and re-sent after it resets, calibration |
 | [`lib/sfctl_core/`](lib/sfctl_core/src/calib.h) | hardware-free calibration maths (unit-tested) |
-| [`src/console.cpp`](src/console.cpp) | the serial console on top of `sfctl` |
+| [`src/main.cpp`](src/main.cpp) | the standalone serial console entry point |
+| [`runtime.h`](lib/sfctl/src/runtime.h) | the app lifecycle and display API |
 | [`../shared/sfbus.h`](../shared/sfbus.h) | the bus protocol, shared with the module firmware |
 
 ## Boards and wiring
@@ -134,9 +135,59 @@ flags to set the limit from 1 to 247. Modules at addresses above 32 need module
 firmware version 3. To measure the longest Arduino loop tick on the bench, build with
 `-DSFCTL_PROFILE_LOOP` and check the `loop max` reading in the console.
 
+## Board configuration
+
+Apps use `/board.json` on LittleFS. Rows and columns are one-based. The highest configured row
+and column give the display dimensions. Gaps are allowed. Each cell names a drum and a unique
+module address in the range supported by the controller build.
+
+```json
+{
+  "drums": {
+    "names": ["", "HOME", "AWAY"],
+    "digits": ["", "0", "1", "2"]
+  },
+  "cells": [
+    {"row": 1, "column": 1, "address": 1, "drum": "names"},
+    {"row": 1, "column": 2, "address": 2, "drum": "digits"}
+  ]
+}
+```
+
+Drum arrays follow each module's physical flap order. An empty string at index zero represents
+home. Other empty entries can represent unused flaps. Every nonempty item on a drum must be
+unique, and item matching is case-sensitive. The example uses short arrays; list every physical
+flap for an installed drum. The controller bench console can run without a board file.
+
+## Using the app API
+
+A separate PlatformIO app project can include `runtime.h` and point `lib_extra_dirs` to
+`firmware/controller/lib`. Add the corresponding `firmware/shared` include path and reuse the
+controller's S3 board settings and partition CSV. ArduinoJson 7.4.3 is declared in the library
+manifest. The existing firmware workflow discovers PlatformIO projects under `applications/`.
+
+Implement `sfctl::App::name()`, `begin(Runtime &)` and `loop()`. In the app's Arduino
+`setup()`, call `runtime.begin(&app)`. Call `runtime.loop()` from Arduino's `loop()`. Only the app
+task should use the display API. The runtime starts the same serial console used by the
+standalone build. Use `openAppSettings` during setup to open Preferences in `app-<name>`, with at
+most 11 characters in the app name. Keep `App::loop()` and `onCommitDone()` within the loop time
+budget.
+
+`setCell(row, column, item)` stages a target, and `setRow` stages values from column one and
+returns a result for each column. A missing cell or unknown item leaves that cell's staged target
+alone. `commit()` queues the staged targets for the console task. It returns false during another
+commit and leaves newly staged targets available for retry. At dispatch, the runtime checks module
+status and skips a move if an idle module already shows the requested flap. The modules perform
+the forward-only moves.
+
+`onCommitDone(const CommitResult &)` runs on the app task after moves complete or fail. The
+result's failed-cell view is available during the callback. Stage new targets in the callback
+and call `commit()` in the following app loop. Console commands that change the display take
+precedence and report unfinished cells in an interrupted commit.
+
 ## Tests
 
-    pio test -e native      calibration maths, console parsing and the S3 flash layout
+    pio test -e native      controller logic and the S3 flash layout
 
 CI runs them and builds all three boards on each PR. Without a host compiler on Windows, run them in
 Docker from `firmware/`: `docker run --rm -v "%cd%:/fw" -w /fw/controller python:3.12 sh -c "pip install -q platformio && pio test -e native"`.

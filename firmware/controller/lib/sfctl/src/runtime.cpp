@@ -1,0 +1,134 @@
+#include "runtime.h"
+
+#include <LittleFS.h>
+#include <freertos/task.h>
+
+namespace sfctl {
+
+bool startConsole(Runtime &runtime);
+#ifdef SFCTL_PROFILE_LOOP
+void consoleLoopUs(uint32_t elapsed);
+#endif
+
+bool Runtime::begin(App *app, HardwareSerial &bus, Pins pins) {
+  Serial.begin(115200);
+#if ARDUINO_USB_CDC_ON_BOOT
+  while (!Serial && millis() < 3000) delay(10);
+#endif
+  if (!sfctl::begin(bus, pins)) { Serial.println("could not start the bus worker"); return false; }
+  application = app;
+  if (application) loadBoard();
+  if (!startConsole(*this)) return false;
+  if (application) application->begin(*this);
+  return true;
+}
+
+void Runtime::loadBoard() {
+  if (!LittleFS.begin(false)) return;
+  File file = LittleFS.open("/board.json", "r");
+  if (!file) return;
+  JsonDocument json;
+  const auto error = deserializeJson(json, file);
+  const char *why = error ? error.c_str() : model.load(json.as<JsonVariantConst>(), MAX_ADDR);
+  if (why) Serial.printf("board.json: %s\n", why);
+}
+
+CellError Runtime::setCell(uint16_t row, uint16_t column, const std::string &item) {
+  return model.setCell({row, column}, item);
+}
+
+std::vector<CellError> Runtime::setRow(uint16_t row, const std::vector<std::string> &items) {
+  std::vector<CellError> result;
+  result.reserve(items.size());
+  for (size_t i = 0; i < items.size(); i++) {
+    result.push_back(i < UINT16_MAX ? setCell(row, uint16_t(i + 1), items[i]) : CellError::missingCell);
+  }
+  return result;
+}
+
+bool Runtime::busy() const {
+  return phase.load(std::memory_order_acquire) != Phase::idle;
+}
+
+bool Runtime::commit() {
+  if (busy()) return false;
+  count = model.takePlan(plan);
+  next = completed = failed = 0;
+  for (size_t i = 0; i < count; i++) progress[i] = {0, MovePhase::ready};
+  phase.store(Phase::queued, std::memory_order_release);
+  return true;
+}
+
+bool Runtime::openAppSettings(Preferences &settings, bool readOnly) const {
+  if (!application || !application->name()) return false;
+  std::string name = "app-" + std::string(application->name());
+  if (name.size() == 4 || name.size() > 15) return false;
+  return settings.begin(name.c_str(), readOnly);
+}
+
+void Runtime::loop() {
+#ifdef SFCTL_PROFILE_LOOP
+  const uint32_t started = micros();
+#endif
+  if (phase.load(std::memory_order_acquire) == Phase::done) {
+    // Mark idle after the callback so a new commit can't overwrite the result it is reading.
+    if (application) application->onCommitDone({failures, failed});
+    phase.store(Phase::idle, std::memory_order_release);
+  }
+  if (application) application->loop();
+  vTaskDelay(1);
+#ifdef SFCTL_PROFILE_LOOP
+  consoleLoopUs(micros() - started);
+#endif
+}
+
+void Runtime::finish(size_t index, MoveError error) {
+  progress[index].phase = MovePhase::finished;
+  completed++;
+  if (error != MoveError::none) failures[failed++] = {plan[index].cell, error};
+}
+
+void Runtime::dispatch(size_t index) {
+  using namespace sfbus;
+  const DisplayMove &move = plan[index];
+  Status status{};
+  if (!getStatus(move.address, status)) { finish(index, MoveError::noReply); return; }
+  if (!settingsReady(move.address)) { finish(index, MoveError::settingsPending); return; }
+  if (!(status.flags & F_HOMED)) { finish(index, MoveError::notHomed); return; }
+  if (status.mode == M_IDLE && showsFlap(status, move)) { finish(index, MoveError::none); return; }
+  const bool acknowledged = getStatus(move.address, status, C_FLAP, &move.flap, 1);
+  if (acknowledged && status.mode == M_IDLE) {
+    finish(index, finishedMove(status, move));
+    return;
+  }
+  progress[index] = {millis(), acknowledged ? MovePhase::moving : MovePhase::unconfirmed};
+  trackMotion(move.address);
+}
+
+void Runtime::serviceCommit(uint32_t now, uint8_t address, const sfbus::Status &status, bool consoleBusy) {
+  const Phase current = phase.load(std::memory_order_acquire);
+  if (current != Phase::active && current != Phase::queued) return;
+  phase.store(Phase::active, std::memory_order_relaxed);
+  for (size_t i = 0; i < next; i++) {
+    const auto move = progress[i].phase;
+    if (move != MovePhase::moving && move != MovePhase::unconfirmed) continue;
+    if (plan[i].address == address && status.mode == sfbus::M_IDLE) {
+      finish(i, move == MovePhase::unconfirmed ? MoveError::noReply : finishedMove(status, plan[i]));
+    } else if (now - progress[i].sentAt >= 30000) {
+      finish(i, move == MovePhase::unconfirmed ? MoveError::noReply : MoveError::timedOut);
+    }
+  }
+  if (next < count && !consoleBusy) dispatch(next++);
+  if (completed == count) phase.store(Phase::done, std::memory_order_release);
+}
+
+void Runtime::cancelCommit() {
+  const Phase current = phase.load(std::memory_order_acquire);
+  if (current != Phase::active && current != Phase::queued) return;
+  for (size_t i = 0; i < count; i++) {
+    if (progress[i].phase != MovePhase::finished) finish(i, MoveError::interrupted);
+  }
+  phase.store(Phase::done, std::memory_order_release);
+}
+
+}  // namespace sfctl
