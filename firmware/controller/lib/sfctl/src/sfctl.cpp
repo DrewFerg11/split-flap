@@ -39,8 +39,20 @@ void setAbort(AbortFn fn) { shouldAbort = fn ? fn : neverAbort; }
 Pins defaultPins() {
 #if CONFIG_IDF_TARGET_ESP32
   return {16, 17, 4, 18};
-#else                                          // S3 / C3: the C3 has no UART2; UART0 is left alone
-  return {5, 6, 4, 7};
+#else
+  Pins p{5, 6, 4, 7};
+#if CONFIG_IDF_TARGET_ESP32S3
+  p.statusLed = 15;
+  p.setupNext = 16;
+  p.panelDo = 18;
+  p.i2cSda = 8;
+  p.i2cScl = 9;
+  p.inaAlert = 17;
+  p.panelLed1 = 1;
+  p.panelLed2 = 14;
+  p.fanPwm = 42;
+#endif
+  return p;
 #endif
 }
 
