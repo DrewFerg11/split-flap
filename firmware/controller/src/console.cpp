@@ -11,21 +11,26 @@
 // no replies). Motion commands are followed until the module stops, then the result is printed.
 // Settings live on the ESP32 and are pushed back automatically whenever that module reports a reset.
 #include <Arduino.h>
+#include <freertos/task.h>
+#ifdef SFCTL_PROFILE_LOOP
+#include <atomic>
+#endif
 #include "console_parse.h"
 #include "sfctl.h"
 
 using namespace sfbus;
 using sfctl::MAX_ADDR;
 
-static const uint32_t FOLLOW_POLL_MS = 60, FOLLOW_MAX_MS = 30000;
+static const uint32_t FOLLOW_MAX_MS = 30000;
 
 static uint8_t  cur = 1;                       // selected module
 static bool     following[MAX_ADDR + 1];
-static uint32_t followStart = 0, lastFollowPoll = 0;
+static uint32_t followStart[MAX_ADDR + 1];
 static uint32_t watchMs = 0, lastWatch = 0;
 static uint8_t  cycleAddr = 0;
 static int      cycleLeft = 0, cycleFlaps = 52, cycleNext = 0;
 static uint32_t cycleAt = 0;
+static bool     cycleInFlight = false;
 static bool     cycleFailed = false;           // cycleAddr == ADDR_BCAST: some module stopped short
 
 // ------------------------------------------------------------ printing ---
@@ -74,10 +79,15 @@ static void printFound(uint8_t a, const Ping &p) {
 
 // ------------------------------------------------------------- actions ---
 
+static void followModule(uint8_t addr) {
+  following[addr] = true;
+  followStart[addr] = millis();
+  sfctl::trackMotion(addr);
+}
+
 static void follow(uint8_t addr) {
-  if (addr == ADDR_BCAST) { for (int a = 1; a <= MAX_ADDR; a++) following[a] = sfctl::known(a); }
-  else following[addr] = true;
-  followStart = lastFollowPoll = millis();
+  if (addr != ADDR_BCAST) { followModule(addr); return; }
+  for (int a = 1; a <= MAX_ADDR; a++) if (sfctl::known(a)) followModule(a);
 }
 
 static bool cycleBusy() {                      // a move for the current cycle is still running
@@ -89,12 +99,22 @@ static bool cycleBusy() {                      // a move for the current cycle i
 static void scan(int maxAddr) {
   Serial.printf("scanning 1..%d\n", maxAddr);
   int found = sfctl::scan(maxAddr, printFound);
+  for (int addr = 1; addr <= maxAddr; addr++) {
+    if (!following[addr] || sfctl::known(addr)) continue;
+    following[addr] = false;
+    if (cycleAddr == ADDR_BCAST) cycleFailed = true;
+    else if (cycleAddr == addr) { cycleLeft = 0; cycleInFlight = false; }
+  }
   Serial.printf("%d module%s found%s\n", found, found == 1 ? "" : "s",
                 found ? "" : ". Check: 12 V on, A/B not swapped, ESP TX->RX crossed, bridge/adapter powered");
 }
 
 // Auto-address the modules over the ENUM chain.
 static void place() {
+  // Enumeration stops modules and may give an address to a different module.
+  memset(following, 0, sizeof following);
+  cycleLeft = 0;
+  cycleInFlight = cycleFailed = false;
   Serial.println("placing modules (ENUM chain)");
   int n = sfctl::enumerate(printPlaced);
   Serial.printf("%d module%s placed\n", n, n == 1 ? "" : "s");
@@ -102,9 +122,9 @@ static void place() {
 }
 
 static void printHelp() {
+  Serial.printf("\nSplit-flap controller - modules over RS-485\n"
+                "  [addr] <command>   addr = 1..%u or * (all, no replies). No addr = the selected module.\n", MAX_ADDR);
   Serial.print(
-    "\nSplit-flap controller - modules over RS-485\n"
-    "  [addr] <command>   addr = 1..32 or * (all, no replies). No addr = the selected module.\n"
     "  a; b; c         several commands at once, e.g.  3 f 1; 1 f 2\n"
     "  ?               this list\n"
     "  enum            place the modules: unplaces them all, then gives 1, 2, 3... in chain order (needs board 1 pin 5 high)\n"
@@ -142,7 +162,7 @@ static void handle(const std::string &raw) {
 
   if (cmd == "?" || cmd == "help") { printHelp(); return; }
   if (cmd == "enum") { place(); for (int a = 1; a <= MAX_ADDR; a++) if (sfctl::known(a)) { cur = a; break; } return; }
-  if (cmd == "scan") { scan(hasArg ? constrain(arg, 1, MAX_ADDR) : 8); return; }
+  if (cmd == "scan") { scan(constrain(hasArg ? arg : 8L, 1, MAX_ADDR)); return; }
   if (cmd == "use")  { if (hasArg) cur = constrain(arg, 1, MAX_ADDR); Serial.printf("selected module %u\n", cur); return; }
   if (cmd == "x" && !explicitAddr) addr = ADDR_BCAST, bcast = true;
   if (cmd == "w")    { watchMs = hasArg ? arg : (watchMs ? 0 : 200); if (!bcast) cur = addr; Serial.printf("watch %s\n", watchMs ? "on" : "off"); return; }
@@ -230,7 +250,7 @@ static void handle(const std::string &raw) {
         count++;
       }
       if (!count) { Serial.println("no modules known (scan first)"); return; }
-      cycleAddr = ADDR_BCAST; cycleFailed = false;
+      cycleAddr = ADDR_BCAST; cycleFailed = cycleInFlight = false;
       cycleLeft = hasArg ? arg : cycleFlaps;
       cycleAt = millis();
       Serial.printf("[*] cycling %d modules, %d flaps, 1 s each, from flap %d of module %d (x stops)\n",
@@ -240,7 +260,7 @@ static void handle(const std::string &raw) {
     int32_t v[K_COUNT];
     if (!sfctl::getCfg(addr, v) || !sfctl::getStatus(addr, s)) { Serial.printf("[%u] no reply\n", addr); return; }
     if (!(s.flags & F_HOMED)) { Serial.printf("[%u] not homed, run home first\n", addr); return; }
-    cycleAddr = addr; cycleFlaps = v[K_FLAPS];
+    cycleAddr = addr; cycleFlaps = v[K_FLAPS]; cycleInFlight = false;
     cycleLeft = hasArg ? arg : cycleFlaps;
     cycleNext = (lroundf(s.flapX100 / 100.0f) + 1) % cycleFlaps;
     cycleAt = millis();
@@ -249,7 +269,7 @@ static void handle(const std::string &raw) {
   }
   else { Serial.printf("unknown command '%s' (? for help)\n", cmd.c_str()); return; }
 
-  if (cmd == "x") cycleLeft = 0;
+  if (cmd == "x") { cycleLeft = 0; cycleInFlight = false; }
   if (bcast) {
     sfctl::request(addr, c, f, payload, n);
     Serial.printf("[*] sent %s\n", cmd.c_str());
@@ -266,81 +286,134 @@ static void handle(const std::string &raw) {
   if (c == C_SET && sfctl::autoSave(addr)) Serial.printf("[%u] saved\n", addr);
 }
 
-// 'x' typed during a long operation (calibration) stops it.
-static bool xTyped() { return Serial.available() && tolower(Serial.read()) == 'x'; }
+static void serviceInput() {
+  static std::string line;
+  static std::vector<std::string> commands;
+  static size_t nextCommand = 0;
+  if (nextCommand < commands.size()) {
+    handle(commands[nextCommand++]);
+    return;
+  }
 
-// ---------------------------------------------------------------- main ---
+  while (Serial.available()) {
+    char ch = Serial.read();
+    if (ch == '\r' || ch == '\n') {
+      if (line.empty()) continue;
+      commands = console::splitCommands(line);
+      nextCommand = 0;
+      line.clear();
+      return;
+    }
+    if (ch == 0x08 || ch == 0x7f) { if (!line.empty()) line.pop_back(); }
+    else if (ch >= 0x20 && ch < 0x7f && line.size() < 80) line += ch;
+  }
+}
+
+static void serviceMotion(uint32_t now) {
+  Status status;
+  const uint8_t addr = sfctl::pollStatus(status);
+  if (addr && following[addr] && status.mode == M_IDLE) {
+    following[addr] = false;
+    printResult(addr, status);
+    if (addr == cycleAddr && cycleLeft > 0 && cycleInFlight) {
+      cycleInFlight = false;
+      if (status.stop == R_DONE && --cycleLeft > 0) cycleAt = now + 1000;
+      else cycleLeft = 0;
+    }
+    if (cycleAddr == ADDR_BCAST && cycleLeft > 0 && status.stop != R_DONE) cycleFailed = true;
+  }
+  for (int a = 1; a <= MAX_ADDR; a++) {
+    if (!following[a] || now - followStart[a] <= FOLLOW_MAX_MS) continue;
+    following[a] = false;
+    Serial.printf("[%d] still moving after 30 s, stopped following\n", a);
+    if (a == cycleAddr) cycleLeft = 0;
+    else if (cycleAddr == ADDR_BCAST) cycleFailed = true;
+  }
+
+  if (cycleAddr == ADDR_BCAST && cycleLeft > 0 && cycleInFlight && !cycleBusy()) {
+    cycleInFlight = false;
+    if (cycleFailed) { Serial.println("[*] a module stopped short, cycle stopped"); cycleLeft = 0; }
+    else if (--cycleLeft > 0) cycleAt = now + 1000;
+  }
+  if (cycleLeft <= 0 || cycleInFlight || cycleBusy() || (int32_t)(now - cycleAt) < 0) return;
+
+  const uint8_t flap = cycleNext;
+  cycleNext = (cycleNext + 1) % cycleFlaps;
+  bool sent;
+  if (cycleAddr == ADDR_BCAST) {
+    Frame reply;
+    sent = sfctl::request(ADDR_BCAST, C_FLAP, reply, &flap, 1);
+  } else {
+    sent = sfctl::getStatus(cycleAddr, status, C_FLAP, &flap, 1);
+  }
+  if (!sent) { Serial.printf("[%u] no reply, cycle stopped\n", cycleAddr); cycleLeft = 0; return; }
+  follow(cycleAddr);
+  cycleInFlight = true;
+}
+
+#ifdef SFCTL_PROFILE_LOOP
+static std::atomic<uint32_t> loopMaxUs{0};
+
+static void reportLoopTime(uint32_t now) {
+  static uint32_t last = now;
+  if (now - last < 5000) return;
+  last = now;
+  Serial.printf("loop max: %lu us\n", (unsigned long)loopMaxUs.exchange(0));
+}
+#endif
+
+static void runConsole(void *) {
+  place();
+  for (int a = 1; a <= MAX_ADDR; a++) if (sfctl::known(a)) { cur = a; break; }
+  Serial.printf("selected module %u\n", cur);
+
+  for (;;) {
+    if (!sfctl::calibrating()) serviceInput();
+    const uint32_t now = millis();
+#ifdef SFCTL_PROFILE_LOOP
+    reportLoopTime(now);
+#endif
+    if (sfctl::calibrating()) {
+      bool abort = false;
+      while (Serial.available() && !abort) abort = tolower(Serial.read()) == 'x';
+      sfctl::serviceCalibration(abort);
+    } else {
+      serviceMotion(now);
+      if (watchMs && now - lastWatch >= watchMs) {
+        lastWatch = now;
+        Status status;
+        if (sfctl::getStatus(cur, status)) printStatus(cur, status);
+        else Serial.printf("[%u] no reply\n", cur);
+      }
+    }
+    vTaskDelay(1);
+  }
+}
 
 void setup() {
   Serial.begin(115200);
 #if ARDUINO_USB_CDC_ON_BOOT
   while (!Serial && millis() < 3000) delay(10);  // native USB: give the monitor time to attach
 #endif
-  sfctl::setAbort(xTyped);
-  sfctl::begin();
+  if (!sfctl::begin()) { Serial.println("could not start the bus worker"); return; }
   Serial.println("\n=== Split-flap controller (modules over RS-485) ===  ? for commands");
 #if CONFIG_IDF_TARGET_ESP32S3
   Serial.printf("Flash %lu bytes, free heap %lu bytes, PSRAM %lu bytes (%lu free)\n",
                 (unsigned long)ESP.getFlashChipSize(), (unsigned long)ESP.getFreeHeap(),
                 (unsigned long)ESP.getPsramSize(), (unsigned long)ESP.getFreePsram());
 #endif
-  place();
-  for (int a = 1; a <= MAX_ADDR; a++) if (sfctl::known(a)) { cur = a; break; }
-  Serial.printf("selected module %u\n", cur);
+  if (xTaskCreate(runConsole, "sfconsole", 6144, nullptr, tskIDLE_PRIORITY + 1, nullptr) != pdPASS)
+    Serial.println("could not start the console task");
 }
 
 void loop() {
-  static std::string lineBuf;
-  while (Serial.available()) {
-    char ch = Serial.read();
-    if (ch == '\r' || ch == '\n') {            // "3 f 1; 1 f 2" runs both, a few ms apart
-      std::string l = lineBuf; lineBuf.clear();
-      for (const auto &part : console::splitCommands(l)) handle(part);
-    }
-    else if (ch == 0x08 || ch == 0x7f) { if (!lineBuf.empty()) lineBuf.pop_back(); }
-    else if (ch >= 0x20 && ch < 0x7f && lineBuf.size() < 80) lineBuf += ch;
-  }
-
-  uint32_t now = millis();
-  Status s;
-
-  // follow motion until each module is idle again
-  if (now - lastFollowPoll >= FOLLOW_POLL_MS) {
-    lastFollowPoll = now;
-    for (int a = 1; a <= MAX_ADDR; a++) {
-      if (!following[a]) continue;
-      if (now - followStart > FOLLOW_MAX_MS) { following[a] = false; Serial.printf("[%d] still moving after 30 s, stopped following\n", a); cycleFailed = true; continue; }
-      if (!sfctl::getStatus(a, s)) continue;
-      if (s.mode == M_IDLE) {
-        following[a] = false;
-        printResult(a, s);
-        if (a == cycleAddr && cycleLeft > 0) {
-          if (s.stop == R_DONE && --cycleLeft > 0) cycleAt = now + 1000;
-          else cycleLeft = 0;
-        }
-        if (cycleAddr == ADDR_BCAST && cycleLeft > 0 && s.stop != R_DONE) cycleFailed = true;
-      }
-    }
-    // cycle all: the step is over once every module has stopped
-    if (cycleAddr == ADDR_BCAST && cycleLeft > 0 && !cycleBusy() && (int32_t)(cycleAt - now) > 50000) {   // 100 s sentinel = move in flight
-      if (cycleFailed) { Serial.println("[*] a module stopped short, cycle stopped"); cycleLeft = 0; }
-      else if (--cycleLeft > 0) cycleAt = now + 1000;
-    }
-  }
-
-  // cycle: next flap once the last move has finished
-  if (cycleLeft > 0 && !cycleBusy() && (int32_t)(now - cycleAt) >= 0) {
-    uint8_t flap = cycleNext;
-    cycleNext = (cycleNext + 1) % cycleFlaps;
-    if (cycleAddr == ADDR_BCAST) { Frame f; sfctl::request(ADDR_BCAST, C_FLAP, f, &flap, 1); follow(ADDR_BCAST); }
-    else if (sfctl::getStatus(cycleAddr, s, C_FLAP, &flap, 1)) follow(cycleAddr);
-    else { Serial.printf("[%u] no reply, cycle stopped\n", cycleAddr); cycleLeft = 0; }
-    cycleAt = now + 100000;                    // re-armed when the move finishes
-  }
-
-  if (watchMs && now - lastWatch >= watchMs) {
-    lastWatch = now;
-    if (sfctl::getStatus(cur, s)) printStatus(cur, s);
-    else Serial.printf("[%u] no reply\n", cur);
-  }
+#ifdef SFCTL_PROFILE_LOOP
+  const uint32_t start = micros();
+#endif
+  vTaskDelay(1);
+#ifdef SFCTL_PROFILE_LOOP
+  const uint32_t elapsed = micros() - start;
+  uint32_t previous = loopMaxUs.load();
+  while (elapsed > previous && !loopMaxUs.compare_exchange_weak(previous, elapsed)) {}
+#endif
 }

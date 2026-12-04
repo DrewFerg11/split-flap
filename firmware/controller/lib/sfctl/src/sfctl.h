@@ -3,15 +3,18 @@
 // resets, calibration. Every controller build links it: the serial console (src/console.cpp) and,
 // later, each application.
 //
-// The library never prints or reads the console itself: messages go through the log hook and a
-// long operation (calibration) checks the abort hook. The defaults print to Serial and never abort.
+// Procedure messages go through the log hook, which prints to Serial by default.
 #pragma once
 #include <Arduino.h>
 #include "sfbus.h"
 
 namespace sfctl {
 
-const uint8_t  MAX_ADDR = sfbus::ADDR_MAX;   // module addresses 1..MAX_ADDR
+#ifndef SFCTL_MAX_ADDR
+#define SFCTL_MAX_ADDR 64
+#endif
+static_assert(SFCTL_MAX_ADDR >= 1 && SFCTL_MAX_ADDR <= sfbus::ADDR_MAX, "Invalid controller address limit");
+const uint8_t MAX_ADDR = SFCTL_MAX_ADDR;
 const uint32_t REPLY_MS = 25;     // wait this long for a reply before a retry
 
 // de: the transceiver's DE+RE pin (unused with the bridge board).
@@ -38,23 +41,39 @@ struct Pins {
 Pins defaultPins();
 HardwareSerial &defaultBus();
 
-// Starts the bus and loads the saved settings from flash.
-void begin(HardwareSerial &bus = defaultBus(), Pins pins = defaultPins());
+// Starts the UART worker and loads the saved settings from flash.
+bool begin(HardwareSerial &bus = defaultBus(), Pins pins = defaultPins());
 
 using LogFn = void (*)(const char *fmt, ...);
-using AbortFn = bool (*)();
 void setLog(LogFn fn);
-void setAbort(AbortFn fn);
 
 // ---- bus
-// Addressed request, retried (tries - 1) times. A broadcast is sent once and returns true, no reply.
+// Enqueues a copy of the payload without waiting. False means the request wasn't queued.
+// Jobs queued during enumeration wait until it releases the bus.
+// Completion runs on the UART worker. Copy any reply needed after the callback returns.
+// A completion callback must use postRequest() for follow-up requests.
+using ReplyFn = void (*)(void *context, bool ok, const sfbus::Frame &reply);
+bool postRequest(uint8_t addr, uint8_t cmd, const void *p, uint8_t n, int tries,
+                 ReplyFn callback, void *context);
+
+// Blocking adapter for the console task. A broadcast is sent once without a reply.
+// Call the synchronous APIs from the console task only.
 bool request(uint8_t addr, uint8_t cmd, sfbus::Frame &out, const void *p = nullptr, uint8_t n = 0, int tries = 2);
-uint32_t timeouts();              // requests that got no reply
+uint32_t timeouts();              // request attempts that got no reply
 void clearTimeouts();
 
 // ---- modules
 bool known(uint8_t addr);         // answered since the last scan
-void setKnown(uint8_t addr, bool k);
+struct Module {
+  sfbus::Status status{};
+  uint32_t lastSeen = 0;
+  bool known = false;
+  bool hasStatus = false;
+  bool moving = false;
+};
+const Module *module(uint8_t addr);   // owned by the console/runtime task
+void trackMotion(uint8_t addr);
+uint8_t pollStatus(sfbus::Status &s);  // polls at most one due module, 0 for no status update
 bool ping(uint8_t addr, sfbus::Ping &p, int tries = 2);
 // Pings 1..maxAddr (at most MAX_ADDR); calls found() for each module that answers, then re-sends its saved settings if it
 // has reset. Returns how many answered.
@@ -81,11 +100,10 @@ bool forget(uint8_t addr);         // false if the flash delete failed
 bool restoreIfReset(uint8_t addr);   // broadcast = every known module; false while a push is still pending
 
 // ---- procedures
-// Polls until the module is idle. The abort hook stops every module and returns false.
-bool waitIdle(uint8_t addr, sfbus::Status &s, uint32_t maxMs);
-// Homes revs + 1 times (revs 1..32); each hall-to-hall rev measures counts/rev. Sets cpr and rescales the
-// settings kept in counts, then stores them.
+// Calibration advances one home or status check at a time on the console task.
 void calibrate(uint8_t addr, int revs);
+bool calibrating();
+void serviceCalibration(bool abort);
 // "The drum shows flap n now": shifts foff so this position is flap n, then stores the settings.
 void markHere(uint8_t addr, int n);
 

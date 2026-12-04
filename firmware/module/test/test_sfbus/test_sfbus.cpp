@@ -177,6 +177,19 @@ static void test_ping_reply_fits_a_slot() {
   TEST_ASSERT_TRUE(wireUs < SLOT_US);
 }
 
+static void test_assign_message_carries_largest_address() {
+  const AssignMsg msg = {{1, 2, 3}, ADDR_MAX};
+  uint8_t wire[MAX_FRAME];
+  const size_t len = encode(wire, ADDR_NEW, C_ASSIGN, &msg, sizeof msg);
+  Parser parser;
+  uint32_t now = 0;
+  TEST_ASSERT_TRUE(feed(parser, wire, len, now));
+  AssignMsg received{};
+  memcpy(&received, parser.frame().data, sizeof received);
+  TEST_ASSERT_EQUAL_UINT8(247, received.addr);
+  TEST_ASSERT_EQUAL_UINT8(3, FW_VERSION);
+}
+
 static void test_enum_commands_follow_ident() {
   TEST_ASSERT_EQUAL(C_IDENT + 1, C_DISCOVER);  // new commands appended: the existing numbers didn't move
   TEST_ASSERT_EQUAL(C_DISCOVER + 1, C_ASSIGN);
@@ -202,5 +215,6 @@ int main() {
   RUN_TEST(test_discover_slot_range_and_seed);
   RUN_TEST(test_ping_reply_fits_a_slot);
   RUN_TEST(test_enum_commands_follow_ident);
+  RUN_TEST(test_assign_message_carries_largest_address);
   return UNITY_END();
 }

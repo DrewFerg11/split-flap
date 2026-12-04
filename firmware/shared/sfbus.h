@@ -16,7 +16,7 @@ const uint8_t  SYNC        = 0xA5;
 const uint8_t  ADDR_BCAST  = 0xFF;
 const uint8_t  REPLY       = 0x80;
 const uint32_t BAUD        = 250000;
-const uint8_t  FW_VERSION  = 2;
+const uint8_t  FW_VERSION  = 3;
 const uint8_t  MAX_PAYLOAD = 80;
 const uint8_t  MAX_FRAME   = MAX_PAYLOAD + 6;
 const uint32_t GAP_MS      = 3;       // a gap this long inside a frame drops it
@@ -47,7 +47,7 @@ enum Cmd : uint8_t {
 // they answer a C_DISCOVER in different slots, chosen from their UID and the seed, and the host retries on a clash.
 // The host sends C_ADVANCE only once every eligible module is placed, so all rows move one position in step.
 const uint8_t  ADDR_NEW    = 0;
-const uint8_t  ADDR_MAX    = 32;     // C_ASSIGN gives 1..ADDR_MAX; a module refuses anything else
+const uint8_t  ADDR_MAX    = 247;     // C_ASSIGN gives 1..ADDR_MAX; a module refuses anything else
 const uint8_t  DISCOVER_SLOTS = 8;
 const uint32_t SLOT_US     = 2000;   // longer than a Ping reply on the wire (19 bytes = 0.8 ms)
 

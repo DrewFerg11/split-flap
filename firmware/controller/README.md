@@ -111,6 +111,29 @@ controller so stored settings survive the update). `set`, `here` and `cal` store
 and gets its stored settings pushed before the next command. They're lost if the ESP32 is swapped,
 so module defaults that every board needs belong in the module firmware (`sfbus.h` `KEY_DEFAULTS`).
 
+## Runtime
+
+The UART worker owns RS-485 RX, TX, DE and ENUM. It runs on the opposite core from the Arduino
+loop on the S3 and as a scheduled FreeRTOS task on both bench targets. The serial console runs
+in a separate task. Bus timeouts, USB serial output, calibration and flash writes can take longer
+than one loop tick, so the Arduino loop does not run them.
+
+`sfctl::postRequest()` copies the payload into a bounded queue and returns immediately. Check
+the return value and retry later if the queue is full. Completion callbacks run on the bus
+worker and should hand off their results promptly. Use synchronous adapters only on the console
+task. Startup enumeration may take several seconds on a populated board. It holds the bus while
+assigning addresses and advancing the chain, so queued requests wait for enumeration to finish.
+
+The module registry records the most recent status and reply time for each detected address.
+The status poller schedules one due address at a time, using 60 ms for moving modules and 5 s
+for idle modules. Actual intervals depend on bus load and reply timeouts. USB console commands,
+settings and the behaviour of calibration and cycle remain available during the runtime change.
+
+The controller supports 64 module addresses by default. Add `-DSFCTL_MAX_ADDR=N` to a build’s
+flags to set the limit from 1 to 247. Modules at addresses above 32 need module
+firmware version 3. To measure the longest Arduino loop tick on the bench, build with
+`-DSFCTL_PROFILE_LOOP` and check the `loop max` reading in the console.
+
 ## Tests
 
     pio test -e native      calibration maths, console parsing and the S3 flash layout

@@ -3,6 +3,9 @@
 Firmware for the [module board](../../pcb/module-board/) (STM32G031): an RS-485 slave that homes on the hall
 sensor and goes to flaps (motion logic from the earlier N20 bench sketch). The same project also builds the
 **bridge** (a spare board used as the ESP32's RS-485 adapter). Host side: the [controller](../controller/).
+
+Module firmware version 3 accepts assigned addresses from 1 to 247. Update modules that must
+operate above address 32 before enlarging the controller’s address range.
 Wiring pages: [`controller/wiring`](../controller/wiring/).
 
 ## Flash (ST-Link on J6 pads 2-5, board on 12 V)
