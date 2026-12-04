@@ -120,8 +120,9 @@ than one loop tick, so the Arduino loop does not run them.
 
 `sfctl::postRequest()` copies the payload into a bounded queue and returns immediately. Check
 the return value and retry later if the queue is full. Completion callbacks run on the bus
-worker and should hand off their results promptly. The console uses synchronous adapters on
-its own task. Enumeration holds the bus while it assigns addresses and advances the chain.
+worker and should hand off their results promptly. Use synchronous adapters only on the console
+task. Startup enumeration may take several seconds on a populated board. It holds the bus while
+assigning addresses and advancing the chain, so queued requests wait for enumeration to finish.
 
 The module registry records the most recent status and reply time for each detected address.
 The status poller schedules one due address at a time, using 60 ms for moving modules and 5 s

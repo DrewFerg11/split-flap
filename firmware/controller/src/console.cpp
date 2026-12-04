@@ -99,12 +99,22 @@ static bool cycleBusy() {                      // a move for the current cycle i
 static void scan(int maxAddr) {
   Serial.printf("scanning 1..%d\n", maxAddr);
   int found = sfctl::scan(maxAddr, printFound);
+  for (int addr = 1; addr <= maxAddr; addr++) {
+    if (!following[addr] || sfctl::known(addr)) continue;
+    following[addr] = false;
+    if (cycleAddr == ADDR_BCAST) cycleFailed = true;
+    else if (cycleAddr == addr) { cycleLeft = 0; cycleInFlight = false; }
+  }
   Serial.printf("%d module%s found%s\n", found, found == 1 ? "" : "s",
                 found ? "" : ". Check: 12 V on, A/B not swapped, ESP TX->RX crossed, bridge/adapter powered");
 }
 
 // Auto-address the modules over the ENUM chain.
 static void place() {
+  // Enumeration stops modules and may give an address to a different module.
+  memset(following, 0, sizeof following);
+  cycleLeft = 0;
+  cycleInFlight = cycleFailed = false;
   Serial.println("placing modules (ENUM chain)");
   int n = sfctl::enumerate(printPlaced);
   Serial.printf("%d module%s placed\n", n, n == 1 ? "" : "s");

@@ -49,7 +49,9 @@ void setLog(LogFn fn);
 
 // ---- bus
 // Enqueues a copy of the payload without waiting. False means the request wasn't queued.
+// Jobs queued during enumeration wait until it releases the bus.
 // Completion runs on the UART worker. Copy any reply needed after the callback returns.
+// A completion callback must use postRequest() for follow-up requests.
 using ReplyFn = void (*)(void *context, bool ok, const sfbus::Frame &reply);
 bool postRequest(uint8_t addr, uint8_t cmd, const void *p, uint8_t n, int tries,
                  ReplyFn callback, void *context);
