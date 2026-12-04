@@ -113,7 +113,7 @@ so module defaults that every board needs belong in the module firmware (`sfbus.
 
 ## Tests
 
-    pio test -e native      calibration maths (lib/sfctl_core) and console parsing (include/console_parse.h)
+    pio test -e native      calibration maths, console parsing and the S3 flash layout
 
 CI runs them and builds all three boards on each PR. Without a host compiler on Windows, run them in
 Docker from `firmware/`: `docker run --rm -v "%cd%:/fw" -w /fw/controller python:3.12 sh -c "pip install -q platformio && pio test -e native"`.
