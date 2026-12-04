@@ -56,10 +56,26 @@ static void test_backup_accepts_legacy_integral_values() {
   TEST_ASSERT_FALSE(readSettings(config.as<JsonObjectConst>(), values, present, false));
 }
 
+static void test_backup_remaps_observed_uids_and_preserves_unmapped_address() {
+  JsonDocument document;
+  TEST_ASSERT_FALSE(deserializeJson(document, R"({"board":{"cells":[{"address":1},{"address":4}]},
+    "map":[{"address":1,"uid":"A"}]})"));
+  auto resolve = [](const char *uid) -> uint8_t { return strcmp(uid, "A") == 0 ? 3 : 0; };
+  uint8_t mapping[65]{};
+  TEST_ASSERT_NULL(remapBoard(document["board"].as<JsonObject>(), document["map"].as<JsonArrayConst>(), 64, mapping, resolve));
+  TEST_ASSERT_EQUAL_UINT8(3, mapping[1]);
+  TEST_ASSERT_EQUAL_UINT8(3, document["board"]["cells"][0]["address"].as<uint8_t>());
+  TEST_ASSERT_EQUAL_UINT8(4, document["board"]["cells"][1]["address"].as<uint8_t>());
+
+  document["map"][0]["uid"] = "B";
+  TEST_ASSERT_NOT_NULL(remapBoard(document["board"].as<JsonObject>(), document["map"].as<JsonArrayConst>(), 64, mapping, resolve));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_address_routes_stop_at_controller_limit);
   RUN_TEST(test_sparse_settings_require_known_integral_keys);
   RUN_TEST(test_backup_accepts_legacy_integral_values);
+  RUN_TEST(test_backup_remaps_observed_uids_and_preserves_unmapped_address);
   return UNITY_END();
 }

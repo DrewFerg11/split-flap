@@ -69,5 +69,35 @@ inline bool readSettings(JsonObjectConst input, int32_t *values, bool *present, 
   return true;
 }
 
+// Resolve the observed backup UIDs before touching settings or persistent files.
+template <typename Resolve>
+const char *remapBoard(JsonObject board, JsonArrayConst pairs, uint8_t maxAddress,
+                       uint8_t *mapping, Resolve resolve) {
+  bool seen[256]{};
+  if (!board.size() && pairs.size()) return "Module mappings need a board layout";
+  for (JsonObjectConst pair : pairs) {
+    if (!pair["address"].is<uint8_t>() || !pair["uid"].is<const char *>()) return "Invalid module mapping";
+    const uint8_t old = pair["address"];
+    const uint8_t current = resolve(pair["uid"].as<const char *>());
+    if (!current || current > maxAddress) return "A mapped module UID is missing. Scan connected modules and retry.";
+    if (!old || old > maxAddress || mapping[old] || seen[current]) return "Invalid or repeated module mapping";
+    mapping[old] = current;
+    seen[current] = true;
+  }
+
+  bool addresses[256]{};
+  const auto cells = board["cells"].as<JsonArray>();
+  for (JsonObject cell : cells) {
+    if (!cell["address"].is<uint8_t>()) return "Invalid board address";
+    const uint8_t old = cell["address"];
+    if (!old || old > maxAddress || addresses[old]) return "Invalid or repeated board address";
+    addresses[old] = true;
+    if (mapping[old]) cell["address"] = mapping[old];
+  }
+  for (unsigned i = 1; i <= maxAddress; ++i)
+    if (mapping[i] && !addresses[i]) return "Module mapping is absent from the board";
+  return nullptr;
+}
+
 }  // namespace web
 }  // namespace sfctl

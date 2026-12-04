@@ -613,31 +613,13 @@ const char *restore(JsonDocument &doc, size_t &restored, bool &boardChanged) {
       !doc["board"].is<JsonObject>()) return "Unsupported backup file";
 
   uint8_t mapped[MAX_ADDR + 1]{};
-  bool seen[MAX_ADDR + 1]{};
-  bool boardAddresses[MAX_ADDR + 1]{};
-  for (JsonObjectConst pair : doc["map"].as<JsonArrayConst>()) {
-    const unsigned old = pair["address"].as<unsigned>();
-    const auto address = resolveUid(pair["uid"].as<const char *>());
-    if (!address) return "A mapped module UID is missing. Scan connected modules and retry.";
-    if (!old || old > MAX_ADDR || mapped[old] || seen[address]) return "Invalid or repeated module mapping";
-    mapped[old] = address;
-    seen[address] = true;
-  }
-
-  JsonVariant board = doc["board"];
-  boardChanged = board.as<JsonObject>().size() != 0;
+  auto board = doc["board"].as<JsonObject>();
+  if (const auto why = remapBoard(board, doc["map"].as<JsonArrayConst>(), MAX_ADDR, mapped, resolveUid)) return why;
+  boardChanged = board.size() != 0;
   if (boardChanged) {
-    for (JsonObject cell : board["cells"].as<JsonArray>()) {
-      unsigned old = cell["address"].as<unsigned>();
-      if (!old || old > MAX_ADDR) return "Invalid board address";
-      boardAddresses[old] = true;
-      if (mapped[old]) cell["address"] = mapped[old];
-    }
-    for (int i = 1; i <= MAX_ADDR; ++i)
-      if (mapped[i] && !boardAddresses[i]) return "Module mapping is absent from the board";
     DisplayModel validation;
-    if (const auto why = validation.load(board.as<JsonVariantConst>(), MAX_ADDR)) return why;
-  } else if (doc["map"].size()) return "Module mappings need a board layout";
+    if (const auto why = validation.load(board, MAX_ADDR)) return why;
+  }
 
   struct Change {
     uint8_t address;
@@ -646,7 +628,7 @@ const char *restore(JsonDocument &doc, size_t &restored, bool &boardChanged) {
     std::array<int32_t, K_COUNT> values{};
   };
   std::vector<Change> changes;
-  memset(seen, 0, sizeof seen);
+  bool seen[MAX_ADDR + 1]{};
   for (JsonObjectConst entry : doc["modules"].as<JsonArrayConst>()) {
     const unsigned old = entry["address"].as<unsigned>();
     if (!old || old > MAX_ADDR) return "Invalid saved settings address";
@@ -673,7 +655,7 @@ const char *restore(JsonDocument &doc, size_t &restored, bool &boardChanged) {
     }
     ++restored;
   }
-  if (!failure && boardChanged) failure = writeBoard(board.as<JsonVariantConst>());
+  if (!failure && boardChanged) failure = writeBoard(board);
   if (!failure) return nullptr;
 
   bool rolledBack = true;
