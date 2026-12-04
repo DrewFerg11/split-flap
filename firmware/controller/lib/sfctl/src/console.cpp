@@ -16,6 +16,7 @@
 #include <atomic>
 #endif
 #include "console_parse.h"
+#include "network_console.h"
 #include "runtime.h"
 
 using namespace sfbus;
@@ -147,7 +148,10 @@ static void printHelp() {
     "  set <key> <v>   change a setting on the module (cfg lists keys)\n"
     "  cfg             show the module's settings\n"
     "  save            store the module's settings here now. set / here / cal already do this; also keeps the learned lead\n"
-    "  forget          delete the stored settings for this address\n\n");
+    "  forget          delete the stored settings for this address\n"
+    "  wifi            network status, IP and signal\n"
+    "  wifi set <ssid> <pass>  provision Wi-Fi (quote values with spaces)\n"
+    "  wifi forget     return to Wi-Fi setup\n\n");
 }
 
 static void handle(const std::string &raw) {
@@ -289,8 +293,13 @@ static void handle(const std::string &raw) {
   if (c == C_SET && sfctl::autoSave(addr)) Serial.printf("[%u] saved\n", addr);
 }
 
+static sfctl::NetworkConsole networkConsole;
+
 static void serviceInput() {
   static std::string line;
+  // Leave room for 'wifi set', a quoted 32-byte SSID and a quoted 64-byte password.
+  constexpr size_t MAX_LINE = 128;
+  static uint16_t overflow = 0;
   static std::vector<std::string> commands;
   static size_t nextCommand = 0;
   if (nextCommand < commands.size()) {
@@ -298,18 +307,27 @@ static void serviceInput() {
     return;
   }
 
-  while (Serial.available()) {
-    char ch = Serial.read();
+  bool delivered = false;
+  auto text = [&](uint8_t ch) {
     if (ch == '\r' || ch == '\n') {
-      if (line.empty()) continue;
-      commands = console::splitCommands(line);
-      nextCommand = 0;
+      if (overflow) Serial.println("console line too long");
+      else if (!line.empty() && !sfctl::NetworkConsole::command(line)) {
+        commands = console::splitCommands(line);
+        nextCommand = 0;
+      }
+      delivered = overflow || !line.empty();
       line.clear();
-      return;
+      overflow = false;
+    } else if (ch == 0x08 || ch == 0x7f) {
+      if (overflow) --overflow;
+      else if (!line.empty()) line.pop_back();
+    } else if (ch >= 0x20 && ch < 0x7f) {
+      if (line.size() < MAX_LINE) line += static_cast<char>(ch);
+      else if (overflow < UINT16_MAX) ++overflow;
     }
-    if (ch == 0x08 || ch == 0x7f) { if (!line.empty()) line.pop_back(); }
-    else if (ch >= 0x20 && ch < 0x7f && line.size() < 80) line += ch;
-  }
+  };
+  while (Serial.available() && !delivered)
+    networkConsole.feed(Serial.read(), line.empty() && !overflow, text);
 }
 
 static void serviceMotion(uint32_t now, uint8_t addr, const Status &status) {
@@ -373,6 +391,7 @@ void runConsole(void *context) {
   Serial.printf("selected module %u\n", cur);
 
   for (;;) {
+    networkConsole.service();
     manualActivity = false;
     if (!sfctl::calibrating()) serviceInput();
     if (manualActivity) runtime.cancelCommit();
@@ -382,7 +401,8 @@ void runConsole(void *context) {
 #endif
     if (sfctl::calibrating()) {
       bool abort = false;
-      while (Serial.available() && !abort) abort = tolower(Serial.read()) == 'x';
+      while (Serial.available() && !abort)
+        networkConsole.feed(Serial.read(), true, [&](uint8_t byte) { abort = tolower(byte) == 'x'; });
       sfctl::serviceCalibration(abort);
     } else {
       Status status{};

@@ -4,5 +4,5 @@
   "description": "Split-flap controller runtime and serial console",
   "frameworks": "arduino",
   "platforms": "espressif32",
-  "dependencies": {"bblanchon/ArduinoJson": "7.4.3"}
+  "dependencies": {"bblanchon/ArduinoJson": "7.4.3", "Improv": "https://github.com/improv-wifi/sdk-cpp.git#v1.2.7"}
 }
