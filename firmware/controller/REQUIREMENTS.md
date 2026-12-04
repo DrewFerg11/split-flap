@@ -36,7 +36,7 @@ IDs are for traceability into the issues.
 | U10 | Channel: stable releases only by default. An "include pre-releases" setting shows `v0.x` and `-rc` builds too. Until v1 every release is a pre-release, so that setting has to be on to see any update. |
 | U7 | Wi-Fi, MQTT, module settings and `board.json` survive an update and a rollback (NVS and LittleFS are not touched). |
 | U8 | The running firmware reports its version, build and project; `dev-<sha>` for local builds. |
-| U9 | ArduinoOTA in a separate password-protected bench env for development. |
+| U9 | Development only: ArduinoOTA in a separate password-protected bench env, `s3-ota` (delivered in phase 5, named in #13). It is never part of a release image; release firmware has no ArduinoOTA server. |
 
 ### Module firmware management
 
@@ -171,7 +171,7 @@ tests (`pio test -e native`) for everything hardware-free; CI stays green.
 | 2 | **Network.** Wi-Fi, setup hotspot + captive portal, Improv serial, mDNS, SNTP, status LED, `wifi` commands. | N1–N7 | #11 |
 | 3 | **Web UI and API.** API, pages (without the update pages), SSE, password, config backup/restore. | W1–W7 | #12 |
 | 4 | **Home Assistant.** MQTT discovery, controller entities, app entity API, `display/set`. | H1, H2, H4–H6 | #14 |
-| 5 | **Release pipeline, flasher and controller OTA.** Release workflow publishes binaries, manifests and `index.json` to Pages; flasher page; OTA from `index.json` with hash and project/chip checks, rollback, manual upload, update entity in HA, bench OTA env. | U1–U9 | #30, #13 |
+| 5 | **Release pipeline, flasher and controller OTA.** Release workflow publishes binaries, manifests and `index.json` to Pages; flasher page; OTA from `index.json` with hash and project/chip checks, rollback, manual upload, update entity in HA, the `s3-ota` bench env (U9, not in release images). | U1–U10 | #30, #13 |
 | 6 | **Module firmware management.** Bus bootloader for each module chip (STM32 v0.2 and PY32 v0.3), transfer protocol, image store, update / revert / erase / recover, version reporting, outdated-module view in UI and HA. | M1–M10, H3 | #27 (rewrite) |
 | 7 | **Controller board services.** INA226, display-off / power-return handling, OLED panel, fan, LED dimming. | B2–B5 | new |
 | 8 | **Premier League app.** Data source, modes, HA entities, drum tables generated from `flap-sets.json`. | — | #15 |
@@ -196,9 +196,12 @@ To be settled in phase 6, before the issue is written.
 - **Erase** removes the application and leaves the bootloader running, answering on the bus and in
   discovery (M4, M6).
 - **Header and checks:** size, CRC-32, version, chip, revision. Never erase the bootloader over the bus.
-- **PY32 specifics** (from the module board v0.3 design): flash timings loaded from the factory area before
-  any write; the revision word lives in a reserved flash page written at the first SWD flash and checked by
-  the bootloader.
+- **PY32 specifics** (from [`pcb/module-board-py32/design/DESIGN-v0.3.md`](../../pcb/module-board-py32/design/DESIGN-v0.3.md),
+  not the STM32 `DESIGN-1.md`): flash timings loaded from the factory area (0x1FFF0F00) before any write; the
+  revision word (the source of M7's v0.3 check) lives in a reserved flash page written at the first SWD flash
+  and checked by the bootloader.
+- **Which bootloader:** M4/M5/M6 mean our own bus bootloader. The chip's ROM bootloader is a different thing
+  and is not used (v0.3 removed its BOOT0 pads; updates in the field go over the bus).
 - **Pacing:** page erase takes ~20–40 ms, so chunks are paced; modules acknowledge or report missing ranges
   after the broadcast (M9).
 
@@ -211,7 +214,7 @@ To be settled in phase 6, before the issue is written.
 | 3 | Decided: auto-install is an option, off by default (U6). |
 | 4 | Decided: module images can be uploaded through the web UI (M11). |
 | 5 | Decided: controllers see only stable releases by default (U10). The first stable release is v1, once the firmware and controller code are stable. |
-| 6 | Setup hotspot timeout: ~1 minute (board design) vs 5 minutes (issue #11). This document says ~1 minute. |
+| 6 | Decided: setup hotspot after ~1 minute without a joinable network (N2, board design §10). Issue #11 was updated to match. |
 
 ## 8. Existing issues to update when this is agreed
 
