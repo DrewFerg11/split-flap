@@ -1,0 +1,6 @@
+{
+  "name": "sfctl_core",
+  "version": "0.1.0",
+  "description": "Hardware-free split-flap controller logic",
+  "dependencies": {"bblanchon/ArduinoJson": "7.4.3"}
+}

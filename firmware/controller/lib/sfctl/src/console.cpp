@@ -16,7 +16,7 @@
 #include <atomic>
 #endif
 #include "console_parse.h"
-#include "sfctl.h"
+#include "runtime.h"
 
 using namespace sfbus;
 using sfctl::MAX_ADDR;
@@ -31,6 +31,7 @@ static uint8_t  cycleAddr = 0;
 static int      cycleLeft = 0, cycleFlaps = 52, cycleNext = 0;
 static uint32_t cycleAt = 0;
 static bool     cycleInFlight = false;
+static bool     manualActivity = false;
 static bool     cycleFailed = false;           // cycleAddr == ADDR_BCAST: some module stopped short
 
 // ------------------------------------------------------------ printing ---
@@ -160,6 +161,8 @@ static void handle(const std::string &raw) {
   Status s;
   Frame f;
 
+  manualActivity = cmd != "?" && cmd != "help" && cmd != "scan" && cmd != "use" &&
+                   cmd != "s" && cmd != "ping" && cmd != "w" && cmd != "cfg" && cmd != "save";
   if (cmd == "?" || cmd == "help") { printHelp(); return; }
   if (cmd == "enum") { place(); for (int a = 1; a <= MAX_ADDR; a++) if (sfctl::known(a)) { cur = a; break; } return; }
   if (cmd == "scan") { scan(constrain(hasArg ? arg : 8L, 1, MAX_ADDR)); return; }
@@ -309,9 +312,7 @@ static void serviceInput() {
   }
 }
 
-static void serviceMotion(uint32_t now) {
-  Status status;
-  const uint8_t addr = sfctl::pollStatus(status);
+static void serviceMotion(uint32_t now, uint8_t addr, const Status &status) {
   if (addr && following[addr] && status.mode == M_IDLE) {
     following[addr] = false;
     printResult(addr, status);
@@ -344,7 +345,8 @@ static void serviceMotion(uint32_t now) {
     Frame reply;
     sent = sfctl::request(ADDR_BCAST, C_FLAP, reply, &flap, 1);
   } else {
-    sent = sfctl::getStatus(cycleAddr, status, C_FLAP, &flap, 1);
+    Status reply;
+    sent = sfctl::getStatus(cycleAddr, reply, C_FLAP, &flap, 1);
   }
   if (!sent) { Serial.printf("[%u] no reply, cycle stopped\n", cycleAddr); cycleLeft = 0; return; }
   follow(cycleAddr);
@@ -362,13 +364,18 @@ static void reportLoopTime(uint32_t now) {
 }
 #endif
 
-static void runConsole(void *) {
+namespace sfctl {
+
+void runConsole(void *context) {
+  auto &runtime = *static_cast<Runtime *>(context);
   place();
   for (int a = 1; a <= MAX_ADDR; a++) if (sfctl::known(a)) { cur = a; break; }
   Serial.printf("selected module %u\n", cur);
 
   for (;;) {
+    manualActivity = false;
     if (!sfctl::calibrating()) serviceInput();
+    if (manualActivity) runtime.cancelCommit();
     const uint32_t now = millis();
 #ifdef SFCTL_PROFILE_LOOP
     reportLoopTime(now);
@@ -378,7 +385,12 @@ static void runConsole(void *) {
       while (Serial.available() && !abort) abort = tolower(Serial.read()) == 'x';
       sfctl::serviceCalibration(abort);
     } else {
-      serviceMotion(now);
+      Status status{};
+      const uint8_t addr = sfctl::pollStatus(status);
+      serviceMotion(now, addr, status);
+      bool consoleBusy = cycleLeft > 0;
+      for (int a = 1; a <= MAX_ADDR && !consoleBusy; a++) consoleBusy = following[a];
+      runtime.serviceCommit(millis(), addr, status, consoleBusy);
       if (watchMs && now - lastWatch >= watchMs) {
         lastWatch = now;
         Status status;
@@ -390,30 +402,23 @@ static void runConsole(void *) {
   }
 }
 
-void setup() {
-  Serial.begin(115200);
-#if ARDUINO_USB_CDC_ON_BOOT
-  while (!Serial && millis() < 3000) delay(10);  // native USB: give the monitor time to attach
-#endif
-  if (!sfctl::begin()) { Serial.println("could not start the bus worker"); return; }
+bool startConsole(Runtime &runtime) {
   Serial.println("\n=== Split-flap controller (modules over RS-485) ===  ? for commands");
 #if CONFIG_IDF_TARGET_ESP32S3
   Serial.printf("Flash %lu bytes, free heap %lu bytes, PSRAM %lu bytes (%lu free)\n",
                 (unsigned long)ESP.getFlashChipSize(), (unsigned long)ESP.getFreeHeap(),
                 (unsigned long)ESP.getPsramSize(), (unsigned long)ESP.getFreePsram());
 #endif
-  if (xTaskCreate(runConsole, "sfconsole", 6144, nullptr, tskIDLE_PRIORITY + 1, nullptr) != pdPASS)
-    Serial.println("could not start the console task");
+  if (xTaskCreate(runConsole, "sfconsole", 6144, &runtime, tskIDLE_PRIORITY + 1, nullptr) == pdPASS) return true;
+  Serial.println("could not start the console task");
+  return false;
 }
 
-void loop() {
 #ifdef SFCTL_PROFILE_LOOP
-  const uint32_t start = micros();
-#endif
-  vTaskDelay(1);
-#ifdef SFCTL_PROFILE_LOOP
-  const uint32_t elapsed = micros() - start;
-  uint32_t previous = loopMaxUs.load();
-  while (elapsed > previous && !loopMaxUs.compare_exchange_weak(previous, elapsed)) {}
-#endif
+void consoleLoopUs(uint32_t elapsed) {
+  uint32_t maximum = loopMaxUs.load();
+  while (elapsed > maximum && !loopMaxUs.compare_exchange_weak(maximum, elapsed)) {}
 }
+#endif
+
+}  // namespace sfctl

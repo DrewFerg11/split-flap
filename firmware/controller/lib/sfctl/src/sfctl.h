@@ -89,6 +89,7 @@ int enumerate(FoundFn found = nullptr);
 // Status (or any command answered by a Status). A module reporting F_FRESH has reset to its compiled
 // defaults: its saved settings are pushed back and the status re-read.
 bool getStatus(uint8_t addr, sfbus::Status &s, uint8_t cmd = sfbus::C_STATUS, const void *p = nullptr, uint8_t n = 0);
+bool settingsReady(uint8_t addr);  // no saved-settings push is pending
 bool getCfg(uint8_t addr, int32_t *out);          // out[sfbus::K_COUNT]
 bool setKey(uint8_t addr, uint8_t key, int32_t value);
 

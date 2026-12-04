@@ -1,0 +1,8 @@
+{
+  "name": "sfctl",
+  "version": "0.1.0",
+  "description": "Split-flap controller runtime and serial console",
+  "frameworks": "arduino",
+  "platforms": "espressif32",
+  "dependencies": {"bblanchon/ArduinoJson": "7.4.3"}
+}
