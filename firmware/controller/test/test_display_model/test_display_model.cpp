@@ -91,11 +91,32 @@ static void test_completion_requires_the_expected_flap_and_done_reason() {
   TEST_ASSERT_EQUAL(MoveError::stoppedShort, finishedMove(status, move));
 }
 
+static void test_completion_uses_the_later_status_when_the_command_reply_is_lost() {
+  const DisplayMove move{{1, 1}, 1, 3, 52};
+  sfbus::Status status{};
+  status.flags = sfbus::F_HOMED;
+  status.flapX100 = 300;
+  status.stop = sfbus::R_DONE;
+  TEST_ASSERT_EQUAL(MoveError::none, finishedMove(status, move, false));
+  status.stop = sfbus::R_STALL;
+  TEST_ASSERT_EQUAL(MoveError::stoppedShort, finishedMove(status, move, false));
+  status.stop = sfbus::R_NONE;
+  TEST_ASSERT_EQUAL(MoveError::noReply, finishedMove(status, move, false));
+
+  status.stop = sfbus::R_NOTHOMED;
+  TEST_ASSERT_EQUAL(MoveError::notHomed, finishedMove(status, move));
+  TEST_ASSERT_EQUAL(MoveError::notHomed, finishedMove(status, move, false));
+  status.stop = sfbus::R_DONE;
+  status.flags = 0;
+  TEST_ASSERT_EQUAL(MoveError::notHomed, finishedMove(status, move));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_loads_sparse_rows_and_resolves_drums);
   RUN_TEST(test_plan_keeps_only_latest_valid_target_per_cell);
   RUN_TEST(test_invalid_board_leaves_previous_board_and_plan);
   RUN_TEST(test_completion_requires_the_expected_flap_and_done_reason);
+  RUN_TEST(test_completion_uses_the_later_status_when_the_command_reply_is_lost);
   return UNITY_END();
 }

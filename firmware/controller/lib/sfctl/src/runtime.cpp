@@ -97,10 +97,7 @@ void Runtime::dispatch(size_t index) {
   if (!(status.flags & F_HOMED)) { finish(index, MoveError::notHomed); return; }
   if (status.mode == M_IDLE && showsFlap(status, move)) { finish(index, MoveError::none); return; }
   const bool acknowledged = getStatus(move.address, status, C_FLAP, &move.flap, 1);
-  if (acknowledged && status.mode == M_IDLE) {
-    finish(index, finishedMove(status, move));
-    return;
-  }
+  // The command reply acknowledges receipt. Classify completion from a later idle poll.
   progress[index] = {millis(), acknowledged ? MovePhase::moving : MovePhase::unconfirmed};
   trackMotion(move.address);
 }
@@ -113,7 +110,7 @@ void Runtime::serviceCommit(uint32_t now, uint8_t address, const sfbus::Status &
     const auto move = progress[i].phase;
     if (move != MovePhase::moving && move != MovePhase::unconfirmed) continue;
     if (plan[i].address == address && status.mode == sfbus::M_IDLE) {
-      finish(i, move == MovePhase::unconfirmed ? MoveError::noReply : finishedMove(status, plan[i]));
+      finish(i, finishedMove(status, plan[i], move != MovePhase::unconfirmed));
     } else if (now - progress[i].sentAt >= 30000) {
       finish(i, move == MovePhase::unconfirmed ? MoveError::noReply : MoveError::timedOut);
     }
