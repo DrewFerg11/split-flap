@@ -44,6 +44,7 @@ class Runtime {
   bool networkUp() const;
   ClockReading clock() const;
   uint16_t rows() const { return model.rows(); }
+  uint16_t rowForAddress(uint8_t address) const { return model.rowForAddress(address); }
   uint16_t columns() const { return model.columns(); }
 
   // Stage and commit from the Arduino task that called begin(), as App::loop() does.
@@ -72,6 +73,7 @@ class Runtime {
   TaskHandle_t displayProducer = nullptr;
   ha::Entities entities;
   std::atomic<bool> paused{false};
+  std::atomic<bool> powerRecovery{false};
   App *application = nullptr;
   DisplayModel model;
   DisplayMove plan[MAX_ADDR];

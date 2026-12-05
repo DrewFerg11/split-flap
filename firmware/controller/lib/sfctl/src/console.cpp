@@ -16,6 +16,7 @@
 #include <atomic>
 #endif
 #include "console_parse.h"
+#include "board_services.h"
 #include "network_console.h"
 #include "runtime.h"
 #include "web.h"
@@ -113,7 +114,7 @@ static void scan(int maxAddr) {
 }
 
 // Auto-address the modules over the ENUM chain.
-static void place() {
+static int place() {
   // Enumeration stops modules and may give an address to a different module.
   memset(following, 0, sizeof following);
   cycleLeft = 0;
@@ -122,6 +123,7 @@ static void place() {
   int n = sfctl::enumerate(printPlaced);
   Serial.printf("%d module%s placed\n", n, n == 1 ? "" : "s");
   if (!n) Serial.println("none placed. Check: 12 V on, A/B not swapped, ESP TX->RX crossed, board 1 pin 5 high (ESP ENUM wire, or the bridge build flashed)");
+  return n;
 }
 
 static void printHelp() {
@@ -378,6 +380,73 @@ static void serviceMotion(uint32_t now, uint8_t addr, const Status &status) {
   cycleInFlight = true;
 }
 
+static uint8_t panelModule = 0;
+
+static void publishPanel(sfctl::Runtime &runtime) {
+  static uint32_t last = 0;
+  const uint32_t now = millis();
+  if (now - last < 100) return;
+  last = now;
+  sfctl::carrier::Modules summary;
+  if (sfctl::busPowered()) {
+    for (unsigned address = 1; address <= MAX_ADDR; ++address) {
+      const auto *item = sfctl::module(address);
+      if (!item->known) continue;
+      ++summary.found;
+      summary.homed += item->hasStatus && (item->status.flags & F_HOMED);
+      if (!item->hasStatus) continue;
+      const auto reason = item->status.stop;
+      summary.faulted += reason == R_STALL || reason == R_NOHALL || reason == R_TIMEOUT ||
+                         reason == R_OVERCURRENT || now - item->lastSeen > 10000;
+    }
+    if (sfctl::known(panelModule)) {
+      summary.selected = panelModule;
+      summary.row = runtime.rowForAddress(panelModule);
+    }
+  }
+  sfctl::carrier::publishModules(summary);
+}
+
+static void panelAction(sfctl::carrier::Action action) {
+  using sfctl::carrier::Action;
+  if (action == Action::none || action == Action::clearError) return;
+  if (action == Action::setup || action == Action::reset) {
+    const bool queued = action == Action::setup ? sfctl::network::startSetup() : sfctl::network::forget();
+    sfctl::carrier::message(queued ? "Starting Wi-Fi setup" : "Wi-Fi task busy");
+    return;
+  }
+  if (!sfctl::busPowered()) { sfctl::carrier::message("Display off"); return; }
+  if (action == Action::stop) { handle("x"); return; }
+  if (action == Action::scan) { scan(MAX_ADDR); return; }
+  if (action == Action::home) { handle("* home"); return; }
+  if (action == Action::cycle) {
+    if (cycleLeft || cycleInFlight) handle("x");
+    else handle("* cycle");
+    return;
+  }
+  if (action == Action::nextModule) {
+    for (unsigned i = 0; i < MAX_ADDR; ++i) {
+      panelModule = panelModule % MAX_ADDR + 1;
+      if (sfctl::known(panelModule)) return;
+    }
+    panelModule = 0;
+    return;
+  }
+  if (!sfctl::known(panelModule)) { sfctl::carrier::message("Select a module"); return; }
+  Status status{};
+  int32_t settings[K_COUNT];
+  if (!sfctl::getStatus(panelModule, status) || !sfctl::getCfg(panelModule, settings)) {
+    sfctl::carrier::message("No module reply");
+    return;
+  }
+  if (!(status.flags & F_HOMED) || status.mode != M_IDLE || settings[K_FLAPS] <= 0) {
+    sfctl::carrier::message("Home and wait first");
+    return;
+  }
+  const int next = (lroundf(status.flapX100 / 100.0f) + 1) % settings[K_FLAPS];
+  handle(std::to_string(panelModule) + " f " + std::to_string(next));
+}
+
 #ifdef SFCTL_PROFILE_LOOP
 static std::atomic<uint32_t> loopMaxUs{0};
 
@@ -393,40 +462,83 @@ namespace sfctl {
 
 void runConsole(void *context) {
   auto &runtime = *static_cast<Runtime *>(context);
-  place();
-  for (int a = 1; a <= MAX_ADDR; a++) if (sfctl::known(a)) { cur = a; break; }
-  Serial.printf("selected module %u\n", cur);
+  bool placePending = true, homePending = false;
+  uint32_t placedPower = busPowerGeneration(), homedLosses = 0, retryHomeAt = 0;
 
   for (;;) {
     networkConsole.service();
     manualActivity = false;
+    const uint32_t powerGeneration = busPowerGeneration();
+    if (!busPowered() || powerGeneration != placedPower) {
+      runtime.powerRecovery.store(true);
+      runtime.cancelCommit();
+      placePending = true;
+      homePending = false;
+      cycleLeft = 0;
+      cycleInFlight = false;
+      memset(following, 0, sizeof following);
+      if (calibrating()) serviceCalibration(true);
+    }
+    if (placePending && busPowered()) {
+      const auto losses = carrier::snapshot().losses;
+      const int count = place();
+      if (powerGeneration != busPowerGeneration() || !busPowered()) continue;
+      placedPower = powerGeneration;
+      placePending = false;
+      for (int a = 1; a <= MAX_ADDR; ++a) if (known(a)) { cur = a; break; }
+      Serial.printf("selected module %u\n", cur);
+      homePending = count && losses != homedLosses;
+      homedLosses = losses;
+      retryHomeAt = millis();
+      runtime.powerRecovery.store(homePending);
+    }
+    if (homePending && int32_t(millis() - retryHomeAt) >= 0) {
+      Frame reply;
+      retryHomeAt = millis() + 250;
+      if (restoreIfReset(ADDR_BCAST) && request(ADDR_BCAST, C_HOME, reply)) {
+        follow(ADDR_BCAST);
+        homePending = false;
+        runtime.powerRecovery.store(false);
+      }
+    }
+    publishPanel(runtime);
     if (!sfctl::calibrating()) {
       serviceInput();
       if (!sfctl::calibrating()) {
+        panelAction(carrier::nextAction());
         bool stopCycle = false;
-        if (ha::serviceConsole(runtime, stopCycle)) runtime.cancelCommit();
+        if (ha::serviceConsole(runtime, stopCycle)) manualActivity = true;
         if (stopCycle) { cycleLeft = 0; cycleInFlight = false; }
-        if (web::serviceConsole()) runtime.cancelCommit();
+        if (web::serviceConsole()) manualActivity = true;
       }
     }
-    if (manualActivity) runtime.cancelCommit();
+    if (manualActivity) {
+      runtime.cancelCommit();
+      if (homePending) {
+        homePending = false;
+        runtime.powerRecovery.store(false);
+      }
+    }
     const uint32_t now = millis();
 #ifdef SFCTL_PROFILE_LOOP
     reportLoopTime(now);
 #endif
     if (sfctl::calibrating()) {
-      bool abort = false;
+      const auto action = carrier::nextAction();
+      bool abort = action == carrier::Action::stop;
+      if (action == carrier::Action::setup || action == carrier::Action::reset) panelAction(action);
+      else if (action != carrier::Action::none && !abort) carrier::message("Calibration active");
       while (Serial.available() && !abort)
         networkConsole.feed(Serial.read(), true, [&](uint8_t byte) { abort = tolower(byte) == 'x'; });
       sfctl::serviceCalibration(abort);
     } else {
       Status status{};
-      const uint8_t addr = sfctl::pollStatus(status);
+      const uint8_t addr = busPowered() ? sfctl::pollStatus(status) : 0;
       serviceMotion(now, addr, status);
       bool consoleBusy = cycleLeft > 0;
       for (int a = 1; a <= MAX_ADDR && !consoleBusy; a++) consoleBusy = following[a];
       runtime.serviceCommit(millis(), addr, status, consoleBusy);
-      if (watchMs && now - lastWatch >= watchMs) {
+      if (busPowered() && watchMs && now - lastWatch >= watchMs) {
         lastWatch = now;
         Status status;
         if (sfctl::getStatus(cur, status)) printStatus(cur, status);

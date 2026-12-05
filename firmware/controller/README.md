@@ -362,3 +362,30 @@ Use the `s3-ota` environment on a trusted bench network. Set `SFCTL_DEV_OTA_PASS
     pio run -e s3-ota -t upload --upload-port split-flap-XXXX.local
 
 The release build uses the release tag version and has no ArduinoOTA server. Local builds report `dev-<sha>`.
+
+## Controller carrier services
+
+The S3 carrier shares its 100 kHz I²C bus on GPIO8/9 with the INA226 and the optional J7 panel. The local status page and Home Assistant expose supply voltage, current and power. An unconfigured shunt leaves current and power unavailable. In **Controller board settings**, enter the shunt resistance in micro-ohms. For example, 75 mV at 30 A is 2,500 µΩ. Enter zero with J6 open. Use Kelvin sense wiring and verify the readings against a meter before relying on them.
+
+The INA226's active-low alert blocks fresh RS-485 transmissions at about 9 V. The controller reports **Display off**, holds ENUM low, and cancels the active display move. After the rail stays at or above 10.5 V for 250 ms, the controller re-enumerates and homes the modules. Losing communication with a previously detected monitor also pauses the bus. A bare S3 DevKit that has never detected the monitor keeps its bench bus available. Verify these transitions with USB connected before using unattended recovery.
+
+Choose SSD1306 or SH1106 for the optional 128×64 display at 0x3C. Set **Off** when the display should sleep. The panel works locally with Wi-Fi unavailable.
+
+| Page | DO action |
+|---|---|
+| Status | Clear the panel message |
+| Wi-Fi | Hold 5 s to open the setup hotspot and keep the saved profile |
+| Power | Stop the motors, including an active calibration |
+| Modules | Scan for modules |
+| Flaps | Home all modules |
+| Test | Run or stop the bench flap cycle |
+| Identify | Move the selected idle, homed module one flap |
+| Reset | Hold 10 s to reset Wi-Fi settings using the same behavior as the carrier SETUP button |
+
+Tap NEXT to advance pages. On Identify, tap NEXT to select another address and display its configured row. Hold NEXT about one second and release to leave that page. The physical RESET button on J7 is wired to EN and reboots immediately.
+
+To use the optional two-wire J9 fan, connect a TMP117 sensor at 0x48 on the panel's I²C wires and enable **Thermostatic fan**. At 35 °C the controller starts the fan at a low duty and ramps to full duty at 45 °C. With the fan enabled, an unavailable temperature commands full duty while the rail is on. PWM is 25 kHz. Verify that the chosen fan starts at the minimum duty on the bench.
+
+Status and panel LED brightness are independently adjustable from 0 to 255. LED1 shows controller power. LED2 pulses while Wi-Fi is connected and stays lit when MQTT is connected. The hardware power LEDs remain wired to their supplies.
+
+`GET /api/status` includes the carrier rail and readings. `GET /api/settings/board` returns the settings. Send the same fields with `PUT /api/settings/board` to change them. Use the admin password if write protection is enabled.

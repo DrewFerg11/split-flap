@@ -55,6 +55,11 @@ const char *DisplayModel::load(JsonVariantConst json, uint8_t maxAddress) {
   return nullptr;
 }
 
+uint16_t DisplayModel::rowForAddress(uint8_t address) const {
+  for (const auto &cell : cells) if (cell.address == address) return cell.position.row;
+  return 0;
+}
+
 CellError DisplayModel::setCell(CellPosition position, const std::string &item) {
   for (auto &cell : cells) {
     if (cell.position.row != position.row || cell.position.column != position.column) continue;

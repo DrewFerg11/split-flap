@@ -34,13 +34,17 @@ struct BusJob {
   uint8_t payload[MAX_PAYLOAD];
   ReplyFn callback;
   void *context;
-  void (*exclusive)(void *context);
+  void (*exclusive)(void *context, bool allowed);
+  uint32_t generation;
 };
 
 static constexpr unsigned BUS_QUEUE_DEPTH = 8;
 static QueueHandle_t jobs = nullptr;
 static TaskHandle_t busTask = nullptr;
 static std::atomic<bool> busInitialized{false};
+// Low bit marks a disabled bus. Every transition invalidates queued work.
+static std::atomic<uint32_t> busPower{0};
+static std::atomic<int> powerAlertPin{-1};
 static bool busExclusive = false;   // accessed only on the UART worker
 
 static void runBus(void *);
@@ -121,6 +125,25 @@ bool begin(HardwareSerial &bus, Pins p) {
   return false;
 }
 
+void setBusPower(bool powered) {
+  const uint32_t state = busPower.load();
+  if (powered == bool(state & 1)) busPower.store(state + 1);
+}
+
+void setBusPowerAlert(int pin) { powerAlertPin.store(pin); }
+
+bool busPowered() {
+  const int alert = powerAlertPin.load();
+  return !(busPower.load() & 1) && (alert < 0 || digitalRead(alert) == HIGH);
+}
+uint32_t busPowerGeneration() { return busPower.load(); }
+
+static bool allowBus() {
+  if (busPowered()) return true;
+  if (pins.enumHead >= 0) digitalWrite(pins.enumHead, LOW);
+  return false;
+}
+
 bool busWorkerReady() { return busInitialized.load(); }
 
 static void runBus(void *) {
@@ -132,22 +155,26 @@ static void runBus(void *) {
   busInitialized.store(static_cast<bool>(*Bus));
   for (;;) {
     BusJob job;
-    xQueueReceive(jobs, &job, portMAX_DELAY);
+    allowBus();
+    if (xQueueReceive(jobs, &job, pdMS_TO_TICKS(10)) != pdTRUE) continue;
+    const auto state = busPowerGeneration();
+    const bool allowed = !(state & 1) && job.generation == state;
     if (job.exclusive) {
       busExclusive = true;
-      job.exclusive(job.context);
+      job.exclusive(job.context, allowed);
       busExclusive = false;
       continue;
     }
     Frame reply{};
-    bool ok = requestOnBus(job.addr, job.cmd, reply, job.payload, job.len, job.tries);
+    bool ok = allowed && requestOnBus(job.addr, job.cmd, reply, job.payload, job.len, job.tries);
     if (job.callback) job.callback(job.context, ok, reply);
   }
 }
 
 // ---------------------------------------------------------------- bus ---
 
-static void sendFrame(uint8_t addr, uint8_t cmd, const void *p, uint8_t n) {
+static bool sendFrame(uint8_t addr, uint8_t cmd, const void *p, uint8_t n) {
+  if (!allowBus()) return false;
   uint8_t buf[MAX_FRAME];
   size_t len = encode(buf, addr, cmd, p, n);
   for (int pending = Bus->available(); pending > 0; pending--) Bus->read();   // drop stale bytes
@@ -155,11 +182,12 @@ static void sendFrame(uint8_t addr, uint8_t cmd, const void *p, uint8_t n) {
   Bus->write(buf, len);
   Bus->flush();                                // returns after the last bit
   digitalWrite(pins.de, LOW);
+  return true;
 }
 
 static bool waitReply(uint8_t addr, uint8_t cmd, Frame &out) {
   uint32_t t0 = millis();
-  while (millis() - t0 < REPLY_MS) {
+  while (millis() - t0 < REPLY_MS && allowBus()) {
     while (Bus->available()) {
       if (parser.feed(Bus->read(), millis())) {
         const Frame &f = parser.frame();
@@ -172,10 +200,11 @@ static bool waitReply(uint8_t addr, uint8_t cmd, Frame &out) {
 }
 
 static bool requestOnBus(uint8_t addr, uint8_t cmd, Frame &out, const void *p, uint8_t n, int tries) {
-  if (addr == ADDR_BCAST) { sendFrame(addr, cmd, p, n); return true; }
+  if (addr == ADDR_BCAST) return sendFrame(addr, cmd, p, n);
   for (int i = 0; i < tries; i++) {
-    sendFrame(addr, cmd, p, n);
+    if (!sendFrame(addr, cmd, p, n)) return false;
     if (waitReply(addr, cmd, out)) return true;
+    if (!busPowered()) return false;
     timeoutCount++;
   }
   return false;
@@ -185,6 +214,8 @@ static bool queueRequest(uint8_t addr, uint8_t cmd, const void *p, uint8_t n, in
                          ReplyFn callback, void *context, TickType_t wait) {
   if (!jobs || n > MAX_PAYLOAD || (n && !p) || tries < 1) return false;
   BusJob job{};
+  job.generation = busPowerGeneration();
+  if (!busPowered()) return false;
   job.addr = addr;
   job.cmd = cmd;
   job.len = n;
@@ -352,7 +383,7 @@ static int collect(uint8_t cmd, Frame *out, int max, bool &sawBytes) {
   int n = 0;
   sawBytes = false;
   uint32_t t0 = millis();
-  while (millis() - t0 < DISCOVER_WINDOW_MS) {
+  while (millis() - t0 < DISCOVER_WINDOW_MS && allowBus()) {
     while (Bus->available()) {
       sawBytes = true;
       if (parser.feed(Bus->read(), millis())) {
@@ -379,7 +410,7 @@ static int placeAll(const Frame *r, int n, uint8_t &next, int position, FoundFn 
     Frame a;
     bool ok = false;
     for (int t = 0; t < 2 && !ok; t++) {
-      sendFrame(ADDR_NEW, C_ASSIGN, &m, sizeof m);
+      if (!sendFrame(ADDR_NEW, C_ASSIGN, &m, sizeof m)) { lost = true; return placed; }
       ok = waitReply(next, C_ASSIGN, a);
     }
     Ping q;
@@ -404,6 +435,7 @@ static int enumerateOnBus(FoundFn found) {
   if (pins.enumHead >= 0) digitalWrite(pins.enumHead, LOW);
   for (int i = 0; i < 2; i++) { sendFrame(ADDR_BCAST, C_UNASSIGN, nullptr, 0); delay(5); }
   delay(50);
+  if (!allowBus()) return 0;
   if (pins.enumHead >= 0) digitalWrite(pins.enumHead, HIGH);
   delay(20);
 
@@ -411,13 +443,13 @@ static int enumerateOnBus(FoundFn found) {
   // MAX_PER_ROUND heads leaves someone unplaced, who answers again), then C_ADVANCE moves every row on together.
   int count = 0;
   uint8_t next = 1;
-  for (int position = 0; next <= MAX_ADDR; position++) {
+  for (int position = 0; next <= MAX_ADDR && allowBus(); position++) {
     int placed = 0;
     bool lost = false;
     DiscoveryRounds rounds;
     while (!lost && next <= MAX_ADDR && rounds.retry()) {
       uint8_t seed = (uint8_t)esp_random();
-      sendFrame(ADDR_NEW, C_DISCOVER, &seed, 1);
+      if (!sendFrame(ADDR_NEW, C_DISCOVER, &seed, 1)) return count;
       Frame r[MAX_PER_ROUND];
       bool heard;
       const int n = collect(C_DISCOVER, r, MAX_PER_ROUND, heard);
@@ -439,7 +471,7 @@ static int enumerateOnBus(FoundFn found) {
 }
 
 int enumerate(FoundFn found) {
-  if (!jobs || onBusTask()) return 0;
+  if (!jobs || onBusTask() || !busPowered()) return 0;
   StaticSemaphore_t storage;
   struct Result {
     SemaphoreHandle_t ready;
@@ -448,9 +480,10 @@ int enumerate(FoundFn found) {
   } result{xSemaphoreCreateBinaryStatic(&storage), found, 0};
   BusJob job{};
   job.context = &result;
-  job.exclusive = [](void *context) {
+  job.generation = busPowerGeneration();
+  job.exclusive = [](void *context, bool allowed) {
     auto &result = *static_cast<Result *>(context);
-    result.count = enumerateOnBus(result.found);
+    result.count = allowed ? enumerateOnBus(result.found) : 0;
     xSemaphoreGive(result.ready);
   };
   if (xQueueSend(jobs, &job, portMAX_DELAY) != pdPASS) return 0;
