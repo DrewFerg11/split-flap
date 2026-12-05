@@ -79,3 +79,17 @@ change list since the previous tag of the same component.
   only from the four tag patterns.
 - Ruleset **release tags**: `refs/tags/{pcb,hw,fw,app}/**/*` can only be created, moved or
   deleted by admins.
+
+## Firmware catalog and browser installation
+
+A successful firmware or app release runs the `firmware-pages` job from the same gated commit and build artifacts. It writes `firmware/<component>/<version>/<env>/` and `firmware/index.json` on `gh-pages`, then requests a Pages build. If that job fails after the GitHub release is published, rerun the failed job to rebuild the catalog from the retained artifacts.
+
+For each build environment, add a `[pages.<env>]` section to `release.toml`. An ESP32 application needs a display name, an ESP Web Tools chip name and the files it installs. Include `firmware.bin`, `bootloader.bin` and `partitions.bin` in the install list. Add `littlefs.bin` if the project has filesystem content to ship. The release tool builds that image separately. The browser install writes those files at offsets from the chip family and the generated partition table. Back up a controller’s layout and settings before installation.
+
+The catalog has `schema: 1` and a `components` object keyed by release component. Each component’s `versions` entries carry the version, pre-release flag, publication date and GitHub release URL. ESP targets are keyed by environment in `envs`. Each gives the path to its install manifest, raw firmware path, size in bytes, SHA-256, chip and project. Paths resolve from the Pages site root, including when accessed from a preview. Module entries under `images` carry the raw image path, board revision, size, SHA-256, CRC-32 and the firmware version reported by the module protocol. Module images use SWD for first installation.
+
+Run the catalog tests without release credentials or hardware.
+
+    python -m unittest discover -s tools/release -v
+
+The [firmware guide](https://drewferg11.github.io/split-flap/guide/firmware/) loads the catalog and uses ESP Web Tools in desktop Chrome or Edge. Docs previews read the published catalog. The docs deployment preserves the top-level `firmware/` directory.

@@ -1,4 +1,5 @@
 #include "web.h"
+#include "version.h"
 #include "ha.h"
 
 #include <Arduino.h>
@@ -238,7 +239,7 @@ esp_err_t statusPage(httpd_req_t *request, const Snapshot &current) {
   const bool connected = info.state == NetworkState::online;
   const auto now = network::clock();
   doc["firmware"] = "controller";
-  doc["build"] = "dev";
+  doc["build"] = SFCTL_VERSION;
   doc["uptimeMs"] = millis();
   doc["wifi"] = connected;
   doc["ssid"] = info.ssid;

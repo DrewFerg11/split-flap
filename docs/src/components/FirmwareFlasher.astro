@@ -1,0 +1,130 @@
+<div class="firmware-flasher" data-site-root={import.meta.env.BASE_URL.replace(/preview\/[^/]+\/$/, '')}>
+  <p data-status aria-live="polite">Loading available firmware…</p>
+  <fieldset hidden>
+    <legend>Firmware to install</legend>
+    <label>Firmware <select data-component></select></label>
+    <label>Version <select data-version></select></label>
+    <label>Board <select data-board></select></label>
+  </fieldset>
+  <esp-web-install-button hidden>
+    <button slot="activate" type="button">Connect and install</button>
+    <p slot="unsupported">Use Chrome or Edge on a desktop computer with Web Serial enabled.</p>
+    <p slot="not-allowed">Open this page over HTTPS to use Web Serial.</p>
+  </esp-web-install-button>
+</div>
+
+<script>
+  import 'esp-web-tools/dist/web/install-button.js';
+
+  interface Board {
+    name: string;
+    manifest: string;
+  }
+  interface Version {
+    version: string;
+    prerelease: boolean;
+    envs: Record<string, Board>;
+  }
+  interface Project {
+    name: string;
+    versions: Version[];
+  }
+
+  async function loadFlasher(root: HTMLElement) {
+    const fieldset = root.querySelector('fieldset')!;
+    const status = root.querySelector<HTMLElement>('[data-status]')!;
+    const component = root.querySelector<HTMLSelectElement>('[data-component]')!;
+    const version = root.querySelector<HTMLSelectElement>('[data-version]')!;
+    const board = root.querySelector<HTMLSelectElement>('[data-board]')!;
+    const install = root.querySelector<HTMLElement>('esp-web-install-button')!;
+    const site = new URL(root.dataset.siteRoot ?? '/', location.origin);
+    const firmware = new URL('firmware/', site);
+
+    function options(select: HTMLSelectElement, choices: [string, string][]) {
+      select.replaceChildren(...choices.map(([id, label]) => new Option(label, id)));
+    }
+
+    try {
+      const response = await fetch(new URL('index.json', firmware));
+      if (response.status === 404) {
+        status.textContent = 'No firmware has been published for browser installation yet.';
+        return;
+      }
+      if (!response.ok) throw new Error('Firmware catalog request failed');
+      const index = await response.json();
+      if (index.schema !== 1 || !index.components) throw new Error('Unsupported firmware catalog');
+      const projects = Object.fromEntries(
+        Object.entries<Project>(index.components).map(([id, project]) => [
+          id, {...project, versions: project.versions.filter((release) => Object.keys(release.envs ?? {}).length)},
+        ]).filter(([, project]) => (project as Project).versions.length),
+      ) as Record<string, Project>;
+      if (!Object.keys(projects).length) {
+        status.textContent = 'No firmware has been published for browser installation yet.';
+        return;
+      }
+
+      function updateInstall() {
+        const release = projects[component.value].versions.find((item) => item.version === version.value);
+        const manifest = release?.envs[board.value]?.manifest;
+        const url = manifest ? new URL(manifest, site) : undefined;
+        if (!url || url.origin !== firmware.origin || !url.pathname.startsWith(firmware.pathname)) {
+          install.hidden = true;
+          status.hidden = false;
+          status.textContent = 'This board does not have an installation manifest.';
+          return;
+        }
+        install.setAttribute('manifest', url.href);
+        install.hidden = false;
+        status.hidden = true;
+      }
+
+      function updateBoards() {
+        const release = projects[component.value].versions.find((item) => item.version === version.value);
+        const choices = Object.entries(release?.envs ?? {});
+        options(board, choices.map(([id, item]) => [id, item.name]));
+        if (release?.envs.s3) board.value = 's3';
+        updateInstall();
+      }
+
+      function updateVersions() {
+        const releases = projects[component.value].versions;
+        const sorted = [...releases.filter((item) => !item.prerelease), ...releases.filter((item) => item.prerelease)];
+        options(version, sorted.map((item) => [item.version, `v${item.version}${item.prerelease ? ' (pre-release)' : ''}`]));
+        updateBoards();
+      }
+
+      options(component, Object.entries(projects).map(([id, project]) => [id, project.name]));
+      if (projects.controller) component.value = 'controller';
+      component.addEventListener('change', updateVersions);
+      version.addEventListener('change', updateBoards);
+      board.addEventListener('change', updateInstall);
+      updateVersions();
+      fieldset.hidden = false;
+    } catch {
+      status.textContent = 'The firmware catalog could not be loaded. Refresh this page to try again.';
+    }
+  }
+
+  for (const root of document.querySelectorAll<HTMLElement>('.firmware-flasher')) void loadFlasher(root);
+</script>
+
+<style>
+  fieldset:not([hidden]) {
+    display: grid;
+    gap: .65rem;
+    margin-block: 1rem;
+    padding: 1rem;
+  }
+  label {
+    display: grid;
+    gap: .2rem;
+  }
+  select, button {
+    font: inherit;
+    color: var(--sl-color-white);
+    background: var(--sl-color-gray-6);
+    border: 1px solid var(--sl-color-gray-4);
+    border-radius: .3rem;
+    padding: .45rem .65rem;
+  }
+</style>

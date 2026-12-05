@@ -167,11 +167,21 @@ def build(t, d, man):
     out = os.path.join(ROOT, "dist", "build")
     shutil.rmtree(out, ignore_errors=True)          # never package binaries from an earlier build
     os.makedirs(out)
+    build_env = os.environ.copy()
+    build_env["PLATFORMIO_BUILD_FLAGS"] = (
+        build_env.get("PLATFORMIO_BUILD_FLAGS", "") + f" -DSFCTL_RELEASE_VERSION={t['version']}"
+    ).strip()
     for env in b["envs"]:
-        r = subprocess.run(["pio", "run", "-d", proj, "-e", env])
+        r = subprocess.run(["pio", "run", "-d", proj, "-e", env], env=build_env)
         if r.returncode:
             raise Fail(f"pio run -e {env} failed")
-        for art in b.get("artifacts", ["firmware.bin", "firmware.elf"]):
+        artifacts = list(b.get("artifacts", ["firmware.bin", "firmware.elf"]))
+        files = man.get("pages", {}).get(env, {}).get("files", [])
+        if "littlefs.bin" in files:
+            if subprocess.run(["pio", "run", "-d", proj, "-e", env, "-t", "buildfs"]).returncode:
+                raise Fail(f"pio run -e {env} -t buildfs failed")
+            artifacts.append("littlefs.bin")
+        for art in artifacts:
             src = os.path.join(proj, ".pio", "build", env, art)
             if not os.path.isfile(src):
                 raise Fail(f"build produced no {art} for env {env}")

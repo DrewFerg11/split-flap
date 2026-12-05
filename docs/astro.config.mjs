@@ -1,6 +1,7 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import mdx from '@astrojs/mdx';
 
 // One URL controls every generated link, asset path, canonical URL and sitemap.
 // The deploy workflow sets it to the branch preview's full URL before building.
@@ -32,5 +33,6 @@ export default defineConfig({
         { label: 'Firmware', slug: 'guide/firmware' },
       ],
     }),
+    mdx(),
   ],
 });
