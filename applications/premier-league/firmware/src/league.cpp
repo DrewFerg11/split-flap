@@ -22,13 +22,32 @@ constexpr Alias aliases[] = {
 bool final(const Match &match) { return match.status == "FINISHED" || match.status == "AWARDED"; }
 bool scheduled(const Match &match) { return match.status == "TIMED" || match.status == "SCHEDULED"; }
 
+bool leapYear(int year) {
+  return year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+}
+
+bool utcEpoch(const std::tm &date, time_t &epoch) {
+  const int year = date.tm_year + 1900;
+  if (year < 1970 || year >= 2100 || date.tm_mon < 0 || date.tm_mon >= 12 ||
+      date.tm_hour < 0 || date.tm_hour > 23 || date.tm_min < 0 || date.tm_min > 59 ||
+      date.tm_sec < 0 || date.tm_sec > 59) return false;
+  const int monthDays[] = {31, 28 + int(leapYear(year)), 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  if (date.tm_mday < 1 || date.tm_mday > monthDays[date.tm_mon]) return false;
+  int64_t days = date.tm_mday - 1;
+  for (int y = 1970; y < year; ++y) days += 365 + int(leapYear(y));
+  for (int month = 0; month < date.tm_mon; ++month) days += monthDays[month];
+  const auto seconds = days * 86400 + date.tm_hour * 3600 + date.tm_min * 60 + date.tm_sec;
+  epoch = static_cast<time_t>(seconds);
+  return int64_t(epoch) == seconds;
+}
+
 std::array<std::string, 2> kickoff(const std::string &utc) {
   std::tm parsed{};
   const char *end = strptime(utc.c_str(), "%Y-%m-%dT%H:%M:%SZ", &parsed);
   if (!end || *end) return {};
-  const auto when = timegm(&parsed);
+  time_t when;
   std::tm local{};
-  if (!localtime_r(&when, &local)) return {};
+  if (!utcEpoch(parsed, when) || !localtime_r(&when, &local)) return {};
   // The physical minute drum carries quarter-hours only.
   if (local.tm_min % 15) return {std::to_string(local.tm_hour), "?"};
   char minute[5];
