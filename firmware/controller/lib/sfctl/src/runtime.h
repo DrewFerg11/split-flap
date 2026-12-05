@@ -2,6 +2,7 @@
 
 #include <Preferences.h>
 #include <atomic>
+#include <freertos/task.h>
 #include "display_commit.h"
 #include "sfctl.h"
 #include "network.h"
@@ -45,6 +46,7 @@ class Runtime {
   uint16_t rows() const { return model.rows(); }
   uint16_t columns() const { return model.columns(); }
 
+  // Stage and commit from the Arduino task that called begin(), as App::loop() does.
   CellError setCell(uint16_t row, uint16_t column, const std::string &item);
   std::vector<CellError> setRow(uint16_t row, const std::vector<std::string> &items);
   bool commit();                      // false while a previous commit is running; staged cells stay pending
@@ -67,6 +69,7 @@ class Runtime {
   void finish(size_t index, MoveError error);
   void dispatch(size_t index);
 
+  TaskHandle_t displayProducer = nullptr;
   ha::Entities entities;
   std::atomic<bool> paused{false};
   App *application = nullptr;

@@ -313,7 +313,7 @@ static void serviceInput() {
   bool delivered = false;
   auto text = [&](uint8_t ch) {
     if (ch == '\r' || ch == '\n') {
-      if (overflow) Serial.println("console line too long");
+      if (overflow) Serial.println("console line too long; input discarded");
       else if (!line.empty() && !sfctl::NetworkConsole::command(line) && !sfctl::ha::console(line)) {
         commands = console::splitCommands(line);
         nextCommand = 0;
@@ -323,8 +323,12 @@ static void serviceInput() {
       overflow = false;
     } else if (ch == 0x08 || ch == 0x7f) {
       if (overflow) --overflow;
-      else if (!line.empty()) line.pop_back();
-    } else if (ch >= 0x20 && ch < 0x7f) {
+      else if (!line.empty()) {
+        size_t start = line.size() - 1;
+        while (start && (static_cast<unsigned char>(line[start]) & 0xc0) == 0x80) --start;
+        line.resize(start);
+      }
+    } else if (ch >= 0x20) {
       if (line.size() < MAX_LINE) line += static_cast<char>(ch);
       else if (overflow < UINT16_MAX) ++overflow;
     }

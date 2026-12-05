@@ -69,6 +69,8 @@ bool publish(std::string topic, std::string value) {
 }
 
 void onEvent(void *, esp_event_base_t, int32_t event, void *data) {
+  static std::string topic, value;
+  static size_t expected = 0;
   const auto info = static_cast<esp_mqtt_event_handle_t>(data);
   if (event == MQTT_EVENT_CONNECTED) {
     esp_mqtt_client_subscribe(info->client, (base + "+/set").c_str(), 0);
@@ -78,14 +80,30 @@ void onEvent(void *, esp_event_base_t, int32_t event, void *data) {
     return;
   }
   if (event == MQTT_EVENT_DISCONNECTED) {
+    topic.clear();
+    value.clear();
+    expected = 0;
     online.store(false);
     return;
   }
-  if (event != MQTT_EVENT_DATA || info->retain || !info->topic || info->topic_len <= 0 ||
-      info->current_data_offset || info->data_len != info->total_data_len ||
-      info->data_len <= 0 || info->data_len > MAX_COMMAND) return;
-  const std::string topic(info->topic, info->topic_len);
-  std::string value(info->data, info->data_len);
+  if (event != MQTT_EVENT_DATA) return;
+  if (info->current_data_offset == 0) {
+    topic.clear();
+    value.clear();
+    expected = 0;
+    if (info->retain || !info->topic || info->topic_len <= 0 || info->topic_len > 128 ||
+        info->total_data_len <= 0 || info->total_data_len > MAX_COMMAND) return;
+    expected = info->total_data_len;
+    topic.assign(info->topic, info->topic_len);
+  }
+  if (!expected || info->current_data_offset < 0 || size_t(info->current_data_offset) != value.size() ||
+      !info->data || info->data_len <= 0 || size_t(info->data_len) > expected - value.size()) {
+    expected = 0;
+    return;
+  }
+  value.append(info->data, info->data_len);
+  if (value.size() != expected) return;
+  expected = 0;
   if (topic == "homeassistant/status") {
     if (value == "online") refresh.store(true);
     return;
@@ -241,7 +259,8 @@ bool textField(JsonObjectConst input, const char *key, char *out, size_t capacit
   if (input[key].isUnbound()) return true;
   const JsonString text = input[key].as<JsonString>();
   if (text.isNull() || text.size() >= capacity || strlen(text.c_str()) != text.size()) return false;
-  memcpy(out, text.c_str(), text.size() + 1);
+  memset(out, 0, capacity);
+  memcpy(out, text.c_str(), text.size());
   return true;
 }
 
@@ -410,7 +429,7 @@ bool serviceConsole(Runtime &runtime, bool &stopCycle) {
     JsonDocument document;
     const bool writable = entity.set || entity.type == Type::button || entity.id == "pause" || entity.id == "text";
     discover(document.to<JsonObject>(), entity.type, device, entity.id, entity.name,
-             bool(entity.get) || entity.id == "text", writable, entity.options.as<JsonObjectConst>());
+             bool(entity.get), writable, entity.options.as<JsonObjectConst>());
     std::string payload;
     serializeJson(document, payload);
     if (publish(discoveryTopic(entity.type, device.id, entity.id), std::move(payload))) ++nextDiscovery;
@@ -455,7 +474,6 @@ void serviceDisplay(Runtime &runtime) {
       }
       offset += length;
     }
-    if (accepted) publish(base + "text/state", work->value);
   } else {
     JsonDocument input;
     if (deserializeJson(input, work->value) || !input["rows"].is<JsonArrayConst>()) return;
