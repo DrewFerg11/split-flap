@@ -4,7 +4,7 @@ Firmware for the [module board](../../pcb/module-board/) (STM32G031): an RS-485 
 sensor and goes to flaps (motion logic from the earlier N20 bench sketch). The same project also builds the
 **bridge** (a spare board used as the ESP32's RS-485 adapter). Host side: the [controller](../controller/).
 
-Module firmware version 3 accepts assigned addresses from 1 to 247. Update modules that must
+Module firmware version 3 and later accept assigned addresses from 1 to 247. Update modules that must
 operate above address 32 before enlarging the controller’s address range.
 Wiring pages: [`controller/wiring`](../controller/wiring/).
 
@@ -72,3 +72,5 @@ Tagged `fw/module/vX.Y.Z`; CI builds every env in [`release.toml`](release.toml)
 (see [RELEASING](../../.github/RELEASING.md)). Nothing released yet.
 
 Migrated from `split-flap-display-pcb/firmware/ltm-node` at `776fba2` plus its uncommitted `node4` env.
+
+Firmware version 4 retains the version 3 discovery, assignment and Ping wire formats. The controller uses the permanent 96-bit UID for cell mapping and stored settings. The assigned bus address is held in RAM and can change after enumeration.

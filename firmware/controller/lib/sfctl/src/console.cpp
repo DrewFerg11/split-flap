@@ -133,6 +133,7 @@ static void printHelp() {
     "  a; b; c         several commands at once, e.g.  3 f 1; 1 f 2\n"
     "  ?               this list\n"
     "  enum            place the modules: unplaces them all, then gives 1, 2, 3... in chain order (needs board 1 pin 5 high)\n"
+    "  map <addr> <row> <col>  bind observed UID to an existing cell (restart to apply)\n"
     "  scan [n]        find modules 1..n (default 8)\n"
     "  use <addr>      select a module\n"
     "  x               STOP ALL (broadcast)\n"
@@ -174,6 +175,20 @@ static void handle(const std::string &raw) {
                    cmd != "s" && cmd != "ping" && cmd != "w" && cmd != "cfg" && cmd != "save";
   if (cmd == "?" || cmd == "help") { printHelp(); return; }
   if (cmd == "enum") { place(); for (int a = 1; a <= MAX_ADDR; a++) if (sfctl::known(a)) { cur = a; break; } return; }
+  if (cmd == "map") {
+    unsigned address, row, column;
+    char extra;
+    if (sscanf(rest.c_str(), "%u %u %u %c", &address, &row, &column, &extra) != 3 ||
+        !address || address > MAX_ADDR || !row || row > UINT16_MAX || !column || column > UINT16_MAX) {
+      Serial.println("usage: map <address> <row> <column>");
+      return;
+    }
+    Frame reply;
+    if (!sfctl::request(address, C_IDENT, reply)) { Serial.println("No module reply"); return; }
+    const char *failure = sfctl::web::mapModule(address, row, column);
+    Serial.println(failure ? failure : "UID mapping saved; restart to apply");
+    return;
+  }
   if (cmd == "scan") { scan(constrain(hasArg ? arg : 8L, 1, MAX_ADDR)); return; }
   if (cmd == "use")  { if (hasArg) cur = constrain(arg, 1, MAX_ADDR); Serial.printf("selected module %u\n", cur); return; }
   if (cmd == "x" && !explicitAddr) addr = ADDR_BCAST, bcast = true;
