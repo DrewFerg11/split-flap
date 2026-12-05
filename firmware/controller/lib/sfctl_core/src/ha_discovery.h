@@ -1,0 +1,70 @@
+#pragma once
+
+#include <ArduinoJson.h>
+#include <algorithm>
+#include <cstdint>
+#include <string>
+
+namespace sfctl::ha {
+
+enum class Type { sensor, binarySensor, select, toggle, button, number, text };
+
+inline const char *component(Type type) {
+  switch (type) {
+    case Type::sensor: return "sensor";
+    case Type::binarySensor: return "binary_sensor";
+    case Type::select: return "select";
+    case Type::toggle: return "switch";
+    case Type::button: return "button";
+    case Type::number: return "number";
+    case Type::text: return "text";
+  }
+  return "";
+}
+
+inline bool validId(const std::string &id) {
+  return !id.empty() && id.size() <= 40 && std::all_of(id.begin(), id.end(), [](char c) {
+    return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+  });
+}
+
+inline std::string baseTopic(const std::string &id) { return "split-flap/" + id + "/"; }
+inline std::string discoveryTopic(Type type, const std::string &id, const std::string &object) {
+  return std::string("homeassistant/") + component(type) + "/" + id + "/" + object + "/config";
+}
+
+struct Device {
+  std::string id, name, model, version, url;
+};
+
+inline void discover(JsonObject out, Type type, const Device &device, const std::string &object,
+                     const std::string &name, bool readable, bool writable, JsonObjectConst options = {}) {
+  out.set(options);
+  const std::string base = baseTopic(device.id);
+  out["name"] = name;
+  out["unique_id"] = device.id + "_" + object;
+  out["availability_topic"] = base + "availability";
+  if (readable) out["state_topic"] = base + object + "/state";
+  if (writable) out["command_topic"] = base + object + "/set";
+  JsonObject info = out["device"].to<JsonObject>();
+  info["identifiers"].to<JsonArray>().add(device.id);
+  info["name"] = device.name;
+  info["manufacturer"] = "split-flap";
+  info["model"] = device.model;
+  info["sw_version"] = device.version;
+  info["configuration_url"] = device.url;
+  if (type == Type::button) out["payload_press"] = "PRESS";
+}
+
+struct Backoff {
+  uint32_t started = 0, wait = 0, next = 1000;
+  bool ready(uint32_t now) const { return now - started >= wait; }
+  void failed(uint32_t now) {
+    started = now;
+    wait = next;
+    next = std::min(next * 2, 60000u);
+  }
+  void reset() { *this = {}; }
+};
+
+}  // namespace sfctl::ha

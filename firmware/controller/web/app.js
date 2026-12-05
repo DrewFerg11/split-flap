@@ -208,6 +208,10 @@ async function showPage() {
     const network = await api("/api/settings/network");
     const fields = element("network-form").elements;
     for (const name of ["ssid", "hostname", "timezone"]) fields[name].value = network[name] || "";
+    const mqtt = await api("/api/settings/mqtt");
+    const broker = element("mqtt-form").elements;
+    for (const name of ["host", "port", "username", "name"]) broker[name].value = mqtt[name];
+    broker.tls.checked = mqtt.tls;
     element("admin-mode").textContent = statusInfo.adminEnabled ? "Writes require the admin password." : "Writes are open to the local network.";
   }
   if (activePage() === "app") {
@@ -249,6 +253,19 @@ bindForm("network-form", async (form) => {
   await api("/api/settings/network", "PUT", settings);
   element("network-form").elements.password.value = "";
   notice("Connection requested. Reconnect to the controller if its address changes.");
+});
+bindForm("mqtt-form", async (form) => {
+  const fields = element("mqtt-form").elements;
+  const settings = {
+    host: form.get("host").trim(), port: Number(form.get("port")),
+    username: form.get("username"), name: form.get("name").trim(), tls: fields.tls.checked,
+  };
+  if (fields.clearPassword.checked) settings.password = "";
+  else if (form.get("password")) settings.password = form.get("password");
+  await api("/api/settings/mqtt", "PUT", settings);
+  fields.password.value = "";
+  fields.clearPassword.checked = false;
+  notice("MQTT settings saved");
 });
 bindForm("admin-form", async (form) => {
   const password = form.get("password");

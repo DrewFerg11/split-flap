@@ -249,7 +249,7 @@ the controller directory:
 
 Send write requests with `Content-Type: application/json`. When an admin password is set, include it
 in `X-Admin-Password` for writes. This is a local HTTP service. Enable it on a LAN you trust. The
-optional password is stored in NVS as a salted PBKDF2-HMAC-SHA256 hash. Read endpoints exclude Wi-Fi
+optional password is stored in NVS as a salted PBKDF2-HMAC-SHA256 hash. Read endpoints exclude Wi-Fi, MQTT
 and admin passwords. Anyone on the LAN can read the backup, including the board layout and saved
 module settings, even when write protection is enabled. Password fields in app settings must be
 write-only.
@@ -263,6 +263,7 @@ write-only.
 | GET or PUT `/api/modules/{address}/settings` | GET queues a read. PUT accepts an object of key/value edits such as `{"fast":40}`. |
 | GET or PUT `/api/board` | Read or replace `board.json`. Restart after replacing it to load the layout in the app. |
 | GET or PUT `/api/settings/network` | SSID, hostname and POSIX time zone. Omit `password` to keep it when the SSID stays the same. Use `""` for an open network. |
+| GET or PUT `/api/settings/mqtt` | Broker host, port, username, name and TLS. Omit `password` to keep it or send `""` to clear it. An empty host disables MQTT. |
 | GET or PUT `/api/settings/admin` | GET reports whether protection is enabled. PUT accepts `{"password":"…"}`. Use an empty string to disable protection. |
 | GET or PUT `/api/settings/app` | Optional app-provided settings object |
 | GET, POST or PUT `/api/app/{route}` | Optional routes selected by the app |
@@ -280,7 +281,7 @@ console's `x` command to stop a calibration in progress.
 On restore, a matching observed UID takes precedence over its old address. Missing UIDs stop the
 restore before writes begin. Entries for modules without a recorded UID use their stored address.
 Power-cycle the modules to apply restored settings through the normal push-after-reset flow.
-MQTT, controller updates and module firmware management are covered by their own roadmap issues.
+Controller updates and module firmware management are covered by their own roadmap issues.
 
 An app can opt in to the settings page with `App::hasWebSettings()` and implement
 `App::webRequest(route, write, input, output)`. The `settings` route supplies the app's JSON settings
@@ -301,3 +302,43 @@ source (see [RELEASING](../../.github/RELEASING.md)). Nothing released yet.
 
 Migrated from `split-flap-display-pcb/firmware/ltm-host` at `fdae423` and split into `lib/sfctl` +
 `src/console.cpp`; commands and output are unchanged apart from the banner.
+
+## Home Assistant MQTT
+
+1. Start the Mosquitto add-on or supply an existing broker. Configure the MQTT integration in Home Assistant for that broker.
+2. Enter the broker host, port, and credentials in the controller’s Network page. Use TCP 1883 for a trusted local broker or enable TLS and choose the broker’s TLS port, usually 8883. The broker certificate must chain to the firmware’s CA bundle and match the host.
+3. Open the MQTT integration’s device list. The controller appears as **Split-flap display** by default. Set the device name in broker settings.
+
+The equivalent serial command is `mqtt set {"host":"broker.local","port":1883,"username":"display","password":"…","tls":false}`. The `mqtt` command shows the current settings and connection state. The password is write-only. Leave it out to keep the saved password or send an empty string to clear it. Send an empty broker host to disable MQTT.
+
+The device identifier uses the last three bytes of the Wi-Fi MAC, such as `split-flap-a1b2c3`. Topics use `split-flap/<device-id>/` as their prefix.
+
+| Topic suffix | Use |
+|---|---|
+| `availability` | Retained `online` or `offline`, including the broker’s last will |
+| `<entity>/state` | Retained state |
+| `<entity>/set` | Live command. Publish commands without retain. |
+| `modules_error/attributes` | Addresses and reasons for current module errors |
+| `firmware/attributes` | Observed module addresses and firmware versions |
+| `display/set` | Row and column data such as `{"rows":[["LIVERPOOL","38","22"]]}` |
+
+Discovery configs live under `homeassistant/<component>/<device-id>/<entity>/config`. The controller republishes them on broker reconnect and when Home Assistant publishes `online` to `homeassistant/status`.
+
+The device exposes controller status, modules found, modules with errors, bus timeouts per minute, Wi-Fi signal, firmware, Home all, Stop all, Scan, Pause updates and Display text. Display text starts in the first configured row and column and wraps at the layout width. The row command starts at row 1, column 1. A value absent from its cell’s drum is skipped. Pause updates suspends automatic application ticks while manual commands remain available. Bus commands wait during calibration. Use the serial console’s `x` to stop an active calibration. Power readings, the firmware update entity and outdated module counts require the later board services, OTA and module firmware phases.
+
+Register app entities in `App::begin()`. For example:
+
+```cpp
+JsonDocument options;
+auto modes = options["options"].to<JsonArray>();
+modes.add("table");
+modes.add("fixtures");
+runtime.ha().add(sfctl::ha::Type::select, "league_mode", "League mode",
+                 [this] { return fixtureMode.load() ? "fixtures" : "table"; },
+                 [this](const std::string &mode) {
+                   if (mode == "fixtures" || mode == "table") fixtureMode.store(mode == "fixtures");
+                 },
+                 options.as<JsonObjectConst>());
+```
+
+The API supports sensors, binary sensors, selects, switches, buttons, numbers and text. Entity IDs are stable lowercase identifiers with digits and underscores. Getters return the MQTT state as text and setters receive the command payload. Callbacks run on the console task. Keep them short and synchronize app state shared with the runtime loop.

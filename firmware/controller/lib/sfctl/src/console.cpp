@@ -152,6 +152,8 @@ static void printHelp() {
     "  forget          delete the stored settings for this address\n"
     "  wifi            network status, IP and signal\n"
     "  wifi set <ssid> <pass>  provision Wi-Fi (quote values with spaces)\n"
+    "  mqtt            broker settings and connection status\n"
+    "  mqtt set <json> configure broker (password is write-only)\n"
     "  wifi forget     return to Wi-Fi setup\n\n");
 }
 
@@ -298,8 +300,8 @@ static sfctl::NetworkConsole networkConsole;
 
 static void serviceInput() {
   static std::string line;
-  // Leave room for 'wifi set', a quoted 32-byte SSID and a quoted 64-byte password.
-  constexpr size_t MAX_LINE = 128;
+  // Allow a complete MQTT profile, including JSON escaping of credentials.
+  constexpr size_t MAX_LINE = 768;
   static uint16_t overflow = 0;
   static std::vector<std::string> commands;
   static size_t nextCommand = 0;
@@ -312,7 +314,7 @@ static void serviceInput() {
   auto text = [&](uint8_t ch) {
     if (ch == '\r' || ch == '\n') {
       if (overflow) Serial.println("console line too long");
-      else if (!line.empty() && !sfctl::NetworkConsole::command(line)) {
+      else if (!line.empty() && !sfctl::NetworkConsole::command(line) && !sfctl::ha::console(line)) {
         commands = console::splitCommands(line);
         nextCommand = 0;
       }
@@ -396,7 +398,12 @@ void runConsole(void *context) {
     manualActivity = false;
     if (!sfctl::calibrating()) {
       serviceInput();
-      if (!sfctl::calibrating() && web::serviceConsole()) runtime.cancelCommit();
+      if (!sfctl::calibrating()) {
+        bool stopCycle = false;
+        if (ha::serviceConsole(runtime, stopCycle)) runtime.cancelCommit();
+        if (stopCycle) { cycleLeft = 0; cycleInFlight = false; }
+        if (web::serviceConsole()) runtime.cancelCommit();
+      }
     }
     if (manualActivity) runtime.cancelCommit();
     const uint32_t now = millis();

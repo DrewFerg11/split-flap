@@ -5,6 +5,7 @@
 #include "display_commit.h"
 #include "sfctl.h"
 #include "network.h"
+#include "ha.h"
 
 namespace sfctl {
 
@@ -48,6 +49,9 @@ class Runtime {
   std::vector<CellError> setRow(uint16_t row, const std::vector<std::string> &items);
   bool commit();                      // false while a previous commit is running; staged cells stay pending
   bool busy() const;
+  ha::Entities &ha() { return entities; }
+  void pauseAutomaticUpdates(bool pause) { paused.store(pause); }
+  bool automaticUpdatesPaused() const { return paused.load(); }
   bool openAppSettings(Preferences &settings, bool readOnly = false) const;  // use from setup()
 
  private:
@@ -63,6 +67,8 @@ class Runtime {
   void finish(size_t index, MoveError error);
   void dispatch(size_t index);
 
+  ha::Entities entities;
+  std::atomic<bool> paused{false};
   App *application = nullptr;
   DisplayModel model;
   DisplayMove plan[MAX_ADDR];

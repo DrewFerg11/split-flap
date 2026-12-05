@@ -20,8 +20,10 @@ bool Runtime::begin(App *app, HardwareSerial &bus, Pins pins) {
   if (!networkStarted) Serial.println("could not start the network task");
   if (!sfctl::begin(bus, pins)) { Serial.println("could not start the bus worker"); return false; }
   application = app;
-  if (application) loadBoard();
+  loadBoard();
+  ha::addControllerEntities(*this);
   if (application) application->begin(*this);
+  if (!ha::begin(application ? application->name() : "Controller")) Serial.println("could not start the MQTT task");
   if (!web::begin(application)) Serial.println("could not initialize the web UI");
   if (!startConsole(*this)) return false;
   return true;
@@ -84,7 +86,8 @@ void Runtime::loop() {
   }
   const uint32_t now = millis();
   network::tickLed(now, busRecentlyUp(now));
-  if (application) application->loop();
+  ha::serviceDisplay(*this);
+  if (application && !automaticUpdatesPaused()) application->loop();
   vTaskDelay(1);
 #ifdef SFCTL_PROFILE_LOOP
   consoleLoopUs(micros() - started);
