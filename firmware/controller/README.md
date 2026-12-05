@@ -386,6 +386,6 @@ Tap NEXT to advance pages. On Identify, tap NEXT to select another address and d
 
 To use the optional two-wire J9 fan, connect a TMP117 sensor at 0x48 on the panel's I²C wires and enable **Thermostatic fan**. At 35 °C the controller starts the fan at a low duty and ramps to full duty at 45 °C. With the fan enabled, an unavailable temperature commands full duty while the rail is on. PWM is 25 kHz. Verify that the chosen fan starts at the minimum duty on the bench.
 
-Status and panel LED brightness are independently adjustable from 0 to 255. LED1 shows controller power. LED2 pulses while Wi-Fi is connected and stays lit when MQTT is connected. The hardware power LEDs remain wired to their supplies.
+Status and panel LED brightness are independently adjustable from 0 to 255. LED1 shows that the controller is alive. LED2 pulses while Wi-Fi is connected and stays lit when MQTT is connected. The hardware power LEDs remain wired to their supplies.
 
 `GET /api/status` includes the carrier rail and readings. `GET /api/settings/board` returns the settings. Send the same fields with `PUT /api/settings/board` to change them. Use the admin password if write protection is enabled.

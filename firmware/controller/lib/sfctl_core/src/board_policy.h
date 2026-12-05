@@ -9,6 +9,15 @@ inline constexpr uint16_t OFF_MV = 9000;
 inline constexpr uint16_t ON_MV = 10500;
 inline constexpr uint32_t RETURN_MS = 250;
 
+// The low bit disables the bus and each transition invalidates already queued work.
+inline uint32_t nextPowerGeneration(uint32_t current, bool powered) {
+  return powered == bool(current & 1) ? current + 1 : current;
+}
+
+inline bool permitsBusJob(uint32_t current, uint32_t queued) {
+  return !(current & 1) && current == queued;
+}
+
 enum class RailState : uint8_t { unknown, off, settling, on };
 
 class Rail {

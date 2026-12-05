@@ -20,6 +20,19 @@ static void test_power_loss_and_return() {
   TEST_ASSERT_TRUE(rail.update(750, true, 12000) == RailState::on);
 }
 
+static void test_queued_traffic_is_invalidated_by_rail_loss() {
+  uint32_t generation = 0;
+  const uint32_t beforeCut = generation;
+  TEST_ASSERT_TRUE(permitsBusJob(generation, beforeCut));
+  generation = nextPowerGeneration(generation, false);
+  TEST_ASSERT_FALSE(permitsBusJob(generation, beforeCut));
+  TEST_ASSERT_FALSE(permitsBusJob(generation, generation));
+  TEST_ASSERT_EQUAL_UINT32(generation, nextPowerGeneration(generation, false));
+  generation = nextPowerGeneration(generation, true);
+  TEST_ASSERT_FALSE(permitsBusJob(generation, beforeCut));
+  TEST_ASSERT_TRUE(permitsBusJob(generation, generation));
+}
+
 static void test_readings_and_fan() {
   const auto shuntless = reading(true, 9600, true, 2, 0);
   TEST_ASSERT_TRUE(shuntless.voltageValid);
@@ -77,6 +90,7 @@ static void test_panel_navigation_and_holds() {
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_power_loss_and_return);
+  RUN_TEST(test_queued_traffic_is_invalidated_by_rail_loss);
   RUN_TEST(test_readings_and_fan);
   RUN_TEST(test_panel_navigation_and_holds);
   return UNITY_END();

@@ -70,6 +70,12 @@ bool write16(uint8_t address, uint8_t reg, uint16_t value) {
   return Wire.endTransmission() == 0;
 }
 
+void storeSnapshot(const Snapshot &current, uint32_t shunt) {
+  std::lock_guard<std::mutex> guard(lock);
+  readings = current;
+  if (shunt != profile.shunt) readings.power.currentValid = false;
+}
+
 void samplePower(const Settings &settings, Snapshot &current, uint32_t now) {
   static uint8_t misses = 0;
   uint16_t voltage = 0, shunt = 0;
@@ -95,10 +101,7 @@ void samplePower(const Settings &settings, Snapshot &current, uint32_t now) {
   current.rail = rail.update(now, valid || monitorLost, (monitorLost || lowAlert) ? 0 : mv);
   if (current.rail == RailState::off && previous != RailState::off)
     ++current.losses;
-  {
-    std::lock_guard<std::mutex> guard(lock);
-    readings = current;
-  }
+  storeSnapshot(current, settings.shunt);
   setBusPower(current.rail == RailState::on || (!monitorHasResponded && current.rail == RailState::unknown));
   if (current.alert) {
     uint16_t ignored;
@@ -217,8 +220,7 @@ void run(void *) {
     if (now - tempAt >= 1000) {
       tempAt = now;
       sampleTemperature(settings, current);
-      std::lock_guard<std::mutex> guard(lock);
-      readings = current;
+      storeSnapshot(current, settings.shunt);
     }
     if (now - panelAt >= PANEL_MS) {
       panelAt = now;
@@ -328,6 +330,7 @@ bool configure(JsonObjectConst input) {
   std::lock_guard<std::mutex> guard(lock);
   Preferences nvs;
   if (!nvs.begin("sfboard") || nvs.putBytes("settings", &next, sizeof next) != sizeof next) return false;
+  if (profile.shunt != next.shunt) readings.power.currentValid = false;
   profile = next;
   statusDuty.store(next.statusLed);
   return true;

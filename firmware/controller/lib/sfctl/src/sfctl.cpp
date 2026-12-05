@@ -6,6 +6,7 @@
 #include <freertos/semphr.h>
 #include <freertos/task.h>
 #include "calib.h"
+#include "board_policy.h"
 #include "runtime_timing.h"
 
 using namespace sfbus;
@@ -126,8 +127,7 @@ bool begin(HardwareSerial &bus, Pins p) {
 }
 
 void setBusPower(bool powered) {
-  const uint32_t state = busPower.load();
-  if (powered == bool(state & 1)) busPower.store(state + 1);
+  busPower.store(carrier::nextPowerGeneration(busPower.load(), powered));
 }
 
 void setBusPowerAlert(int pin) { powerAlertPin.store(pin); }
@@ -157,8 +157,7 @@ static void runBus(void *) {
     BusJob job;
     allowBus();
     if (xQueueReceive(jobs, &job, pdMS_TO_TICKS(10)) != pdTRUE) continue;
-    const auto state = busPowerGeneration();
-    const bool allowed = !(state & 1) && job.generation == state;
+    const bool allowed = carrier::permitsBusJob(busPowerGeneration(), job.generation);
     if (job.exclusive) {
       busExclusive = true;
       job.exclusive(job.context, allowed);
