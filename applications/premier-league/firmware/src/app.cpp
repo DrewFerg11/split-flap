@@ -43,6 +43,7 @@ class PremierLeague final : public sfctl::App {
  public:
   const char *name() const override { return "epl"; }
   bool hasWebSettings() const override { return true; }
+  const char *webAttribution() const override { return "Football data provided by the Football-Data.org API"; }
   const char *webMode() const override { return MODE_NAMES[shown.load()]; }
   void begin(sfctl::Runtime &controller) override;
   void loop() override;

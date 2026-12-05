@@ -32,6 +32,7 @@ class App {
   virtual void onCommitDone(const CommitResult &) {}
   virtual bool consoleCommand(const std::string &) { return false; }
   virtual bool hasWebSettings() const { return false; }
+  virtual const char *webAttribution() const { return ""; }
   virtual const char *webMode() const { return ""; }
   // Called on the console task. 'settings' is the app settings section; other routes live under /api/app/.
   virtual bool webRequest(const char *, bool, JsonObjectConst, JsonObject) { return false; }
