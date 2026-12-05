@@ -132,15 +132,15 @@ jobs:
           GATED_SHA: ${{ needs.check.outputs.sha }}
         run: |
           released=$(gh release view "$GITHUB_REF_NAME" --json publishedAt --jq '.publishedAt[0:10]')
-          git fetch origin gh-pages
-          git worktree add --detach "$RUNNER_TEMP/firmware-pages" FETCH_HEAD
+          git fetch origin +refs/heads/gh-pages:refs/remotes/origin/gh-pages
+          git worktree add --detach "$RUNNER_TEMP/firmware-pages" origin/gh-pages
           for attempt in 1 2 3; do
             tag_sha=$(git ls-remote origin "refs/tags/$GITHUB_REF_NAME" "refs/tags/$GITHUB_REF_NAME^{}" | tail -1 | cut -f1)
             if [ "$tag_sha" != "$GATED_SHA" ]; then
               echo "::error::The release tag moved off the gated commit"; exit 1
             fi
-            git fetch origin gh-pages
-            git -C "$RUNNER_TEMP/firmware-pages" reset --hard FETCH_HEAD
+            git fetch origin +refs/heads/gh-pages:refs/remotes/origin/gh-pages
+            git -C "$RUNNER_TEMP/firmware-pages" reset --hard origin/gh-pages
             python tools/release/pages.py "$GITHUB_REF_NAME" --pages "$RUNNER_TEMP/firmware-pages" \
               --assets dist/build --released "$released"
             git -C "$RUNNER_TEMP/firmware-pages" add -- firmware/

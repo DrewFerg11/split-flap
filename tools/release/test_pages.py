@@ -8,7 +8,7 @@ from datetime import date
 from pathlib import Path
 
 from pages import ESP_CHIPS, publish
-from release import Fail, parse_tag
+from release import Fail, pages_targets, parse_tag
 
 
 def partition(kind, subtype, offset, size):
@@ -41,6 +41,11 @@ class PagesTest(unittest.TestCase):
 
     def read_index(self):
         return json.loads((self.pages / "firmware/index.json").read_text(encoding="utf-8"))
+
+    def test_app_requires_pages_settings_before_publishing(self):
+        tag = parse_tag("app/premier-league/v1.0.0")
+        with self.assertRaisesRegex(Fail, r"\[pages\.s3\]"):
+            pages_targets(tag, {"build": {"envs": ["s3"]}})
 
     def test_controller_catalog_and_manifests(self):
         preview = self.pages / "preview/other/index.html"

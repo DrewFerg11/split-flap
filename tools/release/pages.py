@@ -10,7 +10,7 @@ import zlib
 from datetime import date
 from pathlib import Path
 
-from release import Fail, REPO, ROOT, parse_tag, sha256
+from release import Fail, REPO, ROOT, parse_tag, sha256, pages_targets
 
 ROOT = Path(ROOT)
 ESP_CHIPS = {
@@ -75,7 +75,7 @@ def publish(tag, pages, assets, released):
     project = ROOT / tag["dir"]
     with (project / "release.toml").open("rb") as stream:
         release = tomllib.load(stream)
-    config = release["pages"]
+    config = pages_targets(tag, release)
     component = tag["component"]
     version = tag["version"]
     root = pages / "firmware"

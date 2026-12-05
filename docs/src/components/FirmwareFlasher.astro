@@ -52,7 +52,10 @@
       }
       if (!response.ok) throw new Error('Firmware catalog request failed');
       const index = await response.json();
-      if (index.schema !== 1 || !index.components) throw new Error('Unsupported firmware catalog');
+      if (index.schema !== 1 || !index.components) {
+        status.textContent = 'This page cannot read the published firmware catalog format.';
+        return;
+      }
       const projects = Object.fromEntries(
         Object.entries<Project>(index.components).map(([id, project]) => [
           id, {...project, versions: project.versions.filter((release) => Object.keys(release.envs ?? {}).length)},
