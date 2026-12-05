@@ -1,6 +1,7 @@
 #include <unity.h>
 #include "display_model.h"
 #include "runtime_timing.h"
+#include "web_validation.h"
 
 using namespace sfctl;
 
@@ -47,6 +48,26 @@ static void test_uid_cells_preserve_identity_in_move_plan() {
   TEST_ASSERT_TRUE(model.hasUid(identity));
 }
 
+static void test_backup_preserves_uid_cell_address_placeholder() {
+  JsonDocument config, pairs;
+  deserializeJson(config, R"({
+    "drums":{"digits":["","1"]},
+    "cells":[
+      {"row":1,"column":1,"address":3,"drum":"digits","uid":"00000003-00000002-00000001"},
+      {"row":1,"column":2,"address":7,"drum":"digits"}
+    ]
+  })");
+  deserializeJson(pairs, R"([{"address":3,"uid":"00000003-00000002-00000001"}])");
+  uint8_t mapping[65]{};
+  TEST_ASSERT_NULL(web::remapBoard(config.as<JsonObject>(), pairs.as<JsonArrayConst>(), 64, mapping,
+                                 [](const char *) { return uint8_t(7); }));
+  TEST_ASSERT_EQUAL(7, mapping[3]);
+  TEST_ASSERT_EQUAL(3, config["cells"][0]["address"].as<unsigned>());
+  DisplayModel model;
+  TEST_ASSERT_NULL(model.load(config.as<JsonVariantConst>(), 64));
+  TEST_ASSERT_EQUAL(1, model.rowForAddress(7, {3, 2, 1}));
+}
+
 static void test_slotted_discovery_of_64_modules() {
   constexpr unsigned ROWS = 16, COLUMNS = 4;
   unsigned address = 1, collided = 0;
@@ -88,6 +109,7 @@ int main() {
   UNITY_BEGIN();
   RUN_TEST(test_uid_storage_and_interrupted_migration);
   RUN_TEST(test_uid_cells_preserve_identity_in_move_plan);
+  RUN_TEST(test_backup_preserves_uid_cell_address_placeholder);
   RUN_TEST(test_slotted_discovery_of_64_modules);
   return UNITY_END();
 }

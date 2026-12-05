@@ -334,6 +334,10 @@ esp_err_t backupPage(httpd_req_t *request, const Snapshot &current, const String
     } else {
       if (!current.data[address].module.hasUid) continue;
       uidToText(current.data[address].module.ping, uid);
+      bool alreadyMapped = false;
+      for (JsonObjectConst existing : layout["cells"].as<JsonArrayConst>())
+        if (existing["uid"] == uid) { alreadyMapped = true; break; }
+      if (alreadyMapped) continue;
     }
     auto entry = mappings.add<JsonObject>();
     entry["uid"] = String(uid);

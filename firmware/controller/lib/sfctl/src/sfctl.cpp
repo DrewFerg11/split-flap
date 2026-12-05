@@ -555,6 +555,8 @@ int enumerate(FoundFn found) {
 // Only a write that reached flash counts: the RAM copy (what gets pushed after a reset) changes with it.
 bool storeSettings(uint8_t addr, const int32_t *v) {
   if (!inRange(addr)) return false;
+  Ping identity{};
+  if (!modules[addr].hasUid && !ping(addr, identity)) return false;
   Preferences storage;
   UidStorageKey name({});
   const size_t len = sizeof(int32_t) * K_COUNT;
