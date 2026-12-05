@@ -6,6 +6,38 @@ fixed at 20: the EPL build is likely 21 (a header row), and the display is desig
 
 **Try it in the browser:** [Premier League demo](https://drewferg11.github.io/split-flap/demo/premier-league/).
 
+## Controller firmware
+
+Build and upload the application and its starter filesystem from the [firmware project](firmware/).
+
+    cd applications/premier-league/firmware
+    pio run -e s3 -t upload
+    pio run -e s3 -t uploadfs
+    pio test -e native
+
+Use `esp32dev` or `c3` for a bench controller. Save a copy of the existing board and settings before uploading a filesystem image. The starter board has one header row and 20 team rows. Edit the layout in the controller UI for the actual wiring and reload it after restart. Column 1 holds the name drum and columns 2 and 3 hold the digits. Use the physical drum order defined by the generated layout and map module UIDs once the board is wired.
+
+Provision Wi-Fi first, then add a [football-data.org](https://www.football-data.org/) API token in the controller's App settings or on the serial console. For example, enter `epl set {"apiKey":"…","mode":"auto","stat":"points"}` locally. Enter `epl` to check whether a key is configured. Omit the key when editing other settings. Send an empty key to disable fetching. The key is write-only and is stored in the app's NVS namespace.
+
+Football-data.org is queried over HTTPS only. Standings refresh every 15 minutes. Matches refresh every minute around scheduled starts and while the provider reports an active match, and every five minutes otherwise. HTTP 429 slows both feeds. The last good standings and scores stay visible while the controller reports the data source as unavailable. Score freshness and minute availability depend on the provider plan. Verify its current terms and latency before relying on the Live view.
+
+| Mode | Display |
+|---|---|
+| Auto | Live while a match is in play, Table otherwise |
+| Table | League rank in row order, with points, goal difference or games played |
+| Live | Three rows per game for status, home and away. Pages rotate when games exceed capacity. |
+| Fixtures | The next available matchweek within the fetched date window, or the last completed week when no fixtures are returned |
+
+The header uses the matchweek for points or the selected stat label. Narrow tables rotate through teams. Kickoff times use the configured UK timezone by default. The minute drum supports quarter-hour times. A time outside those increments shows the hour and `?`. Values from −59 to 199 use tens and units on the digit drums. Values outside that range display `?`. Unknown teams leave their row blank. Add newly printed teams to the alias table in `firmware/src/league.cpp`, then regenerate the drum header and starter board after updating the flap definitions.
+
+The Home Assistant device has mode, table stat, and highlight team selects, a Pause updates switch, and sensors for freshness, next update and matches in play. A highlighted team uses yellow digits on alternating live pages.
+
+To regenerate or check the firmware drum list and starter board, run these commands from `applications/premier-league/firmware`.
+
+    python ../flap-sets/build_json.py --check
+    python generate_drums.py
+    python generate_drums.py --check
+
 ## Current state (2026-11-08)
 
 | Part | State | Where |
