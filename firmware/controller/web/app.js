@@ -118,7 +118,7 @@ function renderModules(modules) {
     const row = node("tr");
     const seen = m.lastSeenMsAgo === undefined ? "—" : `${Math.floor(m.lastSeenMsAgo / 1000)}s ago`;
     const flap = m.flap === undefined ? "—" : Number(m.flap).toFixed(2);
-    const position = m.row ? `${m.row}, ${m.column} · ${m.drum}` : "—";
+    const position = m.row ? `${m.row}, ${m.column} · ${m.drum}${m.enumMismatch ? ` · ENUM position ${m.enumPosition}` : ""}` : "—";
     const state = m.mode ? `${m.mode} / ${m.homed ? "homed" : "unhomed"}` : m.known ? "Seen" : "Missing";
     for (const value of [m.address, position, m.firmware ?? "—", state, flap,
       m.currentMa === undefined ? "—" : `${m.currentMa} mA`, m.stop || "—", seen]) row.append(node("td", value));

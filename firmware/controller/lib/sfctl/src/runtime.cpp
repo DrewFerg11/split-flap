@@ -48,6 +48,11 @@ void Runtime::loadBoard() {
   if (why) Serial.printf("board.json: %s\n", why);
 }
 
+uint16_t Runtime::rowForAddress(uint8_t address) const {
+  const auto *entry = module(address);
+  return model.rowForAddress(address, entry && entry->hasUid ? moduleUid(entry->ping.uid) : ModuleUid{});
+}
+
 CellError Runtime::setCell(uint16_t row, uint16_t column, const std::string &item) {
   if (xTaskGetCurrentTaskHandle() != displayProducer) return CellError::wrongTask;
   return model.setCell({row, column}, item);
@@ -113,9 +118,22 @@ void Runtime::finish(size_t index, MoveError error) {
 
 void Runtime::dispatch(size_t index) {
   using namespace sfbus;
-  const DisplayMove &move = plan[index];
+  DisplayMove &move = plan[index];
+  if (move.uid != ModuleUid{}) {
+    move.address = addressForUid(move.uid);
+    sfbus::Ping identity{};
+    if (!move.address || !ping(move.address, identity) || moduleUid(identity.uid) != move.uid) {
+      finish(index, MoveError::noReply);
+      return;
+    }
+  }
   Status status{};
   if (!getStatus(move.address, status)) { finish(index, MoveError::noReply); return; }
+  const auto *target = module(move.address);
+  if (move.uid == ModuleUid{} && target && target->hasUid && model.hasUid(moduleUid(target->ping.uid))) {
+    finish(index, MoveError::noReply);
+    return;
+  }
   if (!settingsReady(move.address)) { finish(index, MoveError::settingsPending); return; }
   if (!(status.flags & F_HOMED)) { finish(index, MoveError::notHomed); return; }
   if (status.mode == M_IDLE && showsFlap(status, move)) { finish(index, MoveError::none); return; }
