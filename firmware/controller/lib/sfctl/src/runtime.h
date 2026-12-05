@@ -28,6 +28,10 @@ class App {
   virtual void begin(Runtime &runtime) = 0;
   virtual void loop() = 0;
   virtual void onCommitDone(const CommitResult &) {}
+  virtual bool hasWebSettings() const { return false; }
+  virtual const char *webMode() const { return ""; }
+  // Called on the console task. 'settings' is the app settings section; other routes live under /api/app/.
+  virtual bool webRequest(const char *, bool, JsonObjectConst, JsonObject) { return false; }
 };
 
 // The application calls these methods from setup() and loop(). Console task hooks are internal.

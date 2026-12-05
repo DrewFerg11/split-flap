@@ -26,6 +26,8 @@ struct Status {
   uint32_t ip;
   int32_t rssi;
   char hostname[64];
+  char ssid[33];
+  char timezone[96];
 };
 
 bool begin(const Pins &pins);
@@ -34,6 +36,7 @@ ClockReading clock();
 void tickLed(uint32_t now, bool busUp);
 Status status();
 uint32_t setCredentials(const char *ssid, const char *password);
+bool setProfile(const char *ssid, const char *password, const char *hostname, const char *timezone);
 struct ScanItem { char ssid[33]; int32_t rssi; bool secured; };
 constexpr size_t MAX_SCAN_ITEMS = 24;
 uint32_t requestScan();

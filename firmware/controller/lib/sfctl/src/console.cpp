@@ -18,6 +18,7 @@
 #include "console_parse.h"
 #include "network_console.h"
 #include "runtime.h"
+#include "web.h"
 
 using namespace sfbus;
 using sfctl::MAX_ADDR;
@@ -393,7 +394,10 @@ void runConsole(void *context) {
   for (;;) {
     networkConsole.service();
     manualActivity = false;
-    if (!sfctl::calibrating()) serviceInput();
+    if (!sfctl::calibrating()) {
+      serviceInput();
+      if (!sfctl::calibrating() && web::serviceConsole()) runtime.cancelCommit();
+    }
     if (manualActivity) runtime.cancelCommit();
     const uint32_t now = millis();
 #ifdef SFCTL_PROFILE_LOOP

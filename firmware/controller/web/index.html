@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Split-flap controller</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="identity">
+      <h1>Split-flap controller</h1>
+      <p id="connection" role="status">Connecting to the controller…</p>
+    </div>
+    <label id="unlock" hidden>Admin password <input id="admin-password" type="password" autocomplete="current-password"></label>
+  </header>
+  <nav aria-label="Controller">
+    <a href="#status">Status</a><a href="#modules">Modules</a><a href="#layout">Layout</a>
+    <a href="#network">Network</a><a href="#app" id="app-link" hidden>App</a><a href="#backup">Backup</a>
+  </nav>
+  <main>
+    <p id="notice" role="status" aria-live="polite"></p>
+    <section id="status">
+      <h2>Status</h2>
+      <dl id="metrics" class="metrics"></dl>
+    </section>
+    <section id="modules" hidden>
+      <div class="section-head">
+        <h2>Modules</h2>
+        <div class="actions"><button id="scan">Scan</button><button id="home-all">Home all</button></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Address</th><th>Position</th><th>Firmware</th><th>State</th><th>Flap</th><th>Current</th><th>Last stop</th><th>Last seen</th><th>Actions</th></tr></thead>
+          <tbody id="module-rows"></tbody>
+        </table>
+      </div>
+      <form id="module-settings" class="panel" hidden>
+        <h3 id="module-title">Module settings</h3>
+        <p id="settings-source"></p>
+        <div id="module-fields" class="fields"></div>
+        <div class="actions"><button type="submit">Save settings</button><button type="button" id="forget">Forget saved settings</button></div>
+      </form>
+    </section>
+    <section id="layout" hidden>
+      <h2>Board layout</h2>
+      <div id="grid"></div>
+      <form id="board-form" class="panel">
+        <label>Board JSON<textarea id="board-json" spellcheck="false" rows="10"></textarea></label>
+        <div class="actions"><button type="submit">Save layout</button><a class="button" href="/api/board" download="board.json">Download JSON</a></div>
+      </form>
+    </section>
+    <section id="network" hidden>
+      <h2>Network</h2>
+      <form id="network-form" class="panel fields">
+        <label>Wi-Fi network <input name="ssid" maxlength="32" required></label>
+        <label>Wi-Fi password <input name="password" type="password" maxlength="64" autocomplete="new-password"></label>
+        <label class="check"><input name="open" type="checkbox"> Open network</label>
+        <label>Hostname <input name="hostname" maxlength="63" required></label>
+        <label>POSIX time zone <input name="timezone" maxlength="95" required></label>
+        <div class="actions"><button type="submit">Save network</button></div>
+      </form>
+      <form id="admin-form" class="panel">
+        <h3>Write access</h3>
+        <p id="admin-mode"></p>
+        <label>New admin password <input name="password" type="password" minlength="8" maxlength="64" autocomplete="new-password"></label>
+        <p>Leave blank to disable password protection.</p>
+        <button type="submit">Update password</button>
+      </form>
+    </section>
+    <section id="app" hidden>
+      <h2 id="app-title">App settings</h2>
+      <form id="app-form" class="panel">
+        <label>Settings JSON<textarea id="app-json" spellcheck="false" rows="9"></textarea></label>
+        <button type="submit">Save app settings</button>
+      </form>
+    </section>
+    <section id="backup" hidden>
+      <h2>Backup</h2>
+      <div class="panel">
+        <p>Export the board layout and saved module settings. Scan modules first to include their hardware IDs.</p>
+        <a class="button" href="/api/backup" download>Download backup</a>
+      </div>
+      <form id="restore-form" class="panel">
+        <label>Backup file <input id="restore-file" type="file" accept="application/json,.json" required></label>
+        <button type="submit">Restore backup</button>
+      </form>
+    </section>
+  </main>
+</body>
+</html>
