@@ -12,6 +12,7 @@
 
 #include "network.h"
 #include "ota_policy.h"
+#include "sfctl.h"
 #include "version.h"
 
 #ifdef SFCTL_DEV_ARDUINO_OTA
@@ -170,18 +171,24 @@ const char *writeImage(size_t bytes, bool replaceApp, Read read, void *context, 
 void checkIndex() {
   Http http(INDEX);
   if (!http.open() || http.length > int64_t(MAX_INDEX)) { fail("Firmware catalog unavailable"); return; }
-  std::string bytes;
-  if (http.length > 0) bytes.reserve(http.length);
+  String bytes;
+  if (http.length > 0 && !bytes.reserve(http.length)) {
+    fail("Not enough memory for the firmware catalog");
+    return;
+  }
   const uint32_t start = millis();
   uint8_t buffer[1024];
   while (!http.complete()) {
     const int count = http.read(buffer, sizeof buffer);
-    if (count < 0 || millis() - start > TRANSFER_MS || bytes.size() + count > MAX_INDEX) {
+    if (count < 0 || millis() - start > TRANSFER_MS || bytes.length() + count > MAX_INDEX) {
       fail("Firmware catalog transfer failed");
       return;
     }
     if (!count && !http.complete()) { fail("Firmware catalog transfer ended early"); return; }
-    bytes.append(reinterpret_cast<const char *>(buffer), count);
+    if (!bytes.concat(reinterpret_cast<const char *>(buffer), count)) {
+      fail("Not enough memory for the firmware catalog");
+      return;
+    }
   }
   JsonDocument document;
   JsonDocument filter;
@@ -225,6 +232,7 @@ void worker(void *) {
 #ifdef SFCTL_DEV_PASSWORD_HASH
   constexpr bool devEnabled = true;
   ArduinoOTA.setPasswordHash(SFCTL_LITERAL(SFCTL_DEV_PASSWORD_HASH));
+  ArduinoOTA.setMdnsEnabled(false);  // The network service already owns the controller hostname.
 #else
   constexpr bool devEnabled = false;
 #endif
@@ -233,7 +241,7 @@ void worker(void *) {
   for (;;) {
     const uint32_t now = millis();
     if (pending) {
-      const auto decision = bootDecision(now, busReady, network::status().ssid[0] != 0, network::up());
+      const auto decision = bootDecision(now, busReady && busWorkerReady(), network::status().ssid[0] != 0, network::up());
       if (decision == BootDecision::confirm) {
         if (esp_ota_mark_app_valid_cancel_rollback() == ESP_OK) { pending = false; pendingBoot.store(false); }
         else if (now >= ROLLBACK_MS) esp_ota_mark_app_invalid_rollback_and_reboot();
