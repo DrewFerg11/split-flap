@@ -250,11 +250,13 @@ the controller directory:
 Send write requests with `Content-Type: application/json`. When an admin password is set, include it
 in `X-Admin-Password` for writes. This is a local HTTP service. Enable it on a LAN you trust. The
 optional password is stored in NVS as a salted PBKDF2-HMAC-SHA256 hash. Read endpoints exclude Wi-Fi
-and admin passwords. Password fields in app settings must be write-only.
+and admin passwords. Anyone on the LAN can read the backup, including the board layout and saved
+module settings, even when write protection is enabled. Password fields in app settings must be
+write-only.
 
 | Method and route | Payload or response |
 |---|---|
-| GET `/api/status` | Build, uptime, Wi-Fi, clock and bus health |
+| GET `/api/status` | Build, uptime, Wi-Fi, clock, bus health and maximum JSON request size in bytes |
 | GET `/api/modules` | Address, UID when known, layout position, last status and saved-settings marker |
 | POST `/api/modules/{address}/{action}` | Use `identify`, `home`, `test`, `stop`, `forget` or `flap`. Send `{"flap":3}` for a flap move or `{}` for other actions. |
 | POST `/api/modules/scan`, `/api/modules/home-all` | Empty JSON object |
@@ -272,7 +274,8 @@ Bus commands, backup restores and board writes return HTTP 202 with `{"job":id}`
 until it returns a completed result. Successful results have `ok:true`. A completed failure carries
 an `error` message. Bus-action success confirms the command was sent or accepted. Watch module state
 for motion completion. Reads of module settings report whether values came from the module, saved
-settings or defaults.
+settings or defaults. Web jobs, including Stop, wait while calibration is active. Use the serial
+console's `x` command to stop a calibration in progress.
 
 On restore, a matching observed UID takes precedence over its old address. Missing UIDs stop the
 restore before writes begin. Entries for modules without a recorded UID use their stored address.

@@ -253,6 +253,7 @@ esp_err_t statusPage(httpd_req_t *request, const Snapshot &current) {
   doc["timeoutsPerMinute"] = current.timeoutsPerMinute;
   if (current.appMode.length()) doc["appMode"] = current.appMode;
   doc["adminEnabled"] = authEnabled;
+  doc["maxRequestBytes"] = MAX_REQUEST;
   return json(request, doc);
 }
 
@@ -438,12 +439,16 @@ esp_err_t writeRoute(httpd_req_t *request) {
       strncasecmp(contentType, jsonType, sizeof jsonType - 1) ||
       (contentType[sizeof jsonType - 1] && contentType[sizeof jsonType - 1] != ';'))
     return error(request, "Use application/json", "415 Unsupported Media Type");
-  if (request->content_len > MAX_REQUEST) return error(request, "Request too large", "413 Payload Too Large");
+  if (request->content_len > MAX_REQUEST) {
+    const String message = String("JSON request exceeds ") + MAX_REQUEST + " bytes";
+    return error(request, message.c_str(), "413 Payload Too Large");
+  }
   const bool isPut = request->method == HTTP_PUT;
   const char *path = request->uri;
   String body;
   JsonDocument doc;
-  if (request->content_len && (!readBody(request, body) || deserializeJson(doc, body) || !doc.is<JsonObject>()))
+  if ((isPut || request->content_len) &&
+      (!readBody(request, body) || deserializeJson(doc, body) || !doc.is<JsonObject>()))
     return error(request, "Expected a JSON object");
 
   if (isPut && !strcmp(path, "/api/settings/admin")) {

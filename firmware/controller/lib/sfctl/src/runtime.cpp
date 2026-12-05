@@ -22,7 +22,7 @@ bool Runtime::begin(App *app, HardwareSerial &bus, Pins pins) {
   application = app;
   if (application) loadBoard();
   if (application) application->begin(*this);
-  web::begin(application);
+  if (!web::begin(application)) Serial.println("could not initialize the web UI");
   if (!startConsole(*this)) return false;
   return true;
 }

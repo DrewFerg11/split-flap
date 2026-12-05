@@ -265,8 +265,12 @@ bindForm("app-form", async () => {
 });
 bindForm("restore-form", async () => {
   const file = element("restore-file").files[0];
-  if (file.size > 164 * 1024) throw new Error("Backup file is too large");
-  const result = await job("/api/backup", "PUT", JSON.parse(await file.text()));
+  const backup = JSON.parse(await file.text());
+  const limit = statusInfo.maxRequestBytes;
+  if (limit && new TextEncoder().encode(JSON.stringify(backup)).length > limit) {
+    throw new Error(`Backup exceeds the controller's ${limit}-byte restore limit`);
+  }
+  const result = await job("/api/backup", "PUT", backup);
   notice(`Restored settings for ${result.restored} modules.${result.restartRequired ? " Restart to load the layout in the app." : ""}`);
 });
 addEventListener("hashchange", () => action(null, showPage));
