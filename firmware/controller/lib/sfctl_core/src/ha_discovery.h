@@ -62,7 +62,7 @@ struct Backoff {
   void failed(uint32_t now) {
     started = now;
     wait = next;
-    next = std::min(next * 2, 60000u);
+    next = std::min<uint32_t>(next * 2, 60000);
   }
   void reset() { *this = {}; }
 };
