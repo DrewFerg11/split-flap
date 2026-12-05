@@ -73,3 +73,8 @@ jobs:
             export SFCTL_DEV_OTA_PASSWORD="$(openssl rand -hex 24)"
           fi
           pio run $(printf -- '-e %s ' $envs)
+
+      - name: Build Premier League starter filesystem
+        if: matrix.dir == 'applications/premier-league/firmware'
+        working-directory: ${{ matrix.dir }}
+        run: pio run -e s3 -t buildfs

@@ -255,7 +255,12 @@ esp_err_t statusPage(httpd_req_t *request, const Snapshot &current) {
   doc["networkSetupFailed"] = info.provision == network::Provision::failed;
   doc["timeSynced"] = now.synced;
   if (now.synced) doc["epoch"] = now.epoch;
-  if (app) { doc["app"] = app->name(); doc["appSettings"] = app->hasWebSettings(); }
+  if (app) {
+    doc["app"] = app->name();
+    doc["appSettings"] = app->hasWebSettings();
+    if (const char *attribution = app->webAttribution(); attribution && *attribution)
+      doc["appAttribution"] = attribution;
+  }
   doc["timeoutAttempts"] = current.timeouts;
   doc["timeoutsPerMinute"] = current.timeoutsPerMinute;
   if (current.appMode.length()) doc["appMode"] = current.appMode;
