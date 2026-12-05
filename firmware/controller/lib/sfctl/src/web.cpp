@@ -1,4 +1,5 @@
 #include "web.h"
+#include "ota.h"
 #include "version.h"
 #include "ha.h"
 
@@ -240,6 +241,8 @@ esp_err_t statusPage(httpd_req_t *request, const Snapshot &current) {
   const auto now = network::clock();
   doc["firmware"] = "controller";
   doc["build"] = SFCTL_VERSION;
+  doc["project"] = SFCTL_PROJECT;
+  doc["board"] = SFCTL_BOARD;
   doc["uptimeMs"] = millis();
   doc["wifi"] = connected;
   doc["ssid"] = info.ssid;
@@ -399,6 +402,11 @@ esp_err_t readRoute(httpd_req_t *request) {
   const auto current = std::atomic_load(&sharedState);
   const auto board = std::atomic_load(&boardText);
   if (!current || !board) return error(request, "Controller is starting", "503 Service Unavailable");
+  if (!strcmp(path, "/api/update")) {
+    JsonDocument doc;
+    ota::status(doc.to<JsonObject>());
+    return json(request, doc);
+  }
   if (!strcmp(path, "/api/status")) return statusPage(request, *current);
   if (!strcmp(path, "/api/modules")) return json(request, modulesJson(*current, *board));
   if (!strcmp(path, "/api/board")) return json(request, *board);
@@ -441,6 +449,24 @@ esp_err_t readRoute(httpd_req_t *request) {
 esp_err_t writeRoute(httpd_req_t *request) {
   if (!authorized(request)) return error(request, "Admin password required", "401 Unauthorized");
   char contentType[64];
+  if (request->method == HTTP_POST && !strcmp(request->uri, "/api/update/image")) {
+    if (httpd_req_get_hdr_value_str(request, "Content-Type", contentType, sizeof contentType) != ESP_OK ||
+        strcasecmp(contentType, "application/octet-stream"))
+      return error(request, "Use application/octet-stream", "415 Unsupported Media Type");
+    char replace[8]{};
+    const bool replaceApp = httpd_req_get_hdr_value_str(request, "X-Replace-App", replace, sizeof replace) == ESP_OK &&
+                            !strcmp(replace, "true");
+    const auto read = [](void *context, uint8_t *out, size_t size) {
+      return httpd_req_recv(static_cast<httpd_req_t *>(context), reinterpret_cast<char *>(out), size);
+    };
+    const char *why = ota::upload(request->content_len, replaceApp, read, request);
+    if (why) {
+      httpd_resp_set_hdr(request, "Connection", "close");
+      error(request, why);
+      return ESP_FAIL;  // the client may still be streaming a rejected image
+    }
+    return json(request, String("{\"ok\":true}"));
+  }
   constexpr char jsonType[] = "application/json";
   if (httpd_req_get_hdr_value_str(request, "Content-Type", contentType, sizeof contentType) != ESP_OK ||
       strncasecmp(contentType, jsonType, sizeof jsonType - 1) ||
@@ -458,6 +484,14 @@ esp_err_t writeRoute(httpd_req_t *request) {
       (!readBody(request, body) || deserializeJson(doc, body) || !doc.is<JsonObject>()))
     return error(request, "Expected a JSON object");
 
+  if (isPut && !strcmp(path, "/api/update")) {
+    if (!ota::configure(doc.as<JsonObjectConst>())) return error(request, "Invalid update settings or updater busy");
+    return json(request, String("{\"ok\":true}"));
+  }
+  if (!isPut && !strcmp(path, "/api/update/install")) {
+    if (!ota::install()) return error(request, "No firmware update available or updater busy", "409 Conflict");
+    return json(request, String("{\"accepted\":true}"), "202 Accepted");
+  }
   if (isPut && !strcmp(path, "/api/settings/mqtt")) {
     if (!ha::configure(doc.as<JsonObjectConst>())) return error(request, "Invalid MQTT profile or settings could not be stored");
     return json(request, String("{\"ok\":true}"));

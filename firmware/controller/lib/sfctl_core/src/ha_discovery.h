@@ -7,7 +7,7 @@
 
 namespace sfctl::ha {
 
-enum class Type { sensor, binarySensor, select, toggle, button, number, text };
+enum class Type { sensor, binarySensor, select, toggle, button, number, text, update };
 
 inline const char *component(Type type) {
   switch (type) {
@@ -18,6 +18,7 @@ inline const char *component(Type type) {
     case Type::button: return "button";
     case Type::number: return "number";
     case Type::text: return "text";
+    case Type::update: return "update";
   }
   return "";
 }
@@ -53,6 +54,7 @@ inline void discover(JsonObject out, Type type, const Device &device, const std:
   info["model"] = device.model;
   info["sw_version"] = device.version;
   info["configuration_url"] = device.url;
+  if (type == Type::update) out["payload_install"] = "INSTALL";
   if (type == Type::button) out["payload_press"] = "PRESS";
 }
 

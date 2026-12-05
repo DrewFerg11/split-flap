@@ -188,7 +188,7 @@ def build(t, d, man):
     build_env = os.environ.copy()
     build_env["PLATFORMIO_BUILD_FLAGS"] = (
         build_env.get("PLATFORMIO_BUILD_FLAGS", "") + f" -DSFCTL_RELEASE_VERSION={t['version']}"
-    ).strip()
+    ).strip() + f" -DSFCTL_PROJECT_TOKEN={t['component']}"
     for env in b["envs"]:
         r = subprocess.run(["pio", "run", "-d", proj, "-e", env], env=build_env)
         if r.returncode:
