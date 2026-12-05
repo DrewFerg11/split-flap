@@ -43,7 +43,8 @@ std::mutex stateLock;
 std::mutex transferLock;
 Image available;
 const char *failure = nullptr;
-bool busReady = false, started = false;
+bool busReady = false;
+std::atomic<bool> started{false};
 bool checkingEnabled = false, prereleases = false, automatic = false;
 uint64_t lastCheckEpoch = 0;
 
@@ -293,16 +294,20 @@ bool begin(bool initialized) {
   esp_ota_img_states_t state;
   pendingBoot.store(running && esp_ota_get_state_partition(running, &state) == ESP_OK &&
                     state == ESP_OTA_IMG_PENDING_VERIFY);
-  Preferences settings;
-  if (settings.begin("sfupdate", true)) {
-    const uint8_t flags = settings.getUChar("policy", 0);
-    checkingEnabled = flags & 1;
-    prereleases = flags & 2;
-    automatic = flags & 4;
-    lastCheckEpoch = settings.getULong64("last_check", 0);
+  {
+    std::lock_guard<std::mutex> guard(stateLock);
+    Preferences settings;
+    if (settings.begin("sfupdate", true)) {
+      const uint8_t flags = settings.getUChar("policy", 0);
+      checkingEnabled = flags & 1;
+      prereleases = flags & 2;
+      automatic = flags & 4;
+      lastCheckEpoch = settings.getULong64("last_check", 0);
+    }
   }
   started = xTaskCreate(worker, "sfupdate", 8192, nullptr, tskIDLE_PRIORITY + 1, nullptr) == pdPASS;
-  return started;
+  if (!started.load() && pendingBoot.load()) ESP.restart();
+  return started.load();
 }
 
 void status(JsonObject output) {
