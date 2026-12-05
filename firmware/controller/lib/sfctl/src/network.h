@@ -42,6 +42,7 @@ constexpr size_t MAX_SCAN_ITEMS = 24;
 uint32_t requestScan();
 bool scanResults(uint32_t scan, ScanItem *items, size_t &count);
 bool forget();
+bool startSetup();
 
 }  // namespace network
 }  // namespace sfctl

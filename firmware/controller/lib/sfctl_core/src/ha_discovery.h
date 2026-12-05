@@ -44,7 +44,7 @@ inline void discover(JsonObject out, Type type, const Device &device, const std:
   const std::string base = baseTopic(device.id);
   out["name"] = name;
   out["unique_id"] = device.id + "_" + object;
-  out["availability_topic"] = base + "availability";
+  if (out["availability"].isNull()) out["availability_topic"] = base + "availability";
   if (readable) out["state_topic"] = base + object + "/state";
   if (writable) out["command_topic"] = base + object + "/set";
   JsonObject info = out["device"].to<JsonObject>();

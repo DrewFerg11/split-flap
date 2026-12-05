@@ -24,6 +24,22 @@
     <section id="status">
       <h2>Status</h2>
       <dl id="metrics" class="metrics"></dl>
+      <details id="carrier-settings" class="panel" hidden>
+        <summary>Controller board settings</summary>
+        <form id="carrier-form" class="fields">
+          <label>Shunt resistance (µΩ, zero disables current sensing)
+            <input type="number" name="shuntMicroOhms" min="0" max="1000000" required>
+          </label>
+          <div>
+            <label for="carrier-oled">OLED</label>
+            <select id="carrier-oled" name="oled"><option value="0">Off</option><option value="1">SSD1306</option><option value="2">SH1106</option></select>
+          </div>
+          <label class="check"><input type="checkbox" name="fan"> Enable thermostatic fan (TMP117)</label>
+          <label>Status LED brightness (0–255) <input type="number" name="statusLed" min="0" max="255" required></label>
+          <label>Panel LED brightness (0–255) <input type="number" name="panelLed" min="0" max="255" required></label>
+          <button type="submit">Save board settings</button>
+        </form>
+      </details>
     </section>
     <section id="modules" hidden>
       <div class="section-head">

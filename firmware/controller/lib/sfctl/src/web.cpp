@@ -1,4 +1,5 @@
 #include "web.h"
+#include "board_services.h"
 #include "ota.h"
 #include "version.h"
 #include "ha.h"
@@ -243,6 +244,7 @@ esp_err_t statusPage(httpd_req_t *request, const Snapshot &current) {
   doc["build"] = SFCTL_VERSION;
   doc["project"] = SFCTL_PROJECT;
   doc["board"] = SFCTL_BOARD;
+  carrier::status(doc["carrier"].to<JsonObject>());
   doc["uptimeMs"] = millis();
   doc["wifi"] = connected;
   doc["ssid"] = info.ssid;
@@ -412,6 +414,11 @@ esp_err_t readRoute(httpd_req_t *request) {
   if (!strcmp(path, "/api/board")) return json(request, *board);
   if (!strcmp(path, "/api/backup")) return backupPage(request, *current, *board);
   if (!strncmp(path, "/api/jobs/", 10)) return jobPage(request, path + 10);
+  if (!strcmp(path, "/api/settings/board")) {
+    JsonDocument doc;
+    carrier::settings(doc.to<JsonObject>());
+    return json(request, doc);
+  }
   if (!strcmp(path, "/api/settings/network")) {
     const auto info = network::status();
     JsonDocument doc;
@@ -484,6 +491,10 @@ esp_err_t writeRoute(httpd_req_t *request) {
       (!readBody(request, body) || deserializeJson(doc, body) || !doc.is<JsonObject>()))
     return error(request, "Expected a JSON object");
 
+  if (isPut && !strcmp(path, "/api/settings/board")) {
+    if (!carrier::configure(doc.as<JsonObjectConst>())) return error(request, "Invalid board settings or carrier unavailable");
+    return json(request, String("{\"ok\":true}"));
+  }
   if (isPut && !strcmp(path, "/api/update")) {
     if (!ota::configure(doc.as<JsonObjectConst>())) return error(request, "Invalid update settings or updater busy");
     return json(request, String("{\"ok\":true}"));
@@ -551,6 +562,7 @@ esp_err_t writeRoute(httpd_req_t *request) {
     work->path = !strcmp(path, "/api/settings/app") ? "settings" : path + 9;
     work->write = true;
   }
+  if (work->kind == Kind::action && !busPowered()) return error(request, "Display off", "503 Service Unavailable");
   if (work->kind == Kind::action && work->action == Action::invalid) return error(request, "Not found", "404 Not Found");
   work->content = std::move(body);
   return queue(request, std::move(work));

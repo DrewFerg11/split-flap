@@ -1,4 +1,5 @@
 #include "ha.h"
+#include "board_services.h"
 
 #include <Arduino.h>
 #include <Preferences.h>
@@ -112,6 +113,7 @@ void onEvent(void *, esp_event_base_t, int32_t event, void *data) {
   auto id = topic.substr(base.size(), topic.size() - base.size() - 4);
   if (!validId(id)) return;
   const auto queue = id == "display" || id == "text" ? display : commands;
+  if (queue == display && !busPowered()) return;
   enqueue(queue, new Command{std::move(id), std::move(value)});
 }
 
@@ -247,7 +249,7 @@ void snapshot(uint32_t now) {
       entry["reason"] = reason;
     }
   }
-  mode = errors ? "error" : homing ? "homing" : moving ? "moving" : "idle";
+  mode = !busPowered() ? "display off" : errors ? "error" : homing ? "homing" : moving ? "moving" : "idle";
   errorDetails.clear();
   versions.clear();
   serializeJson(faults, errorDetails);
@@ -296,6 +298,31 @@ void addControllerEntities(Runtime &runtime) {
   options["unit_of_measurement"] = "dBm";
   entities.add(Type::sensor, "rssi", "Wi-Fi signal", [] { return std::to_string(network::status().rssi); }, {},
                options.as<JsonObjectConst>());
+  auto addRailSensor = [&](const char *id, const char *name, const char *deviceClass, const char *unit,
+                           Entities::Getter get, const char *readingTopic) {
+    JsonDocument diagnostic;
+    diagnostic["entity_category"] = "diagnostic";
+    diagnostic["device_class"] = deviceClass;
+    diagnostic["unit_of_measurement"] = unit;
+    diagnostic["state_class"] = "measurement";
+    diagnostic["availability_mode"] = "all";
+    auto sources = diagnostic["availability"].to<JsonArray>();
+    sources.add<JsonObject>()["topic"] = availability;
+    sources.add<JsonObject>()["topic"] = base + readingTopic;
+    entities.add(Type::sensor, id, name, std::move(get), {}, diagnostic.as<JsonObjectConst>());
+  };
+  addRailSensor("supply_voltage", "Supply voltage", "voltage", "V", [] {
+    const auto power = carrier::snapshot().power;
+    return power.voltageValid ? std::to_string(power.volts) : "None";
+  }, "board_voltage/availability");
+  addRailSensor("supply_current", "Supply current", "current", "A", [] {
+    const auto power = carrier::snapshot().power;
+    return power.currentValid ? std::to_string(power.amps) : "None";
+  }, "board_current/availability");
+  addRailSensor("supply_power", "Supply power", "power", "W", [] {
+    const auto power = carrier::snapshot().power;
+    return power.currentValid ? std::to_string(power.watts) : "None";
+  }, "board_current/availability");
   options.remove("device_class");
   options.remove("unit_of_measurement");
   options["json_attributes_topic"] = base + "firmware/attributes";
@@ -319,6 +346,8 @@ void addControllerEntities(Runtime &runtime) {
   entities.add(Type::text, "text", "Display text", {}, {}, options.as<JsonObjectConst>());
   device.id = id;
 }
+
+bool connected() { return online.load(); }
 
 bool begin(const char *model) {
   device.model = model;
@@ -420,9 +449,11 @@ bool serviceConsole(Runtime &runtime, bool &stopCycle) {
   static size_t nextDiscovery = 0;
   static size_t nextState = 0;
   static std::string oldErrors, oldVersions;
+  static int lastVoltage = -1, lastCurrent = -1;
   if (refresh.exchange(false)) {
     nextDiscovery = nextState = 0;
     detailsPublished = false;
+    lastVoltage = lastCurrent = -1;
     {
       std::lock_guard<std::mutex> guard(profileLock);
       device.name = profile.name;
@@ -444,6 +475,13 @@ bool serviceConsole(Runtime &runtime, bool &stopCycle) {
   static uint32_t lastState = 0;
   if (now - lastState < 50) return interrupts;
   lastState = now;
+  const auto power = carrier::snapshot().power;
+  if (lastVoltage != power.voltageValid &&
+      publish(base + "board_voltage/availability", power.voltageValid ? "online" : "offline"))
+    lastVoltage = power.voltageValid;
+  if (lastCurrent != power.currentValid &&
+      publish(base + "board_current/availability", power.currentValid ? "online" : "offline"))
+    lastCurrent = power.currentValid;
   if (!detailsPublished || errorDetails != oldErrors || versions != oldVersions) {
     const auto first = publish(base + "modules_error/attributes", "{\"errors\":" + errorDetails + "}");
     const auto second = publish(base + "firmware/attributes", "{\"modules\":" + versions + "}");
@@ -467,6 +505,7 @@ void serviceDisplay(Runtime &runtime) {
   Command *raw = nullptr;
   if (xQueueReceive(display, &raw, 0) != pdTRUE) return;
   std::unique_ptr<Command> work(raw);
+  if (!busPowered()) return;
   bool accepted = false;
   if (work->id == "text") {
     uint32_t row = 1, column = 1;
