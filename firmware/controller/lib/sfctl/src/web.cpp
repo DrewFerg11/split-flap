@@ -270,7 +270,7 @@ String modulesJson(const Snapshot &current, const String &board) {
   JsonObjectConst cells[MAX_ADDR + 1];
   for (JsonObjectConst cell : layout["cells"].as<JsonArrayConst>()) {
     const auto address = cell["address"].as<unsigned>();
-    if (address && address <= MAX_ADDR) cells[address] = cell;
+    if (address && address <= MAX_ADDR && cell["uid"].isUnbound()) cells[address] = cell;
   }
   auto list = doc.to<JsonArray>();
   for (int a = 1; a <= MAX_ADDR; ++a) {
@@ -281,7 +281,20 @@ String modulesJson(const Snapshot &current, const String &board) {
     item["known"] = entry.module.known;
     item["saved"] = entry.saved;
     const auto &module = entry.module;
-    addPosition(item, cells[a]);
+    JsonObjectConst mapped;
+    if (module.hasUid) {
+      char uid[27];
+      uidToText(module.ping, uid);
+      for (JsonObjectConst cell : layout["cells"].as<JsonArrayConst>()) {
+        if (cell["uid"] == uid) { mapped = cell; break; }
+      }
+    }
+    const auto position = mapped.isNull() ? cells[a] : mapped;
+    addPosition(item, position);
+    if (module.enumPosition >= 0) {
+      item["enumPosition"] = module.enumPosition + 1;
+      if (!mapped.isNull()) item["enumMismatch"] = mapped["column"].as<unsigned>() != unsigned(module.enumPosition + 1);
+    }
     if (module.hasUid) {
       char uid[27];
       uidToText(module.ping, uid);
@@ -312,9 +325,16 @@ esp_err_t backupPage(httpd_req_t *request, const Snapshot &current, const String
   auto mappings = doc["map"].to<JsonArray>();
   for (JsonObjectConst cell : layout["cells"].as<JsonArrayConst>()) {
     unsigned address = cell["address"].as<unsigned>();
-    if (!address || address > MAX_ADDR || !current.data[address].module.hasUid) continue;
+    if (!address || address > MAX_ADDR) continue;
     char uid[27];
-    uidToText(current.data[address].module.ping, uid);
+    if (!cell["uid"].isUnbound()) {
+      ModuleUid parsed{};
+      if (!parseUid(cell["uid"], parsed)) continue;
+      uidText(parsed, uid);
+    } else {
+      if (!current.data[address].module.hasUid) continue;
+      uidToText(current.data[address].module.ping, uid);
+    }
     auto entry = mappings.add<JsonObject>();
     entry["uid"] = String(uid);
     entry["address"] = address;
@@ -658,15 +678,8 @@ const char *writeBoard(JsonVariantConst input) {
 }
 
 uint8_t resolveUid(const char *uid) {
-  if (!uid || strlen(uid) != 26) return 0;
-  for (int i = 1; i <= MAX_ADDR; ++i) {
-    const auto *entry = sfctl::module(i);
-    if (!entry->known || !entry->hasUid) continue;
-    char match[27];
-    uidToText(entry->ping, match);
-    if (!strcmp(uid, match)) return i;
-  }
-  return 0;
+  ModuleUid parsed{};
+  return parseUid(uid, parsed) ? addressForUid(parsed) : 0;
 }
 
 const char *restore(JsonDocument &doc, size_t &restored, bool &boardChanged) {
@@ -696,7 +709,7 @@ const char *restore(JsonDocument &doc, size_t &restored, bool &boardChanged) {
     if (!old || old > MAX_ADDR) return "Invalid saved settings address";
     const auto uid = entry["uid"].as<const char *>();
     const uint8_t address = uid ? resolveUid(uid) : mapped[old] ? mapped[old] : old;
-    if (!address) return "A saved module UID is missing. Scan connected modules and retry.";
+    if (!address || !sfctl::module(address)->hasUid) return "A saved module UID is missing. Scan connected modules and retry.";
     if (seen[address]) return "Repeated saved settings address";
     seen[address] = true;
     Change change{};
@@ -862,6 +875,25 @@ bool begin(App *application) {
   vQueueDelete(jobs);
   jobs = nullptr;
   return false;
+}
+
+const char *mapModule(uint8_t address, uint16_t row, uint16_t column) {
+  Ping identity{};
+  if (!sfctl::ping(address, identity)) return "No module reply";
+  char uid[27];
+  uidToText(identity, uid);
+  JsonDocument board;
+  const auto cached = std::atomic_load(&boardText);
+  if (!cached || deserializeJson(board, *cached)) return "Create board.json first";
+  auto cells = board["cells"].as<JsonArray>();
+  JsonObject target;
+  for (JsonObject cell : cells)
+    if (cell["row"] == row && cell["column"] == column) target = cell;
+  if (target.isNull()) return "No cell at that row and column";
+  for (JsonObject cell : cells)
+    if (cell["uid"] == uid) cell.remove("uid");
+  target["uid"] = String(uid);
+  return writeBoard(board.as<JsonVariantConst>());
 }
 
 bool occupiesHttpPort() { return portBusy.load(); }

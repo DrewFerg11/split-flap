@@ -7,6 +7,7 @@
 #pragma once
 #include <Arduino.h>
 #include "sfbus.h"
+#include "module_uid.h"
 
 namespace sfctl {
 
@@ -70,6 +71,7 @@ uint32_t timeouts();              // request attempts that got no reply
 void clearTimeouts();
 
 // ---- modules
+uint8_t addressForUid(const ModuleUid &uid);
 bool known(uint8_t addr);         // answered since the last scan
 struct Module {
   sfbus::Status status{};
@@ -79,6 +81,7 @@ struct Module {
   bool hasStatus = false;
   bool hasUid = false;
   bool moving = false;
+  int16_t enumPosition = -1;
 };
 const Module *module(uint8_t addr);   // owned by the console/runtime task
 void trackMotion(uint8_t addr);

@@ -37,7 +37,10 @@ const char *DisplayModel::load(JsonVariantConst json, uint8_t maxAddress) {
     const auto address = entry["address"].as<uint8_t>();
     if (!position.row || !position.column) return "row and column start at one";
     if (!address || address > maxAddress || usedAddress[address]) return "cell address is invalid or repeated";
+    ModuleUid uid{};
+    if (!entry["uid"].isUnbound() && !parseUid(entry["uid"], uid)) return "cell UID is invalid";
     for (const auto &cell : board.cells) {
+      if (uid != ModuleUid{} && cell.uid == uid) return "cell UID is repeated";
       if (cell.position.row == position.row && cell.position.column == position.column)
         return "cell position is repeated";
     }
@@ -49,14 +52,17 @@ const char *DisplayModel::load(JsonVariantConst json, uint8_t maxAddress) {
     usedAddress[address] = true;
     board.rowCount = std::max(board.rowCount, position.row);
     board.columnCount = std::max(board.columnCount, position.column);
-    board.cells.push_back({position, address, size_t(drum - board.drums.begin()), -1});
+    board.cells.push_back({position, address, size_t(drum - board.drums.begin()), -1, uid});
   }
   *this = std::move(board);
   return nullptr;
 }
 
-uint16_t DisplayModel::rowForAddress(uint8_t address) const {
-  for (const auto &cell : cells) if (cell.address == address) return cell.position.row;
+uint16_t DisplayModel::rowForAddress(uint8_t address, const ModuleUid &uid) const {
+  for (const auto &cell : cells)
+    if (uid != ModuleUid{} && cell.uid == uid) return cell.position.row;
+  for (const auto &cell : cells)
+    if (cell.uid == ModuleUid{} && cell.address == address) return cell.position.row;
   return 0;
 }
 
@@ -72,11 +78,16 @@ CellError DisplayModel::setCell(CellPosition position, const std::string &item) 
   return CellError::missingCell;
 }
 
+bool DisplayModel::hasUid(const ModuleUid &uid) const {
+  return uid != ModuleUid{} &&
+         std::any_of(cells.begin(), cells.end(), [&](const Cell &cell) { return cell.uid == uid; });
+}
+
 size_t DisplayModel::takePlan(DisplayMove *moves) {
   size_t count = 0;
   for (auto &cell : cells) {
     if (cell.staged < 0) continue;
-    moves[count++] = {cell.position, cell.address, uint8_t(cell.staged), uint8_t(drums[cell.drum].items.size())};
+    moves[count++] = {cell.position, cell.address, uint8_t(cell.staged), uint8_t(drums[cell.drum].items.size()), cell.uid};
     cell.staged = -1;
   }
   return count;

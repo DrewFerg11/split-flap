@@ -389,3 +389,10 @@ To use the optional two-wire J9 fan, connect a TMP117 sensor at 0x48 on the pane
 Status and panel LED brightness are independently adjustable from 0 to 255. LED1 shows that the controller is alive. LED2 pulses while Wi-Fi is connected and stays lit when MQTT is connected. The hardware power LEDs remain wired to their supplies.
 
 `GET /api/status` includes the carrier rail and readings. `GET /api/settings/board` returns the settings. Send the same fields with `PUT /api/settings/board` to change them. Use the admin password if write protection is enabled.
+### Assign cells by module UID
+
+Run `enum` to assign temporary addresses and print each module UID and its in-row position. Use `<address> id` to blink a module, then enter `map <address> <row> <column>` to bind the observed UID to an existing cell in `board.json`. For example, `map 7 2 1` binds the module at address 7 to row 2, column 1. Repeat for each cell and restart to load the map. You can also add or edit `"uid":"00123456-789abcde-f1234567"` in the web layout editor. When you replace a module, identify its new address and bind its UID to that cell.
+
+The controller resolves mapped cells to current addresses when it dispatches moves. If the UID is absent, that cell's move fails. Cells without a UID retain address-based behavior. A UID bound elsewhere takes precedence over any address-only cell. After `enum`, the module API reports a one-based `enumPosition` and an advisory `enumMismatch` when that position differs from a mapped cell's column. Column gaps can produce a mismatch, so use the board's actual wiring to interpret it.
+
+Settings follow the full module UID. On the first enumeration after upgrading, keep modules in their original order so the controller can bind each legacy per-address setting to its original UID. The old key is removed after migration succeeds. The controller records the UID first so a power cut during migration cannot transfer those settings to a different module on retry. Backups of UID settings cover detected modules. Scan the connected modules before export or restore.
