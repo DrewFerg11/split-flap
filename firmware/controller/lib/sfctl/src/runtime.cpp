@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "ota.h"
 #include "web.h"
 
 #include <LittleFS.h>
@@ -18,15 +19,20 @@ bool Runtime::begin(App *app, HardwareSerial &bus, Pins pins) {
   while (!Serial && millis() < 3000) delay(10);
 #endif
   if (!networkStarted) Serial.println("could not start the network task");
-  if (!sfctl::begin(bus, pins)) { Serial.println("could not start the bus worker"); return false; }
+  if (!sfctl::begin(bus, pins)) {
+    Serial.println("could not start the bus worker");
+    ota::begin(false);
+    return false;
+  }
   displayProducer = xTaskGetCurrentTaskHandle();
   application = app;
   loadBoard();
   ha::addControllerEntities(*this);
   if (application) application->begin(*this);
   if (!ha::begin(application ? application->name() : "Controller")) Serial.println("could not start the MQTT task");
+  if (!startConsole(*this)) { ota::begin(false); return false; }
+  if (!ota::begin(true)) Serial.println("could not start the firmware update task");
   if (!web::begin(application)) Serial.println("could not initialize the web UI");
-  if (!startConsole(*this)) return false;
   return true;
 }
 

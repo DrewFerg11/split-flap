@@ -188,6 +188,44 @@ function activePage() {
   return document.querySelector("nav [aria-current]")?.hash.substring(1);
 }
 
+async function readUpdate(loadFields = false) {
+  const update = await api("/api/update");
+  const form = element("update-policy");
+  if (loadFields) {
+    for (const key of ["enabled", "prereleases", "automatic"]) form.elements[key].checked = update[key];
+  }
+  element("install-update").disabled = update.busy || !update.available;
+  const percent = update.total ? Math.floor(100 * update.received / update.total) : 0;
+  element("update-state").textContent = update.error || (
+    update.busy ? (update.total ? `Updating firmware · ${percent}%` : "Checking firmware catalog…")
+      : update.available ? `Version ${update.available} is available.` : `Installed ${update.version}`);
+}
+
+function sendFirmware(file, replace) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const progress = element("update-progress");
+    xhr.open("POST", "/api/update/image");
+    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    xhr.setRequestHeader("X-Admin-Password", element("admin-password").value);
+    if (replace) xhr.setRequestHeader("X-Replace-App", "true");
+    progress.hidden = false;
+    progress.value = 0;
+    xhr.upload.onprogress = (event) => { if (event.lengthComputable) progress.value = 100 * event.loaded / event.total; };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) resolve();
+      else {
+        let message = "Firmware upload failed";
+        try { message = JSON.parse(xhr.responseText).error || message; } catch {}
+        reject(new Error(message));
+      }
+    };
+    xhr.onerror = () => reject(new Error("Connection interrupted during firmware upload"));
+    xhr.onloadend = () => { progress.hidden = true; };
+    xhr.send(file);
+  });
+}
+
 async function showPage() {
   const desired = location.hash.substring(1);
   const links = [...document.querySelectorAll("nav a")];
@@ -198,6 +236,7 @@ async function showPage() {
     else link.removeAttribute("aria-current");
     element(link.hash.substring(1)).hidden = !current;
   });
+  if (activePage() === "update") await readUpdate(true);
   if (activePage() === "modules") await readModules();
   if (activePage() === "layout") {
     const board = await api("/api/board");
@@ -254,6 +293,27 @@ bindForm("network-form", async (form) => {
   element("network-form").elements.password.value = "";
   notice("Connection requested. Reconnect to the controller if its address changes.");
 });
+bindForm("update-policy", async () => {
+  const fields = element("update-policy").elements;
+  const options = Object.fromEntries(["enabled", "prereleases", "automatic"].map((key) => [key, fields[key].checked]));
+  await api("/api/update", "PUT", options);
+  await readUpdate(true);
+  notice("Firmware update settings saved");
+});
+element("install-update").addEventListener("click", (event) => action(event.currentTarget, async () => {
+  if (!confirm("Install this firmware and restart the controller?")) return;
+  await api("/api/update/install", "POST", {});
+  notice("Firmware update started. Reconnect after the controller restarts.");
+}));
+bindForm("upload-update", async () => {
+  const fields = element("upload-update").elements;
+  if (!confirm("Install this firmware image and restart the controller?")) return;
+  await sendFirmware(fields.image.files[0], fields.replace.checked);
+  notice("Firmware verified. The controller is restarting.");
+});
+setInterval(() => {
+  if (activePage() === "update" && element("update-progress").hidden) readUpdate().catch(() => {});
+}, 1500);
 bindForm("mqtt-form", async (form) => {
   const fields = element("mqtt-form").elements;
   const settings = {

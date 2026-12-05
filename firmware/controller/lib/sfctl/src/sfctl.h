@@ -61,6 +61,7 @@ bool postRequest(uint8_t addr, uint8_t cmd, const void *p, uint8_t n, int tries,
 // Call the synchronous APIs from the console task only.
 bool request(uint8_t addr, uint8_t cmd, sfbus::Frame &out, const void *p = nullptr, uint8_t n = 0, int tries = 2);
 bool busRecentlyUp(uint32_t now);
+bool busWorkerReady();             // UART worker completed initialization
 uint32_t timeouts();              // request attempts that got no reply
 void clearTimeouts();
 

@@ -17,7 +17,7 @@
   </header>
   <nav aria-label="Controller">
     <a href="#status">Status</a><a href="#modules">Modules</a><a href="#layout">Layout</a>
-    <a href="#network">Network</a><a href="#app" id="app-link" hidden>App</a><a href="#backup">Backup</a>
+    <a href="#network">Network</a><a href="#app" id="app-link" hidden>App</a><a href="#backup">Backup</a><a href="#update">Update</a>
   </nav>
   <main>
     <p id="notice" role="status" aria-live="polite"></p>
@@ -85,6 +85,23 @@
       <form id="app-form" class="panel">
         <label>Settings JSON<textarea id="app-json" spellcheck="false" rows="9"></textarea></label>
         <button type="submit">Save app settings</button>
+      </form>
+    </section>
+    <section id="update" hidden>
+      <h2>Firmware update</h2>
+      <p id="update-state" aria-live="polite"></p>
+      <form id="update-policy" class="panel fields">
+        <label class="check"><input name="enabled" type="checkbox"> Check for updates daily</label>
+        <label class="check"><input name="prereleases" type="checkbox"> Include pre-releases</label>
+        <label class="check"><input name="automatic" type="checkbox"> Install available updates automatically</label>
+        <button type="submit">Save update settings</button>
+      </form>
+      <div class="actions"><button id="install-update" type="button" disabled>Install available update</button></div>
+      <form id="upload-update" class="panel fields">
+        <label>Firmware binary <input name="image" type="file" accept=".bin,application/octet-stream" required></label>
+        <label class="check"><input name="replace" type="checkbox"> Replace the current app</label>
+        <progress id="update-progress" max="100" value="0" hidden></progress>
+        <button type="submit">Upload and install</button>
       </form>
     </section>
     <section id="backup" hidden>

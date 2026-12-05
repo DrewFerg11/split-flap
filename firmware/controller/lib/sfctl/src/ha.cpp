@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "runtime.h"
+#include "ota.h"
 #include "version.h"
 
 namespace sfctl::ha {
@@ -299,6 +300,13 @@ void addControllerEntities(Runtime &runtime) {
   options.remove("unit_of_measurement");
   options["json_attributes_topic"] = base + "firmware/attributes";
   entities.add(Type::sensor, "firmware", "Firmware", [] { return SFCTL_VERSION; }, {}, options.as<JsonObjectConst>());
+  entities.add(Type::update, "controller_update", "Firmware update", [] {
+    JsonDocument document;
+    ota::homeAssistantState(document.to<JsonObject>());
+    std::string result;
+    serializeJson(document, result);
+    return result;
+  }, [](const std::string &command) { if (command == "INSTALL") ota::install(); });
   entities.add(Type::button, "home", "Home all");
   entities.add(Type::button, "stop", "Stop all");
   options.clear();

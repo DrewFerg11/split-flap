@@ -342,3 +342,23 @@ runtime.ha().add(sfctl::ha::Type::select, "league_mode", "League mode",
 ```
 
 The API supports sensors, binary sensors, selects, switches, buttons, numbers and text. Entity IDs are stable lowercase identifiers with digits and underscores. Getters return the MQTT state as text and setters receive the command payload. Callbacks run on the console task. Keep them short and synchronize app state shared with the runtime loop.
+
+## Update controller firmware
+
+On the **Update** page, enable daily checks to look for this project's firmware on GitHub Pages. Checks use the controller's synchronized clock. Stable releases are selected by default. Enable **Include pre-releases** to see v0.x and release candidates. Changes to the release channel apply at the next scheduled check.
+
+Select **Install available update** to install a matching newer release, or use the **Firmware update** entity in Home Assistant. Automatic installation is off until enabled. Keep the controller powered while the image is transferred. The updater uses the embedded CA bundle for HTTPS and verifies the catalog's size and SHA-256 against the download. It also verifies the embedded project, board, chip and release version before switching boot slots.
+
+For offline updates, select the raw application `firmware.bin` in **Upload and install**. Use the controller's own binary for the current board. **Replace the current app** allows a different project built for that board. The upload checks the image header, board, chip and inactive slot size. The web server streams it directly into the inactive slot and the upload control shows transfer progress. A bundled USB install image is a different artifact.
+
+A downloaded or manually uploaded image writes only the inactive app partition. Wi-Fi, MQTT, module settings and LittleFS stay in place. The new slot is confirmed after 30 seconds with the bus worker initialized and the configured Wi-Fi connected. If it crashes or resets before confirmation, the rollback-enabled bootloader can return to the previous slot. Firmware that stays up without meeting the health conditions requests rollback after two minutes.
+
+The updater is available through `GET /api/update`, `PUT /api/update` for policy, `POST /api/update/install` with `{}`, and `POST /api/update/image` with an `application/octet-stream` body. Include `X-Admin-Password` as required for other writes. The optional `X-Replace-App: true` header permits an explicit project swap.
+
+### Development OTA builds
+
+Use the `s3-ota` environment on a trusted bench network. Set `SFCTL_DEV_OTA_PASSWORD` in your local shell before building it and flash it over USB once. ArduinoOTA stays disabled if the build has no password. Supply the same password to the development uploader via its `--auth` upload flag and select the controller hostname as the upload port.
+
+    pio run -e s3-ota -t upload --upload-port split-flap-XXXX.local
+
+The release build uses the release tag version and has no ArduinoOTA server. Local builds report `dev-<sha>`.

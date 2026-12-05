@@ -40,6 +40,7 @@ struct BusJob {
 static constexpr unsigned BUS_QUEUE_DEPTH = 8;
 static QueueHandle_t jobs = nullptr;
 static TaskHandle_t busTask = nullptr;
+static std::atomic<bool> busInitialized{false};
 static bool busExclusive = false;   // accessed only on the UART worker
 
 static void runBus(void *);
@@ -120,12 +121,15 @@ bool begin(HardwareSerial &bus, Pins p) {
   return false;
 }
 
+bool busWorkerReady() { return busInitialized.load(); }
+
 static void runBus(void *) {
   pinMode(pins.de, OUTPUT);
   digitalWrite(pins.de, LOW);
   if (pins.enumHead >= 0) { pinMode(pins.enumHead, OUTPUT); digitalWrite(pins.enumHead, LOW); }
   Bus->begin(BAUD, SERIAL_8N1, pins.rx, pins.tx);
   vTaskDelay(pdMS_TO_TICKS(300));
+  busInitialized.store(static_cast<bool>(*Bus));
   for (;;) {
     BusJob job;
     xQueueReceive(jobs, &job, portMAX_DELAY);

@@ -68,4 +68,8 @@ jobs:
         run: |
           envs=$(sed -n 's/^\[env:\([^]]*\)\]/\1/p' platformio.ini | grep -vx native)
           echo "envs: $envs"
+          if printf '%s\n' "$envs" | grep -qx s3-ota; then
+            # Exercise ArduinoOTA in CI without shipping a reusable password.
+            export SFCTL_DEV_OTA_PASSWORD="$(openssl rand -hex 24)"
+          fi
           pio run $(printf -- '-e %s ' $envs)

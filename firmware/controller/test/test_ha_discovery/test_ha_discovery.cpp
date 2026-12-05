@@ -9,9 +9,9 @@ void tearDown() {}
 static void test_discovery_types() {
   const Device device{"split-flap-123456", "Display", "Controller", "dev", "http://flap.local/"};
   const Type types[] = {Type::sensor, Type::binarySensor, Type::select, Type::toggle, Type::button,
-                        Type::number, Type::text};
-  const char *names[] = {"sensor", "binary_sensor", "select", "switch", "button", "number", "text"};
-  for (unsigned i = 0; i < 7; ++i) {
+                        Type::number, Type::text, Type::update};
+  const char *names[] = {"sensor", "binary_sensor", "select", "switch", "button", "number", "text", "update"};
+  for (unsigned i = 0; i < sizeof types / sizeof types[0]; ++i) {
     const bool readable = i != 4;
     const bool writable = i >= 2;
     JsonDocument options, actual, expected;
@@ -27,6 +27,7 @@ static void test_discovery_types() {
     if (readable) expected["state_topic"] = "split-flap/split-flap-123456/example/state";
     if (writable) expected["command_topic"] = "split-flap/split-flap-123456/example/set";
     if (i == 4) expected["payload_press"] = "PRESS";
+    if (types[i] == Type::update) expected["payload_install"] = "INSTALL";
     TEST_ASSERT_TRUE(expected.as<JsonVariantConst>() == actual.as<JsonVariantConst>());
     const std::string topic = std::string("homeassistant/") + names[i] + "/split-flap-123456/example/config";
     TEST_ASSERT_EQUAL_STRING(topic.c_str(), discoveryTopic(types[i], device.id, "example").c_str());
