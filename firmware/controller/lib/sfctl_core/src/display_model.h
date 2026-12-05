@@ -19,7 +19,7 @@ struct DisplayMove {
   uint8_t flapCount;
 };
 
-enum class CellError { none, missingCell, unknownItem };
+enum class CellError { none, missingCell, unknownItem, wrongTask };
 
 class DisplayModel {
  public:

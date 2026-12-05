@@ -61,6 +61,17 @@
         <label>POSIX time zone <input name="timezone" maxlength="95" required></label>
         <div class="actions"><button type="submit">Save network</button></div>
       </form>
+      <form id="mqtt-form" class="panel fields">
+        <h3>Home Assistant MQTT</h3>
+        <label>Broker host <input name="host" maxlength="127" placeholder="Leave blank to disable"></label>
+        <label>Broker port <input name="port" type="number" min="1" max="65535" required></label>
+        <label>Username <input name="username" maxlength="63"></label>
+        <label>Password <input name="password" type="password" maxlength="127" autocomplete="new-password"></label>
+        <label class="check"><input name="clearPassword" type="checkbox"> Clear saved MQTT password</label>
+        <label>Device name <input name="name" maxlength="63" required></label>
+        <label class="check"><input name="tls" type="checkbox"> Use TLS</label>
+        <button type="submit">Save MQTT settings</button>
+      </form>
       <form id="admin-form" class="panel">
         <h3>Write access</h3>
         <p id="admin-mode"></p>

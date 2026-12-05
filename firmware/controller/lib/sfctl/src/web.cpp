@@ -1,4 +1,5 @@
 #include "web.h"
+#include "ha.h"
 
 #include <Arduino.h>
 #if __has_include(<mbedtls/pkcs5.h>)
@@ -410,6 +411,11 @@ esp_err_t readRoute(httpd_req_t *request) {
     doc["timezone"] = info.timezone;
     return json(request, doc);
   }
+  if (!strcmp(path, "/api/settings/mqtt")) {
+    JsonDocument doc;
+    ha::settings(doc.to<JsonObject>());
+    return json(request, doc);
+  }
   if (!strcmp(path, "/api/settings/admin")) {
     JsonDocument doc;
     doc["enabled"] = authEnabled;
@@ -451,6 +457,10 @@ esp_err_t writeRoute(httpd_req_t *request) {
       (!readBody(request, body) || deserializeJson(doc, body) || !doc.is<JsonObject>()))
     return error(request, "Expected a JSON object");
 
+  if (isPut && !strcmp(path, "/api/settings/mqtt")) {
+    if (!ha::configure(doc.as<JsonObjectConst>())) return error(request, "Invalid MQTT profile or settings could not be stored");
+    return json(request, String("{\"ok\":true}"));
+  }
   if (isPut && !strcmp(path, "/api/settings/admin")) {
     if (!doc["password"].is<const char *>()) return error(request, "Expected password");
     const auto pass = doc["password"].as<JsonString>();
