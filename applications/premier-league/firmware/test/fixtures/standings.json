@@ -1,0 +1,14 @@
+{
+  "season": {"currentMatchday": 1},
+  "standings": [
+    {"type": "HOME", "table": []},
+    {"type": "TOTAL", "table": [
+      {"position": 2, "team": {"name": "Brighton & Hove Albion FC"}, "points": 3, "goalDifference": 3, "playedGames": 1},
+      {"position": 1, "team": {"name": "Arsenal FC"}, "points": 3, "goalDifference": 2, "playedGames": 1},
+      {"position": 3, "team": {"name": "Manchester United FC"}, "points": 3, "goalDifference": -49, "playedGames": 21},
+      {"position": 4, "team": {"name": "Nottingham Forest FC"}, "points": 1, "goalDifference": -2, "playedGames": 1},
+      {"position": 5, "team": {"name": "Wolverhampton Wanderers FC"}, "points": 0, "goalDifference": -2, "playedGames": 1},
+      {"position": 6, "team": {"name": "Everton FC"}, "points": 0, "goalDifference": -3, "playedGames": 1}
+    ]}
+  ]
+}

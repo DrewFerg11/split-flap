@@ -1,0 +1,13 @@
+{
+  "matches": [
+    {"status":"IN_PLAY","utcDate":"2024-08-17T14:00:00Z","matchday":1,"minute":63,
+     "homeTeam":{"name":"Arsenal FC"},"awayTeam":{"name":"Wolverhampton Wanderers FC"},
+     "score":{"fullTime":{"home":2,"away":0}}},
+    {"status":"FINISHED","utcDate":"2024-08-17T11:30:00Z","matchday":1,
+     "homeTeam":{"name":"Ipswich Town FC"},"awayTeam":{"name":"Liverpool FC"},
+     "score":{"fullTime":{"home":0,"away":2}}},
+    {"status":"TIMED","utcDate":"2024-08-17T16:30:00Z","matchday":1,
+     "homeTeam":{"name":"West Ham United FC"},"awayTeam":{"name":"Aston Villa FC"},
+     "score":{"fullTime":{"home":null,"away":null}}}
+  ]
+}

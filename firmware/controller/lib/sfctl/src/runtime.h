@@ -30,6 +30,7 @@ class App {
   virtual void begin(Runtime &runtime) = 0;
   virtual void loop() = 0;
   virtual void onCommitDone(const CommitResult &) {}
+  virtual bool consoleCommand(const std::string &) { return false; }
   virtual bool hasWebSettings() const { return false; }
   virtual const char *webMode() const { return ""; }
   // Called on the console task. 'settings' is the app settings section; other routes live under /api/app/.
