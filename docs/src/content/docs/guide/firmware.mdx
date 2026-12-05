@@ -1,0 +1,22 @@
+---
+title: Firmware
+description: Install firmware for the controller and display modules.
+---
+
+import FirmwareFlasher from '../../../components/FirmwareFlasher.astro';
+
+## Flash the controller
+
+Use desktop Chrome or Edge with Web Serial and a USB data cable. On the controller carrier, use the ESP32-S3 board’s port marked **USB**. Choose the correct board before connecting.
+
+<FirmwareFlasher />
+
+Back up the controller before flashing. The browser installer writes the bundled LittleFS image on controller builds. That replaces the saved layout and other files on the filesystem. An erase also clears Wi-Fi and controller settings.
+
+If the S3 does not appear, hold **BOOT**, tap **RESET**, then release **BOOT** and open **Connect and install** again. After flashing, choose the Wi-Fi setup option when ESP Web Tools offers Improv Serial, or follow the controller’s setup hotspot instructions.
+
+## Flash modules
+
+Flash an unprogrammed STM32 module over SWD. Follow the board and programmer instructions in the [module firmware README](https://github.com/DrewFerg11/split-flap/blob/main/firmware/module/README.md).
+
+Published files and release notes are also available under [GitHub releases](https://github.com/DrewFerg11/split-flap/releases).

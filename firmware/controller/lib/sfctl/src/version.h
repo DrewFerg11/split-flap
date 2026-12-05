@@ -1,0 +1,9 @@
+#pragma once
+
+#ifdef SFCTL_RELEASE_VERSION
+#define SFCTL_VERSION_LITERAL_(version) #version
+#define SFCTL_VERSION_LITERAL(version) SFCTL_VERSION_LITERAL_(version)
+#define SFCTL_VERSION SFCTL_VERSION_LITERAL(SFCTL_RELEASE_VERSION)
+#else
+#define SFCTL_VERSION "dev"
+#endif

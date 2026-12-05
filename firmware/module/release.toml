@@ -12,3 +12,13 @@ artifacts = ["firmware.bin", "firmware.elf"]
 
 [links]
 "Module board" = "../../pcb/module-board/README.md"
+
+[pages.node]
+name = "Module node"
+chip = "STM32G031"
+revision = "v0.2"
+
+[pages.bridge]
+name = "Bench bridge"
+chip = "STM32G031"
+revision = "v0.2"

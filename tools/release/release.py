@@ -114,6 +114,19 @@ def files_of(man):
     return [a["path"] for a in man.get("assets", [])] + [i["path"] for i in man.get("images", [])]
 
 
+def pages_targets(t, man):
+    targets = man.get("pages", {})
+    module = t["type"] == "fw" and t["component"] == "module"
+    for env in man["build"]["envs"]:
+        target = targets.get(env, {})
+        required = ("name", "chip", "revision") if module else ("name", "chip", "files")
+        if any(not target.get(key) for key in required):
+            raise Fail(f"{t['dir']}/release.toml needs [pages.{env}] with {', '.join(required)}")
+        if not module and not {"bootloader.bin", "partitions.bin", "firmware.bin"}.issubset(target["files"]):
+            raise Fail(f"{t['dir']}/release.toml [pages.{env}] needs bootloader.bin, partitions.bin and firmware.bin")
+    return targets
+
+
 def gates(t, d, man, front, local):
     problems = []
     for rel in files_of(man) + [c["path"] for c in man.get("checks", [])]:
@@ -142,6 +155,11 @@ def gates(t, d, man, front, local):
             problems.append("app release needs a [tested_with] table in RELEASE-NOTES.md")
     if t["type"] in BUILT_IN_CI and "build" not in man:
         problems.append(f"{t['type']} releases are built by CI: release.toml needs a [build] table")
+    elif t["type"] in BUILT_IN_CI:
+        try:
+            pages_targets(t, man)
+        except Fail as e:
+            problems.append(str(e))
     if t["type"] not in BUILT_IN_CI and "build" in man:
         problems.append(f"{t['type']} releases are never built in CI: remove [build] from release.toml")
     if not local:
@@ -167,11 +185,21 @@ def build(t, d, man):
     out = os.path.join(ROOT, "dist", "build")
     shutil.rmtree(out, ignore_errors=True)          # never package binaries from an earlier build
     os.makedirs(out)
+    build_env = os.environ.copy()
+    build_env["PLATFORMIO_BUILD_FLAGS"] = (
+        build_env.get("PLATFORMIO_BUILD_FLAGS", "") + f" -DSFCTL_RELEASE_VERSION={t['version']}"
+    ).strip()
     for env in b["envs"]:
-        r = subprocess.run(["pio", "run", "-d", proj, "-e", env])
+        r = subprocess.run(["pio", "run", "-d", proj, "-e", env], env=build_env)
         if r.returncode:
             raise Fail(f"pio run -e {env} failed")
-        for art in b.get("artifacts", ["firmware.bin", "firmware.elf"]):
+        artifacts = list(b.get("artifacts", ["firmware.bin", "firmware.elf"]))
+        files = man.get("pages", {}).get(env, {}).get("files", [])
+        if "littlefs.bin" in files:
+            if subprocess.run(["pio", "run", "-d", proj, "-e", env, "-t", "buildfs"]).returncode:
+                raise Fail(f"pio run -e {env} -t buildfs failed")
+            artifacts.append("littlefs.bin")
+        for art in artifacts:
             src = os.path.join(proj, ".pio", "build", env, art)
             if not os.path.isfile(src):
                 raise Fail(f"build produced no {art} for env {env}")

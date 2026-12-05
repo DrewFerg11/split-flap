@@ -6,10 +6,10 @@ name: CI / Firmware
 
 on:
   pull_request:
-    paths: ["firmware/**", "applications/**", ".github/workflows/firmware.yml"]
+    paths: ["firmware/**", "applications/**", "tools/release/**", ".github/workflows/firmware.yml", ".github/workflows/release.yml"]
   push:
     branches: [main]
-    paths: ["firmware/**", "applications/**", ".github/workflows/firmware.yml"]
+    paths: ["firmware/**", "applications/**", "tools/release/**", ".github/workflows/firmware.yml", ".github/workflows/release.yml"]
 
 permissions:
   contents: read
@@ -26,6 +26,7 @@ jobs:
       dirs: ${{ steps.find.outputs.dirs }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python -m unittest discover -s tools/release -v
       - id: find
         run: |
           dirs=$(find firmware applications -name platformio.ini -not -path '*/.pio/*' 2>/dev/null \

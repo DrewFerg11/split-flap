@@ -137,7 +137,7 @@ IDs are for traceability into the issues.
 - **Trust:** HTTPS to Pages with a CA bundle (no `setInsecure()`), SHA-256 from `index.json`. Image signing
   is not planned for v1 (see open questions).
 
-## 4. `index.json` (sketch)
+## 4. `index.json`
 
 ```json
 {
@@ -149,7 +149,8 @@ IDs are for traceability into the issues.
           "release_url": "https://github.com/DrewFerg11/split-flap/releases/tag/fw/controller/v0.2.0",
           "envs": { "s3": { "manifest": "firmware/controller/0.2.0/s3/manifest.json",
                             "ota": "firmware/controller/0.2.0/s3/firmware.bin",
-                            "size": 1234567, "sha256": "…" } } }
+                            "size": 1234567, "sha256": "…",
+                            "chip": "ESP32-S3", "project": "controller" } } }
       ]
     },
     "module": { "versions": [ { "version": "…", "images": { "py32-v0.3": { "url": "…", "sha256": "…" } } } ] }
@@ -157,7 +158,7 @@ IDs are for traceability into the issues.
 }
 ```
 
-The final schema is part of phase 5; this is the shape, not a commitment.
+Paths resolve from the Pages site root. The release publisher writes the catalog and browser install manifests from the gated build artifacts. See [RELEASING.md](../../.github/RELEASING.md) for the catalog fields.
 
 ## 5. Plan
 

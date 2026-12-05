@@ -32,6 +32,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+      - run: python -m unittest discover -s tools/release -v
       - id: check
         run: python tools/release/release.py check "$GITHUB_REF_NAME" --github-output
 
@@ -105,3 +106,54 @@ jobs:
             gh release delete "$GITHUB_REF_NAME" --yes
             echo "::error::tag $GITHUB_REF_NAME moved while publishing; release deleted"; exit 1
           fi
+
+  firmware-pages:
+    needs: [check, publish]
+    if: needs.check.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: firmware
+          path: dist/build/
+      - name: Update the firmware catalog on gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GATED_SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          released=$(gh release view "$GITHUB_REF_NAME" --json publishedAt --jq '.publishedAt[0:10]')
+          git fetch origin +refs/heads/gh-pages:refs/remotes/origin/gh-pages
+          git worktree add --detach "$RUNNER_TEMP/firmware-pages" origin/gh-pages
+          for attempt in 1 2 3; do
+            tag_sha=$(git ls-remote origin "refs/tags/$GITHUB_REF_NAME" "refs/tags/$GITHUB_REF_NAME^{}" | tail -1 | cut -f1)
+            if [ "$tag_sha" != "$GATED_SHA" ]; then
+              echo "::error::The release tag moved off the gated commit"; exit 1
+            fi
+            git fetch origin +refs/heads/gh-pages:refs/remotes/origin/gh-pages
+            git -C "$RUNNER_TEMP/firmware-pages" reset --hard origin/gh-pages
+            python tools/release/pages.py "$GITHUB_REF_NAME" --pages "$RUNNER_TEMP/firmware-pages" \
+              --assets dist/build --released "$released"
+            git -C "$RUNNER_TEMP/firmware-pages" add -- firmware/
+            if git -C "$RUNNER_TEMP/firmware-pages" diff --cached --quiet; then
+              break
+            fi
+            git -C "$RUNNER_TEMP/firmware-pages" -c user.name=github-actions[bot] \
+              -c user.email=41898282+github-actions[bot]@users.noreply.github.com \
+              commit -m "Publish $GITHUB_REF_NAME firmware"
+            if git -C "$RUNNER_TEMP/firmware-pages" push origin HEAD:gh-pages; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep "$((attempt * 5))"
+          done
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" >/dev/null

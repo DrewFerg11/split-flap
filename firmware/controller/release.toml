@@ -12,3 +12,18 @@ artifacts = ["firmware.bin", "bootloader.bin", "partitions.bin", "firmware.elf"]
 
 [links]
 "Module firmware" = "../module/README.md"
+
+[pages.esp32dev]
+name = "ESP32 DevKit"
+chip = "ESP32"
+files = ["bootloader.bin", "partitions.bin", "firmware.bin", "littlefs.bin"]
+
+[pages.s3]
+name = "Controller carrier (ESP32-S3)"
+chip = "ESP32-S3"
+files = ["bootloader.bin", "partitions.bin", "firmware.bin", "littlefs.bin"]
+
+[pages.c3]
+name = "ESP32-C3 Super Mini"
+chip = "ESP32-C3"
+files = ["bootloader.bin", "partitions.bin", "firmware.bin", "littlefs.bin"]

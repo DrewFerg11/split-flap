@@ -14,15 +14,13 @@
 #include <vector>
 
 #include "runtime.h"
+#include "version.h"
 
 namespace sfctl::ha {
 namespace {
 
 constexpr size_t MAX_COMMAND = 4096;
 constexpr size_t MAX_ENTITIES = 40;
-#ifndef SFCTL_VERSION
-#define SFCTL_VERSION "dev"
-#endif
 
 struct Entity {
   Type type;
