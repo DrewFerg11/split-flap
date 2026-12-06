@@ -195,8 +195,9 @@ and saving the profile. The setup form is available through the hotspot interfac
 
 When a saved network drops, the controller retries with increasing delays. It opens the setup
 hotspot after about a minute offline. To force setup on the S3, hold SETUP / NEXT during power-up and
-release it once the hotspot appears. A separate ten-second hold clears the network profile and opens
-setup. Module settings, app settings and files on LittleFS stay in place.
+release it once the hotspot appears. On the carrier, SETUP and panel NEXT share a pin. To clear the
+network profile while running, hold DO on the panel’s Reset page for ten seconds or enter
+`wifi forget` in the console. Module settings, app settings and files on LittleFS stay in place.
 
 Enter each Wi-Fi command on its own line in the USB console.
 
@@ -380,7 +381,7 @@ Choose SSD1306 or SH1106 for the optional 128×64 display at 0x3C. Set **Off** w
 | Flaps | Home all modules |
 | Test | Run or stop the bench flap cycle |
 | Identify | Move the selected idle, homed module one flap |
-| Reset | Hold 10 s to reset Wi-Fi settings using the same behavior as the carrier SETUP button |
+| Reset | Hold 10 s to reset Wi-Fi settings and open the setup hotspot |
 
 Tap NEXT to advance pages. On Identify, tap NEXT to select another address and display its configured row. Hold NEXT about one second and release to leave that page. The physical RESET button on J7 is wired to EN and reboots immediately.
 

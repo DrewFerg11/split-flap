@@ -70,6 +70,7 @@ bool claimProvisioning() {
 std::atomic<uint32_t> nextToken{0};
 int ledPin = -1, setupPin = -1;
 bool ledActiveLow = false, ledPwm = false, heldAtBoot = false;
+bool setupResetEnabled = true;
 
 void timeSynced(struct timeval *) { clockSynced.store(true); }
 
@@ -139,7 +140,7 @@ class Service {
   DNSServer dns;
 
   NetworkPolicy policy;
-  SetupHold setupHold{heldAtBoot};
+  SetupHold setupHold{heldAtBoot, setupResetEnabled};
   Provision provision = Provision::idle;
   uint32_t joinedAt = 0, portalRetryAt = 0, token = 0;
   bool joining = false, serving = false, online = false, portalRetryPending = false;
@@ -503,6 +504,8 @@ bool begin(const Pins &pins) {
   ledPin = pins.statusLed;
   ledActiveLow = pins.statusLedActiveLow;
   setupPin = pins.setupNext;
+  // The carrier wires SETUP and panel NEXT together. Reserve that input for boot setup and navigation.
+  setupResetEnabled = pins.panelDo < 0;
   if (ledPin >= 0) {
     pinMode(ledPin, OUTPUT);
     digitalWrite(ledPin, ledActiveLow ? HIGH : LOW);
