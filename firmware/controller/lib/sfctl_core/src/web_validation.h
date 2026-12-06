@@ -92,7 +92,9 @@ const char *remapBoard(JsonObject board, JsonArrayConst pairs, uint8_t maxAddres
     const uint8_t old = cell["address"];
     if (!old || old > maxAddress || addresses[old]) return "Invalid or repeated board address";
     addresses[old] = true;
-    if (mapping[old]) cell["address"] = mapping[old];
+    // A UID-bound cell resolves its address at runtime. Keep its unique layout address
+    // even when the module now occupies an address used by an older address-only cell.
+    if (mapping[old] && cell["uid"].isUnbound()) cell["address"] = mapping[old];
   }
   for (unsigned i = 1; i <= maxAddress; ++i)
     if (mapping[i] && !addresses[i]) return "Module mapping is absent from the board";

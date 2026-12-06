@@ -20,7 +20,6 @@ static const char *NVS_NS = "ltmhost";
 static HardwareSerial *Bus = nullptr;
 static Pins           pins;
 static Parser         parser;
-static Preferences    prefs;
 static Module         modules[MAX_ADDR + 1];
 static StatusSchedule<MAX_ADDR> statusSchedule;
 static int32_t        saved[MAX_ADDR + 1][K_COUNT];
@@ -97,20 +96,67 @@ HardwareSerial &defaultBus() {
 
 static void key(char *k, size_t n, unsigned addr) { snprintf(k, n, "n%u", addr); }
 
-static void loadSaved() {
-  prefs.begin(NVS_NS, true);
-  for (int a = 1; a <= MAX_ADDR; a++) {
-    char k[8]; key(k, sizeof k, a);
-    savedValid[a] = prefs.getBytesLength(k) == sizeof saved[a] && prefs.getBytes(k, saved[a], sizeof saved[a]) == sizeof saved[a];
+static bool openUidSettings(Preferences &storage, uint8_t addr, bool readOnly, UidStorageKey &name) {
+  if (!modules[addr].hasUid) return false;
+  const auto uid = moduleUid(modules[addr].ping.uid);
+  if (uid == ModuleUid{}) return false;
+  name = UidStorageKey(uid);
+  return storage.begin(name.space, readOnly);
+}
+
+static bool readUidSettings(uint8_t addr) {
+  Preferences storage;
+  UidStorageKey name({});
+  return openUidSettings(storage, addr, true, name) &&
+         storage.getBytesLength(name.key) == sizeof saved[addr] &&
+         storage.getBytes(name.key, saved[addr], sizeof saved[addr]) == sizeof saved[addr];
+}
+
+static bool migrateSettings(uint8_t addr) {
+  Preferences legacy;
+  char oldKey[8], binding[8];
+  key(oldKey, sizeof oldKey, addr);
+  snprintf(binding, sizeof binding, "b%u", addr);
+  if (!legacy.begin(NVS_NS, true) || legacy.getBytesLength(oldKey) != sizeof saved[addr]) return false;
+  const auto uid = moduleUid(modules[addr].ping.uid);
+  ModuleUid previous{};
+  const auto bindingSize = legacy.getBytesLength(binding);
+  if (bindingSize && (bindingSize != sizeof previous ||
+      legacy.getBytes(binding, previous.data(), sizeof previous) != sizeof previous)) return false;
+  if (!migrationAllowed(uid, previous)) {
+    say("[%u] legacy settings belong to a different module UID; leaving them untouched\n", addr);
+    return false;
   }
-  prefs.end();
+  int32_t values[K_COUNT];
+  if (legacy.getBytes(oldKey, values, sizeof values) != sizeof values) return false;
+  legacy.end();
+  // Record the owner first, so losing power mid-copy cannot hand these settings to a replacement.
+  if (!legacy.begin(NVS_NS, false) ||
+      legacy.putBytes(binding, uid.data(), sizeof uid) != sizeof uid) return false;
+  if (!savedValid[addr] && !storeSettings(addr, values)) return false;
+  legacy.remove(oldKey);
+  return true;
+}
+
+static void rememberUid(uint8_t addr, const Ping &ping) {
+  auto &record = modules[addr];
+  if (record.hasUid && moduleUid(record.ping.uid) == moduleUid(ping.uid)) {
+    record.ping = ping;
+    return;
+  }
+  record = {};
+  record.ping = ping;
+  record.hasUid = true;
+  savedValid[addr] = false;
+  pushPending[addr] = false;
+  savedValid[addr] = readUidSettings(addr);
+  migrateSettings(addr);
 }
 
 bool begin(HardwareSerial &bus, Pins p) {
   if (jobs) return false;
   Bus = &bus;
   pins = p;
-  loadSaved();
   jobs = xQueueCreate(BUS_QUEUE_DEPTH, sizeof(BusJob));
   if (!jobs) return false;
 #if CONFIG_IDF_TARGET_ESP32S3 && !CONFIG_FREERTOS_UNICORE
@@ -264,6 +310,18 @@ void clearTimeouts() { timeoutCount = 0; }
 static bool inRange(uint8_t addr) { return addr >= 1 && addr <= MAX_ADDR; }
 
 const Module *module(uint8_t addr) { return inRange(addr) ? &modules[addr] : nullptr; }
+uint8_t addressForUid(const ModuleUid &uid) {
+  uint8_t match = 0;
+  if (uid == ModuleUid{}) return 0;
+  for (int addr = 1; addr <= MAX_ADDR; ++addr) {
+    const auto &record = modules[addr];
+    if (!record.known || !record.hasUid || moduleUid(record.ping.uid) != uid) continue;
+    if (match) return 0;
+    match = addr;
+  }
+  return match;
+}
+
 bool known(uint8_t addr) { return inRange(addr) && modules[addr].known; }
 
 static void noteReply(uint8_t addr) {
@@ -286,7 +344,7 @@ uint8_t pollStatus(Status &s) {
   return received ? addr : 0;
 }
 
-bool hasSaved(uint8_t addr) { return inRange(addr) && savedValid[addr]; }
+bool hasSaved(uint8_t addr) { return inRange(addr) && modules[addr].hasUid && savedValid[addr]; }
 bool getSaved(uint8_t addr, int32_t *out) {
   if (!hasSaved(addr)) return false;
   memcpy(out, saved[addr], sizeof saved[addr]);
@@ -313,6 +371,10 @@ bool getStatus(uint8_t addr, Status &s, uint8_t cmd, const void *p, uint8_t n) {
   Frame f;
   if (!request(addr, cmd, f, p, n) || f.len < sizeof(Status)) return false;
   memcpy(&s, f.data, sizeof s);
+  if (!modules[addr].hasUid || (s.flags & F_FRESH)) {
+    Ping identity{};
+    if (!ping(addr, identity)) return false;
+  }
   noteReply(addr);
   if (((s.flags & F_FRESH) || pushPending[addr]) && savedValid[addr]) {
     pushSaved(addr);
@@ -350,8 +412,7 @@ bool ping(uint8_t addr, Ping &p, int tries) {
   Frame f;
   if (!request(addr, C_PING, f, nullptr, 0, tries) || f.len < sizeof(Ping)) return false;
   memcpy(&p, f.data, sizeof p);
-  modules[addr].ping = p;
-  modules[addr].hasUid = true;
+  rememberUid(addr, p);
   noteReply(addr);
   return true;
 }
@@ -359,12 +420,14 @@ bool ping(uint8_t addr, Ping &p, int tries) {
 int scan(int maxAddr, void (*found)(uint8_t addr, const Ping &p)) {
   int count = 0;
   for (int a = 1; a <= maxAddr && a <= MAX_ADDR; a++) {
-    modules[a] = Module{};
     Ping p;
     if (ping(a, p, 1)) {
       count++;
       if (found) found(a, p);
       restoreIfReset(a);                       // a module that just powered up gets its settings back now
+    } else {
+      modules[a] = {};
+      savedValid[a] = pushPending[a] = false;
     }
   }
   timeoutCount = 0;
@@ -413,11 +476,11 @@ static int placeAll(const Frame *r, int n, uint8_t &next, int position, FoundFn 
       ok = waitReply(next, C_ASSIGN, a);
     }
     Ping q;
-    if (!ok) ok = ping(next, q, 2);          // the module may have taken the address and lost only its reply
+    if (!ok) ok = ping(next, q, 2) && moduleUid(q.uid) == moduleUid(p.uid);          // the module may have taken the address and lost only its reply
     if (!ok) { say("module %08lx-%08lx-%08lx did not confirm address %u\n", (unsigned long)p.uid[0],
                    (unsigned long)p.uid[1], (unsigned long)p.uid[2], next); lost = true; return placed; }
-    modules[next].ping = p;
-    modules[next].hasUid = true;
+    rememberUid(next, p);
+    modules[next].enumPosition = position;
     noteReply(next);
     placed++;
     if (found) found(next, position, p);
@@ -428,7 +491,10 @@ static int placeAll(const Frame *r, int n, uint8_t &next, int position, FoundFn 
 }
 
 static int enumerateOnBus(FoundFn found) {
-  for (int a = 1; a <= MAX_ADDR; a++) modules[a] = Module{};
+  for (int a = 1; a <= MAX_ADDR; a++) {
+    modules[a] = Module{};
+    savedValid[a] = pushPending[a] = false;
+  }
 
   // everyone forgets their address and drops ENUM_OUT; the head drops too so the whole chain is low
   if (pins.enumHead >= 0) digitalWrite(pins.enumHead, LOW);
@@ -495,10 +561,12 @@ int enumerate(FoundFn found) {
 // Only a write that reached flash counts: the RAM copy (what gets pushed after a reset) changes with it.
 bool storeSettings(uint8_t addr, const int32_t *v) {
   if (!inRange(addr)) return false;
-  char k[8]; key(k, sizeof k, addr);
+  Ping identity{};
+  if (!modules[addr].hasUid && !ping(addr, identity)) return false;
+  Preferences storage;
+  UidStorageKey name({});
   const size_t len = sizeof(int32_t) * K_COUNT;
-  bool ok = prefs.begin(NVS_NS, false) && prefs.putBytes(k, v, len) == len;
-  prefs.end();
+  const bool ok = openUidSettings(storage, addr, false, name) && storage.putBytes(name.key, v, len) == len;
   if (!ok) { say("[%u] writing settings to flash failed\n", addr); return false; }
   memcpy(saved[addr], v, len); savedValid[addr] = true;
   return true;
@@ -513,9 +581,24 @@ bool autoSave(uint8_t addr) {
 // Clears the RAM copy only once the key is gone from flash, so a failed delete can't come back after a reboot.
 bool forget(uint8_t addr) {
   if (!inRange(addr)) return false;
-  char k[8]; key(k, sizeof k, addr);
-  bool ok = prefs.begin(NVS_NS, false) && (prefs.remove(k) || !prefs.isKey(k));   // nothing stored = done
-  prefs.end();
+  if (!modules[addr].hasUid) return false;
+  Preferences legacy;
+  const auto uid = moduleUid(modules[addr].ping.uid);
+  if (legacy.begin(NVS_NS, false)) {
+    for (unsigned old = 1; old <= MAX_ADDR; ++old) {
+      char binding[8], oldKey[8];
+      key(oldKey, sizeof oldKey, old);
+      snprintf(binding, sizeof binding, "b%u", old);
+      ModuleUid previous{};
+      if (legacy.getBytesLength(binding) == sizeof previous &&
+          legacy.getBytes(binding, previous.data(), sizeof previous) == sizeof previous &&
+          previous == uid && legacy.isKey(oldKey) && !legacy.remove(oldKey)) return false;
+    }
+  }
+  Preferences storage;
+  UidStorageKey name({});
+  bool ok = !savedValid[addr] || (openUidSettings(storage, addr, false, name) &&
+                                 (storage.remove(name.key) || !storage.isKey(name.key)));
   if (!ok) { say("[%u] deleting settings from flash failed\n", addr); return false; }
   savedValid[addr] = false;
   pushPending[addr] = false;
@@ -528,7 +611,11 @@ bool forget(uint8_t addr) {
 // the next status read). A module that doesn't answer at all isn't a failure here: commands to it fail anyway.
 bool restoreIfReset(uint8_t addr) {
   Status s;
-  if (addr != ADDR_BCAST) { getStatus(addr, s); return !inRange(addr) || !pushPending[addr]; }
+  if (addr != ADDR_BCAST) {
+    if (!inRange(addr)) return false;
+    getStatus(addr, s);  // still discover F_FRESH before allowing a motion command
+    return !pushPending[addr];
+  }
   bool ok = true;
   for (int a = 1; a <= MAX_ADDR; a++) if (known(a)) { getStatus(a, s); ok = ok && !pushPending[a]; }
   return ok;
