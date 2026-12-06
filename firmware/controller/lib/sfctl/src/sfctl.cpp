@@ -123,7 +123,10 @@ static bool migrateSettings(uint8_t addr) {
   const auto bindingSize = legacy.getBytesLength(binding);
   if (bindingSize && (bindingSize != sizeof previous ||
       legacy.getBytes(binding, previous.data(), sizeof previous) != sizeof previous)) return false;
-  if (!migrationAllowed(uid, previous)) return false;
+  if (!migrationAllowed(uid, previous)) {
+    say("[%u] legacy settings belong to a different module UID; leaving them untouched\n", addr);
+    return false;
+  }
   int32_t values[K_COUNT];
   if (legacy.getBytes(oldKey, values, sizeof values) != sizeof values) return false;
   legacy.end();
@@ -488,7 +491,10 @@ static int placeAll(const Frame *r, int n, uint8_t &next, int position, FoundFn 
 }
 
 static int enumerateOnBus(FoundFn found) {
-  for (int a = 1; a <= MAX_ADDR; a++) modules[a] = Module{};
+  for (int a = 1; a <= MAX_ADDR; a++) {
+    modules[a] = Module{};
+    savedValid[a] = pushPending[a] = false;
+  }
 
   // everyone forgets their address and drops ENUM_OUT; the head drops too so the whole chain is low
   if (pins.enumHead >= 0) digitalWrite(pins.enumHead, LOW);
@@ -605,7 +611,11 @@ bool forget(uint8_t addr) {
 // the next status read). A module that doesn't answer at all isn't a failure here: commands to it fail anyway.
 bool restoreIfReset(uint8_t addr) {
   Status s;
-  if (addr != ADDR_BCAST) return inRange(addr) && getStatus(addr, s) && !pushPending[addr];
+  if (addr != ADDR_BCAST) {
+    if (!inRange(addr)) return false;
+    getStatus(addr, s);  // still discover F_FRESH before allowing a motion command
+    return !pushPending[addr];
+  }
   bool ok = true;
   for (int a = 1; a <= MAX_ADDR; a++) if (known(a)) { getStatus(a, s); ok = ok && !pushPending[a]; }
   return ok;
