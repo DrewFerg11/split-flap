@@ -113,11 +113,23 @@ static void test_led_patterns_prioritize_setup_and_joining() {
   TEST_ASSERT_FALSE(statusLight(NetworkState::online, true, 2075));
 }
 
+static void test_shared_next_input_never_resets_wifi() {
+  for (bool heldAtBoot : {false, true}) {
+    SetupHold hold(heldAtBoot, false);
+    TEST_ASSERT_FALSE(hold.update(0, true));
+    TEST_ASSERT_FALSE(hold.update(20000, true));
+    TEST_ASSERT_FALSE(hold.update(20001, false));
+    TEST_ASSERT_FALSE(hold.update(20002, true));
+    TEST_ASSERT_FALSE(hold.update(40002, true));
+  }
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_portal_and_retry_timing);
   RUN_TEST(test_led_patterns_prioritize_setup_and_joining);
   RUN_TEST(test_startup_hold_requires_release_before_factory_reset);
+  RUN_TEST(test_shared_next_input_never_resets_wifi);
   RUN_TEST(test_uk_time_at_both_dst_boundaries);
   RUN_TEST(test_serial_discriminates_console_and_improv);
   RUN_TEST(test_credential_length_prefix_is_bounded);

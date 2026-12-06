@@ -28,6 +28,7 @@ class DisplayModel {
 
   uint16_t rows() const { return rowCount; }
   uint16_t columns() const { return columnCount; }
+  uint16_t rowForAddress(uint8_t address) const;
   CellError setCell(CellPosition cell, const std::string &item);
 
   // The caller provides room for up to maxAddress moves. Successful staging replaces any

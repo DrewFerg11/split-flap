@@ -1,4 +1,5 @@
 #include "network.h"
+#include "board_services.h"
 
 #include <Arduino.h>
 #include <DNSServer.h>
@@ -37,7 +38,7 @@ struct Settings {
   char timezone[96];
 };
 
-enum class RequestType : uint8_t { credentials, forget };
+enum class RequestType : uint8_t { credentials, forget, setup };
 struct Request {
   RequestType type;
   uint32_t token;
@@ -68,7 +69,8 @@ bool claimProvisioning() {
 }
 std::atomic<uint32_t> nextToken{0};
 int ledPin = -1, setupPin = -1;
-bool ledActiveLow = false, heldAtBoot = false;
+bool ledActiveLow = false, ledPwm = false, heldAtBoot = false;
+bool setupResetEnabled = true;
 
 void timeSynced(struct timeval *) { clockSynced.store(true); }
 
@@ -138,7 +140,7 @@ class Service {
   DNSServer dns;
 
   NetworkPolicy policy;
-  SetupHold setupHold{heldAtBoot};
+  SetupHold setupHold{heldAtBoot, setupResetEnabled};
   Provision provision = Provision::idle;
   uint32_t joinedAt = 0, portalRetryAt = 0, token = 0;
   bool joining = false, serving = false, online = false, portalRetryPending = false;
@@ -376,6 +378,16 @@ void Service::clear() {
 
 void Service::request(const Request &input) {
   if (input.type == RequestType::forget) { clear(); return; }
+  if (input.type == RequestType::setup) {
+    offline();
+    WiFi.disconnect();
+    pending = joining = rebootOnSave = false;
+    provision = Provision::idle;
+    provisioning.store(false);
+    forcedPortal = true;
+    portal();
+    return;
+  }
   token = input.token;
   candidate = active;
   if (input.preservePassword && strcmp(input.ssid, active.ssid)) {
@@ -492,9 +504,13 @@ bool begin(const Pins &pins) {
   ledPin = pins.statusLed;
   ledActiveLow = pins.statusLedActiveLow;
   setupPin = pins.setupNext;
+  // The carrier wires SETUP and panel NEXT together. Reserve that input for boot setup and navigation.
+  setupResetEnabled = pins.panelDo < 0;
   if (ledPin >= 0) {
     pinMode(ledPin, OUTPUT);
     digitalWrite(ledPin, ledActiveLow ? HIGH : LOW);
+    ledPwm = ledcAttach(ledPin, 1000, 8);
+    if (ledPwm) ledcWrite(ledPin, ledActiveLow ? 255 : 0);
   }
   if (setupPin >= 0) {
     pinMode(setupPin, INPUT_PULLUP);
@@ -522,7 +538,9 @@ ClockReading clock() {
 
 void tickLed(uint32_t now, bool busUp) {
   if (ledPin < 0) return;
-  digitalWrite(ledPin, statusLight(state.load(), busUp, now) != ledActiveLow);
+  const uint8_t duty = statusLight(state.load(), busUp, now) ? carrier::statusLedDuty() : 0;
+  if (ledPwm) ledcWrite(ledPin, ledActiveLow ? 255 - duty : duty);
+  else digitalWrite(ledPin, bool(duty) != ledActiveLow);
 }
 
 Status status() {
@@ -546,13 +564,16 @@ uint32_t setCredentials(const char *ssid, const char *password) {
   return 0;
 }
 
-bool forget() {
-  const Request input{RequestType::forget};
+static bool requestSetup(RequestType type) {
+  const Request input{type};
   if (!requests || !claimProvisioning()) return false;
   if (xQueueSend(requests, &input, 0) == pdTRUE) return true;
   provisioning.store(false);
   return false;
 }
+
+bool startSetup() { return requestSetup(RequestType::setup); }
+bool forget() { return requestSetup(RequestType::forget); }
 
 bool setProfile(const char *ssid, const char *password, const char *hostname, const char *timezone) {
   Request input{};

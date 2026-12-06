@@ -71,7 +71,7 @@ IDs are for traceability into the issues.
 | ID | Requirement |
 |---|---|
 | N1 | Credentials in NVS (own namespace), never in the source or logs. |
-| N2 | Setup hotspot `split-flap-XXXX` with a captive portal when there is no saved network, or the saved one can't be joined for ~1 minute; also on SETUP / NEXT held at power-up. Held ~10 s while running: factory reset. |
+| N2 | Setup hotspot `split-flap-XXXX` with a captive portal when there is no saved network, or the saved one can't be joined for ~1 minute; also on SETUP / NEXT held at power-up. On the carrier, hold DO on the Reset page for ~10 s to clear the network profile. A dedicated SETUP input on a build without panel controls can also reset the profile. |
 | N3 | **Improv Wi-Fi over serial** so the first setup can be done from the flasher page right after flashing. |
 | N4 | Reconnect with backoff; the display keeps working on its own while offline. |
 | N5 | mDNS hostname `split-flap-XXXX.local` (settable) with an `_http._tcp` service. |

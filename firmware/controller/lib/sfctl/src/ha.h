@@ -17,6 +17,7 @@ class Entities {
 };
 
 bool begin(const char *model);
+bool connected();
 void addControllerEntities(Runtime &runtime);
 bool serviceConsole(Runtime &runtime, bool &stopCycle);
 void serviceDisplay(Runtime &runtime);

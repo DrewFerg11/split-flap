@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "board_services.h"
 #include "ota.h"
 #include "web.h"
 
@@ -19,6 +20,7 @@ bool Runtime::begin(App *app, HardwareSerial &bus, Pins pins) {
   while (!Serial && millis() < 3000) delay(10);
 #endif
   if (!networkStarted) Serial.println("could not start the network task");
+  if (!carrier::begin(pins)) Serial.println("could not start the board services task");
   if (!sfctl::begin(bus, pins)) {
     Serial.println("could not start the bus worker");
     ota::begin(false);
@@ -65,7 +67,7 @@ bool Runtime::busy() const {
 }
 
 bool Runtime::commit() {
-  if (xTaskGetCurrentTaskHandle() != displayProducer || busy()) return false;
+  if (xTaskGetCurrentTaskHandle() != displayProducer || busy() || !busPowered() || powerRecovery.load()) return false;
   count = model.takePlan(plan);
   next = completed = failed = 0;
   for (size_t i = 0; i < count; i++) progress[i] = {0, MovePhase::ready};
@@ -96,7 +98,7 @@ void Runtime::loop() {
   const uint32_t now = millis();
   network::tickLed(now, busRecentlyUp(now));
   ha::serviceDisplay(*this);
-  if (application && !automaticUpdatesPaused()) application->loop();
+  if (application && busPowered() && !powerRecovery.load() && !automaticUpdatesPaused()) application->loop();
   vTaskDelay(1);
 #ifdef SFCTL_PROFILE_LOOP
   consoleLoopUs(micros() - started);

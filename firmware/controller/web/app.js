@@ -88,6 +88,15 @@ async function readStatus() {
     ["Bus timeouts per minute", s.timeoutsPerMinute],
     ["Application", s.app ? [s.app, s.appMode].filter(Boolean).join(" · ") : "Bench console"],
   ];
+  if (s.carrier?.supported) {
+    const power = s.carrier;
+    const reading = (value, unit) => typeof value === "number" ? `${value.toFixed(2)} ${unit}` : "Unavailable";
+    facts.push(
+      ["Display power", power.rail], ["Supply voltage", reading(power.voltage, "V")],
+      ["Supply current", reading(power.current, "A")], ["Supply power", reading(power.power, "W")],
+      ["Panel temperature", reading(power.temperature, "°C")],
+    );
+  }
   element("metrics").replaceChildren(...facts.map(([name, value]) => {
     const entry = node("div");
     entry.append(node("dt", name), node("dd", value));
@@ -236,6 +245,13 @@ async function showPage() {
     else link.removeAttribute("aria-current");
     element(link.hash.substring(1)).hidden = !current;
   });
+  if (activePage() === "status" && statusInfo.carrier?.supported) {
+    const board = await api("/api/settings/board");
+    const fields = element("carrier-form").elements;
+    for (const key of ["shuntMicroOhms", "oled", "statusLed", "panelLed"]) fields[key].value = board[key];
+    fields.fan.checked = board.fan;
+    element("carrier-settings").hidden = false;
+  }
   if (activePage() === "update") await readUpdate(true);
   if (activePage() === "modules") await readModules();
   if (activePage() === "layout") {
@@ -293,6 +309,18 @@ bindForm("network-form", async (form) => {
   element("network-form").elements.password.value = "";
   notice("Connection requested. Reconnect to the controller if its address changes.");
 });
+bindForm("carrier-form", async (form) => {
+  const options = Object.fromEntries(
+    ["shuntMicroOhms", "oled", "statusLed", "panelLed"].map((key) => [key, Number(form.get(key))]),
+  );
+  options.fan = form.has("fan");
+  await api("/api/settings/board", "PUT", options);
+  await readStatus();
+  notice("Controller board settings saved");
+});
+setInterval(() => {
+  if (activePage() === "status" && statusInfo.carrier?.supported) readStatus().catch(() => {});
+}, 2000);
 bindForm("update-policy", async () => {
   const fields = element("update-policy").elements;
   const options = Object.fromEntries(["enabled", "prereleases", "automatic"].map((key) => [key, fields[key].checked]));

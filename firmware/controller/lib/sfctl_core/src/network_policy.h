@@ -23,9 +23,11 @@ class NetworkPolicy {
 
 class SetupHold {
  public:
-  explicit SetupHold(bool heldAtBoot) : waitRelease(heldAtBoot) {}
+  explicit SetupHold(bool heldAtBoot, bool resetEnabled = true)
+      : resetEnabled(resetEnabled), waitRelease(heldAtBoot) {}
 
   bool update(uint32_t now, bool held) {
+    if (!resetEnabled) return false;
     if (!held) { waitRelease = timing = false; return false; }
     if (waitRelease) return false;
     if (!timing) { since = now; timing = true; }
@@ -35,6 +37,7 @@ class SetupHold {
   }
 
  private:
+  const bool resetEnabled;
   bool waitRelease = false, timing = false;
   uint32_t since = 0;
 };
