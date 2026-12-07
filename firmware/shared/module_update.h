@@ -125,9 +125,13 @@ static_assert(sizeof(TransferMsg) == 4 && sizeof(ReplyMsg) == 5 && sizeof(QueryR
 template <size_t MaxChunks>
 class Chunks {
  public:
+  static constexpr bool fits(uint32_t size) {
+    return size && (size - 1) / CHUNK_BYTES < MaxChunks;
+  }
+
   bool begin(uint32_t size) {
     bytes = 0;
-    if (!size || (size - 1) / CHUNK_BYTES >= MaxChunks) return false;
+    if (!fits(size)) return false;
     for (auto &byte : present) byte = 0;
     bytes = size;
     return true;
@@ -156,6 +160,12 @@ class Chunks {
 
   bool complete() const { return bytes && !missing().size; }
 
+  bool stored(uint32_t offset) const {
+    if (offset >= bytes || offset % CHUNK_BYTES) return false;
+    const auto index = offset / CHUNK_BYTES;
+    return present[index / 8] & (1u << (index % 8));
+  }
+
  private:
   static_assert(MaxChunks > 0, "Chunk tracker needs storage");
   uint8_t present[(MaxChunks + 7) / 8]{};
@@ -164,11 +174,54 @@ class Chunks {
   uint32_t advance(uint32_t offset) const {
     return bytes - offset < CHUNK_BYTES ? bytes : offset + CHUNK_BYTES;
   }
+};
 
-  bool stored(uint32_t offset) const {
-    const auto index = offset / CHUNK_BYTES;
-    return present[index / 8] & (1u << (index % 8));
+// Track only the active transfer. The flash port prepares the slot and stores
+// the chunks. A failed write remains missing so it can be retried.
+template <size_t MaxChunks>
+class Receiver {
+ public:
+  template <typename Prepare>
+  Result begin(BeginMsg msg, uint32_t capacity, uint16_t chip, uint16_t revision,
+               uint32_t installed, Prepare prepare) {
+    if (!msg.transfer) return Result::invalid;
+    msg.flags &= ALLOW_DOWNGRADE;
+    if (msg.transfer == active.transfer)
+      return memcmp(&msg, &active, sizeof msg) == 0 ? Result::ok : Result::invalid;
+
+    const Image image{msg.size, msg.crc, msg.version, msg.chip, msg.revision};
+    const auto target = validateTarget(image, capacity, chip, revision, installed,
+                                       msg.flags & ALLOW_DOWNGRADE);
+    if (target != Validation::ok) return static_cast<Result>(target);
+    if (!Chunks<MaxChunks>::fits(msg.size)) return Result::tooLarge;
+
+    // A failed prepare may have modified the slot, invalidating prior progress.
+    active = {};
+    if (!prepare(image)) return Result::flashError;
+    chunks.begin(msg.size);
+    active = msg;
+    return Result::ok;
   }
+
+  template <typename Store>
+  Result data(DataPrefix msg, const uint8_t *bytes, size_t length, Store store) {
+    if (!msg.transfer || msg.transfer != active.transfer) return Result::noTransfer;
+    if (!chunks.valid(msg.offset, length)) return Result::invalid;
+    if (chunks.stored(msg.offset)) return Result::ok;
+    if (!store(msg.offset, bytes, length)) return Result::flashError;
+    chunks.record(msg.offset, length);
+    return Result::ok;
+  }
+
+  QueryReply query(uint32_t transfer) const {
+    if (!transfer || transfer != active.transfer) return {{transfer, Result::noTransfer}, 0, 0};
+    const auto missing = chunks.missing();
+    return {{transfer, Result::ok}, missing.offset, missing.size};
+  }
+
+ private:
+  BeginMsg active{};
+  Chunks<MaxChunks> chunks;
 };
 
 }  // namespace sfbus::update
