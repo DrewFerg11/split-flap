@@ -1,5 +1,6 @@
 #include <unity.h>
 #include "module_update.h"
+#include "module_update_dispatch.h"
 #include "sfbus.h"
 
 using namespace sfbus::update;
@@ -158,6 +159,67 @@ static void test_commit_verifies_flash_before_publishing() {
   TEST_ASSERT_EQUAL_UINT32(2, publications);
 }
 
+struct TestFlash {
+  uint8_t bytes[8]{};
+  unsigned prepares = 0;
+  bool published = false;
+
+  uint32_t capacity() const { return sizeof bytes; }
+  uint16_t chip() const { return 7; }
+  uint16_t revision() const { return 3; }
+  uint32_t installedVersion() const { return 1; }
+  bool prepare(const Image &) { ++prepares; return true; }
+  bool store(uint32_t offset, const uint8_t *data, size_t length) {
+    memcpy(bytes + offset, data, length);
+    return true;
+  }
+  bool read(uint32_t offset, uint8_t *data, size_t length) {
+    memcpy(data, bytes + offset, length);
+    return true;
+  }
+  bool publish(const Image &) { published = true; return true; }
+};
+
+static void test_dispatch_filters_and_responds_to_update_frames() {
+  using namespace sfbus;
+  Receiver<1> receiver;
+  TestFlash flash;
+  Frame reply{};
+  const auto send = [&](uint8_t addr, uint8_t cmd, const void *payload, uint8_t length) {
+    Frame request{addr, cmd, length, {}};
+    memcpy(request.data, payload, length);
+    return dispatch(request, 3, receiver, flash, reply);
+  };
+  const uint8_t payload[] = {1, 2, 3, 4, 5, 6, 7, 8};
+  const BeginMsg begin{23, sizeof payload, crc32(payload, sizeof payload), 2, 7, 3, 0};
+  TEST_ASSERT_FALSE(send(4, C_UPDATE_BEGIN, &begin, sizeof begin));
+  TEST_ASSERT_FALSE(send(ADDR_BCAST, C_UPDATE_BEGIN, &begin, sizeof begin));
+  TEST_ASSERT_FALSE(send(3, C_UPDATE_BEGIN | REPLY, &begin, sizeof begin));
+  TEST_ASSERT_TRUE(send(3, C_UPDATE_BEGIN, &begin, sizeof begin - 1));
+  TEST_ASSERT_EQUAL_UINT8(uint8_t(Result::invalid), reply.data[4]);
+  TEST_ASSERT_EQUAL_UINT32(0, flash.prepares);
+  TEST_ASSERT_TRUE(send(3, C_UPDATE_BEGIN, &begin, sizeof begin));
+  TEST_ASSERT_EQUAL_UINT8(3, reply.addr);
+  TEST_ASSERT_EQUAL_UINT8(C_UPDATE_BEGIN | REPLY, reply.cmd);
+  TEST_ASSERT_EQUAL_UINT8(uint8_t(Result::ok), reply.data[4]);
+
+  const TransferMsg transfer{23};
+  TEST_ASSERT_TRUE(send(3, C_UPDATE_QUERY, &transfer, sizeof transfer));
+  TEST_ASSERT_EQUAL_UINT8(sizeof(QueryReply), reply.len);
+  TEST_ASSERT_EQUAL_UINT32(sizeof payload, read32(reply.data + 9));
+  const DataPrefix prefix{23, 0};
+  uint8_t chunk[sizeof prefix + sizeof payload];
+  memcpy(chunk, &prefix, sizeof prefix);
+  memcpy(chunk + sizeof prefix, payload, sizeof payload);
+  TEST_ASSERT_FALSE(send(ADDR_BCAST, C_UPDATE_DATA, chunk, sizeof chunk));
+  TEST_ASSERT_EQUAL_UINT8_ARRAY(payload, flash.bytes, sizeof payload);
+  TEST_ASSERT_FALSE(send(ADDR_BCAST, C_UPDATE_COMMIT, &transfer, sizeof transfer));
+  TEST_ASSERT_FALSE(flash.published);
+  TEST_ASSERT_TRUE(send(3, C_UPDATE_COMMIT, &transfer, sizeof transfer));
+  TEST_ASSERT_EQUAL_UINT8(uint8_t(Result::ok), reply.data[4]);
+  TEST_ASSERT_TRUE(flash.published);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_crc_and_target_checks);
@@ -166,5 +228,6 @@ int main() {
   RUN_TEST(test_receiver_keeps_progress_through_retries);
   RUN_TEST(test_receiver_preserves_only_valid_transfer_progress);
   RUN_TEST(test_commit_verifies_flash_before_publishing);
+  RUN_TEST(test_dispatch_filters_and_responds_to_update_frames);
   return UNITY_END();
 }
