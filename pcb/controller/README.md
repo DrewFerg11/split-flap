@@ -1,7 +1,7 @@
 # Split-flap controller v0.1
 
-**Status (2026-11-30): v0.1 designed, not yet ordered.** ERC 0; DRC 0 errors / 0 unconnected; fab package in
-`fab/`. Before ordering: review in KiCad and in JLC's placement preview. Tracking issue: #28.
+**Status: v0.1 ordered from the fabrication package on `main`.** ERC 0; DRC 0 errors / 0 unconnected.
+The fabrication package is in `fab/`. Bench bring-up is tracked in #28.
 
 ![top](fab/images/split-flap-controller-v0.1-top.png)
 

@@ -2,8 +2,8 @@
 # Notes for this release. The release tag's version must match.
 version = "0.1"
 status = "Prototype"
-status_details = ["not yet ordered", "not yet brought up"]
-prerelease_note = "the first prototype: designed and checked (ERC, DRC), not yet built."
+status_details = ["ordered from main", "bench bring-up pending"]
+prerelease_note = "the first prototype: design checks completed and fabrication ordered."
 
 [bringup]
 "Power (12 V in, 5 V buck, dev board 3V3)" = "not tested"
