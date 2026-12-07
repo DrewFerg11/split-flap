@@ -6,6 +6,7 @@
 #include <freertos/semphr.h>
 #include <freertos/task.h>
 #include "calib.h"
+#include "module_update_bus.h"
 #include "board_policy.h"
 #include "runtime_timing.h"
 
@@ -48,7 +49,8 @@ static std::atomic<int> powerAlertPin{-1};
 static bool busExclusive = false;   // accessed only on the UART worker
 
 static void runBus(void *);
-static bool requestOnBus(uint8_t addr, uint8_t cmd, Frame &out, const void *p, uint8_t n, int tries);
+static bool requestOnBus(uint8_t addr, uint8_t cmd, Frame &out, const void *p, uint8_t n, int tries,
+                         uint32_t replyMs = REPLY_MS);
 static bool onBusTask() { return xTaskGetCurrentTaskHandle() == busTask; }
 
 static void serialLog(const char *fmt, ...) {
@@ -230,9 +232,9 @@ static bool sendFrame(uint8_t addr, uint8_t cmd, const void *p, uint8_t n) {
   return true;
 }
 
-static bool waitReply(uint8_t addr, uint8_t cmd, Frame &out) {
+static bool waitReply(uint8_t addr, uint8_t cmd, Frame &out, uint32_t replyMs = REPLY_MS) {
   uint32_t t0 = millis();
-  while (millis() - t0 < REPLY_MS && allowBus()) {
+  while (millis() - t0 < replyMs && allowBus()) {
     while (Bus->available()) {
       if (parser.feed(Bus->read(), millis())) {
         const Frame &f = parser.frame();
@@ -244,11 +246,12 @@ static bool waitReply(uint8_t addr, uint8_t cmd, Frame &out) {
   return false;
 }
 
-static bool requestOnBus(uint8_t addr, uint8_t cmd, Frame &out, const void *p, uint8_t n, int tries) {
+static bool requestOnBus(uint8_t addr, uint8_t cmd, Frame &out, const void *p, uint8_t n, int tries,
+                         uint32_t replyMs) {
   if (addr == ADDR_BCAST) return sendFrame(addr, cmd, p, n);
   for (int i = 0; i < tries; i++) {
     if (!sendFrame(addr, cmd, p, n)) return false;
-    if (waitReply(addr, cmd, out)) return true;
+    if (waitReply(addr, cmd, out, replyMs)) return true;
     if (!busPowered()) return false;
     timeoutCount++;
   }
@@ -274,6 +277,49 @@ static bool queueRequest(uint8_t addr, uint8_t cmd, const void *p, uint8_t n, in
 bool postRequest(uint8_t addr, uint8_t cmd, const void *p, uint8_t n, int tries,
                  ReplyFn callback, void *context) {
   return queueRequest(addr, cmd, p, n, tries, callback, context, 0);
+}
+
+bool ModuleUpdateBus::post(Read source, Complete finished, void *callbackContext) {
+  if (!jobs || !source || !finished || read || !busPowered() || onBusTask()) return false;
+  read = source;
+  complete = finished;
+  context = callbackContext;
+  generation = busPowerGeneration();
+  BusJob entry{};
+  entry.generation = generation;
+  entry.exclusive = run;
+  entry.context = this;
+  if (xQueueSend(jobs, &entry, 0) == pdPASS) return true;
+  read = nullptr;
+  return false;
+}
+
+void ModuleUpdateBus::run(void *arg, bool allowed) {
+  auto &transfer = *static_cast<ModuleUpdateBus *>(arg);
+  const auto powered = [&] {
+    return allowed && busPowered() && busPowerGeneration() == transfer.generation;
+  };
+  // Keep the bus quiet while a module erases or programs a flash page.
+  constexpr uint32_t DATA_SETTLE_MS = 50;
+  constexpr uint32_t UPDATE_REPLY_MS = 1000;
+  Frame request{};
+  while (powered() && transfer.job.next(request, [&](uint32_t offset, uint8_t *bytes, size_t length) {
+    return transfer.read(transfer.context, offset, bytes, length);
+  })) {
+    if (!powered()) break;
+    Frame reply{};
+    bool ok = requestOnBus(request.addr, request.cmd, reply, request.data, request.len, 1,
+                           UPDATE_REPLY_MS);
+    if (!ok && request.addr != ADDR_BCAST && powered())
+      ok = requestOnBus(request.addr, request.cmd, reply, request.data, request.len, 1,
+                        UPDATE_REPLY_MS);
+    if (ok && request.cmd == C_UPDATE_DATA && request.addr == ADDR_BCAST)
+      vTaskDelay(pdMS_TO_TICKS(DATA_SETTLE_MS) + 1);
+    if (!powered()) break;
+    transfer.job.finish(ok, reply);
+  }
+  if (!transfer.job.done()) transfer.job.transportLost();
+  transfer.complete(transfer.context, transfer.job);
 }
 
 bool request(uint8_t addr, uint8_t cmd, Frame &out, const void *p, uint8_t n, int tries) {

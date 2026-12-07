@@ -1,6 +1,8 @@
 // Advance one bus operation at a time for modules already in the bootloader.
 #pragma once
 
+#include <assert.h>
+
 #include "module_update_sender.h"
 
 namespace sfctl {
@@ -22,8 +24,19 @@ class ModuleUpdateJob {
   }
 
   bool done() const { return phase == Phase::done; }
-  Outcome outcome(size_t index) const { return targets[index].outcome; }
-  sfbus::update::Result result(size_t index) const { return targets[index].result; }
+  void transportLost() {
+    pending = false;
+    failAll(Outcome::transportError);
+  }
+  size_t targetCount() const { return count; }
+  Outcome outcome(size_t index) const {
+    assert(index < count);
+    return targets[index].outcome;
+  }
+  sfbus::update::Result result(size_t index) const {
+    assert(index < count);
+    return targets[index].result;
+  }
 
   // The caller schedules the frame with the bus worker and paces DATA writes.
   // Call finish once per emitted request, after bus retries and any flash delay.
@@ -100,14 +113,14 @@ class ModuleUpdateJob {
         break;
       case Phase::query: {
         if (!sender.repair(address, reply)) return finishTarget(Outcome::transportError);
-        const uint32_t missing = read32(reply.data + sizeof(ReplyMsg));
+        const uint32_t gapStart = read32(reply.data + sizeof(ReplyMsg));
         if (sender.complete()) {
           phase = Phase::commit;
-        } else if (repairAttempts && missing < previousMissing) {
+        } else if (repairAttempts && gapStart < previousGapStart) {
           finishTarget(Outcome::transportError);
         } else {
-          if (missing != previousMissing) repairAttempts = 0;
-          previousMissing = missing;
+          if (gapStart != previousGapStart) repairAttempts = 0;
+          previousGapStart = gapStart;
           if (++repairAttempts > 3) return finishTarget(Outcome::transportError);
           phase = Phase::repair;
         }
@@ -164,6 +177,7 @@ class ModuleUpdateJob {
       return;
     }
     repairAttempts = 0;
+    previousGapStart = 0;
     phase = Phase::query;
     nextAccepted();
   }
@@ -175,7 +189,7 @@ class ModuleUpdateJob {
   size_t count = 0;
   size_t index = 0;
   Phase phase = Phase::begin;
-  uint32_t previousMissing = 0;
+  uint32_t previousGapStart = 0;
   unsigned repairAttempts = 0;
   uint8_t address = 0;
   uint8_t command = 0;
