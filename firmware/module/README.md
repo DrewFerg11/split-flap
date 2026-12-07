@@ -97,3 +97,9 @@ then be broadcast without replies. Addressed QUERY and DATA repair missing chunk
 before the controller sends addressed COMMIT. BEGIN permits a downgrade only when bit 0 of the
 flags byte is set. Send other bits as zero. Receivers ignore undefined bits.
 The current SWD-only firmware ignores these update commands.
+
+COMMIT returns `missingData` if any chunks are absent. Use QUERY to find the missing ranges.
+Flash read and metadata publication failures return `flashError`. A retry after either failure
+verifies the image again. After a successful COMMIT, retries for the active transfer return
+`ok` without reading flash or publishing metadata again. The bootloader independently verifies
+the image on boot.

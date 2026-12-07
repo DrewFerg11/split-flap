@@ -222,6 +222,7 @@ class Receiver {
 
   // Verify the bytes read back from flash before publishing bootable metadata.
   // The flash port must keep the image unbootable if publication fails.
+  // The bootloader must independently verify the image on boot.
   template <typename Read, typename Publish>
   Result commit(uint32_t transfer, Read read, Publish publish) {
     if (!transfer || transfer != active.transfer) return Result::noTransfer;

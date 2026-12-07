@@ -155,6 +155,7 @@ static void test_commit_verifies_flash_before_publishing() {
   TEST_ASSERT_TRUE(receiver.commit(17, read, publish) == Result::flashError);
   publishable = true;
   TEST_ASSERT_TRUE(receiver.commit(17, read, publish) == Result::ok);
+  // A retry of a successful COMMIT returns before touching flash.
   TEST_ASSERT_TRUE(receiver.commit(17, failRead, publish) == Result::ok);
   TEST_ASSERT_EQUAL_UINT32(2, publications);
 }
