@@ -11,7 +11,7 @@ void tearDown() {}
 // Wire format: these structs go over the bus byte for byte. Changing a size breaks every module
 // in the field and the controller at once, so it has to be deliberate (and bump FW_VERSION).
 static_assert(sizeof(SetMsg) == 5, "SetMsg wire size");
-static_assert(sizeof(Ping) == 13, "Ping wire size");
+static_assert(sizeof(Ping) == 23, "Ping wire size");
 static_assert(sizeof(AssignMsg) == 13, "AssignMsg wire size");
 static_assert(sizeof(AssignMsg) <= MAX_PAYLOAD, "AssignMsg fits one frame");
 static_assert(ADDR_MAX >= 1 && ADDR_MAX < ADDR_BCAST, "assignable addresses stay clear of broadcast");
@@ -177,6 +177,28 @@ static void test_ping_reply_fits_a_slot() {
   TEST_ASSERT_TRUE(wireUs < SLOT_US);
 }
 
+static void test_ping_decodes_legacy_and_extended_replies() {
+  const uint8_t extended[] = {5, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0,
+                              4, 3, 2, 1, 2, 0, 0x66, 4, 3, 0};
+  Ping ping{};
+  TEST_ASSERT_TRUE(decodePing(extended, sizeof extended, ping));
+  TEST_ASSERT_EQUAL_HEX32(0x01020304, ping.applicationVersion);
+  TEST_ASSERT_EQUAL_UINT16(2, ping.bootloaderVersion);
+  TEST_ASSERT_EQUAL_HEX16(0x0466, ping.chip);
+  TEST_ASSERT_EQUAL_UINT16(3, ping.revision);
+  TEST_ASSERT_FALSE(decodePing(extended, sizeof extended - 1, ping));
+  uint8_t legacy[LEGACY_PING_BYTES];
+  memcpy(legacy, extended, sizeof legacy);
+  legacy[0] = 4;
+  TEST_ASSERT_TRUE(decodePing(legacy, sizeof legacy, ping));
+  TEST_ASSERT_EQUAL_UINT8(4, ping.fw);
+  TEST_ASSERT_EQUAL_UINT32(3, ping.uid[2]);
+  TEST_ASSERT_EQUAL_UINT32(0, ping.applicationVersion);
+  TEST_ASSERT_EQUAL_UINT16(0, ping.bootloaderVersion);
+  TEST_ASSERT_EQUAL_UINT16(0, ping.chip);
+  TEST_ASSERT_EQUAL_UINT16(0, ping.revision);
+}
+
 static void test_assign_message_carries_largest_address() {
   const AssignMsg msg = {{1, 2, 3}, ADDR_MAX};
   uint8_t wire[MAX_FRAME];
@@ -187,7 +209,7 @@ static void test_assign_message_carries_largest_address() {
   AssignMsg received{};
   memcpy(&received, parser.frame().data, sizeof received);
   TEST_ASSERT_EQUAL_UINT8(247, received.addr);
-  TEST_ASSERT_EQUAL_UINT8(4, FW_VERSION);
+  TEST_ASSERT_EQUAL_UINT8(5, FW_VERSION);
 }
 
 static void test_enum_commands_follow_ident() {
@@ -214,6 +236,7 @@ int main() {
   RUN_TEST(test_defaults);
   RUN_TEST(test_discover_slot_range_and_seed);
   RUN_TEST(test_ping_reply_fits_a_slot);
+  RUN_TEST(test_ping_decodes_legacy_and_extended_replies);
   RUN_TEST(test_enum_commands_follow_ident);
   RUN_TEST(test_assign_message_carries_largest_address);
   return UNITY_END();

@@ -225,21 +225,26 @@ static void replyStatus(uint8_t cmd) {
   reply(cmd, &s, sizeof s);
 }
 
+static Ping moduleIdentity() {
+  return { FW_VERSION, { HAL_GetUIDw0(), HAL_GetUIDw1(), HAL_GetUIDw2() },
+           0, 0, uint16_t(HAL_GetDEVID()), 0 };
+}
+
 // C_DISCOVER / C_ASSIGN, sent to address 0. Only a module that is not placed and has ENUM_IN high takes part.
 static void handleEnum(const Frame &f) {
   if (myAddr != ADDR_NEW || !enumIn()) return;
-  uint32_t uid[3] = { HAL_GetUIDw0(), HAL_GetUIDw1(), HAL_GetUIDw2() };
-  Ping me = { FW_VERSION, {} };
-  memcpy(me.uid, uid, sizeof uid);
+  const Ping me = moduleIdentity();
   if (f.cmd == C_DISCOVER) {
     if (f.len < 1) return;
+    uint32_t uid[3];
+    memcpy(uid, me.uid, sizeof uid);
     delayMicroseconds(discoverSlot(uid, f.data[0]) * SLOT_US);
     replyFrom(ADDR_NEW, f.cmd, &me, sizeof me);
   } else {
     if (f.len < sizeof(AssignMsg)) return;
     AssignMsg m;
     memcpy(&m, f.data, sizeof m);
-    if (memcmp(m.uid, uid, sizeof uid) != 0 || m.addr < 1 || m.addr > ADDR_MAX) return;
+    if (memcmp(m.uid, me.uid, sizeof me.uid) != 0 || m.addr < 1 || m.addr > ADDR_MAX) return;
     myAddr = m.addr;
     placedMs = millis();                       // ENUM_OUT stays low until C_ADVANCE
     replyFrom(myAddr, f.cmd, &me, sizeof me);
@@ -269,7 +274,7 @@ static void handle(const Frame &f) {
   switch (f.cmd) {
     case C_PING: {
       if (!mine) return;
-      Ping p = { FW_VERSION, { HAL_GetUIDw0(), HAL_GetUIDw1(), HAL_GetUIDw2() } };
+      const Ping p = moduleIdentity();
       reply(f.cmd, &p, sizeof p);
       return;
     }

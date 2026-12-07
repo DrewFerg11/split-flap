@@ -410,8 +410,7 @@ bool setKey(uint8_t addr, uint8_t key, int32_t value) {
 bool ping(uint8_t addr, Ping &p, int tries) {
   if (!inRange(addr)) return false;
   Frame f;
-  if (!request(addr, C_PING, f, nullptr, 0, tries) || f.len < sizeof(Ping)) return false;
-  memcpy(&p, f.data, sizeof p);
+  if (!request(addr, C_PING, f, nullptr, 0, tries) || !decodePing(f.data, f.len, p)) return false;
   rememberUid(addr, p);
   noteReply(addr);
   return true;
@@ -464,8 +463,7 @@ static int placeAll(const Frame *r, int n, uint8_t &next, int position, FoundFn 
   int placed = 0;
   for (int i = 0; i < n && next <= MAX_ADDR; i++) {
     Ping p;
-    if (r[i].len < sizeof p) continue;
-    memcpy(&p, r[i].data, sizeof p);
+    if (!decodePing(r[i].data, r[i].len, p)) continue;
     AssignMsg m;
     memcpy(m.uid, p.uid, sizeof m.uid);
     m.addr = next;
