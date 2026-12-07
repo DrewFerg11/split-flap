@@ -315,7 +315,7 @@ static void handle(const std::string &raw) {
 
 static sfctl::NetworkConsole networkConsole;
 
-static void serviceInput() {
+static void serviceInput(sfctl::App *app) {
   static std::string line;
   // Allow a complete MQTT profile, including JSON escaping of credentials.
   constexpr size_t MAX_LINE = 768;
@@ -331,7 +331,8 @@ static void serviceInput() {
   auto text = [&](uint8_t ch) {
     if (ch == '\r' || ch == '\n') {
       if (overflow) Serial.println("console line too long; input discarded");
-      else if (!line.empty() && !sfctl::NetworkConsole::command(line) && !sfctl::ha::console(line)) {
+      else if (!line.empty() && !sfctl::NetworkConsole::command(line) && !sfctl::ha::console(line) &&
+               !(app && app->consoleCommand(line))) {
         commands = console::splitCommands(line);
         nextCommand = 0;
       }
@@ -518,7 +519,7 @@ void runConsole(void *context) {
     }
     publishPanel(runtime);
     if (!sfctl::calibrating()) {
-      serviceInput();
+      serviceInput(runtime.application);
       if (!sfctl::calibrating()) {
         panelAction(carrier::nextAction());
         bool stopCycle = false;

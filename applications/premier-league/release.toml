@@ -1,0 +1,24 @@
+name = "Premier League display"
+component = "premier-league"
+asset_prefix = "split-flap-premier-league"
+
+[build]
+system = "platformio"
+project = "firmware"
+envs = ["s3", "esp32dev", "c3"]
+artifacts = ["firmware.bin", "bootloader.bin", "partitions.bin", "firmware.elf"]
+
+[pages.s3]
+chip = "ESP32-S3"
+name = "Controller carrier (ESP32-S3)"
+files = ["bootloader.bin", "partitions.bin", "firmware.bin", "littlefs.bin"]
+
+[pages.esp32dev]
+chip = "ESP32"
+name = "ESP32 DevKit"
+files = ["bootloader.bin", "partitions.bin", "firmware.bin", "littlefs.bin"]
+
+[pages.c3]
+chip = "ESP32-C3"
+name = "ESP32-C3 Super Mini"
+files = ["bootloader.bin", "partitions.bin", "firmware.bin", "littlefs.bin"]

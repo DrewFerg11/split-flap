@@ -88,6 +88,7 @@ async function readStatus() {
     ["Bus timeouts per minute", s.timeoutsPerMinute],
     ["Application", s.app ? [s.app, s.appMode].filter(Boolean).join(" · ") : "Bench console"],
   ];
+  if (s.appAttribution) facts.push(["Data source", s.appAttribution]);
   if (s.carrier?.supported) {
     const power = s.carrier;
     const reading = (value, unit) => typeof value === "number" ? `${value.toFixed(2)} ${unit}` : "Unavailable";
