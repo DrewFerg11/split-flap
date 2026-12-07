@@ -55,6 +55,8 @@ class ModuleUpdateSender {
     return true;
   }
 
+  // Advance the current range after confirming a send. Do not call repair()
+  // between building the frame with next() and advancing its cursor.
   void advance() { offset += chunkLength(); }
 
  private:
