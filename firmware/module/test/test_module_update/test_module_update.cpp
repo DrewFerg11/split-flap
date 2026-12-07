@@ -81,7 +81,9 @@ static void test_receiver_keeps_progress_through_retries() {
   TEST_ASSERT_EQUAL_UINT32(68, receiver.query(42).size);
   writable = true;
   TEST_ASSERT_TRUE(receiver.data({42, 64}, bytes, 4, store) == Result::ok);
-  TEST_ASSERT_TRUE(receiver.begin(begin, 128, 7, 3, 1, prepare) == Result::ok);
+  BeginMsg retry = begin;
+  retry.flags = 0x80;
+  TEST_ASSERT_TRUE(receiver.begin(retry, 128, 7, 3, 1, prepare) == Result::ok);
   TEST_ASSERT_TRUE(receiver.data({42, 64}, bytes, 4, store) == Result::ok);
   TEST_ASSERT_EQUAL_UINT32(1, prepares);
   TEST_ASSERT_EQUAL_UINT32(2, writes);
@@ -100,6 +102,7 @@ static void test_receiver_preserves_only_valid_transfer_progress() {
   TEST_ASSERT_TRUE(receiver.begin(begin, 128, 7, 3, 2, failPrepare) == Result::invalid);
   ++begin.transfer;
   begin.version = 1;
+  begin.flags = 0x80;
   TEST_ASSERT_TRUE(receiver.begin(begin, 128, 7, 3, 2, failPrepare) == Result::downgrade);
   TEST_ASSERT_TRUE(receiver.query(42).reply.result == Result::ok);
   begin.flags = ALLOW_DOWNGRADE;

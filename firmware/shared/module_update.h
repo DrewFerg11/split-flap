@@ -182,21 +182,17 @@ template <size_t MaxChunks>
 class Receiver {
  public:
   template <typename Prepare>
-  Result begin(const BeginMsg &msg, uint32_t capacity, uint16_t chip, uint16_t revision,
+  Result begin(BeginMsg msg, uint32_t capacity, uint16_t chip, uint16_t revision,
                uint32_t installed, Prepare prepare) {
-    if (!msg.transfer || (msg.flags & ~ALLOW_DOWNGRADE)) return Result::invalid;
+    if (!msg.transfer) return Result::invalid;
+    msg.flags &= ALLOW_DOWNGRADE;
     if (msg.transfer == active.transfer)
       return memcmp(&msg, &active, sizeof msg) == 0 ? Result::ok : Result::invalid;
 
     const Image image{msg.size, msg.crc, msg.version, msg.chip, msg.revision};
-    switch (validateTarget(image, capacity, chip, revision, installed, msg.flags & ALLOW_DOWNGRADE)) {
-      case Validation::invalid: return Result::invalid;
-      case Validation::incompatible: return Result::incompatible;
-      case Validation::tooLarge: return Result::tooLarge;
-      case Validation::downgrade: return Result::downgrade;
-      case Validation::badCrc: return Result::badCrc;
-      case Validation::ok: break;
-    }
+    const auto target = validateTarget(image, capacity, chip, revision, installed,
+                                       msg.flags & ALLOW_DOWNGRADE);
+    if (target != Validation::ok) return static_cast<Result>(target);
     if (!Chunks<MaxChunks>::fits(msg.size)) return Result::tooLarge;
 
     // A failed prepare may have modified the slot, invalidating prior progress.
