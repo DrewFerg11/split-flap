@@ -49,7 +49,7 @@ enum Cmd : uint8_t {
 const uint8_t  ADDR_NEW    = 0;
 const uint8_t  ADDR_MAX    = 247;     // C_ASSIGN gives 1..ADDR_MAX; a module refuses anything else
 const uint8_t  DISCOVER_SLOTS = 8;
-const uint32_t SLOT_US     = 2000;   // longer than a Ping reply on the wire
+const uint32_t SLOT_US     = 2000;   // a 29-byte Ping reply takes 1.16 ms at 250 kbaud, 8N1
 
 enum Mode : uint8_t { M_IDLE, M_DRIVE, M_HOMING, M_MOVE, M_SETTLE, M_TEST };
 static const char *const MODE_NAMES[] = { "idle", "drive", "homing", "move", "settle", "test" };
@@ -106,6 +106,9 @@ struct __attribute__((packed)) Ping {
 };
 
 constexpr size_t LEGACY_PING_BYTES = 13;
+static_assert(sizeof(Ping) <= MAX_PAYLOAD, "Ping must fit in one frame");
+static_assert((sizeof(Ping) + 6) * 10 * 1000000 < SLOT_US * BAUD,
+              "Ping reply must fit in one discovery slot");
 
 inline bool decodePing(const uint8_t *bytes, size_t length, Ping &ping) {
   if (length != LEGACY_PING_BYTES && length < sizeof(Ping)) return false;
