@@ -18,6 +18,9 @@
 #include "sfbus.h"
 #include "motion.h"
 #include "usart.h"
+#ifdef SFBUS_RELOCATED
+#include "boot_stm32_layout.h"
+#endif
 
 using namespace sfbus;
 
@@ -226,8 +229,16 @@ static void replyStatus(uint8_t cmd) {
 }
 
 static Ping moduleIdentity() {
+#ifdef SFBUS_RELOCATED
+  update::Image image{};
+  update::parseImage(reinterpret_cast<const uint8_t *>(moduleBoot::METADATA),
+                     update::HEADER_BYTES, image);
+  return { FW_VERSION, { HAL_GetUIDw0(), HAL_GetUIDw1(), HAL_GetUIDw2() },
+           image.version, moduleBoot::VERSION, uint16_t(HAL_GetDEVID()), moduleBoot::REVISION };
+#else
   return { FW_VERSION, { HAL_GetUIDw0(), HAL_GetUIDw1(), HAL_GetUIDw2() },
            0, 0, uint16_t(HAL_GetDEVID()), 0 };
+#endif
 }
 
 // C_DISCOVER / C_ASSIGN, sent to address 0. Only a module that is not placed and has ENUM_IN high takes part.
@@ -272,6 +283,22 @@ static void handle(const Frame &f) {
   rxFlashUntil = millis() + 40;
 
   switch (f.cmd) {
+#ifdef SFBUS_RELOCATED
+    case C_UPDATE_ENTER: {
+      if (!mine) return;
+      const update::ReplyMsg response{0, f.len ? update::Result::invalid : update::Result::ok};
+      if (f.len) {
+        reply(f.cmd, &response, sizeof response);
+        return;
+      }
+      setDuty(0);
+      moduleBoot::mailbox()[1] = myAddr | ((GPIOB->ODR & (1u << 9)) ? 0x100u : 0u);
+      moduleBoot::mailbox()[0] = moduleBoot::REQUEST;
+      reply(f.cmd, &response, sizeof response);
+      NVIC_SystemReset();
+      return;
+    }
+#endif
     case C_PING: {
       if (!mine) return;
       const Ping p = moduleIdentity();

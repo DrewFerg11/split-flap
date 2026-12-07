@@ -110,3 +110,26 @@ Build tooling can wrap an already relocated application binary using
 `python tools/release/module_image.py --help` from the repository root. Supply the application
 slot capacity and the numeric version, chip ID, and board revision for the intended module.
 The output contains the SFP1 header followed by the application bytes.
+
+### STM32G031 v0.2 prototype flash map
+
+Build `boot-v02` and `node-v02` using PlatformIO. The legacy `node` environment remains
+the standalone SWD image. Use the linked ELF addresses when programming with an SWD probe.
+
+| Start | End (exclusive) | Contents |
+| --- | --- | --- |
+| `0x08000000` | `0x08002000` | Bootloader and its vector table |
+| `0x08002000` | `0x0800F800` | Relocated application and its vector table |
+| `0x0800F800` | `0x08010000` | Metadata page, with the 20-byte SFP1 header at the start |
+
+For initial bench programming, erase the module user flash and program the `boot-v02` ELF at its
+linked address. With blank metadata, the module stays in the bootloader and can be assigned by
+UID. For an initial SWD application install, program the `node-v02` ELF using page erase so the
+bootloader is preserved, then program the first 20 bytes of the corresponding SFP1 image at
+`0x0800F800`. Package the `node-v02` binary with capacity 55296 and board revision 2. Read the
+chip ID from the device. Reset after programming. The bootloader checks chip, revision, vectors
+and CRC before handing control to the application.
+
+Bus writes and erases are confined to the application and metadata pages. The last eight bytes
+of SRAM carry the application-to-bootloader request across a software reset. The v0.2 bootstrap
+and recovery paths still need a bench run.
