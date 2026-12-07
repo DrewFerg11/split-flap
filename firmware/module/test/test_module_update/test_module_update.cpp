@@ -214,6 +214,16 @@ static void test_dispatch_filters_and_responds_to_update_frames() {
   memcpy(chunk + sizeof prefix, payload, sizeof payload);
   TEST_ASSERT_FALSE(send(ADDR_BCAST, C_UPDATE_DATA, chunk, sizeof chunk));
   TEST_ASSERT_EQUAL_UINT8_ARRAY(payload, flash.bytes, sizeof payload);
+  const Frame beforeEnd = reply;
+  TEST_ASSERT_FALSE(send(ADDR_BCAST, C_UPDATE_END, &transfer, sizeof transfer));
+  TEST_ASSERT_EQUAL_UINT8(beforeEnd.cmd, reply.cmd);
+  TEST_ASSERT_EQUAL_UINT8(beforeEnd.len, reply.len);
+  TEST_ASSERT_EQUAL_UINT8_ARRAY(beforeEnd.data, reply.data, reply.len);
+  TEST_ASSERT_TRUE(send(3, C_UPDATE_END, &transfer, sizeof transfer));
+  TEST_ASSERT_EQUAL_UINT8(C_UPDATE_END | REPLY, reply.cmd);
+  TEST_ASSERT_EQUAL_UINT8(sizeof(ReplyMsg), reply.len);
+  TEST_ASSERT_EQUAL_UINT32(23, read32(reply.data));
+  TEST_ASSERT_EQUAL_UINT8(uint8_t(Result::ok), reply.data[4]);
   TEST_ASSERT_FALSE(send(ADDR_BCAST, C_UPDATE_COMMIT, &transfer, sizeof transfer));
   TEST_ASSERT_FALSE(flash.published);
   TEST_ASSERT_TRUE(send(3, C_UPDATE_COMMIT, &transfer, sizeof transfer));

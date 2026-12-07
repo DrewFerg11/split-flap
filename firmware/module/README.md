@@ -97,6 +97,8 @@ then be broadcast without replies. Addressed QUERY and DATA repair missing chunk
 before the controller sends addressed COMMIT. BEGIN permits a downgrade only when bit 0 of the
 flags byte is set. Send other bits as zero. Receivers ignore undefined bits.
 The current SWD-only firmware ignores these update commands.
+The shared dispatcher handles BEGIN through COMMIT. The chip port owns ENTER and ERASE,
+including their addressed replies.
 
 COMMIT returns `missingData` if any chunks are absent. Use QUERY to find the missing ranges.
 Flash read and metadata publication failures return `flashError`. A retry after either failure
