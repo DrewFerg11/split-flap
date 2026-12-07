@@ -300,6 +300,12 @@ String modulesJson(const Snapshot &current, const String &board) {
       uidToText(module.ping, uid);
       item["uid"] = String(uid);
       item["firmware"] = module.ping.fw;
+      if (module.ping.bootloaderVersion) {
+        item["applicationVersion"] = module.ping.applicationVersion;
+        item["bootloaderVersion"] = module.ping.bootloaderVersion;
+        item["chipId"] = module.ping.chip;
+        item["boardRevision"] = module.ping.revision;
+      }
     }
     if (module.hasStatus) {
       const auto &s = module.status;

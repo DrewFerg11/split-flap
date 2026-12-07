@@ -113,6 +113,16 @@ async function readModules() {
   renderModules(await api("/api/modules"));
 }
 
+function moduleFirmware(module) {
+  if (!module.bootloaderVersion) return module.firmware ?? "—";
+  const version = module.applicationVersion;
+  const boot = `boot ${module.bootloaderVersion}`;
+  if (!version) return boot;
+  const release = `${version >>> 24}.${(version >>> 16) & 255}.${(version >>> 8) & 255}`;
+  const candidate = version & 255;
+  return `${release}${candidate === 255 ? "" : `-rc.${candidate}`} · ${boot}`;
+}
+
 function renderModules(modules) {
   const rows = modules.map((m) => {
     const row = node("tr");
@@ -120,7 +130,7 @@ function renderModules(modules) {
     const flap = m.flap === undefined ? "—" : Number(m.flap).toFixed(2);
     const position = m.row ? `${m.row}, ${m.column} · ${m.drum}${m.enumMismatch ? ` · ENUM position ${m.enumPosition}` : ""}` : "—";
     const state = m.mode ? `${m.mode} / ${m.homed ? "homed" : "unhomed"}` : m.known ? "Seen" : "Missing";
-    for (const value of [m.address, position, m.firmware ?? "—", state, flap,
+    for (const value of [m.address, position, moduleFirmware(m), state, flap,
       m.currentMa === undefined ? "—" : `${m.currentMa} mA`, m.stop || "—", seen]) row.append(node("td", value));
 
     const cell = node("td");
