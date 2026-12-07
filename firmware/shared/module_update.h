@@ -42,7 +42,9 @@ inline bool parseImage(const uint8_t *bytes, size_t length, Image &image) {
   return image.size >= 8 && image.version != 0;
 }
 
-enum class Validation { ok, invalid, incompatible, tooLarge, downgrade, badCrc };
+enum class Validation : uint8_t {
+  ok = 0, invalid = 1, incompatible = 2, tooLarge = 3, downgrade = 4, badCrc = 5,
+};
 
 inline Validation validateTarget(const Image &image, uint32_t capacity, uint16_t chip,
                                  uint16_t revision, uint32_t installed, bool allowDowngrade) {
@@ -69,6 +71,9 @@ struct MissingRange { uint32_t offset, size; };
 // Wire payloads use little-endian fields, like the rest of sfbus.
 // One nonzero transfer ID is shared by all addressed BEGINs for a broadcast image.
 // DATA, END, QUERY and COMMIT apply only to the matching active transfer.
+// Retrying BEGIN with the same ID and identical supported fields preserves progress.
+// A valid BEGIN with a different ID replaces the active transfer.
+// Send undefined flag bits as zero. Receivers ignore them.
 constexpr uint8_t ALLOW_DOWNGRADE = 1;
 
 struct __attribute__((packed)) BeginMsg {
@@ -89,15 +94,16 @@ struct __attribute__((packed)) DataPrefix {
 
 struct __attribute__((packed)) TransferMsg { uint32_t transfer; };
 
+// Validation results retain their values on the wire. Protocol-only results follow.
 enum class Result : uint8_t {
-  ok = 0,
-  invalid = 1,
-  incompatible = 2,
-  tooLarge = 3,
-  downgrade = 4,
-  noTransfer = 5,
-  missingData = 6,
-  badCrc = 7,
+  ok = uint8_t(Validation::ok),
+  invalid = uint8_t(Validation::invalid),
+  incompatible = uint8_t(Validation::incompatible),
+  tooLarge = uint8_t(Validation::tooLarge),
+  downgrade = uint8_t(Validation::downgrade),
+  badCrc = uint8_t(Validation::badCrc),
+  noTransfer = 6,
+  missingData = 7,
   flashError = 8,
 };
 

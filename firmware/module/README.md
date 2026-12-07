@@ -82,13 +82,18 @@ the wire format for the future bootloader and controller job. All multibyte fiel
 | --- | --- | --- |
 | ENTER | Empty | Result with transfer ID zero |
 | BEGIN | Nonzero transfer ID, image size, CRC-32, version, chip, board revision, flags | Transfer ID and result |
-| DATA | Transfer ID, byte offset, and 1–64 image bytes | Transfer ID and result |
+| DATA | Transfer ID, byte offset, and image bytes | Transfer ID and result |
 | END | Transfer ID | Transfer ID and result |
 | QUERY | Transfer ID | Transfer ID, result, and first missing byte range (size zero when complete) |
 | COMMIT | Transfer ID | Transfer ID and result |
 | ERASE | Empty | Result with transfer ID zero |
 
-The controller sends BEGIN to each selected address with the same transfer ID. DATA and END may
+The controller sends BEGIN to each selected address with the same transfer ID. Retrying BEGIN
+with the same ID and identical supported fields preserves progress. Changing those fields while
+reusing the active ID is invalid. A valid BEGIN with a different ID replaces the active transfer.
+DATA offsets are multiples of 64. Each chunk carries 64 bytes or exactly the remaining image
+bytes at the end. DATA and END may
 then be broadcast without replies. Addressed QUERY and DATA repair missing chunks for each module
 before the controller sends addressed COMMIT. BEGIN permits a downgrade only when bit 0 of the
-flags byte is set. The current SWD-only firmware ignores these update commands.
+flags byte is set. Send other bits as zero. Receivers ignore undefined bits.
+The current SWD-only firmware ignores these update commands.
