@@ -105,3 +105,8 @@ Flash read and metadata publication failures return `flashError`. A retry after 
 verifies the image again. After a successful COMMIT, retries for the active transfer return
 `ok` without reading flash or publishing metadata again. The bootloader independently verifies
 the image on boot.
+
+Build tooling can wrap an already relocated application binary using
+`python tools/release/module_image.py --help` from the repository root. Supply the application
+slot capacity and the numeric version, chip ID, and board revision for the intended module.
+The output contains the SFP1 header followed by the application bytes.
