@@ -3,7 +3,6 @@
 #include "sfbus.h"
 
 using namespace sfbus::update;
-static_assert(CHUNK_BYTES + sizeof(uint32_t) <= sfbus::MAX_PAYLOAD, "update chunk exceeds a frame");
 
 void setUp() {}
 void tearDown() {}
@@ -26,6 +25,23 @@ static void test_crc_and_target_checks() {
   TEST_ASSERT_TRUE(validateImage(file, sizeof file, 9, 7, 3, 2, true) == Validation::ok);
   file[sizeof file - 1] ^= 1;
   TEST_ASSERT_TRUE(validateImage(file, sizeof file, 9, 7, 3, 1, false) == Validation::badCrc);
+}
+
+static void test_begin_wire_format() {
+  using namespace sfbus;
+  const BeginMsg begin{0x04030201, 64, 0x08070605, 2, 0x466, 3, ALLOW_DOWNGRADE};
+  const uint8_t expected[] = {1, 2, 3, 4, 64, 0, 0, 0, 5, 6, 7, 8,
+                              2, 0, 0, 0, 0x66, 4, 3, 0, 1};
+  uint8_t buffer[MAX_FRAME];
+  auto length = encode(buffer, 3, C_UPDATE_BEGIN, &begin, sizeof begin);
+  Parser parser;
+  for (size_t i = 0; i + 1 < length; ++i) TEST_ASSERT_FALSE(parser.feed(buffer[i], 0));
+  TEST_ASSERT_TRUE(parser.feed(buffer[length - 1], 0));
+  const auto &frame = parser.frame();
+  TEST_ASSERT_EQUAL_UINT8(3, frame.addr);
+  TEST_ASSERT_EQUAL_UINT8(19, frame.cmd);
+  TEST_ASSERT_EQUAL_UINT8(sizeof expected, frame.len);
+  TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, frame.data, sizeof expected);
 }
 
 static void test_missing_chunks_and_retries() {
@@ -51,6 +67,7 @@ static void test_missing_chunks_and_retries() {
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_crc_and_target_checks);
+  RUN_TEST(test_begin_wire_format);
   RUN_TEST(test_missing_chunks_and_retries);
   return UNITY_END();
 }

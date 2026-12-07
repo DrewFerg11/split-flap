@@ -39,6 +39,13 @@ enum Cmd : uint8_t {
   C_ASSIGN,     // addr 0, AssignMsg: the module with that UID takes the address and answers Ping from it
   C_UNASSIGN,   // broadcast only: forget the address, drop ENUM_OUT (the host then enumerates again)
   C_ADVANCE,    // broadcast only: every placed module raises ENUM_OUT, so the next module in each row is eligible
+  C_UPDATE_ENTER,   // addressed application-to-bootloader request
+  C_UPDATE_BEGIN,   // addressed; validate and start a transfer
+  C_UPDATE_DATA,    // broadcast or addressed; write a chunk for the active transfer
+  C_UPDATE_END,     // broadcast or addressed; end the initial data pass
+  C_UPDATE_QUERY,   // addressed; report the first missing range
+  C_UPDATE_COMMIT,  // addressed; verify and activate the image
+  C_UPDATE_ERASE,   // addressed; invalidate the application and stay in the bootloader
 };
 
 // Auto-addressing: every module runs the same firmware and powers up unplaced (address 0). The host holds the

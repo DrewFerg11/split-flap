@@ -3,12 +3,13 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "sfbus.h"
 
 namespace sfbus::update {
 
 // Wire/file integers are little-endian. The application starts after this header.
 constexpr size_t HEADER_BYTES = 20;
-constexpr size_t CHUNK_BYTES = 64;  // aligned to flash pages with room for a four-byte offset
+constexpr size_t CHUNK_BYTES = 64;
 
 struct Image {
   uint32_t size;
@@ -41,7 +42,9 @@ inline bool parseImage(const uint8_t *bytes, size_t length, Image &image) {
   return image.size >= 8 && image.version != 0;
 }
 
-enum class Validation { ok, invalid, incompatible, tooLarge, downgrade, badCrc };
+enum class Validation : uint8_t {
+  ok = 0, invalid = 1, incompatible = 2, tooLarge = 3, downgrade = 4, badCrc = 5,
+};
 
 inline Validation validateTarget(const Image &image, uint32_t capacity, uint16_t chip,
                                  uint16_t revision, uint32_t installed, bool allowDowngrade) {
@@ -64,6 +67,59 @@ inline Validation validateImage(const uint8_t *bytes, size_t length, uint32_t ca
 }
 
 struct MissingRange { uint32_t offset, size; };
+
+// Wire payloads use little-endian fields, like the rest of sfbus.
+// One nonzero transfer ID is shared by all addressed BEGINs for a broadcast image.
+// DATA, END, QUERY and COMMIT apply only to the matching active transfer.
+// Retrying BEGIN with the same ID and identical supported fields preserves progress.
+// A valid BEGIN with a different ID replaces the active transfer.
+// Send undefined flag bits as zero. Receivers ignore them.
+constexpr uint8_t ALLOW_DOWNGRADE = 1;
+
+struct __attribute__((packed)) BeginMsg {
+  uint32_t transfer;
+  uint32_t size;
+  uint32_t crc;
+  uint32_t version;
+  uint16_t chip;
+  uint16_t revision;
+  uint8_t flags;
+};
+
+// DATA sends this prefix followed by 1..CHUNK_BYTES bytes.
+struct __attribute__((packed)) DataPrefix {
+  uint32_t transfer;
+  uint32_t offset;
+};
+
+struct __attribute__((packed)) TransferMsg { uint32_t transfer; };
+
+// Validation results retain their values on the wire. Protocol-only results follow.
+enum class Result : uint8_t {
+  ok = uint8_t(Validation::ok),
+  invalid = uint8_t(Validation::invalid),
+  incompatible = uint8_t(Validation::incompatible),
+  tooLarge = uint8_t(Validation::tooLarge),
+  downgrade = uint8_t(Validation::downgrade),
+  badCrc = uint8_t(Validation::badCrc),
+  noTransfer = 6,
+  missingData = 7,
+  flashError = 8,
+};
+
+struct __attribute__((packed)) ReplyMsg { uint32_t transfer; Result result; };
+
+struct __attribute__((packed)) QueryReply {
+  ReplyMsg reply;
+  uint32_t offset;
+  uint32_t size;
+};
+
+static_assert(sizeof(BeginMsg) == 21 && sizeof(BeginMsg) <= MAX_PAYLOAD, "BEGIN wire size");
+static_assert(sizeof(DataPrefix) == 8 && sizeof(DataPrefix) + CHUNK_BYTES <= MAX_PAYLOAD,
+              "DATA wire size");
+static_assert(sizeof(TransferMsg) == 4 && sizeof(ReplyMsg) == 5 && sizeof(QueryReply) == 13,
+              "Update request and reply wire sizes");
 
 // The flash port owns writes and calls record() only after it successfully stores a chunk.
 template <size_t MaxChunks>
