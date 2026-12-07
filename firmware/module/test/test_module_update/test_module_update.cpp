@@ -64,10 +64,58 @@ static void test_missing_chunks_and_retries() {
   TEST_ASSERT_FALSE(chunks.complete());
 }
 
+static void test_receiver_keeps_progress_through_retries() {
+  Receiver<2> receiver;
+  const BeginMsg begin{42, 68, 0, 2, 7, 3, 0};
+  unsigned prepares = 0, writes = 0;
+  bool writable = false;
+  const auto prepare = [&](const Image &) { ++prepares; return true; };
+  const auto store = [&](uint32_t, const uint8_t *, size_t) { ++writes; return writable; };
+  const uint8_t bytes[CHUNK_BYTES]{};
+
+  TEST_ASSERT_TRUE(receiver.begin(begin, 128, 7, 3, 1, prepare) == Result::ok);
+  TEST_ASSERT_TRUE(receiver.data({41, 0}, bytes, sizeof bytes, store) == Result::noTransfer);
+  TEST_ASSERT_TRUE(receiver.data({42, 64}, bytes, 3, store) == Result::invalid);
+  TEST_ASSERT_EQUAL_UINT32(0, writes);
+  TEST_ASSERT_TRUE(receiver.data({42, 64}, bytes, 4, store) == Result::flashError);
+  TEST_ASSERT_EQUAL_UINT32(68, receiver.query(42).size);
+  writable = true;
+  TEST_ASSERT_TRUE(receiver.data({42, 64}, bytes, 4, store) == Result::ok);
+  TEST_ASSERT_TRUE(receiver.begin(begin, 128, 7, 3, 1, prepare) == Result::ok);
+  TEST_ASSERT_TRUE(receiver.data({42, 64}, bytes, 4, store) == Result::ok);
+  TEST_ASSERT_EQUAL_UINT32(1, prepares);
+  TEST_ASSERT_EQUAL_UINT32(2, writes);
+  TEST_ASSERT_EQUAL_UINT32(64, receiver.query(42).size);
+  TEST_ASSERT_TRUE(receiver.data({42, 0}, bytes, sizeof bytes, store) == Result::ok);
+  TEST_ASSERT_EQUAL_UINT32(0, receiver.query(42).size);
+}
+
+static void test_receiver_preserves_only_valid_transfer_progress() {
+  Receiver<2> receiver;
+  BeginMsg begin{42, 68, 0, 2, 7, 3, 0};
+  const auto prepare = [](const Image &) { return true; };
+  const auto failPrepare = [](const Image &) { return false; };
+  TEST_ASSERT_TRUE(receiver.begin(begin, 128, 7, 3, 2, prepare) == Result::ok);
+  begin.crc = 1;
+  TEST_ASSERT_TRUE(receiver.begin(begin, 128, 7, 3, 2, failPrepare) == Result::invalid);
+  ++begin.transfer;
+  begin.version = 1;
+  TEST_ASSERT_TRUE(receiver.begin(begin, 128, 7, 3, 2, failPrepare) == Result::downgrade);
+  TEST_ASSERT_TRUE(receiver.query(42).reply.result == Result::ok);
+  begin.flags = ALLOW_DOWNGRADE;
+  TEST_ASSERT_TRUE(receiver.begin(begin, 128, 7, 3, 2, failPrepare) == Result::flashError);
+  TEST_ASSERT_TRUE(receiver.query(42).reply.result == Result::noTransfer);
+  TEST_ASSERT_TRUE(receiver.query(43).reply.result == Result::noTransfer);
+  TEST_ASSERT_TRUE(receiver.begin(begin, 128, 7, 3, 2, prepare) == Result::ok);
+  TEST_ASSERT_EQUAL_UINT32(68, receiver.query(43).size);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_crc_and_target_checks);
   RUN_TEST(test_begin_wire_format);
   RUN_TEST(test_missing_chunks_and_retries);
+  RUN_TEST(test_receiver_keeps_progress_through_retries);
+  RUN_TEST(test_receiver_preserves_only_valid_transfer_progress);
   return UNITY_END();
 }
