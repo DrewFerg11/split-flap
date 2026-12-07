@@ -114,6 +114,9 @@ static void handle(const Frame &request) {
     const Ping ping{FW_VERSION, {uid[0], uid[1], uid[2]}, flash.installed, VERSION,
                     flash.chip(), REVISION};
     reply(request.cmd, &ping, sizeof ping);
+  } else if (address && request.addr == address && request.cmd == C_UPDATE_ENTER) {
+    const ReplyMsg outcome{0, request.len ? Result::invalid : Result::ok};
+    reply(request.cmd, &outcome, sizeof outcome);
   } else if (address && request.addr == address && request.cmd == C_UPDATE_ERASE) {
     Result result = Result::invalid;
     if (!request.len) {

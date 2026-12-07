@@ -397,3 +397,13 @@ Run `enum` to assign temporary addresses and print each module UID and its in-ro
 The controller resolves mapped cells to current addresses when it dispatches moves. If the UID is absent, that cell's move fails. Cells without a UID retain address-based behavior. A UID bound elsewhere takes precedence over any address-only cell. After `enum`, the module API reports a one-based `enumPosition` and an advisory `enumMismatch` when that position differs from a mapped cell's column. Column gaps can produce a mismatch, so use the board's actual wiring to interpret it.
 
 Settings follow the full module UID. On the first enumeration after upgrading, keep modules in their original order so the controller can bind each legacy per-address setting to its original UID. The old key is removed after migration succeeds. The controller records the UID first so a power cut during migration cannot transfer those settings to a different module on retry. Backups of UID settings cover detected modules. Scan the connected modules before export or restore.
+## Module firmware maintenance
+
+Place a packaged module image in LittleFS using a lowercase path without spaces. At the
+controller console, run `2 fwupdate /module.sfp` for module 2, or `* fwupdate /module.sfp`
+for all discovered modules compatible with that image. Use `fwrevert` to explicitly install
+an older version. Use `2 fwerase confirm` to erase module 2's application and leave the
+module in the bootloader. A subsequent update can recover it.
+
+The console prints per-module results at completion and re-enumerates the modules.
+These commands require modules programmed with the update-capable bootloader.

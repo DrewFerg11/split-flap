@@ -249,6 +249,7 @@ static bool waitReply(uint8_t addr, uint8_t cmd, Frame &out, uint32_t replyMs = 
 static bool requestOnBus(uint8_t addr, uint8_t cmd, Frame &out, const void *p, uint8_t n, int tries,
                          uint32_t replyMs) {
   if (addr == ADDR_BCAST) return sendFrame(addr, cmd, p, n);
+  if (cmd == C_UPDATE_ERASE) replyMs = 1000;
   for (int i = 0; i < tries; i++) {
     if (!sendFrame(addr, cmd, p, n)) return false;
     if (waitReply(addr, cmd, out, replyMs)) return true;
@@ -279,12 +280,17 @@ bool postRequest(uint8_t addr, uint8_t cmd, const void *p, uint8_t n, int tries,
   return queueRequest(addr, cmd, p, n, tries, callback, context, 0);
 }
 
-bool ModuleUpdateBus::post(Read source, Complete finished, void *callbackContext) {
+bool ModuleUpdateBus::post(Read source, Complete finished, void *callbackContext,
+                           uint32_t powerGeneration) {
   if (!jobs || !source || !finished || read || !busPowered() || onBusTask()) return false;
   read = source;
   complete = finished;
   context = callbackContext;
-  generation = busPowerGeneration();
+  generation = powerGeneration;
+  if (busPowerGeneration() != generation) {
+    read = nullptr;
+    return false;
+  }
   BusJob entry{};
   entry.generation = generation;
   entry.exclusive = run;

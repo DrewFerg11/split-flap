@@ -19,7 +19,7 @@ class ModuleUpdateBus {
   // context alive until completion. Both callbacks run on the UART worker. Read returns bytes
   // from the image payload. Callbacks must not make blocking bus requests.
   // The runtime pauses display operations before calling this.
-  bool post(Read read, Complete complete, void *context);
+  bool post(Read read, Complete complete, void *context, uint32_t powerGeneration);
 
  private:
   static void run(void *context, bool allowed);

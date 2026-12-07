@@ -12,12 +12,14 @@
 // Settings live on the ESP32 and are pushed back automatically whenever that module reports a reset.
 #include <Arduino.h>
 #include <freertos/task.h>
-#ifdef SFCTL_PROFILE_LOOP
 #include <atomic>
-#endif
+#include <memory>
+#include <esp_random.h>
 #include "console_parse.h"
 #include "board_services.h"
 #include "network_console.h"
+#include "module_update_bus.h"
+#include "module_update_store.h"
 #include "runtime.h"
 #include "web.h"
 
@@ -36,6 +38,97 @@ static uint32_t cycleAt = 0;
 static bool     cycleInFlight = false;
 static bool     manualActivity = false;
 static bool     cycleFailed = false;           // cycleAddr == ADDR_BCAST: some module stopped short
+
+namespace {
+
+using namespace sfbus::update;
+using UpdateJob = sfctl::ModuleUpdateJob<MAX_ADDR>;
+
+struct ConsoleUpdate {
+  fs::File image;
+  std::unique_ptr<sfctl::ModuleUpdateBus> bus;
+  uint8_t addresses[MAX_ADDR]{};
+  UpdateJob::Outcome outcomes[MAX_ADDR]{};
+  Result results[MAX_ADDR]{};
+  size_t count = 0;
+  std::atomic<bool> complete{false};
+};
+
+std::unique_ptr<ConsoleUpdate> moduleUpdate;
+
+bool updateCommand(uint8_t address, uint8_t command) {
+  Frame reply{};
+  return sfctl::request(address, command, reply, nullptr, 0, 1) &&
+         reply.len == sizeof(ReplyMsg) && read32(reply.data) == 0 &&
+         reply.data[4] == uint8_t(Result::ok);
+}
+
+void startModuleUpdate(uint8_t address, const std::string &path, bool revert) {
+  auto transfer = std::make_unique<ConsoleUpdate>();
+  Image image{};
+  constexpr uint32_t MAX_MODULE_IMAGE = 64 * 1024;
+  const auto status = sfctl::openModuleImage(path.c_str(), MAX_MODULE_IMAGE, transfer->image, image);
+  if (status != Validation::ok) {
+    Serial.printf("Module image validation failed (%u)\n", unsigned(status));
+    return;
+  }
+  const uint32_t generation = sfctl::busPowerGeneration();
+  uint32_t id = esp_random();
+  if (!id) id = 1;
+  transfer->bus = std::make_unique<sfctl::ModuleUpdateBus>(
+      BeginMsg{id, image.size, image.crc, image.version, image.chip, image.revision,
+               uint8_t(revert ? ALLOW_DOWNGRADE : 0)});
+  Frame stopReply{};
+  if (!sfctl::request(ADDR_BCAST, C_STOP, stopReply)) {
+    Serial.println("Module bus unavailable");
+    return;
+  }
+  for (unsigned candidate = 1; candidate <= MAX_ADDR; ++candidate) {
+    if (address == ADDR_BCAST ? !sfctl::known(candidate) : candidate != address) continue;
+    if (!sfctl::busPowered() || sfctl::busPowerGeneration() != generation) break;
+    Ping ping{};
+    if (!sfctl::ping(candidate, ping, 1) || !ping.bootloaderVersion ||
+        validateTarget(image, MAX_MODULE_IMAGE, ping.chip, ping.revision,
+                       ping.applicationVersion, revert) != Validation::ok ||
+        (revert && image.version >= ping.applicationVersion)) {
+      Serial.printf("[%u] image incompatible or module unavailable\n", candidate);
+      continue;
+    }
+    if (!updateCommand(candidate, C_UPDATE_ENTER)) {
+      Serial.printf("[%u] did not enter the bootloader\n", candidate);
+      continue;
+    }
+    if (transfer->bus->add(candidate)) transfer->addresses[transfer->count++] = candidate;
+  }
+  if (!transfer->count) {
+    Serial.println("No modules accepted the update");
+    return;
+  }
+  // Allow the last application to reset and start the bootloader before BEGIN.
+  vTaskDelay(pdMS_TO_TICKS(150) + 1);
+  const auto read = [](void *arg, uint32_t offset, uint8_t *bytes, size_t length) {
+    return sfctl::readModulePayload(&static_cast<ConsoleUpdate *>(arg)->image, offset, bytes, length);
+  };
+  const auto finish = [](void *arg, const UpdateJob &job) {
+    auto &transfer = *static_cast<ConsoleUpdate *>(arg);
+    for (size_t i = 0; i < job.targetCount(); ++i) {
+      transfer.outcomes[i] = job.outcome(i);
+      transfer.results[i] = job.result(i);
+    }
+    transfer.complete.store(true, std::memory_order_release);
+  };
+  if (!transfer->bus->post(read, finish, transfer.get(), generation)) {
+    Serial.println("Could not queue module update");
+    return;
+  }
+  cycleLeft = 0;
+  cycleInFlight = false;
+  memset(following, 0, sizeof following);
+  Serial.printf("Updating %u module(s)\n", unsigned(transfer->count));
+  moduleUpdate = std::move(transfer);
+}
+
+}  // namespace
 
 // ------------------------------------------------------------ printing ---
 
@@ -157,10 +250,14 @@ static void printHelp() {
     "  wifi set <ssid> <pass>  provision Wi-Fi (quote values with spaces)\n"
     "  mqtt            broker settings and connection status\n"
     "  mqtt set <json> configure broker (password is write-only)\n"
+    "  fwupdate </path.sfp>  update selected module or * from LittleFS\n"
+    "  fwrevert </path.sfp>  explicitly install an older version\n"
+    "  fwerase confirm      erase the selected module application\n"
     "  wifi forget     return to Wi-Fi setup\n\n");
 }
 
 static void handle(const std::string &raw) {
+  if (moduleUpdate) return;
   console::Parsed p;
   if (!console::parseLine(raw, cur, ADDR_BCAST, MAX_ADDR, p)) return;
   uint8_t addr = p.addr;
@@ -174,6 +271,28 @@ static void handle(const std::string &raw) {
   manualActivity = cmd != "?" && cmd != "help" && cmd != "scan" && cmd != "use" &&
                    cmd != "s" && cmd != "ping" && cmd != "w" && cmd != "cfg" && cmd != "save";
   if (cmd == "?" || cmd == "help") { printHelp(); return; }
+  if (cmd == "fwupdate" || cmd == "fwrevert") {
+    if (rest.empty() || rest.front() != '/' || rest.find(' ') != std::string::npos) {
+      Serial.println("Specify an absolute LittleFS path without spaces");
+      return;
+    }
+    startModuleUpdate(addr, rest, cmd == "fwrevert");
+    return;
+  }
+  if (cmd == "fwerase") {
+    if (bcast || rest != "confirm") {
+      Serial.println("usage: <address> fwerase confirm");
+      return;
+    }
+    Ping ping{};
+    if (!sfctl::ping(addr, ping, 1) || !ping.bootloaderVersion || !updateCommand(addr, C_UPDATE_ENTER)) {
+      Serial.println("Module did not enter the bootloader");
+      return;
+    }
+    vTaskDelay(pdMS_TO_TICKS(150) + 1);
+    Serial.println(updateCommand(addr, C_UPDATE_ERASE) ? "Application erased" : "Erase not acknowledged");
+    return;
+  }
   if (cmd == "enum") { place(); for (int a = 1; a <= MAX_ADDR; a++) if (sfctl::known(a)) { cur = a; break; } return; }
   if (cmd == "map") {
     unsigned address, row, column;
@@ -203,9 +322,12 @@ static void handle(const std::string &raw) {
   if (cmd == "ping") {
     if (bcast) { Serial.println("ping needs an address"); return; }
     Ping pg;
-    if (sfctl::ping(addr, pg))
+    if (sfctl::ping(addr, pg)) {
       Serial.printf("[%u] fw %u  uid %08lx-%08lx-%08lx\n", addr, pg.fw, (unsigned long)pg.uid[0], (unsigned long)pg.uid[1], (unsigned long)pg.uid[2]);
-    else Serial.printf("[%u] no reply\n", addr);
+      if (pg.bootloaderVersion)
+        Serial.printf("     app %lu boot %u chip 0x%04x revision %u\n",
+                      (unsigned long)pg.applicationVersion, pg.bootloaderVersion, pg.chip, pg.revision);
+    } else Serial.printf("[%u] no reply\n", addr);
     return;
   }
 
@@ -482,6 +604,18 @@ void runConsole(void *context) {
 
   for (;;) {
     networkConsole.service();
+    if (moduleUpdate) {
+      runtime.cancelCommit();
+      if (!moduleUpdate->complete.load(std::memory_order_acquire)) {
+        vTaskDelay(1);
+        continue;
+      }
+      for (size_t i = 0; i < moduleUpdate->count; ++i)
+        Serial.printf("[%u] update outcome %u, module result %u\n", moduleUpdate->addresses[i],
+                      unsigned(moduleUpdate->outcomes[i]), unsigned(moduleUpdate->results[i]));
+      moduleUpdate.reset();
+      placePending = true;
+    }
     manualActivity = false;
     const uint32_t powerGeneration = busPowerGeneration();
     if (!busPowered() || powerGeneration != placedPower) {
@@ -519,6 +653,7 @@ void runConsole(void *context) {
     publishPanel(runtime);
     if (!sfctl::calibrating()) {
       serviceInput();
+      if (moduleUpdate) continue;
       if (!sfctl::calibrating()) {
         panelAction(carrier::nextAction());
         bool stopCycle = false;
