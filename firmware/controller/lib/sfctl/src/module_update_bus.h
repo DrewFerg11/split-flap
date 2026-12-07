@@ -14,8 +14,9 @@ class ModuleUpdateBus {
   explicit ModuleUpdateBus(const sfbus::update::BeginMsg &image) : job(image) {}
   bool add(uint8_t address) { return !read && address <= MAX_ADDR && job.add(address); }
 
-  // Queue once from the runtime. Keep this object and the callback context alive
-  // until completion. Both callbacks run on the UART worker. Read returns bytes
+  // Use a fresh instance for each transfer. Once queued, it cannot be cancelled
+  // by the caller. Keep this object at the same address and keep the callback
+  // context alive until completion. Both callbacks run on the UART worker. Read returns bytes
   // from the image payload. Callbacks must not make blocking bus requests.
   // The runtime pauses display operations before calling this.
   bool post(Read read, Complete complete, void *context);
