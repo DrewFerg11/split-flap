@@ -5,6 +5,19 @@ from pathlib import Path
 import struct
 import zlib
 
+HEADER = struct.Struct("<4sIIIHH")
+
+
+def version_number(version: str) -> int:
+    core, separator, rc = version.partition("-rc.")
+    major, minor, patch = (int(part) for part in core.split("."))
+    candidate = int(rc) if separator else 255
+    if any(not 0 <= part <= 255 for part in (major, minor, patch)) or (
+        separator and not 1 <= candidate < 255
+    ):
+        raise ValueError("module version components must fit in one byte (RC 1 through 254)")
+    return major << 24 | minor << 16 | patch << 8 | candidate
+
 
 def package(application: bytes, capacity: int, version: int, chip: int, revision: int) -> bytes:
     if not 8 <= len(application) <= min(capacity, 0xFFFFFFFF):
@@ -13,8 +26,7 @@ def package(application: bytes, capacity: int, version: int, chip: int, revision
         raise ValueError("version must be a nonzero 32-bit integer")
     if not 1 <= chip <= 0xFFFF or not 1 <= revision <= 0xFFFF:
         raise ValueError("chip and board revision must be nonzero 16-bit integers")
-    header = struct.pack("<4sIIIHH", b"SFP1", len(application), zlib.crc32(application),
-                         version, chip, revision)
+    header = HEADER.pack(b"SFP1", len(application), zlib.crc32(application), version, chip, revision)
     return header + application
 
 

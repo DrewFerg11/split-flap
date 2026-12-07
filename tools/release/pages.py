@@ -11,6 +11,7 @@ from datetime import date
 from pathlib import Path
 
 from release import Fail, REPO, ROOT, parse_tag, sha256, pages_targets
+from module_image import package as package_module_image, version_number
 
 ROOT = Path(ROOT)
 ESP_CHIPS = {
@@ -120,6 +121,32 @@ def publish(tag, pages, assets, released):
             if not match:
                 raise Fail("Cannot find module firmware version in sfbus.h")
             info["firmware_version"] = int(match.group(1))
+            update = target.get("update")
+            if update:
+                boot_env = update["bootloader_env"]
+                if boot_env not in config or boot_env == env:
+                    raise Fail(f"invalid SWD bootloader environment for {env}")
+                package = destination / "application.sfp"
+                shutil.copyfile(assets / f"{prefix}.sfp", package)
+                chip_id = update["chip_id"]
+                revision_id = update["revision_id"]
+                try:
+                    numeric_version = version_number(version)
+                    expected = package_module_image(image.read_bytes(), update["capacity"],
+                                                    numeric_version, chip_id, revision_id)
+                except ValueError as exc:
+                    raise Fail(f"invalid module update image for {env}: {exc}") from exc
+                if package.read_bytes() != expected:
+                    raise Fail(f"SFP1 package does not match release image for {env}")
+                info["update"] = {
+                    "url": (relative / package.name).as_posix(),
+                    "size": package.stat().st_size,
+                    "sha256": sha256(package),
+                    "version": numeric_version,
+                    "chip_id": chip_id,
+                    "revision_id": revision_id,
+                    "swd_bootloader": relative.with_name(boot_env).joinpath("firmware.bin").as_posix(),
+                }
         else:
             manifest = {
                 "name": release["name"],

@@ -7,7 +7,7 @@ asset_prefix = "split-flap-module-fw"
 [build]
 system = "platformio"
 # "node" is the one image for every board (placed by the ESP over the ENUM chain).
-envs = ["node", "bridge"]
+envs = ["node", "bridge", "node-v02", "boot-v02"]
 artifacts = ["firmware.bin", "firmware.elf"]
 
 [links]
@@ -20,5 +20,21 @@ revision = "v0.2"
 
 [pages.bridge]
 name = "Bench bridge"
+chip = "STM32G031"
+revision = "v0.2"
+
+[pages.node-v02]
+name = "Module application with bootloader"
+chip = "STM32G031"
+revision = "v0.2"
+
+[pages.node-v02.update]
+capacity = 55296
+chip_id = 0x466
+revision_id = 2
+bootloader_env = "boot-v02"
+
+[pages.boot-v02]
+name = "Module bootloader (SWD)"
 chip = "STM32G031"
 revision = "v0.2"

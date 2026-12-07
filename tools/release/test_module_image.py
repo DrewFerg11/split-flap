@@ -1,9 +1,16 @@
 import unittest
 
-from module_image import package
+from module_image import package, version_number
 
 
 class ModuleImageTest(unittest.TestCase):
+    def test_numeric_versions_preserve_release_order(self):
+        tags = ["0.1.0", "0.1.1-rc.1", "0.1.1-rc.2", "0.1.1", "1.0.0"]
+        versions = [version_number(tag) for tag in tags]
+        self.assertEqual(versions, sorted(set(versions)))
+        with self.assertRaises(ValueError):
+            version_number("1.0.0-rc.255")
+
     def test_matches_firmware_header_fixture(self):
         application = b"123456789"
         self.assertEqual(
