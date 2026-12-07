@@ -74,3 +74,21 @@ Tagged `fw/module/vX.Y.Z`; CI builds every env in [`release.toml`](release.toml)
 Migrated from `split-flap-display-pcb/firmware/ltm-node` at `776fba2` plus its uncommitted `node4` env.
 
 Protocol version 5 appends application version, bootloader version, chip ID and board revision to Ping replies, including discovery and assignment. Zero marks unavailable metadata. The current SWD-only STM32 build reports the HAL device ID. The controller also accepts the 13-byte Ping used by versions 3 and 4. It uses the permanent 96-bit UID for cell mapping and stored settings. The assigned bus address is held in RAM and can change after enumeration.
+
+The shared headers reserve commands 18–24 for phase 6 module updates. These definitions describe
+the wire format for the future bootloader and controller job. All multibyte fields are little-endian.
+
+| Command | Request | Addressed reply |
+| --- | --- | --- |
+| ENTER | Empty | Result with transfer ID zero |
+| BEGIN | Nonzero transfer ID, image size, CRC-32, version, chip, board revision, flags | Transfer ID and result |
+| DATA | Transfer ID, byte offset, and 1–64 image bytes | Transfer ID and result |
+| END | Transfer ID | Transfer ID and result |
+| QUERY | Transfer ID | Transfer ID, result, and first missing byte range (size zero when complete) |
+| COMMIT | Transfer ID | Transfer ID and result |
+| ERASE | Empty | Result with transfer ID zero |
+
+The controller sends BEGIN to each selected address with the same transfer ID. DATA and END may
+then be broadcast without replies. Addressed QUERY and DATA repair missing chunks for each module
+before the controller sends addressed COMMIT. BEGIN permits a downgrade only when bit 0 of the
+flags byte is set. The current SWD-only firmware ignores these update commands.

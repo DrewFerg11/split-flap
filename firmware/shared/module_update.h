@@ -3,12 +3,13 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "sfbus.h"
 
 namespace sfbus::update {
 
 // Wire/file integers are little-endian. The application starts after this header.
 constexpr size_t HEADER_BYTES = 20;
-constexpr size_t CHUNK_BYTES = 64;  // aligned to flash pages with room for a four-byte offset
+constexpr size_t CHUNK_BYTES = 64;
 
 struct Image {
   uint32_t size;
@@ -64,6 +65,55 @@ inline Validation validateImage(const uint8_t *bytes, size_t length, uint32_t ca
 }
 
 struct MissingRange { uint32_t offset, size; };
+
+// Wire payloads use little-endian fields, like the rest of sfbus.
+// One nonzero transfer ID is shared by all addressed BEGINs for a broadcast image.
+// DATA, END, QUERY and COMMIT apply only to the matching active transfer.
+constexpr uint8_t ALLOW_DOWNGRADE = 1;
+
+struct __attribute__((packed)) BeginMsg {
+  uint32_t transfer;
+  uint32_t size;
+  uint32_t crc;
+  uint32_t version;
+  uint16_t chip;
+  uint16_t revision;
+  uint8_t flags;
+};
+
+// DATA sends this prefix followed by 1..CHUNK_BYTES bytes.
+struct __attribute__((packed)) DataPrefix {
+  uint32_t transfer;
+  uint32_t offset;
+};
+
+struct __attribute__((packed)) TransferMsg { uint32_t transfer; };
+
+enum class Result : uint8_t {
+  ok = 0,
+  invalid = 1,
+  incompatible = 2,
+  tooLarge = 3,
+  downgrade = 4,
+  noTransfer = 5,
+  missingData = 6,
+  badCrc = 7,
+  flashError = 8,
+};
+
+struct __attribute__((packed)) ReplyMsg { uint32_t transfer; Result result; };
+
+struct __attribute__((packed)) QueryReply {
+  ReplyMsg reply;
+  uint32_t offset;
+  uint32_t size;
+};
+
+static_assert(sizeof(BeginMsg) == 21 && sizeof(BeginMsg) <= MAX_PAYLOAD, "BEGIN wire size");
+static_assert(sizeof(DataPrefix) == 8 && sizeof(DataPrefix) + CHUNK_BYTES <= MAX_PAYLOAD,
+              "DATA wire size");
+static_assert(sizeof(TransferMsg) == 4 && sizeof(ReplyMsg) == 5 && sizeof(QueryReply) == 13,
+              "Update request and reply wire sizes");
 
 // The flash port owns writes and calls record() only after it successfully stores a chunk.
 template <size_t MaxChunks>
