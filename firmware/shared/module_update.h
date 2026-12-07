@@ -197,6 +197,7 @@ class Receiver {
 
     // A failed prepare may have modified the slot, invalidating prior progress.
     active = {};
+    committed = false;
     if (!prepare(image)) return Result::flashError;
     chunks.begin(msg.size);
     active = msg;
@@ -219,9 +220,35 @@ class Receiver {
     return {{transfer, Result::ok}, missing.offset, missing.size};
   }
 
+  // Verify the bytes read back from flash before publishing bootable metadata.
+  // The flash port must keep the image unbootable if publication fails.
+  template <typename Read, typename Publish>
+  Result commit(uint32_t transfer, Read read, Publish publish) {
+    if (!transfer || transfer != active.transfer) return Result::noTransfer;
+    if (committed) return Result::ok;
+    if (!chunks.complete()) return Result::missingData;
+
+    uint8_t bytes[CHUNK_BYTES];
+    uint32_t crc = 0;
+    for (uint32_t offset = 0; offset < active.size;) {
+      const uint32_t remaining = active.size - offset;
+      const size_t length = remaining < CHUNK_BYTES ? remaining : CHUNK_BYTES;
+      if (!read(offset, bytes, length)) return Result::flashError;
+      crc = crc32(bytes, length, crc);
+      offset += length;
+    }
+    if (crc != active.crc) return Result::badCrc;
+
+    const Image image{active.size, active.crc, active.version, active.chip, active.revision};
+    if (!publish(image)) return Result::flashError;
+    committed = true;
+    return Result::ok;
+  }
+
  private:
   BeginMsg active{};
   Chunks<MaxChunks> chunks;
+  bool committed = false;
 };
 
 }  // namespace sfbus::update

@@ -113,6 +113,51 @@ static void test_receiver_preserves_only_valid_transfer_progress() {
   TEST_ASSERT_EQUAL_UINT32(68, receiver.query(43).size);
 }
 
+static void test_commit_verifies_flash_before_publishing() {
+  Receiver<2> receiver;
+  uint8_t payload[CHUNK_BYTES + 4]{};
+  payload[CHUNK_BYTES + 3] = 0x63;
+  uint8_t flash[sizeof payload]{};
+  const BeginMsg begin{17, sizeof payload, crc32(payload, sizeof payload), 3, 7, 3, 0};
+  const auto prepare = [](const Image &) { return true; };
+  const auto store = [&](uint32_t offset, const uint8_t *bytes, size_t length) {
+    memcpy(flash + offset, bytes, length);
+    return true;
+  };
+  const auto read = [&](uint32_t offset, uint8_t *bytes, size_t length) {
+    if (offset > sizeof flash || length > sizeof flash - offset) return false;
+    memcpy(bytes, flash + offset, length);
+    return true;
+  };
+  unsigned publications = 0;
+  bool publishable = false;
+  const auto publish = [&](const Image &image) {
+    ++publications;
+    TEST_ASSERT_EQUAL_UINT32(sizeof payload, image.size);
+    TEST_ASSERT_EQUAL_UINT32(begin.crc, image.crc);
+    TEST_ASSERT_EQUAL_UINT32(begin.version, image.version);
+    return publishable;
+  };
+
+  TEST_ASSERT_TRUE(receiver.begin(begin, sizeof flash, 7, 3, 2, prepare) == Result::ok);
+  TEST_ASSERT_TRUE(receiver.commit(18, read, publish) == Result::noTransfer);
+  TEST_ASSERT_TRUE(receiver.commit(17, read, publish) == Result::missingData);
+  TEST_ASSERT_TRUE(receiver.data({17, 0}, payload, CHUNK_BYTES, store) == Result::ok);
+  TEST_ASSERT_TRUE(receiver.data({17, CHUNK_BYTES}, payload + CHUNK_BYTES, 4, store) == Result::ok);
+  const auto failRead = [](uint32_t, uint8_t *, size_t) { return false; };
+  TEST_ASSERT_TRUE(receiver.commit(17, failRead, publish) == Result::flashError);
+  flash[sizeof flash - 1] ^= 1;
+  TEST_ASSERT_TRUE(receiver.commit(17, read, publish) == Result::badCrc);
+  TEST_ASSERT_EQUAL_UINT32(0, publications);
+
+  flash[sizeof flash - 1] ^= 1;
+  TEST_ASSERT_TRUE(receiver.commit(17, read, publish) == Result::flashError);
+  publishable = true;
+  TEST_ASSERT_TRUE(receiver.commit(17, read, publish) == Result::ok);
+  TEST_ASSERT_TRUE(receiver.commit(17, failRead, publish) == Result::ok);
+  TEST_ASSERT_EQUAL_UINT32(2, publications);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_crc_and_target_checks);
@@ -120,5 +165,6 @@ int main() {
   RUN_TEST(test_missing_chunks_and_retries);
   RUN_TEST(test_receiver_keeps_progress_through_retries);
   RUN_TEST(test_receiver_preserves_only_valid_transfer_progress);
+  RUN_TEST(test_commit_verifies_flash_before_publishing);
   return UNITY_END();
 }
