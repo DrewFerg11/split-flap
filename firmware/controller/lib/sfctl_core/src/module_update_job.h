@@ -22,6 +22,10 @@ class ModuleUpdateJob {
   }
 
   bool done() const { return phase == Phase::done; }
+  void transportLost() {
+    pending = false;
+    failAll(Outcome::transportError);
+  }
   Outcome outcome(size_t index) const { return targets[index].outcome; }
   sfbus::update::Result result(size_t index) const { return targets[index].result; }
 

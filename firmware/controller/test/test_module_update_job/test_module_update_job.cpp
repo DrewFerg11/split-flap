@@ -92,9 +92,22 @@ static void test_job_bounds_repairs_without_progress() {
   TEST_ASSERT_TRUE(job.outcome(0) == Job::Outcome::transportError);
 }
 
+static void test_transport_loss_ends_inflight_request() {
+  Job job({23, 8, 1, 2, 7, 3, 0});
+  TEST_ASSERT_TRUE(job.add(3));
+  Frame request{};
+  TEST_ASSERT_TRUE(job.next(request, readImage));
+  job.transportLost();
+  job.finish(true, replyFor(request, ReplyMsg{23, Result::ok}));
+  TEST_ASSERT_TRUE(job.done());
+  TEST_ASSERT_FALSE(job.next(request, readImage));
+  TEST_ASSERT_TRUE(job.outcome(0) == Job::Outcome::transportError);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_job_repairs_and_commits_only_accepted_modules);
   RUN_TEST(test_job_bounds_repairs_without_progress);
+  RUN_TEST(test_transport_loss_ends_inflight_request);
   return UNITY_END();
 }
