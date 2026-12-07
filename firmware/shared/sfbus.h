@@ -16,7 +16,7 @@ const uint8_t  SYNC        = 0xA5;
 const uint8_t  ADDR_BCAST  = 0xFF;
 const uint8_t  REPLY       = 0x80;
 const uint32_t BAUD        = 250000;
-const uint8_t  FW_VERSION  = 4;
+const uint8_t  FW_VERSION  = 5;
 const uint8_t  MAX_PAYLOAD = 80;
 const uint8_t  MAX_FRAME   = MAX_PAYLOAD + 6;
 const uint32_t GAP_MS      = 3;       // a gap this long inside a frame drops it
@@ -49,7 +49,7 @@ enum Cmd : uint8_t {
 const uint8_t  ADDR_NEW    = 0;
 const uint8_t  ADDR_MAX    = 247;     // C_ASSIGN gives 1..ADDR_MAX; a module refuses anything else
 const uint8_t  DISCOVER_SLOTS = 8;
-const uint32_t SLOT_US     = 2000;   // longer than a Ping reply on the wire (19 bytes = 0.8 ms)
+const uint32_t SLOT_US     = 2000;   // a 29-byte Ping reply takes 1.16 ms at 250 kbaud, 8N1
 
 enum Mode : uint8_t { M_IDLE, M_DRIVE, M_HOMING, M_MOVE, M_SETTLE, M_TEST };
 static const char *const MODE_NAMES[] = { "idle", "drive", "homing", "move", "settle", "test" };
@@ -97,8 +97,25 @@ struct __attribute__((packed)) SetMsg { uint8_t key; int32_t value; };
 
 struct __attribute__((packed)) Ping {
   uint8_t  fw;
-  uint32_t uid[3];     // STM32 96-bit unique ID
+  uint32_t uid[3];     // 96-bit unique ID
+  // Appended in protocol v5. Zero means unavailable.
+  uint32_t applicationVersion;
+  uint16_t bootloaderVersion;
+  uint16_t chip;
+  uint16_t revision;
 };
+
+constexpr size_t LEGACY_PING_BYTES = 13;
+static_assert(sizeof(Ping) <= MAX_PAYLOAD, "Ping must fit in one frame");
+static_assert((sizeof(Ping) + 6) * 10 * 1000000 < SLOT_US * BAUD,
+              "Ping reply must fit in one discovery slot");
+
+inline bool decodePing(const uint8_t *bytes, size_t length, Ping &ping) {
+  if (length != LEGACY_PING_BYTES && length < sizeof(Ping)) return false;
+  ping = {};
+  memcpy(&ping, bytes, length == LEGACY_PING_BYTES ? LEGACY_PING_BYTES : sizeof(Ping));
+  return true;
+}
 
 struct __attribute__((packed)) AssignMsg {
   uint32_t uid[3];     // the module being placed (from its Ping)

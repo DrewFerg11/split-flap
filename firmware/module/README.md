@@ -73,4 +73,4 @@ Tagged `fw/module/vX.Y.Z`; CI builds every env in [`release.toml`](release.toml)
 
 Migrated from `split-flap-display-pcb/firmware/ltm-node` at `776fba2` plus its uncommitted `node4` env.
 
-Firmware version 4 retains the version 3 discovery, assignment and Ping wire formats. The controller uses the permanent 96-bit UID for cell mapping and stored settings. The assigned bus address is held in RAM and can change after enumeration.
+Protocol version 5 appends application version, bootloader version, chip ID and board revision to Ping replies, including discovery and assignment. Zero marks unavailable metadata. The current SWD-only STM32 build reports the HAL device ID. The controller also accepts the 13-byte Ping used by versions 3 and 4. It uses the permanent 96-bit UID for cell mapping and stored settings. The assigned bus address is held in RAM and can change after enumeration.
