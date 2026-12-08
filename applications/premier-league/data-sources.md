@@ -1,0 +1,142 @@
+# Data sources — where the Premier League data comes from
+
+Research note, 2026-12-08. Every free endpoint below was called on that date and returned 2026/27
+data. Prices were read from each provider's own pricing page that day, except API-Football's
+(its site refused automated reads; the figure is from its RapidAPI listing). Recheck prices before
+paying for anything.
+
+## What the display needs
+
+| Mode | Data | Freshness |
+|---|---|---|
+| **Table** | position, club, points for 20 clubs; point deductions; ideally a live table during matches | minutes are fine |
+| **Live game** | score, match minute, goals, yellow/red cards per match | **under 1 minute** |
+
+Only one mode shows at a time; the board flips between them.
+
+Constraints (Drew, 2026-12-08): free for the open-source build; **under $10/month** if a paid
+source is needed; the project may be sold later, and a sold version should run on a paid,
+properly licensed source.
+
+## Ranked options
+
+### Free (personal and open-source builds)
+
+| # | Source | Key | Live | Table | Payload | Notes |
+|---|---|---|---|---|---|---|
+| 1 | **premierleague.com backend** (`sdp-prem-prod.premier-league-prod.pulselive.com`) | none | score, clock, period, red cards; per-match events (goals, cards, subs, assists) | yes, with a `live` flag and a `deductions` list | **small**: standings 8.5 KB, a matchweek's matches 5.8 KB, one match's events 2.6 KB | The league's own numbers. CDN cache 30 s. Events carry player IDs, not names. Undocumented. |
+| 2 | **ESPN** (`site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard`, `/apis/v2/sports/soccer/eng.1/standings`) | none | score, minute, goals and cards **with player names** | yes | scoreboard 36 KB, standings 69 KB | CDN cache 6 s, CORS open (usable from the browser demo). Used by Home Assistant's TeamTracker and Adafruit's scoreboard guides. Undocumented. |
+| 3 | **Fantasy Premier League** (`fantasy.premierleague.com/api/fixtures/?event=N`) | none | score, minutes, started/finished; per-fixture goals, assists, cards by player ID | no (compute it) | one gameweek ~3 KB before kick-off; names need `bootstrap-static` (1.8 MB) | Run by the league for its game. Goes offline during the summer season reset. |
+| 4 | **football-data.org** free | free key | **delayed** (amount undocumented) | yes | small | The only documented free table. 12 competitions, 10 calls/min. Fine for the table, too slow for live. |
+| 5 | **Highlightly** Basic | free key | yes | yes | — | 100 requests/day: enough for the table, not for live polling. |
+| 6 | **TheSportsDB** free (key `123`) | shared | no (paid only) | **top 5 rows only** on the free key | 2.7 KB | Not usable free for a 20-row table. |
+| 7 | **openfootball/football.json** (GitHub) | none | no | compute it | 55 KB/season | Volunteer-updated: on 2026-12-08 it had 50 of the 140 played matches. Fine for fixtures and season changes only. |
+| 8 | **fixturedownload.com** (`/feed/json/epl-2026`) | none | no | compute it | 81 KB | Fixtures and final scores. |
+
+### Paid, under $10/month
+
+| Source | Price | Live | Notes |
+|---|---|---|---|
+| **Highlightly Pro** | $9.49/mo | yes | 7,500 requests/day, 12/s: enough to poll every 15 s through a matchday. Live refresh rate not published: measure it. Also on RapidAPI. |
+| **BALLDONTLIE EPL ALL-STAR** | $9.99/mo (per league) | matches + match events | 60 requests/min. Free tier is standings only, 5/min. 7-day trial of the top tier. Live refresh rate not published. |
+| TheSportsDB Single Developer | $9/mo | 2-minute livescore | Too slow for the 1-minute target. |
+
+### Over budget or ruled out
+
+| Source | Why |
+|---|---|
+| football-data.org Free w/ Livescores | €12/mo, just over budget; 20 calls/min. The closest documented fallback. |
+| API-Football Pro | ~$19/mo, 7,500/day. Free plan is reported to cover only past seasons (2022–2024). |
+| Sportmonks | Premier League from the €29/mo Starter plan; not on the free plan. |
+| Sportradar, Stats Perform (Opta) | Enterprise contracts. |
+| FotMob, SofaScore | Block automated access (signed headers, Cloudflare); FotMob's robots.txt disallows `/api/*`. |
+| Scraping web pages (BBC, premierleague.com HTML) | Fragile; the JSON backends above are better. |
+
+## Terms of use
+
+The free sources 1–3 are undocumented website backends, used without an agreement:
+
+* premierleague.com's terms forbid commercial use and **re-utilising or redistributing** its
+  material, including building a database from it.
+* ESPN's (Disney) terms forbid extracting data by automated means.
+* Football DataCo licenses Premier League match data commercially.
+
+Fair reading: one display fetching for its owner's wall is personal use and low risk; it is how
+TeamTracker and similar projects work. **A server we run that relays these feeds to many
+displays, or any sold unit, is redistribution**: those need a paid source whose licence allows it.
+Check that licence before selling. Some cheap tiers license one developer or app rather than
+data shown on customers' devices.
+
+## Architecture
+
+**Each display fetches for itself (open-source build).** The premierleague.com payloads are small
+enough to parse on the ESP32-S3 directly, so no server is needed. Each display does its own
+personal-use fetching, which keeps the project clear of the redistribution problem above.
+
+**Relay (optional, and the route for a sold version).** A relay is a small program on the
+internet that fetches from the sources, combines them and hands the display a few hundred bytes
+shaped for the board. Places to run it: a Cloudflare Worker (free tier), a Raspberry Pi, or a
+Home Assistant add-on. Use it for:
+
+* a paid key, kept off the devices;
+* failover between sources, and checking that they agree;
+* changing sources without a firmware update.
+
+**Several sources, with failover.** Primary: premierleague.com. Secondary: ESPN, which has
+different hosting and data, and player names. Third: FPL. Two rules follow:
+
+* Each source names clubs differently ("Spurs", "Tottenham Hotspur", "TOT"). Map every
+  source to the **name-drum flap index** from [`flap-sets/`](flap-sets/); that index is the
+  display's own club ID.
+* A table computed from results (points, goal difference, goals scored, then head-to-head) goes
+  wrong on **point deductions**. Prefer a source's own table; the premierleague.com table carries
+  them.
+
+**Polling.** Fixtures are known in advance, so poll fast only during match windows. Live game:
+every 15 s. Table: every 5 min while matches are on, otherwise a few times a day. Back off on
+errors and keep showing the last good data. This is the "sensible behaviour when the source is
+down" requirement in [plan.md](plan.md).
+
+## What the board can show in live-game mode
+
+The data has goal scorers and card players by name. The option 2 board (name drum + 2 digits per
+row) can only show printed club names and two digits. Player names would need letter modules
+(option 1) or extra flaps. Without them, live-game mode can show: both clubs, both scores, the
+minute, and digit counts such as cards per team.
+
+## To do
+
+- [ ] Measure live latency on a matchday (next: 2026-12-12, 15:00 UTC): premierleague.com
+      vs ESPN vs FPL vs TV/radio. Confirm the standings `live` flag flips during matches.
+- [ ] Find the premierleague.com player-name lookup, or take names from ESPN.
+- [ ] Trial Highlightly Pro or BALLDONTLIE ALL-STAR for latency, before deciding the paid route.
+- [ ] Before selling: pick a paid source whose licence covers customer devices.
+
+## Endpoints tested (2026-12-08)
+
+```
+https://sdp-prem-prod.premier-league-prod.pulselive.com/api/v5/competitions/8/seasons/2026/standings
+https://sdp-prem-prod.premier-league-prod.pulselive.com/api/v2/matches?competition=8&season=2026&matchweek=14
+https://sdp-prem-prod.premier-league-prod.pulselive.com/api/v1/matches/{matchId}/events
+https://sdp-prem-prod.premier-league-prod.pulselive.com/api/v1/matches/{matchId}/timeline
+https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard
+https://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings
+https://fantasy.premierleague.com/api/fixtures/?event={gameweek}
+https://fantasy.premierleague.com/api/bootstrap-static/
+https://www.thesportsdb.com/api/v1/json/123/lookuptable.php?l=4328&s=2026-2027
+https://fixturedownload.com/feed/json/epl-2026
+https://raw.githubusercontent.com/openfootball/football.json/master/2026-27/en.1.json
+```
+
+`https://api.football-data.org/v4/competitions/PL/standings` needs a free key (403 without one).
+
+## Related projects
+
+* [vasqued2/ha-teamtracker](https://github.com/vasqued2/ha-teamtracker): Home Assistant live
+  scores from ESPN.
+* [pseudo-r/Public-ESPN-API](https://github.com/pseudo-r/Public-ESPN-API): community
+  documentation for ESPN's endpoints.
+* [probberechts/soccerdata](https://github.com/probberechts/soccerdata): Python scrapers for
+  several sources, for a relay.
+* [openfootball/football.json](https://github.com/openfootball/football.json): open fixtures and
+  results.
