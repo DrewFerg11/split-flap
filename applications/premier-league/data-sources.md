@@ -1,7 +1,7 @@
 # Data sources — where the Premier League data comes from
 
 Research note, 2026-12-08. Every free endpoint below was called on that date and returned 2026/27
-data. Prices were read from each provider's own pricing page that day, except API-Football's
+data; results of the tests are under [Tests run](#tests-run-2026-12-08). Prices were read from each provider's own pricing page that day, except API-Football's
 (its site refused automated reads; the figure is from its RapidAPI listing). Recheck prices before
 paying for anything.
 
@@ -24,7 +24,7 @@ properly licensed source.
 
 | # | Source | Key | Live | Table | Payload | Notes |
 |---|---|---|---|---|---|---|
-| 1 | **premierleague.com backend** (`sdp-prem-prod.premier-league-prod.pulselive.com`) | none | score, clock, period, red cards; per-match events (goals, cards, subs, assists) | yes, with a `live` flag and a `deductions` list | **small**: standings 8.5 KB, a matchweek's matches 5.8 KB, one match's events 2.6 KB | The league's own numbers. CDN cache 30 s. Events carry player IDs, not names. Undocumented. |
+| 1 | **premierleague.com backend** (`sdp-prem-prod.premier-league-prod.pulselive.com`) | none | score, clock, period, red cards; per-match events (goals, cards, subs, assists) | yes, with a `live` flag and a `deductions` list | **small**: standings 8.5 KB, a matchweek's matches 5.8 KB, one match's events 2.6 KB | The league's own numbers, also covers FA Cup, League Cup, UCL and UEL. CDN cache 30 s, yet fastest in the live test below. Events carry player IDs, not names. Undocumented. |
 | 2 | **ESPN** (`site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard`, `/apis/v2/sports/soccer/eng.1/standings`) | none | score, minute, goals and cards **with player names** | yes | scoreboard 36 KB, standings 69 KB | CDN cache 6 s, CORS open (usable from the browser demo). Used by Home Assistant's TeamTracker and Adafruit's scoreboard guides. Undocumented. |
 | 3 | **Fantasy Premier League** (`fantasy.premierleague.com/api/fixtures/?event=N`) | none | score, minutes, started/finished; per-fixture goals, assists, cards by player ID | no (compute it) | one gameweek ~3 KB before kick-off; names need `bootstrap-static` (1.8 MB) | Run by the league for its game. Goes offline during the summer season reset. |
 | 4 | **football-data.org** free | free key | **delayed** (amount undocumented) | yes | small | The only documented free table. 12 competitions, 10 calls/min. Fine for the table, too slow for live. |
@@ -104,10 +104,24 @@ row) can only show printed club names and two digits. Player names would need le
 (option 1) or extra flaps. Without them, live-game mode can show: both clubs, both scores, the
 minute, and digit counts such as cards per team.
 
+## Tests run (2026-12-08)
+
+| Test | Result |
+|---|---|
+| **Live race**, premierleague.com vs ESPN, polled every 3 s during the UCL evening games | premierleague.com was **ahead every time**: 7 full-time whistles by 10–47 s (median ~30 s), and the AEK–Galatasaray equaliser by 24 s. Both well inside the 1-minute target. Neither was compared against TV yet. |
+| **Table agreement** (position, points, goal difference, played) | premierleague.com, ESPN, and a table computed from FPL results **match exactly** for all 20 clubs. |
+| **Club names → name drum** | All three sources map onto the 20 club flaps in [`flap-sets/`](flap-sets/), which match the 2026/27 clubs. Each uses different spellings (premierleague.com "Brighton and Hove Albion", ESPN "AFC Bournemouth", FPL "Man Utd", "Spurs", "Nott'm Forest"), so a mapping table per source is needed. |
+| **Live-game flaps** | premierleague.com timeline: kick-off, half-time, second-half start, full time, goal, penalty, own goal, yellow, second yellow, red, **GOAL_DISALLOWED, VAR_GOAL_DISALLOWED, VAR_PENALTY_AWARDED**. That drives KICK OFF … FULL TIME, GOAL!, RED CARD and **NO GOAL**. ESPN: kick-off, half-time, goals, cards, delays; no VAR outcomes. No source exposes a VAR check *in progress*, only its outcome: VAR CHECK can't be driven live yet. |
+| **Cup and European coverage** | premierleague.com backend: FA Cup (competition 1), League Cup (2), UCL (5), UEL (6). ESPN: FA Cup, League Cup, UCL, UEL, UECL, Community Shield, Super Cup, Club World Cup. FPL: Premier League only. |
+| **Live data quirks (ESPN)** | Over 15 min of live polling, ESPN's CDN nodes disagreed: the clock stepped back once (90'+1' → 90'), and the status flipped between IN_PROGRESS and SECOND_HALF in 5 of 9 games. Firmware/relay must never step backwards: keep the newest state, ignore older ones. premierleague.com stayed monotonic. |
+| **Rate limits** | 60 requests at 1/s to each of premierleague.com, ESPN and FPL: all 200, no throttling. The display would poll at 1 per 15 s. |
+| **Payload for the ESP32** | premierleague.com 4–9 KB, uncompressed only. ESPN scoreboard 36 KB (4.8 KB gzipped). FPL gameweek 26 KB (3 KB gzipped). None send ETags, so no cheap "not modified" polling. TLS chains could not be checked from the test machine (its proxy re-signs traffic): check on the ESP32's certificate bundle. |
+
 ## To do
 
-- [ ] Measure live latency on a matchday (next: 2026-12-12, 15:00 UTC): premierleague.com
-      vs ESPN vs FPL vs TV/radio. Confirm the standings `live` flag flips during matches.
+- [ ] Compare live latency against TV on a Premier League matchday (next: 2026-12-12, 15:00 UTC).
+      Confirm the premierleague.com standings `live` flag flips during matches.
+- [ ] Check the TLS certificate chains on the ESP32 (certificate bundle).
 - [ ] Find the premierleague.com player-name lookup, or take names from ESPN.
 - [ ] Trial Highlightly Pro or BALLDONTLIE ALL-STAR for latency, before deciding the paid route.
 - [ ] Before selling: pick a paid source whose licence covers customer devices.
