@@ -117,6 +117,47 @@ minute, and digit counts such as cards per team.
 | **Rate limits** | 60 requests at 1/s to each of premierleague.com, ESPN and FPL: all 200, no throttling. The display would poll at 1 per 15 s. |
 | **Payload for the ESP32** | premierleague.com 4–9 KB, uncompressed only. ESPN scoreboard 36 KB (4.8 KB gzipped). FPL gameweek 26 KB (3 KB gzipped). None send ETags, so no cheap "not modified" polling. TLS chains could not be checked from the test machine (its proxy re-signs traffic): check on the ESP32's certificate bundle. |
 
+## Live test, UCL matchday 6 (2026-12-09)
+
+Liverpool 1–2 Porto and Arsenal 2–4 Real Madrid, second halves. Drew watched on TV with
+[`live-check.html`](live-check.html) open (polling both sources every 5 s) and tapped each event
+as it appeared on screen. Delays are measured from each event's real time, which both sources
+report identically to the second.
+
+| Event | premierleague.com | ESPN | Drew's TV |
+|---|---|---|---|
+| LIV 60' goal | +59 s | +69 s | +63 s |
+| LIV 80' goal | +43 s | +58 s | +91 s |
+| LIV 89' goal | +27 s | +42 s | +71 s |
+| LIV yellow cards (×6) | +17 to +52 s | +32 to +73 s | +33 to +60 s |
+| LIV full time | +19 s | +34 s | +60 s |
+| ARS yellow cards (×3) | +79 to +115 s | +99 to +135 s | +35 to +36 s |
+| ARS full time | +26 s | +70 s | +41 s |
+
+* **premierleague.com was first on all 13 events**: median 28 s (goals 27–59 s). ESPN was
+  15–45 s behind it every time, median 69 s, and ESPN's score updated 10–30 s after its own goal
+  event.
+* **Card delays depend on the match**, not the source: Arsenal's cards were slow in both by the
+  same margin, so they share an upstream feed and a backup source doesn't help.
+* **Against the 1-minute target**: goals and whistles met it on premierleague.com; cards not
+  always. Against a typical stream (Drew's Liverpool stream ran about 60 s behind real time), the
+  board would have been level with or ahead of the TV.
+* **Board output**: both sources produced identical final boards for both games, including
+  Arsenal's six-goal event log (3 + 12 rows).
+
+What the firmware must handle, all seen live:
+
+* **Events are revised and re-issued.** premierleague.com shifted event times by 1–3 s and moved
+  one card from 91' to 90'; ESPN re-issued the 89' goal 10 minutes later when it reclassified it
+  as "Goal - Volley". Identify an event by type, team and player, not by ID or timestamp, or
+  GOAL! flashes twice.
+* **Unknown statuses.** premierleague.com reported an undocumented period `Live` for 5–40 s in
+  both games at the same moment (21:24 UTC). Treat any unknown status as "no change".
+* **Never step backwards** (as already seen on ESPN on 2026-12-08).
+* **Score and event arrive separately** on ESPN: show GOAL! on whichever arrives first.
+
+Not seen yet: kick-off, half-time, red card, VAR, disallowed goal, extra time, penalties.
+
 ## To do
 
 - [ ] Compare live latency against TV on a Premier League matchday (next: 2026-12-12, 15:00 UTC).
