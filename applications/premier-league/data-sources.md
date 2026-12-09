@@ -52,16 +52,59 @@ properly licensed source.
 | **BALLDONTLIE EPL ALL-STAR** | $9.99/mo (per league) | matches + match events | 60 requests/min. Free tier is standings only, 5/min. 7-day trial of the top tier. Live refresh rate not published. |
 | TheSportsDB Single Developer | $9/mo | 2-minute livescore | Too slow for the 1-minute target. |
 
-### Over budget or ruled out
+### Over budget or ruled out (for now)
 
-| Source | Why |
+Kept for later, for example when choosing a paid source for a sold version. "Verified" means read
+on the provider's own page or tested on 2026-12-08/09; everything else came from search results.
+
+| Source | Plans and prices | Why not now |
+|---|---|---|
+| **football-data.org** | Free: 12 competitions incl. Premier League, scores delayed, 10 calls/min. **Free w/ Livescores €12/mo**, 20 calls/min. ML Pack Light €29/mo (all verified). Deep Data add-on about €29/mo: lineups, subs, scorers, cards, squads (unverified). | Live scores cost €12, just over budget. The closest documented fallback; free tier is fine for the table. |
+| **API-Football** (api-sports.io, also on RapidAPI) | Free 100 requests/day, all endpoints, but several GitHub reports say only seasons 2022–2024. Pro ~$19/mo, 7,500/day; Ultra 75,000/day (RapidAPI listing; the official site refused automated reads). | Free plan has no current season; Pro is over budget. Widely used, documented. |
+| **Sportmonks** | Free: Scottish Premiership and Danish Superliga only. Starter €29/mo (€24 paid yearly), 5 leagues, 2,000 calls per entity/hour. Growth ~€99, 30 leagues. Pro €249 (€199 yearly), 120 leagues, 3,000/hour. 14-day trial (Starter and Pro verified). | Premier League not on the free plan; over budget. |
+| Highlightly Ultra / Mega | Ultra $20.99/mo, 25,000/day, 20/s (verified). Mega 65,000/day (unverified). | Pro ($9.49) is enough. |
+| BALLDONTLIE GOAT / ALL-ACCESS | GOAT $39.99/mo, 600/min, per league; ALL-ACCESS $299.99/mo, all leagues (verified). | ALL-STAR ($9.99) is enough. |
+| TheSportsDB Small Business | $20/mo, 120/min, 2-minute livescore (verified). Premium also offered through Patreon. | Too slow for live, like the $9 plan. |
+| **Sportradar** | Trial: 30 days, 1,000 calls, 1 query/s (its docs). Production pricing by quote, annual contracts; third-party estimates €1,300–4,990+/mo (unverified). | Enterprise. |
+| **Stats Perform (Opta)** | Sells only through sales, at enterprise level; no trial or public price. | Enterprise. |
+| **Football DataCo** | The leagues' own rights company; licenses Premier League fixtures and match data. | Enterprise licensing, not an API to sign up for. |
+| **FotMob** | Unofficial API; requests need a signed header that changes; robots.txt disallows `/api/*`; worldfootballR removed its FotMob functions after its terms tightened. Returned 404 to a plain request. | Blocks automated access. |
+| **SofaScore** | Unofficial API behind Cloudflare. Returned 403 to a plain request. | Blocks automated access. |
+| Scraping web pages (BBC Sport, premierleague.com HTML) | — | Fragile; the JSON backends above are better. |
+| Apify actors (ESPN, FotMob, PulseLive scrapers) | Paid scraping-as-a-service, per run or per 1,000 results. | Same terms problems as the sources they scrape, plus a cost. |
+
+### Found but not investigated
+
+Came up in searches; nothing about them was checked. Starting points if the options above fail.
+
+| Source | What the search showed |
 |---|---|
-| football-data.org Free w/ Livescores | €12/mo, just over budget; 20 calls/min. The closest documented fallback. |
-| API-Football Pro | ~$19/mo, 7,500/day. Free plan is reported to cover only past seasons (2022–2024). |
-| Sportmonks | Premier League from the €29/mo Starter plan; not on the free plan. |
-| Sportradar, Stats Perform (Opta) | Enterprise contracts. |
-| FotMob, SofaScore | Block automated access (signed headers, Cloudflare); FotMob's robots.txt disallows `/api/*`. |
-| Scraping web pages (BBC, premierleague.com HTML) | Fragile; the JSON backends above are better. |
+| **Football Web Pages** (`footballwebpages.co.uk/api`) | UK site with a documented API: league table, fixtures and results, and a "vidiprinter" live feed; Premier League is competition 1. Docs reviewed October 2025. Price unknown. |
+| FootyStats API (`footystats.org/api`) | Commercial stats API and CSV downloads (login needed). |
+| Goalserve | Paid sports data feeds; its blog says some APIs update every second, others every 15–60 s. |
+| Stats FC Dugout (`dugout.statsfc.com`) | JSON API with a results endpoint; Premier League key `EPL`. |
+| API Ninjas Premier League API | Fixtures, live scores, results, table and squads (`league=epl`). |
+| Statorium | Soccer data feeds and widgets covering the Premier League. |
+| Enetpulse | Premier League data feeds (enterprise). |
+| iSportsAPI | Markets itself as the affordable option for small businesses. |
+| SportsDataIO | Soccer data; its help pages document refresh rates. |
+| Live-Score API, Soccersapi, AllSportDB | Live-score and fixture APIs that appeared in results. |
+| TheStatsAPI, goal-api.com, bigballsdata.com, SportsAPIPro | Found only as comparison and marketing pages against the providers above. |
+| RapidAPI marketplace | Many small football APIs (e.g. "Free API Live Football Data"); quality varies. |
+
+### Historical data and libraries (not live)
+
+Useful for testing, back-filling or a relay, not for live scores.
+
+| Source | What |
+|---|---|
+| [soccerdata](https://github.com/probberechts/soccerdata) (Python) | Scrapers for Club Elo, ESPN, FBref, Football-Data.co.uk, FotMob, Sofascore, SoFIFA, Understat and WhoScored; caches locally. |
+| sportly, EasySoccerData (Python) | Wrappers for FotMob and Sofascore's unofficial APIs. |
+| worldfootballR (R) | FBref and other sources; FotMob support removed. |
+| Football-Data.co.uk | Historical results CSVs (through soccerdata). |
+| engsoccerdata (R) | English top-four-tier results, 1888–2014. |
+| schochastics/football-data (GitHub) | Results for top leagues up to the end of 2023 (parquet). |
+| datahub.io English Premier League | Open dataset of past seasons. |
 
 ## Terms of use
 
@@ -92,6 +135,11 @@ Home Assistant add-on. Use it for:
 * a paid key, kept off the devices;
 * failover between sources, and checking that they agree;
 * changing sources without a firmware update.
+
+"Building our own service" means a relay like this: the match data itself can only come from the
+sources above. For the table alone, a scheduled GitHub Actions job could also publish a small JSON
+file to the repo's GitHub Pages site (not live: Actions schedules run at most every 5 minutes and
+often late). A relay that serves other people's displays is redistribution under the terms above.
 
 **Several sources, with failover.** Primary: premierleague.com. Secondary: ESPN, which has
 different hosting and data, and player names. Third: FPL. Two rules follow:
@@ -243,3 +291,9 @@ ESPN league codes: `eng.1`, `eng.fa`, `eng.league_cup`, `uefa.champions`, `uefa.
   several sources, for a relay.
 * [openfootball/football.json](https://github.com/openfootball/football.json): open fixtures and
   results.
+* [akeaswaran's ESPN API gist](https://gist.github.com/akeaswaran/b48b02f1c94f873c6655e7129910fc3b):
+  ESPN endpoint patterns, including soccer league codes.
+* [Adafruit LED Matrix Sports Scoreboard](https://learn.adafruit.com/led-matrix-sports-scoreboard):
+  a microcontroller scoreboard fed from ESPN.
+* [jack-cooper/football-results](https://github.com/jack-cooper/football-results): a Premier League
+  table display, using an API limited to 100 requests/day.
