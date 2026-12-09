@@ -1,9 +1,20 @@
 # Data sources — where the Premier League data comes from
 
-Research note, 2026-12-08. Every free endpoint below was called on that date and returned 2026/27
-data; results of the tests are under [Tests run](#tests-run-2026-12-08). Prices were read from each provider's own pricing page that day, except API-Football's
-(its site refused automated reads; the figure is from its RapidAPI listing). Recheck prices before
-paying for anything.
+Research note, 2026-12-08 to 2026-12-09. Every free endpoint below was called on those dates and
+returned 2026/27 data: spot checks on [2026-12-08](#tests-run-2026-12-08), then a
+[live test during two Champions League games](#live-test-ucl-matchday-6-2026-12-09). Prices were
+read from each provider's own pricing page on 2026-12-08, except API-Football's (its site refused
+automated reads; the figure is from its RapidAPI listing). Recheck prices before paying for
+anything. No firmware uses these sources yet.
+
+## Decision (Drew, 2026-12-09)
+
+* **Open-source build:** the **premierleague.com backend** as the main source, **ESPN** as the
+  fallback. Both are free, need no key or account, and gave correct data for every event in the
+  live test. Each display fetches for itself (see [Terms of use](#terms-of-use)).
+* **A sold version:** needs a paid, licensed source; candidates are below, to be tested later.
+* Both free sources are undocumented website backends: they can change without notice, and the
+  firmware must keep showing the last good data when they do.
 
 ## What the display needs
 
@@ -104,11 +115,16 @@ row) can only show printed club names and two digits. Player names would need le
 (option 1) or extra flaps. Without them, live-game mode can show: both clubs, both scores, the
 minute, and digit counts such as cards per team.
 
+Against the planned flaps (the demo's single-game view): status, minute, both clubs (OPPONENT for
+a non-Premier League club), scores, and an event log of GOAL!, RED CARD and NO GOAL with minute
+and club are all in the data. Yellow cards are in the data but have no flap. **VAR CHECK can't
+be driven**: no source reports a check in progress, only its outcome.
+
 ## Tests run (2026-12-08)
 
 | Test | Result |
 |---|---|
-| **Live race**, premierleague.com vs ESPN, polled every 3 s during the UCL evening games | premierleague.com was **ahead every time**: 7 full-time whistles by 10–47 s (median ~30 s), and the AEK–Galatasaray equaliser by 24 s. Both well inside the 1-minute target. Neither was compared against TV yet. |
+| **Live race**, premierleague.com vs ESPN, polled every 3 s during the UCL evening games | premierleague.com was **ahead every time**: 7 full-time whistles by 10–47 s (median ~30 s), and the AEK–Galatasaray equaliser by 24 s. Both well inside the 1-minute target; for comparison with TV, see the live test below. |
 | **Table agreement** (position, points, goal difference, played) | premierleague.com, ESPN, and a table computed from FPL results **match exactly** for all 20 clubs. |
 | **Club names → name drum** | All three sources map onto the 20 club flaps in [`flap-sets/`](flap-sets/), which match the 2026/27 clubs. Each uses different spellings (premierleague.com "Brighton and Hove Albion", ESPN "AFC Bournemouth", FPL "Man Utd", "Spurs", "Nott'm Forest"), so a mapping table per source is needed. |
 | **Live-game flaps** | premierleague.com timeline: kick-off, half-time, second-half start, full time, goal, penalty, own goal, yellow, second yellow, red, **GOAL_DISALLOWED, VAR_GOAL_DISALLOWED, VAR_PENALTY_AWARDED**. That drives KICK OFF … FULL TIME, GOAL!, RED CARD and **NO GOAL**. ESPN: kick-off, half-time, goals, cards, delays; no VAR outcomes. No source exposes a VAR check *in progress*, only its outcome: VAR CHECK can't be driven live yet. |
@@ -156,25 +172,52 @@ What the firmware must handle, all seen live:
 * **Never step backwards** (as already seen on ESPN on 2026-12-08).
 * **Score and event arrive separately** on ESPN: show GOAL! on whichever arrives first.
 
+Other findings from 2026-12-09:
+
+* **Both sources report the same event times to the second**, so they share an upstream feed.
+  ESPN protects against premierleague.com's endpoint breaking, not against a slow feed.
+* **The match minute ticks late** on both (up to about a minute). The start time of each half is
+  in both timelines, so the minute can be counted locally instead.
+* **premierleague.com's single-match endpoint** (`/v1/matches/{id}`) was served up to 30 s old
+  by its CDN while the matchweek list (`/v2/matches?…&matchweek=N`) was 3 s old: poll the list.
+* **Event identity.** premierleague.com's timeline has no event ID. ESPN's scoreboard `details`
+  have none either; its `summary` `keyEvents` have stable IDs and real event times but are
+  400–500 KB per match.
+* **ESPN refused a headless test browser** (HTTP 403, apparently bot detection) but worked in
+  Drew's own browser and from scripts (curl, Python). An ESP32 client should be checked against
+  it early.
+
 Not seen yet: kick-off, half-time, red card, VAR, disallowed goal, extra time, penalties.
+
+## Test page: `live-check.html`
+
+[`live-check.html`](live-check.html) is a standalone page used for the live test. It polls both
+sources every 5 s from the browser (both send `Access-Control-Allow-Origin: *`), draws the board
+rows each source would produce, and records taps made while watching, so each source can be
+compared with the viewer's TV. Open it from any static host or as a local file; a claude.ai
+artifact can't, because artifacts block requests to other sites. Known limits: the game list is
+fixed to UCL matchday 6 (2026-12-09); its change log repeats revised events, and shows the
+`Live` status as going backwards; the "your screen vs real time" column is blank for goals.
 
 ## To do
 
-- [ ] Compare live latency against TV on a Premier League matchday (next: 2026-12-12, 15:00 UTC).
-      Confirm the premierleague.com standings `live` flag flips during matches.
+- [ ] Watch a full Premier League match: kick-off, half-time, and the standings `live` flag during
+      matches. Fix the test page's limits first.
 - [ ] Check the TLS certificate chains on the ESP32 (certificate bundle).
 - [ ] Find the premierleague.com player-name lookup, or take names from ESPN.
 - [ ] Trial Highlightly Pro or BALLDONTLIE ALL-STAR for latency, before deciding the paid route.
 - [ ] Before selling: pick a paid source whose licence covers customer devices.
 
-## Endpoints tested (2026-12-08)
+## Endpoints tested
 
 ```
 https://sdp-prem-prod.premier-league-prod.pulselive.com/api/v5/competitions/8/seasons/2026/standings
 https://sdp-prem-prod.premier-league-prod.pulselive.com/api/v2/matches?competition=8&season=2026&matchweek=14
+https://sdp-prem-prod.premier-league-prod.pulselive.com/api/v1/matches/{matchId}
 https://sdp-prem-prod.premier-league-prod.pulselive.com/api/v1/matches/{matchId}/events
 https://sdp-prem-prod.premier-league-prod.pulselive.com/api/v1/matches/{matchId}/timeline
 https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard
+https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/summary?event={eventId}
 https://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings
 https://fantasy.premierleague.com/api/fixtures/?event={gameweek}
 https://fantasy.premierleague.com/api/bootstrap-static/
@@ -184,6 +227,11 @@ https://raw.githubusercontent.com/openfootball/football.json/master/2026-27/en.1
 ```
 
 `https://api.football-data.org/v4/competitions/PL/standings` needs a free key (403 without one).
+
+premierleague.com competition IDs: 8 Premier League, 1 FA Cup, 2 League Cup, 5 Champions League,
+6 Europa League, 7 EFL Trophy, 10 Championship. `season` is the starting year (2026 = 2026/27).
+ESPN league codes: `eng.1`, `eng.fa`, `eng.league_cup`, `uefa.champions`, `uefa.europa`,
+`uefa.europa.conf`, `eng.charity`, `uefa.super_cup`, `fifa.cwc`.
 
 ## Related projects
 
