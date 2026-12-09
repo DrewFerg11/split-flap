@@ -247,6 +247,12 @@ artifact can't, because artifacts block requests to other sites. Known limits: t
 fixed to UCL matchday 6 (2026-12-09); its change log repeats revised events, and shows the
 `Live` status as going backwards; the "your screen vs real time" column is blank for goals.
 
+[`live-record.py`](live-record.py) is the script version, for a machine that stays on (Python 3,
+standard library only). It polls the premierleague.com matches list and timeline and the ESPN
+scoreboard and summary, and writes one JSON line per state change or new event, with the time
+received (`rx`) and the event's real time (`t_event`), so delays can be worked out afterwards. Run
+`python3 live-record.py --help` for the options; it deduplicates revised events.
+
 ## To do
 
 - [ ] Watch a full Premier League match: kick-off, half-time, and the standings `live` flag during
