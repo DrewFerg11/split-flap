@@ -281,6 +281,127 @@ premierleague.com competition IDs: 8 Premier League, 1 FA Cup, 2 League Cup, 5 C
 ESPN league codes: `eng.1`, `eng.fa`, `eng.league_cup`, `uefa.champions`, `uefa.europa`,
 `uefa.europa.conf`, `eng.charity`, `uefa.super_cup`, `fifa.cwc`.
 
+## Data reference
+
+Read from live responses on 2026-12-08/09. All of it is undocumented and can change.
+
+### Club IDs and names (2026/27)
+
+Match on IDs rather than names. premierleague.com team IDs are the same numbers as FPL's team
+`code` (checked for all 20 clubs) and stay the same from season to season; FPL's own `id` is 1–20
+alphabetical and changes when clubs are promoted or relegated. ESPN's abbreviations differ from the
+others for the Manchester clubs.
+
+| Flap | premierleague.com id, name | ESPN id, displayName, abbr | FPL name (`code`) |
+|---|---|---|---|
+| ARSENAL | 3 Arsenal | 359 Arsenal ARS | Arsenal (3) |
+| ASTON VILLA | 7 Aston Villa | 362 Aston Villa AVL | Aston Villa (7) |
+| BOURNEMOUTH | 91 Bournemouth | 349 AFC Bournemouth BOU | Bournemouth (91) |
+| BRENTFORD | 94 Brentford | 337 Brentford BRE | Brentford (94) |
+| BRIGHTON | 36 Brighton and Hove Albion | 331 Brighton & Hove Albion BHA | Brighton (36) |
+| CHELSEA | 8 Chelsea | 363 Chelsea CHE | Chelsea (8) |
+| COVENTRY CITY | 9 Coventry City | 388 Coventry City COV | Coventry City (9) |
+| CRYSTAL PALACE | 31 Crystal Palace | 384 Crystal Palace CRY | Crystal Palace (31) |
+| EVERTON | 11 Everton | 368 Everton EVE | Everton (11) |
+| FULHAM | 54 Fulham | 370 Fulham FUL | Fulham (54) |
+| HULL CITY | 88 Hull City | 306 Hull City HUL | Hull City (88) |
+| IPSWICH TOWN | 40 Ipswich Town | 373 Ipswich Town IPS | Ipswich Town (40) |
+| LEEDS UNITED | 2 Leeds United | 357 Leeds United LEE | Leeds (2) |
+| LIVERPOOL | 14 Liverpool | 364 Liverpool LIV | Liverpool (14) |
+| MAN CITY | 43 Manchester City | 382 Manchester City **MNC** | Man City (43) |
+| MAN UNITED | 1 Manchester United | 360 Manchester United **MAN** | Man Utd (1) |
+| NEWCASTLE | 4 Newcastle United | 361 Newcastle United NEW | Newcastle (4) |
+| NOTT'M FOREST | 17 Nottingham Forest | 393 Nottingham Forest NFO | Nott'm Forest (17) |
+| SUNDERLAND | 56 Sunderland | 366 Sunderland SUN | Sunderland (56) |
+| TOTTENHAM | 6 Tottenham Hotspur | 367 Tottenham Hotspur TOT | Spurs (6) |
+
+Other providers' Premier League IDs: API-Football league `39`, TheSportsDB league `4328` (season
+`2026-2027`), football-data.org `PL`, ESPN `eng.1`, premierleague.com competition `8`.
+
+### premierleague.com backend fields
+
+* **Matches list** `/api/v2/matches?competition=C&season=YYYY&matchweek=N&_limit=50`: `matchId`,
+  `matchWeek`, `kickoff`, `kickoffTimezone`, `period`, `clock`, `phase`, `round`, `resultType`,
+  `ground`, `attendance`; `homeTeam`/`awayTeam`: `id`, `name`, `shortName`, `abbr`, `score`,
+  `halfTimeScore`, `redCards`. Paged with `pagination._next`; without `matchweek`, 100 per page.
+* **Standings** `/api/v5/competitions/8/seasons/YYYY/standings`: `matchweek`, `live`,
+  `deductions`, `tables[0].entries[]` with `overall`, `home` and `away` blocks (`position`,
+  `startingPosition`, `played`, `won`, `drawn`, `lost`, `goalsFor`, `goalsAgainst`, `points`).
+  Earlier seasons work too (`2025`).
+* **Timeline** `/api/v1/matches/{id}/timeline`: list of `eventType`, `minutes`, `seconds`,
+  `periodId`, `teamId`, `playerId`, `isoTimestampUtc` (the event's real time), `tag`.
+  `minutes` counts from 0: minutes 59, seconds 25 is the 60th minute. Event types seen:
+  `LINEUP_CONFIRMED`, `FIRST_HALF_START`, `FIRST_HALF_END`, `SECOND_HALF_START`,
+  `SECOND_HALF_END`, `GOAL`, `PENALTY_SCORED`, `OWN_GOAL`, `GOAL_DISALLOWED`,
+  `VAR_GOAL_DISALLOWED`, `VAR_PENALTY_AWARDED`, `YELLOW_CARD`, `SECOND_YELLOW_CARD`, `RED_CARD`,
+  `PLAYER_SUBSTITUTE_ON`, `PLAYER_SUBSTITUTE_OFF`.
+* **Events** `/api/v1/matches/{id}/events`: per team `goals` (`goalType`, `period`, `time`,
+  `playerId`, `assistPlayerId`, `timestamp`), `cards` (`type` `Yellow`/`SecondYellow`/…), `subs`
+  (`playerOnId`, `playerOffId`). Its `timestamp` format is `20261209T204011+0000`.
+* **`period` values seen:** `PreMatch`, `FirstHalf`, `SecondHalf`, `FullTime`, and `Live`
+  (undocumented, briefly). Half-time, extra time, penalties and postponed values have not been
+  seen yet.
+* **`clock`** is the total minute as a string, stoppage included (`"97"`).
+* **`kickoff`** is UK local time without an offset (`"2026-12-05 12:30:00"`), with
+  `kickoffTimezone` `GMT` or `BST`; convert before comparing with UTC times.
+* **Cache headers:** `max-age=30, stale-while-revalidate=600, stale-if-error=86400`. On an origin
+  error the CDN may serve data up to a day old, so check freshness (e.g. the clock still
+  advancing) rather than trusting a 200.
+
+### ESPN fields
+
+* **Scoreboard** `/apis/site/v2/sports/soccer/{league}/scoreboard` (add `?dates=YYYYMMDD` for
+  another day; a date range with `limit` returned HTTP 400): `events[]` with `id`, `date` (UTC),
+  `shortName`, `status` (`displayClock` like `"90'+4'"`, `period`,
+  `type.name`/`state`/`completed`), and `competitions[0]` with `competitors[]` (`homeAway`, `score`
+  as a string, `team.id`, `team.displayName`, `team.shortDisplayName`) and `details[]` (goals and
+  cards: `type.text`, `clock.displayValue`, `team.id`, `scoringPlay`, `redCard`, `yellowCard`,
+  `ownGoal`, `penaltyKick`, `athletesInvolved[].displayName`; no event ID and no real time).
+* **`status.type.name` values seen:** `STATUS_SCHEDULED`, `STATUS_FIRST_HALF`,
+  `STATUS_SECOND_HALF`, `STATUS_IN_PROGRESS` (flips with the half names; use `status.period`),
+  `STATUS_FULL_TIME`.
+* **Detail types seen:** Goal, Goal - Header, Goal - Volley, Goal - Free-kick, Penalty - Scored,
+  Own Goal, Yellow Card, Red Card. The type can change after the event (Goal → Goal - Volley).
+* **Summary** `/summary?event={id}` (400–500 KB): `keyEvents[]` with stable `id`, `type.text`,
+  `clock`, `team`, `text` (commentary with player names) and `wallclock` (real time); types seen
+  include Kickoff, Halftime, Start 2nd Half, End Regular Time, Start Delay, End Delay,
+  Substitution.
+* **Standings** `/apis/v2/sports/soccer/{league}/standings`: `children[0].standings.entries[]`
+  with `team` and `stats[]` (`name`: `rank`, `points`, `gamesPlayed`, `pointDifferential`, …).
+* **Cache header:** `max-age=6`.
+
+### FPL fields
+
+`fixtures/`: `id`, `event` (gameweek), `kickoff_time` (UTC), `team_h`, `team_a` (FPL ids),
+`team_h_score`, `team_a_score` (null before kick-off), `started`, `finished`,
+`finished_provisional`, `minutes`, `stats[]` (`goals_scored`, `assists`, `own_goals`,
+`yellow_cards`, `red_cards`, … by FPL player id). Its `pulse_id` is not the premierleague.com
+match ID. `bootstrap-static/` holds `teams[]` (with `code`) and `events[]` (`is_current` gameweek).
+
+## How we tested, and lessons for the next test
+
+* **True delay** = when a source first shows an event − the event's real time from the source's
+  own timeline (`isoTimestampUtc`, ESPN `wallclock`). No TV needed; a viewer's taps add the
+  comparison with a real stream.
+* **Run long recordings on a machine that stays on.** On 2026-12-09 a recorder in a cloud session
+  stopped when the session went idle, and only the browser page's log survived.
+* **Headless browsers can be refused** (ESPN, HTTP 403). Test in a real browser, from a script,
+  or from the ESP32 itself.
+* **To open the test page on a phone**: it can be served from a commit with raw.githack.com
+  (`https://raw.githack.com/DrewFerg11/split-flap/<commit>/applications/premier-league/live-check.html`);
+  the site shows a notice first: press "Open the page".
+
+## Ideas to look at later
+
+* **Home Assistant as a source.** The controller already speaks MQTT and Home Assistant; an owner
+  running Home Assistant with TeamTracker (ESPN) could feed the board from there.
+* **A live mode in the browser demo.** Both free sources allow browser requests from any site, so
+  the docs demo could show real scores and the real table.
+* **Player names**: find premierleague.com's player lookup, or take names from ESPN, if letter
+  modules ever make names showable.
+* **football-data.org's free table as an independent check**, in case it isn't built on the same
+  feed as premierleague.com and ESPN.
+
 ## Related projects
 
 * [vasqued2/ha-teamtracker](https://github.com/vasqued2/ha-teamtracker): Home Assistant live
