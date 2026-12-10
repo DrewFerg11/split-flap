@@ -13,6 +13,13 @@ Wiring pages: [`controller/wiring`](../controller/wiring/).
     pio run -e node   -t upload     every module board: the same image, no address
     pio run -e bridge -t upload     the bridge board
 
+**Module board v0.3 (PY32F003)**: CMSIS-DAP probe (a Pico running debugprobe; wiring in
+[`../bringup/py32`](../bringup/py32/)) and pyOCD with Puya's pack (`pyocd pack install py32f003`):
+
+    pio run -e node_py32 -t upload  every v0.3 module board
+
+At reset it prints its UID and reset flags on J6 pads 6/7 (115200 8N1; the Pico's USB serial port).
+
 **Check after flashing:** an unplaced module blinks its LED at 2 Hz. When the controller places it, it blinks its
 address (1 blink = address 1), then a 1 Hz heartbeat. The bridge shows only the heartbeat, plus flicker while
 traffic passes.
@@ -52,8 +59,11 @@ them and builds every board env on each PR (`.github/workflows/firmware.yml`).
 `src/node.cpp` reaches the chip only through [`include/hw.h`](include/hw.h) (time, LED, ENUM pins, encoder, hall
 sensor, motor PWM, current ADC, chip identity) and the bus UART in `src/usart.h`. `src/hw_stm32.cpp` implements
 the seam for the STM32G031 with the register sequences that used to sit in `node.cpp`; the unit tests implement it
-with the fake, and a host-side simulation can implement it against a model of the motor. A new chip (the PY32 port)
-needs its own implementation of `hw.h` and `usart.h`, not changes to `node.cpp`. The contracts, notably that
+with the fake, and a host-side simulation can implement it against a model of the motor. `src/py32/` is the
+PY32F003 implementation (module board v0.3): register-level, no HAL, with its own startup, 24 MHz clock setup and
+a ~0.5 s watchdog; Puya's device header is in `py32/` (BSD-3-Clause, unmodified). Its 16-bit encoder timer is
+extended to 32 bits in `encRaw()`, the bus DE is a GPIO raised around each transmit, and the chip ID it reports is
+the low half of DBGMCU_IDCODE (DEV_ID reads 0 on this part). The contracts, notably that
 `delayMicroseconds()` lets time pass while bytes keep arriving, are in the header.
 Native tests need a host C++ compiler; on Windows without one, run them in Docker from `firmware/`
 (it mounts `shared/` too):

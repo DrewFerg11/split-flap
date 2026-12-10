@@ -79,10 +79,12 @@ class PagesTest(unittest.TestCase):
         self.assertEqual(preview.read_text(), "preview")
 
     def test_module_metadata_and_rejected_chip(self):
-        for env in ("node", "bridge"):
+        for env in ("node", "node_py32", "bridge"):
             (self.assets / f"split-flap-module-fw-v1.0.0-{env}.bin").write_bytes(b"module")
         publish(parse_tag("fw/module/v1.0.0"), self.pages, self.assets, self.released)
-        module = self.read_index()["components"]["module"]["versions"][0]["images"]["node"]
+        images = self.read_index()["components"]["module"]["versions"][0]["images"]
+        self.assertEqual((images["node_py32"]["chip"], images["node_py32"]["revision"]), ("PY32F003", "v0.3"))
+        module = images["node"]
         self.assertEqual(module["chip"], "STM32G031")
         self.assertEqual(module["revision"], "v0.2")
         self.assertEqual(module["crc32"], f"{zlib.crc32(b'module'):08x}")
