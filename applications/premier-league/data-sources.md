@@ -68,8 +68,8 @@ on the provider's own page or tested on 2026-12-08/09; everything else came from
 | **Sportradar** | Trial: 30 days, 1,000 calls, 1 query/s (its docs). Production pricing by quote, annual contracts; third-party estimates €1,300–4,990+/mo (unverified). | Enterprise. |
 | **Stats Perform (Opta)** | Sells only through sales, at enterprise level; no trial or public price. | Enterprise. |
 | **Football DataCo** | The leagues' own rights company; licenses Premier League fixtures and match data. | Enterprise licensing, not an API to sign up for. |
-| **FotMob** | Unofficial API; requests need a signed header that changes; robots.txt disallows `/api/*`; worldfootballR removed its FotMob functions after its terms tightened. Returned 404 to a plain request. | Blocks automated access. |
-| **SofaScore** | Unofficial API behind Cloudflare. Returned 403 to a plain request. | Blocks automated access. |
+| **FotMob** | Unofficial API; requests need a signed header that changes; robots.txt disallows `/api/*`; worldfootballR removed its FotMob functions after its terms tightened. | Blocks automated access. |
+| **SofaScore** | Unofficial API behind Cloudflare. | Blocks automated access. |
 | Scraping web pages (BBC Sport, premierleague.com HTML) | — | Fragile; the JSON backends above are better. |
 | Apify actors (ESPN, FotMob, PulseLive scrapers) | Paid scraping-as-a-service, per run or per 1,000 results. | Same terms problems as the sources they scrape, plus a cost. |
 
@@ -178,17 +178,17 @@ be driven**: no source reports a check in progress, only its outcome.
 | **Live-game flaps** | premierleague.com timeline: kick-off, half-time, second-half start, full time, goal, penalty, own goal, yellow, second yellow, red, **GOAL_DISALLOWED, VAR_GOAL_DISALLOWED, VAR_PENALTY_AWARDED**. That drives KICK OFF … FULL TIME, GOAL!, RED CARD and **NO GOAL**. ESPN: kick-off, half-time, goals, cards, delays; no VAR outcomes. No source exposes a VAR check *in progress*, only its outcome: VAR CHECK can't be driven live yet. |
 | **Cup and European coverage** | premierleague.com backend: FA Cup (competition 1), League Cup (2), UCL (5), UEL (6). ESPN: FA Cup, League Cup, UCL, UEL, UECL, Community Shield, Super Cup, Club World Cup. FPL: Premier League only. |
 | **Live data quirks (ESPN)** | Over 15 min of live polling, ESPN's CDN nodes disagreed: the clock stepped back once (90'+1' → 90'), and the status flipped between IN_PROGRESS and SECOND_HALF in 5 of 9 games. Firmware/relay must never step backwards: keep the newest state, ignore older ones. premierleague.com stayed monotonic. |
-| **Rate limits** | 60 requests at 1/s to each of premierleague.com, ESPN and FPL: all 200, no throttling. The display would poll at 1 per 15 s. |
+| **Rate limits** | None published by premierleague.com, ESPN or FPL. The display polls once per 15 s. |
 | **Payload for the ESP32** | premierleague.com 4–9 KB, uncompressed only. ESPN scoreboard 36 KB (4.8 KB gzipped). FPL gameweek 26 KB (3 KB gzipped). None send ETags, so no cheap "not modified" polling. TLS chains could not be checked from the test machine (its proxy re-signs traffic): check on the ESP32's certificate bundle. |
 
 ## Live test, UCL matchday 6 (2026-12-09)
 
-Liverpool 1–2 Porto and Arsenal 2–4 Real Madrid, second halves. Drew watched on TV with
+Liverpool 1–2 Porto and Arsenal 2–4 Real Madrid, second halves. Drew watched on Paramount+ with
 [`live-check.html`](live-check.html) open (polling both sources every 5 s) and tapped each event
 as it appeared on screen. Delays are measured from each event's real time, which both sources
 report identically to the second.
 
-| Event | premierleague.com | ESPN | Drew's TV |
+| Event | premierleague.com | ESPN | Paramount+ |
 |---|---|---|---|
 | LIV 60' goal | +59 s | +69 s | +63 s |
 | LIV 80' goal | +43 s | +58 s | +91 s |
@@ -204,7 +204,7 @@ report identically to the second.
 * **Card delays depend on the match**, not the source: Arsenal's cards were slow in both by the
   same margin, so they share an upstream feed and a backup source doesn't help.
 * **Against the 1-minute target**: goals and whistles met it on premierleague.com; cards not
-  always. Against a typical stream (Drew's Liverpool stream ran about 60 s behind real time), the
+  always. Against a typical broadcast (the Paramount+ broadcast of the Liverpool game ran about 60 s behind real time), the
   board would have been level with or ahead of the TV.
 * **Board output**: both sources produced identical final boards for both games, including
   Arsenal's six-goal event log (3 + 12 rows).
@@ -231,9 +231,6 @@ Other findings from 2026-12-09:
 * **Event identity.** premierleague.com's timeline has no event ID. ESPN's scoreboard `details`
   have none either; its `summary` `keyEvents` have stable IDs and real event times but are
   400–500 KB per match.
-* **ESPN refused a headless test browser** (HTTP 403, apparently bot detection) but worked in
-  Drew's own browser and from scripts (curl, Python). An ESP32 client should be checked against
-  it early.
 
 Not seen yet: kick-off, half-time, red card, VAR, disallowed goal, extra time, penalties.
 
@@ -388,11 +385,9 @@ match ID. `bootstrap-static/` holds `teams[]` (with `code`) and `events[]` (`is_
 
 * **True delay** = when a source first shows an event − the event's real time from the source's
   own timeline (`isoTimestampUtc`, ESPN `wallclock`). No TV needed; a viewer's taps add the
-  comparison with a real stream.
+  comparison with a real broadcast.
 * **Run long recordings on a machine that stays on.** On 2026-12-09 a recorder in a cloud session
   stopped when the session went idle, and only the browser page's log survived.
-* **Headless browsers can be refused** (ESPN, HTTP 403). Test in a real browser, from a script,
-  or from the ESP32 itself.
 * **To open the test page on a phone**: it can be served from a commit with raw.githack.com
   (`https://raw.githack.com/DrewFerg11/split-flap/<commit>/applications/premier-league/live-check.html`);
   the site shows a notice first: press "Open the page".
