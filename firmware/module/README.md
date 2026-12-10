@@ -68,6 +68,10 @@ Commands: ping, status, stop, home, flap, drive, move, rev, set, get, zero, test
 - Settings (`sfbus.h` `KEY_DEFAULTS`) are the N20 bench values: 52 flaps, 10856 counts/rev, fast 40 %,
   slow 20 %, home 25 %. The module keeps them in RAM only. The ESP32 stores them (`save`) and re-sends them
   after a reset.
+- **Home ends on the blank flap.** On every drum the blank comes 39 flaps after the hall edge, so `foff`
+  defaults to 8142 counts (39 × 10856 / 52) and flap 0 is the blank; `rest` defaults to 0, so after homing the
+  module moves on to it. A value stored on the controller (`set`, `cal`, `here`) overrides these; `forget`
+  returns a module to them.
 - **Motor direction** `dir` defaults to 0: every v0.1 board ran backwards with the bench rig's 1
   (2026-10-29). If a drum turns the wrong way (flaps should fall), use `set dir 1` then `save` on the host.
 - The drive is slow decay (drive/brake PWM, as the TB6612 on the bench rig did), not the coast PWM that

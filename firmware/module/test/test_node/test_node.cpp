@@ -289,6 +289,7 @@ void test_zero_resets_the_encoder_and_forgets_home() {
 
 void test_homing_stops_at_the_hall_edge_and_coasts() {
   place(3);
+  set(3, K_REST, -1);                                 // homing alone, without the move on to the rest flap
   w.hallEdgeAt = 600;
   w.countsPerSecondAtFull = 20000;
   send(3, C_HOME);
@@ -315,6 +316,21 @@ void test_homing_without_a_hall_edge_gives_up() {
   Status s = statusOf(3);
   TEST_ASSERT_EQUAL_UINT8(R_NOHALL, s.stop);
   TEST_ASSERT_BITS_LOW(F_HOMED, s.flags);
+}
+
+void test_homing_ends_on_the_blank_by_default() {
+  place(3);                                           // default rest 0: the module moves on to flap 0, the blank
+  w.hallEdgeAt = 600;
+  w.countsPerSecondAtFull = 20000;
+  send(3, C_HOME);
+  run(5);
+  w.tx.clear();
+  runUntilIdle(20000);
+  Status s = statusOf(3);
+  TEST_ASSERT_EQUAL_UINT8(M_IDLE, s.mode);
+  TEST_ASSERT_EQUAL_UINT8(R_DONE, s.stop);
+  TEST_ASSERT_BITS_HIGH(F_HOMED, s.flags);
+  TEST_ASSERT_INT32_WITHIN(150, 600 + KEY_DEFAULTS[K_FOFF], s.count);  // flap 0 is foff counts past the hall edge
 }
 
 void test_flap_command_needs_a_home_first() {
@@ -453,5 +469,6 @@ int main(int, char **) {
   RUN_TEST(test_drive_stops_by_itself_after_the_time_limit);
   RUN_TEST(test_stop_command_brakes_then_coasts);
   RUN_TEST(test_identify_blinks_the_led_fast);
+  RUN_TEST(test_homing_ends_on_the_blank_by_default);   // last: its long move leaves the hall-noise timer running
   return UNITY_END();
 }
