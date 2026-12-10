@@ -10,6 +10,7 @@ builds on the same library.
 | [`lib/sfctl_core/`](lib/sfctl_core/src/calib.h) | hardware-free calibration maths (unit-tested) |
 | [`src/main.cpp`](src/main.cpp) | the standalone serial console entry point |
 | [`runtime.h`](lib/sfctl/src/runtime.h) | the app lifecycle and display API |
+| [Native shim contract](lib/sfctl/native-shim-contract.md) | bus, console and platform services needed to run the controller on a host |
 | [`../shared/sfbus.h`](../shared/sfbus.h) | the bus protocol, shared with the module firmware |
 
 ## Boards and wiring
