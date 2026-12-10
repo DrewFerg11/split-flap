@@ -83,7 +83,8 @@ the A plug's two outer contacts (pin 1 VBUS, pin 4 GND). Both ports read 0 V, so
 the board runs from 12 V.
 
 D4 looked dark at the first power-on and blinked normally after the 12 V was unplugged and reconnected. The
-firmware's default status LED duty is 12/255, which is hard to see in a lit room.
+build board #1 ran (`dev-ddcf1d7eba94`) set the status LED duty to 12/255 by default, which is hard to see in a lit
+room; #82 raised the default to 64.
 
 ## Stage 5: USB and 12 V together
 
@@ -176,9 +177,11 @@ counting). A board that drops off the network after a console session has most l
 
 ## Firmware follow-ups
 
-- Default status LED duty (12/255) is too dim to read in normal light.
-- The boot line with flash and PSRAM sizes is lost on the native USB console after a reset; a console command
-  that prints it would help.
-- After esptool's RTS reset over the native USB port, the console stayed silent until RST was pressed. Related:
-  opening the port with default DTR/RTS resets the controller (see above); the bench docs should say how to open
-  the console without a reset.
+All three were fixed in #82 after this bring-up; the measurements above used the earlier build.
+
+- Default status LED duty 12/255 was too dim to read in normal light: now 64.
+- The boot line with flash and PSRAM sizes is lost on the native USB console after a reset: the `info` command
+  prints it.
+- Opening the native USB port with default DTR/RTS resets the controller, and after esptool's RTS reset the
+  console stayed silent until RST was pressed: `env:s3` now holds DTR and RTS low for `pio device monitor`, and
+  the controller README says how to do the same from other tools.

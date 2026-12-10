@@ -34,4 +34,4 @@ external shunt). A bench port takes dupont leads to a module or a row.
 - Every part was checked in JLC's placement preview (2026-11-30); check again after any re-upload.
 - The silkscreen labels are 0.8 mm tall: order with JLC's high-precision silkscreen option if it is offered.
 - Board #1 bring-up and its measurements: [design/BRINGUP-1.md](design/BRINGUP-1.md). Still to do: several modules and the trunk, reverse polarity, SETUP button, panel, fan, shunt.
-- The firmware's default status LED brightness (12/255) is hard to see in a lit room.
+- Bring-up used controller firmware `dev-ddcf1d7eba94`; its console and status LED issues were fixed in #82.
