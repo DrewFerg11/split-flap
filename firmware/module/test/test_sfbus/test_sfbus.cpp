@@ -155,6 +155,8 @@ static void test_defaults() {
   // controller and are lost when it's swapped, so the compiled default is what a module falls back to.
   TEST_ASSERT_EQUAL(0, KEY_DEFAULTS[K_DIR]);
   TEST_ASSERT_EQUAL(0, KEY_DEFAULTS[K_ILIM]);             // jam cut-off off until ISEN is measured
+  TEST_ASSERT_EQUAL(0, KEY_DEFAULTS[K_REST]);             // home ends on flap 0, the blank
+  TEST_ASSERT_EQUAL(39 * KEY_DEFAULTS[K_CPR] / KEY_DEFAULTS[K_FLAPS], KEY_DEFAULTS[K_FOFF]);
   TEST_ASSERT_TRUE(KEY_DEFAULTS[K_SLOW] < KEY_DEFAULTS[K_FAST]);
 }
 

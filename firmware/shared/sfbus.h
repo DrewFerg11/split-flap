@@ -97,8 +97,10 @@ static const char *const KEY_HELP[K_COUNT] = {
 };
 static const int32_t KEY_DEFAULTS[K_COUNT] = {
   10856, 52, 40, 20, 25, 150, 200, 210, 8, 1,
-  0, -1, 0, 300, 0,      // dir 0: all v0.1 boards ran backwards with the bench rig's dir 1 (2026-10-29)
+  8142, 0, 0, 300, 0,    // dir 0: all v0.1 boards ran backwards with the bench rig's dir 1 (2026-10-29)
 };
+// foff 8142 = 39 flaps x 10856 / 52: on every drum the blank comes 39 flaps after the hall edge, so flap 0 is the
+// blank. rest 0: after homing the module moves on to the blank (measured on two PY32 modules, 2026-12-10).
 
 struct __attribute__((packed)) SetMsg { uint8_t key; int32_t value; };
 
