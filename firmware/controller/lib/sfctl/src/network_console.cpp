@@ -2,7 +2,7 @@
 
 #include <improv.h>
 #include <vector>
-#include "network.h"
+#include "sfctl_network.h"
 
 namespace sfctl {
 namespace {
