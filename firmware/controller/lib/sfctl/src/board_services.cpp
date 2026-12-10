@@ -4,7 +4,7 @@
 #include <Preferences.h>
 #include <atomic>
 #include <mutex>
-#include "network.h"
+#include "sfctl_network.h"
 #include "ha.h"
 #include "sfctl.h"
 #include "version.h"
