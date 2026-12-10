@@ -38,8 +38,15 @@ the modules (below) and selects the first one.
 Use the DevKitC-1 port marked **USB** for the native USB console. With 12 V on and neither USB
 port connected, check isolation and verify 0 V on VBUS at both ports before connecting a computer.
 See [the board design and bring-up checks](../../pcb/controller/design/DESIGN-1.md#13-open-questions).
-At reset, the console reports the flash size, free heap and total/free PSRAM. Expect 16 MiB of
-flash (16,777,216 bytes) and about 8 MiB of usable PSRAM.
+At reset, and on the `info` command, the console reports the firmware version, uptime, flash size,
+free heap and total/free PSRAM. Expect 16 MiB of flash (16,777,216 bytes) and about 8 MiB of usable
+PSRAM. The reset banner is usually gone before the USB port reopens, so use `info`.
+
+DTR and RTS on the S3's native USB port drive its reset logic: a terminal that asserts or toggles them
+reboots the controller when the port opens or closes, and can leave it waiting in download mode until
+RST is pressed. The `s3` environment sets `monitor_dtr = 0` and `monitor_rts = 0` for
+`pio device monitor`. Other tools need both lines held low before the port opens (pyserial: set
+`dtr = False` and `rts = False`, then `open()`).
 
 | Signal | GPIO |
 |---|---:|
@@ -388,7 +395,7 @@ Tap NEXT to advance pages. On Identify, tap NEXT to select another address and d
 
 To use the optional two-wire J9 fan, connect a TMP117 sensor at 0x48 on the panel's I²C wires and enable **Thermostatic fan**. At 35 °C the controller starts the fan at a low duty and ramps to full duty at 45 °C. With the fan enabled, an unavailable temperature commands full duty while the rail is on. PWM is 25 kHz. Verify that the chosen fan starts at the minimum duty on the bench.
 
-Status and panel LED brightness are independently adjustable from 0 to 255. LED1 shows that the controller is alive. LED2 pulses while Wi-Fi is connected and stays lit when MQTT is connected. The hardware power LEDs remain wired to their supplies.
+Status and panel LED brightness are independently adjustable from 0 to 255. The status LED defaults to 64 and the panel LEDs to 20. LED1 shows that the controller is alive. LED2 pulses while Wi-Fi is connected and stays lit when MQTT is connected. The hardware power LEDs remain wired to their supplies.
 
 `GET /api/status` includes the carrier rail and readings. `GET /api/settings/board` returns the settings. Send the same fields with `PUT /api/settings/board` to change them. Use the admin password if write protection is enabled.
 ### Assign cells by module UID

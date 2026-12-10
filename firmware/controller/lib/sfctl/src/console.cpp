@@ -19,6 +19,7 @@
 #include "board_services.h"
 #include "network_console.h"
 #include "runtime.h"
+#include "version.h"
 #include "web.h"
 
 using namespace sfbus;
@@ -126,12 +127,21 @@ static int place() {
   return n;
 }
 
+static void printInfo() {
+  Serial.printf("firmware %s (%s), uptime %lu s\n", SFCTL_VERSION, SFCTL_IDENTITY,
+                (unsigned long)(millis() / 1000));
+  Serial.printf("Flash %lu bytes, free heap %lu bytes, PSRAM %lu bytes (%lu free)\n",
+                (unsigned long)ESP.getFlashChipSize(), (unsigned long)ESP.getFreeHeap(),
+                (unsigned long)ESP.getPsramSize(), (unsigned long)ESP.getFreePsram());
+}
+
 static void printHelp() {
   Serial.printf("\nSplit-flap controller - modules over RS-485\n"
                 "  [addr] <command>   addr = 1..%u or * (all, no replies). No addr = the selected module.\n", MAX_ADDR);
   Serial.print(
     "  a; b; c         several commands at once, e.g.  3 f 1; 1 f 2\n"
     "  ?               this list\n"
+    "  info            firmware version, uptime, flash, heap and PSRAM\n"
     "  enum            place the modules: unplaces them all, then gives 1, 2, 3... in chain order (needs board 1 pin 5 high)\n"
     "  map <addr> <row> <col>  bind observed UID to an existing cell (restart to apply)\n"
     "  scan [n]        find modules 1..n (default 8)\n"
@@ -171,9 +181,10 @@ static void handle(const std::string &raw) {
   Status s;
   Frame f;
 
-  manualActivity = cmd != "?" && cmd != "help" && cmd != "scan" && cmd != "use" &&
+  manualActivity = cmd != "?" && cmd != "help" && cmd != "info" && cmd != "scan" && cmd != "use" &&
                    cmd != "s" && cmd != "ping" && cmd != "w" && cmd != "cfg" && cmd != "save";
   if (cmd == "?" || cmd == "help") { printHelp(); return; }
+  if (cmd == "info") { printInfo(); return; }
   if (cmd == "enum") { place(); for (int a = 1; a <= MAX_ADDR; a++) if (sfctl::known(a)) { cur = a; break; } return; }
   if (cmd == "map") {
     unsigned address, row, column;
@@ -566,11 +577,7 @@ void runConsole(void *context) {
 
 bool startConsole(Runtime &runtime) {
   Serial.println("\n=== Split-flap controller (modules over RS-485) ===  ? for commands");
-#if CONFIG_IDF_TARGET_ESP32S3
-  Serial.printf("Flash %lu bytes, free heap %lu bytes, PSRAM %lu bytes (%lu free)\n",
-                (unsigned long)ESP.getFlashChipSize(), (unsigned long)ESP.getFreeHeap(),
-                (unsigned long)ESP.getPsramSize(), (unsigned long)ESP.getFreePsram());
-#endif
+  printInfo();
   if (xTaskCreate(runConsole, "sfconsole", 6144, &runtime, tskIDLE_PRIORITY + 1, nullptr) == pdPASS) return true;
   Serial.println("could not start the console task");
   return false;
