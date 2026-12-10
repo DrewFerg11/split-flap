@@ -20,13 +20,13 @@ namespace {
 struct Settings {
   uint32_t shunt = 0;
   uint8_t oled = 1;
-  uint8_t statusLed = 12;
+  uint8_t statusLed = 64;
   uint8_t panelLed = 20;
   bool fan = false;
 };
 
 Settings profile;
-std::atomic<uint8_t> statusDuty{12};
+std::atomic<uint8_t> statusDuty{64};
 std::mutex lock;
 Snapshot readings;
 Modules moduleSummary;
