@@ -48,6 +48,8 @@ bool begin(HardwareSerial &bus = defaultBus(), Pins pins = defaultPins());
 #ifdef SFCTL_COOPERATIVE
 // Run one queued job on the calling thread. Blocking APIs service their own
 // requests; call this from the bench loop for posted asynchronous work.
+// Callbacks run in bus-worker context. Request callbacks can post follow-up
+// work with postRequest(); blocking requests require an exclusive bus job.
 bool serviceBus();
 #endif
 

@@ -256,8 +256,9 @@ bool serviceBus() {
 }
 
 static bool enqueueBusJob(const BusJob &job, BusWait wait) {
-  if (jobs.size() >= BUS_QUEUE_DEPTH && (!wait || !serviceBus())) return false;
-  if (jobs.size() >= BUS_QUEUE_DEPTH) return false;
+  while (jobs.size() >= BUS_QUEUE_DEPTH) {
+    if (!wait || !serviceBus()) return false;
+  }
   jobs.push_back(job);
   return true;
 }
