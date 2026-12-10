@@ -2,9 +2,9 @@
 
 **Board:** the display's controller: a carrier for an ESP32-S3 dev board that sits at the bottom of the
 display, drives the RS-485 trunk and the ENUM wire, and takes its own 12 V from the PSU.
-**Status (2026-11-28):** steps 1–4 done: this document, schematic ERC-clean, board routed, **DRC 0 errors**,
-**fab package in `fab/`**. Dev board row spacing measured (25.4 mm). Next: Drew reviews the board in KiCad
-and in JLC's placement preview, then orders (step 5).
+**Status (2026-12-10):** steps 1–4 done (this document, schematic ERC-clean, board routed, **DRC 0 errors**,
+**fab package in `fab/`**). Ordered 2026-12-01 (step 5). Board #1 bring-up stages 1–7 pass
+([BRINGUP-1](BRINGUP-1.md)); next: modules on the bench port.
 **Date:** 2026-11-23
 **Target:** KiCad 10, fabricated and assembled by JLCPCB. Tracking issue: #28.
 
@@ -16,7 +16,7 @@ and in JLC's placement preview, then orders (step 5).
 | 2 | Board outline: dev board footprint, connector edges, mounting holes, antenna clearance; placement | **done, §8** (row spacing provisional) |
 | 3 | Schematic in KiCad, ERC-clean | **done, §12** |
 | 4 | Layout, DRC, verify scripts, fab package in `fab/` | **done, §12b** |
-| 5 | Order 5 boards (assemble 2), bring up with the controller firmware: console, bus to 4 modules, Wi-Fi | |
+| 5 | Order 5 boards (assemble 2), bring up with the controller firmware: console, bus to 4 modules, Wi-Fi | ordered 2026-12-01; board #1 stages 1–7 pass 2026-12-10 ([BRINGUP-1](BRINGUP-1.md)); modules on the bus to do |
 
 ---
 
@@ -458,4 +458,4 @@ renders and review images, ERC/DRC reports, `netlist.txt`. Nothing is hand-solde
 | 6 | ~~Dev board LDO~~ a 1117 (AMS1117-3.3 class, ~1 A) per the seller's photo: fine for the ~0.5 A peak | — |
 | 8 | **JLC rotations:** U3 and Q1 from the module board; J2, J3 (+90) from this board's first preview (2026-11-23). **Every part, J5 (now a vertical socket, +90) included, was checked in JLC's preview on 2026-11-30**; see `scripts/jlc_cpl.py` | done |
 | 7 | Screw terminals J1/J4/J6: KiCad's Phoenix footprints stand in for the LCSC parts (same pitch). **J1's holes are 1.50 mm** per the current LCSC drawing for C8465 (Kangnex rev A, 2024-03-10; JLC's link still serves an older drawing that says 1.20); J4/J6 are 1.20 mm per the DB125 drawing. Wire entries checked facing the top edge in JLC's preview | done |
-| 9 | **Bring-up checks** (2026-11-30 review): VBUS at the dev board's USB connectors with 12 V on and no cable (should read 0 V); 3V3 under Wi-Fi load with ~4.5 V into the clone's regulator; ENUM at the MCU pin with a full-row load; scope the ENUM level at the MCU pin for the 30-row case (not just 21) once the module R5 = 100 k is fitted; on a flaky bus check termination, wiring, ground offset and waveforms first (the receiver is true fail-safe, so the bias is not the first suspect); fan PWM on the chosen 2-wire fan; USB isolation check on both USB ports before connecting a computer while externally powered | bring-up |
+| 9 | **Bring-up checks** (2026-11-30 review): VBUS at the dev board's USB connectors with 12 V on and no cable (should read 0 V); 3V3 under Wi-Fi load with ~4.5 V into the clone's regulator; ENUM at the MCU pin with a full-row load; scope the ENUM level at the MCU pin for the 30-row case (not just 21) once the module R5 = 100 k is fitted; on a flaky bus check termination, wiring, ground offset and waveforms first (the receiver is true fail-safe, so the bias is not the first suspect); fan PWM on the chosen 2-wire fan; USB isolation check on both USB ports before connecting a computer while externally powered | board #1, 2026-12-10 ([BRINGUP-1](BRINGUP-1.md)): **USB back-feed passes on both ports** (−4.5 / 5.9 mV); 3V3 3.30 V with 4.91 V into the dev board; ENUM 3.30 V at the controller. Still open: ENUM at the MCU pin with a full row and the 30-row case, fan PWM |

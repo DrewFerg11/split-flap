@@ -2,15 +2,22 @@
 # Notes for this release. The release tag's version must match.
 version = "0.1"
 status = "Prototype"
-status_details = ["ordered from main", "bench bring-up pending"]
-prerelease_note = "the first prototype: design checks completed and fabrication ordered."
+status_details = ["ordered from main", "board #1 brought up on the bench 2026-12-10 (stages 1-7)", "not yet tested with a module"]
+prerelease_note = "the first prototype: built, power, Wi-Fi, 12 V monitor, RS-485 bias and ENUM drive pass on the bench; not yet run with a module."
 
 [bringup]
-"Power (12 V in, 5 V buck, dev board 3V3)" = "not tested"
-"RS-485 to modules (bench port and trunk)" = "not tested"
-"ENUM placement" = "not tested"
-"INA226 voltage / current" = "not tested"
-"Status LED, SETUP button, front panel (OLED, buttons, LEDs)" = "not tested"
+"Power (12 V in, 5 V buck, dev board 3V3)" = "pass"
+"USB back-feed (VBUS 0 V on both ports with 12 V on)" = "pass"
+"Wi-Fi, web UI, console" = "pass"
+"INA226 voltage, Display off / on" = "pass"
+"INA226 current (shunt on J6)" = "pending"
+"RS-485 idle bias and termination" = "pass"
+"ENUM drive (3.3 V running, 0 V in reset)" = "pass"
+"RS-485 to modules (bench port and trunk)" = "pending"
+"ENUM placement with modules" = "pending"
+"Status LED" = "pass"
+"Reverse-polarity blocking" = "pending"
+"SETUP button, front panel (OLED, buttons, LEDs), fan" = "pending"
 +++
 
 ## Summary
@@ -25,4 +32,5 @@ external shunt). A bench port takes dupont leads to a module or a row.
 
 - Every part was checked in JLC's placement preview (2026-11-30); check again after any re-upload.
 - The silkscreen labels are 0.8 mm tall: order with JLC's high-precision silkscreen option if it is offered.
-- Not yet brought up: the bring-up checks are DESIGN-1 open item 9 (USB back-feed first).
+- Board #1 bring-up and its measurements: [design/BRINGUP-1.md](design/BRINGUP-1.md). Still to do: a module on J5, reverse polarity, SETUP button, panel, fan, shunt.
+- The firmware's default status LED brightness (12/255) is hard to see in a lit room.
