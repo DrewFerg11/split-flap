@@ -81,7 +81,7 @@ class PagesTest(unittest.TestCase):
     def test_module_metadata_and_rejected_chip(self):
         from module_image import package, version_number
 
-        for env in ("node", "bridge", "node-v02", "boot-v02"):
+        for env in ("node", "node_py32", "bridge", "node-v02", "boot-v02"):
             (self.assets / f"split-flap-module-fw-v1.0.0-{env}.bin").write_bytes(b"module")
         image = b"module application"
         prefix = self.assets / "split-flap-module-fw-v1.0.0-node-v02"
@@ -89,6 +89,7 @@ class PagesTest(unittest.TestCase):
         Path(f"{prefix}.sfp").write_bytes(package(image, 55296, version_number("1.0.0"), 0x466, 2))
         publish(parse_tag("fw/module/v1.0.0"), self.pages, self.assets, self.released)
         images = self.read_index()["components"]["module"]["versions"][0]["images"]
+        self.assertEqual((images["node_py32"]["chip"], images["node_py32"]["revision"]), ("PY32F003", "v0.3"))
         module = images["node"]
         self.assertEqual(module["chip"], "STM32G031")
         self.assertEqual(module["revision"], "v0.2")

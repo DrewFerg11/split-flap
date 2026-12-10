@@ -6,8 +6,10 @@ asset_prefix = "split-flap-module-fw"
 
 [build]
 system = "platformio"
-# "node" is the one image for every board (placed by the ESP over the ENUM chain).
-envs = ["node", "bridge", "node-v02", "boot-v02"]
+# One firmware, one image per chip: "node" for the STM32 boards (v0.1/v0.2), "node_py32" for the PY32
+# board (v0.3). Every module of a chip runs the same image (placed by the ESP over the ENUM chain).
+# "node-v02" is the STM32 application relocated behind the "boot-v02" bootloader, for updates over the bus.
+envs = ["node", "node_py32", "bridge", "node-v02", "boot-v02"]
 artifacts = ["firmware.bin", "firmware.elf"]
 
 [links]
@@ -17,6 +19,11 @@ artifacts = ["firmware.bin", "firmware.elf"]
 name = "Module node"
 chip = "STM32G031"
 revision = "v0.2"
+
+[pages.node_py32]
+name = "Module node (PY32)"
+chip = "PY32F003"
+revision = "v0.3"
 
 [pages.bridge]
 name = "Bench bridge"
