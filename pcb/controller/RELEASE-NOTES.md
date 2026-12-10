@@ -3,7 +3,7 @@
 version = "0.1"
 status = "Prototype"
 status_details = ["ordered from main", "board #1 brought up on the bench 2026-12-10", "one module at a time on the bench port; trunk not yet tested"]
-prerelease_note = "the first prototype: built, power, Wi-Fi, 12 V monitor, RS-485 bias and ENUM drive pass on the bench; places and drives one module (STM32 v0.1 or PY32 v0.3) on the bench port."
+prerelease_note = "the first prototype: built, power, Wi-Fi, 12 V monitor, RS-485 bias and ENUM drive pass on the bench; places and drives an STM32 module (v0.1) and places a PY32 module (v0.3, no motor fitted) on the bench port."
 
 [bringup]
 "Power (12 V in, 5 V buck, dev board 3V3)" = "pass"

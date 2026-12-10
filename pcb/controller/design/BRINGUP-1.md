@@ -35,9 +35,9 @@ Resistance with the black lead on TP7:
 | Probe | Expected | Board #1 | Note |
 |---|---|---|---|
 | TP1 +12V | > 1 kΩ, rising | pass | C1 charges from the meter |
-| TP2 +5V | open | pass | only C6 is on the net with the dev board out |
-| TP3 3V3 | ≈ 900 Ω | pass | R6 390 + R8 120 + R7 390 through A and B |
-| TP4 A → TP5 B | ≈ 120 Ω | 119.8 Ω | R8 through JP1. About 780 Ω would mean JP1 is open |
+| TP2 +5V | OL, or rising slowly | pass | only C6 is on the net with the dev board out; the reading climbs as it charges |
+| TP3 3V3 | ≈ 900 Ω | pass | R6 390 + R8 120 + R7 390 through A and B. Near 0 Ω means 3V3 is shorted to GND |
+| TP4 A → TP5 B | ≈ 120 Ω | 119.8 Ω | R8 through JP1. With JP1 open the only path is R6 → 3V3 → GND → R7 through the ICs, so it reads kΩ or more. About 104 Ω (120 ∥ 780) means 3V3 is shorted to GND; check TP3 |
 
 ## Stage 2: dev board alone
 
