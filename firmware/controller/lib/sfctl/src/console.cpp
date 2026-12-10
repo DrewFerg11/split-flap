@@ -11,11 +11,14 @@
 // no replies). Motion commands are followed until the module stops, then the result is printed.
 // Settings live on the ESP32 and are pushed back automatically whenever that module reports a reset.
 #include <Arduino.h>
+#include <cmath>
+#include <cstring>
+#include "sfctl.h"
+#ifndef SFCTL_COOPERATIVE
 #include <freertos/task.h>
 #include <atomic>
 #include <memory>
 #include <esp_random.h>
-#include "console_parse.h"
 #include "board_services.h"
 #include "network_console.h"
 #include "module_update_bus.h"
@@ -23,6 +26,13 @@
 #include "runtime.h"
 #include "version.h"
 #include "web.h"
+#else
+#include "bench.h"
+#endif
+#ifdef SFCTL_PROFILE_LOOP
+#include <atomic>
+#endif
+#include "console_parse.h"
 
 using namespace sfbus;
 using sfctl::MAX_ADDR;
@@ -40,6 +50,7 @@ static bool     cycleInFlight = false;
 static bool     manualActivity = false;
 static bool     cycleFailed = false;           // cycleAddr == ADDR_BCAST: some module stopped short
 
+#ifndef SFCTL_COOPERATIVE   // module updates need LittleFS and the ESP32 bus worker
 namespace {
 
 using namespace sfbus::update;
@@ -177,6 +188,7 @@ void startModuleUpdate(uint8_t address, const std::string &path, bool revert) {
 }
 
 }  // namespace
+#endif
 
 // ------------------------------------------------------------ printing ---
 
@@ -283,7 +295,9 @@ static void printHelp() {
     "  ?               this list\n"
     "  info            firmware version, uptime, flash, heap and PSRAM\n"
     "  enum            place the modules: unplaces them all, then gives 1, 2, 3... in chain order (needs board 1 pin 5 high)\n"
+#ifndef SFCTL_COOPERATIVE
     "  map <addr> <row> <col>  bind observed UID to an existing cell (restart to apply)\n"
+#endif
     "  scan [n]        find modules 1..n (default 8)\n"
     "  use <addr>      select a module\n"
     "  x               STOP ALL (broadcast)\n"
@@ -303,6 +317,7 @@ static void printHelp() {
     "  cfg             show the module's settings\n"
     "  save            store the module's settings here now. set / here / cal already do this; also keeps the learned lead\n"
     "  forget          delete the stored settings for this address\n"
+#ifndef SFCTL_COOPERATIVE
     "  wifi            network status, IP and signal\n"
     "  wifi set <ssid> <pass>  provision Wi-Fi (quote values with spaces)\n"
     "  mqtt            broker settings and connection status\n"
@@ -310,11 +325,15 @@ static void printHelp() {
     "  fwupdate </path.sfp>  update selected module or * from LittleFS\n"
     "  fwrevert </path.sfp>  explicitly install an older version\n"
     "  fwerase confirm      erase the selected module application\n"
-    "  wifi forget     return to Wi-Fi setup\n\n");
+    "  wifi forget     return to Wi-Fi setup\n"
+#endif
+    "\n");
 }
 
 static void handle(const std::string &raw) {
+#ifndef SFCTL_COOPERATIVE
   if (moduleUpdate) return;
+#endif
   console::Parsed p;
   if (!console::parseLine(raw, cur, ADDR_BCAST, MAX_ADDR, p)) return;
   uint8_t addr = p.addr;
@@ -329,6 +348,7 @@ static void handle(const std::string &raw) {
                    cmd != "s" && cmd != "ping" && cmd != "w" && cmd != "cfg" && cmd != "save";
   if (cmd == "?" || cmd == "help") { printHelp(); return; }
   if (cmd == "info") { printInfo(); return; }
+#ifndef SFCTL_COOPERATIVE
   if (cmd == "fwupdate" || cmd == "fwrevert") {
     if (rest.empty() || rest.front() != '/' || rest.find(' ') != std::string::npos) {
       Serial.println("Specify an absolute LittleFS path without spaces");
@@ -351,7 +371,9 @@ static void handle(const std::string &raw) {
     Serial.println(updateCommand(addr, C_UPDATE_ERASE) ? "Application erased" : "Erase not acknowledged");
     return;
   }
+#endif
   if (cmd == "enum") { place(); for (int a = 1; a <= MAX_ADDR; a++) if (sfctl::known(a)) { cur = a; break; } return; }
+#ifndef SFCTL_COOPERATIVE
   if (cmd == "map") {
     unsigned address, row, column;
     char extra;
@@ -366,6 +388,7 @@ static void handle(const std::string &raw) {
     Serial.println(failure ? failure : "UID mapping saved; restart to apply");
     return;
   }
+#endif
   if (cmd == "scan") { scan(constrain(hasArg ? arg : 8L, 1, MAX_ADDR)); return; }
   if (cmd == "use")  { if (hasArg) cur = constrain(arg, 1, MAX_ADDR); Serial.printf("selected module %u\n", cur); return; }
   if (cmd == "x" && !explicitAddr) addr = ADDR_BCAST, bcast = true;
@@ -393,7 +416,7 @@ static void handle(const std::string &raw) {
   // and nothing moves on compiled defaults while that push is incomplete
   if (cmd != "x" && cmd != "forget" && !sfctl::restoreIfReset(addr)) {
     Serial.printf("[%s] stored settings not fully pushed yet (bus errors): command not sent, try again\n",
-                  bcast ? "*" : String(addr).c_str());
+                  bcast ? "*" : std::to_string(addr).c_str());
     return;
   }
 
@@ -493,7 +516,9 @@ static void handle(const std::string &raw) {
   if (c == C_SET && sfctl::autoSave(addr)) Serial.printf("[%u] saved\n", addr);
 }
 
+#ifndef SFCTL_COOPERATIVE
 static sfctl::NetworkConsole networkConsole;
+#endif
 
 static void serviceInput() {
   static std::string line;
@@ -511,7 +536,11 @@ static void serviceInput() {
   auto text = [&](uint8_t ch) {
     if (ch == '\r' || ch == '\n') {
       if (overflow) Serial.println("console line too long; input discarded");
-      else if (!line.empty() && !sfctl::NetworkConsole::command(line) && !sfctl::ha::console(line)) {
+      else if (!line.empty()
+#ifndef SFCTL_COOPERATIVE
+               && !sfctl::NetworkConsole::command(line) && !sfctl::ha::console(line)
+#endif
+      ) {
         commands = console::splitCommands(line);
         nextCommand = 0;
       }
@@ -530,8 +559,13 @@ static void serviceInput() {
       else if (overflow < UINT16_MAX) ++overflow;
     }
   };
-  while (Serial.available() && !delivered)
+  while (Serial.available() && !delivered) {
+#ifdef SFCTL_COOPERATIVE
+    text(Serial.read());
+#else
     networkConsole.feed(Serial.read(), line.empty() && !overflow, text);
+#endif
+  }
 }
 
 static void serviceMotion(uint32_t now, uint8_t addr, const Status &status) {
@@ -575,6 +609,16 @@ static void serviceMotion(uint32_t now, uint8_t addr, const Status &status) {
   cycleInFlight = true;
 }
 
+static void serviceWatch(uint32_t now) {
+  if (sfctl::busPowered() && watchMs && now - lastWatch >= watchMs) {
+    lastWatch = now;
+    Status status;
+    if (sfctl::getStatus(cur, status)) printStatus(cur, status);
+    else Serial.printf("[%u] no reply\n", cur);
+  }
+}
+
+#ifndef SFCTL_COOPERATIVE
 static uint8_t panelModule = 0;
 
 static void publishPanel(sfctl::Runtime &runtime) {
@@ -746,12 +790,7 @@ void runConsole(void *context) {
       bool consoleBusy = cycleLeft > 0;
       for (int a = 1; a <= MAX_ADDR && !consoleBusy; a++) consoleBusy = following[a];
       runtime.serviceCommit(millis(), addr, status, consoleBusy);
-      if (busPowered() && watchMs && now - lastWatch >= watchMs) {
-        lastWatch = now;
-        Status status;
-        if (sfctl::getStatus(cur, status)) printStatus(cur, status);
-        else Serial.printf("[%u] no reply\n", cur);
-      }
+      serviceWatch(now);
     }
     vTaskDelay(1);
   }
@@ -773,3 +812,35 @@ void consoleLoopUs(uint32_t elapsed) {
 #endif
 
 }  // namespace sfctl
+#else
+namespace sfctl {
+
+bool beginBench(HardwareSerial &bus, Pins pins) {
+  Serial.begin(115200);
+  if (!begin(bus, pins)) return false;
+  Serial.println("\n=== Split-flap controller (modules over RS-485) ===  ? for commands");
+  place();
+  for (int addr = 1; addr <= MAX_ADDR; ++addr)
+    if (known(addr)) { cur = addr; break; }
+  Serial.printf("selected module %u\n", cur);
+  return true;
+}
+
+void serviceBench() {
+  serviceBus();
+  if (!calibrating()) serviceInput();
+  if (calibrating()) {
+    bool abort = false;
+    while (Serial.available() && !abort) abort = tolower(Serial.read()) == 'x';
+    serviceCalibration(abort);
+    return;
+  }
+  Status status{};
+  const uint8_t address = busPowered() ? pollStatus(status) : 0;
+  const auto now = millis();
+  serviceMotion(now, address, status);
+  serviceWatch(now);
+}
+
+}  // namespace sfctl
+#endif
