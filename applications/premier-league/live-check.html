@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live check</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=League+Gothic&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Live check: polls premierleague.com's backend and ESPN in the browser, renders what the
+   split-flap board would show from each, and logs taps made while watching on TV, so each
+   source's delay can be compared with the viewer's screen. Open it in a normal browser
+   (file:// or any static host): both APIs send Access-Control-Allow-Origin: *. */
+:root{color-scheme:dark;--bg:#111214;--panel:#1b1c1f;--flap:#2a2b2f;--ink:#f1f0ea;--dim:#9a9a96;--red:#d8352a;--yel:#f2c230;--grn:#2fb36a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+header,main,section{padding:16px max(4vw,14px)}
+h1{font:400 40px/1.05 "League Gothic",Impact,sans-serif;letter-spacing:.5px;margin:0 0 6px}
+h2{font:600 15px/1.3 Inter,sans-serif;margin:0 0 8px;color:var(--dim)}
+select,button{font:600 16px Inter,sans-serif;color:var(--ink);background:#2c2d31;border:1px solid #44454a;border-radius:8px;min-height:44px;padding:0 14px}
+button:active{transform:translateY(1px)}button:focus-visible,select:focus-visible{outline:2px solid var(--yel);outline-offset:2px}
+.boards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:18px;padding-top:0}
+.src{background:var(--panel);border-radius:12px;padding:14px}
+.board{display:grid;gap:4px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 44px 44px;gap:4px}
+.f{background:var(--flap);border-radius:4px;height:40px;display:flex;align-items:center;justify-content:center;font:400 28px/1 "League Gothic",Impact,sans-serif;letter-spacing:.4px;position:relative;white-space:nowrap;overflow:hidden}
+.f::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#0006}
+.f.n{justify-content:flex-start;padding-left:10px}.f.h{color:var(--yel)}
+.f.flash{animation:fl 1.2s ease-out}@keyframes fl{from{background:#5a4a12}to{background:var(--flap)}}
+.f.bad{color:var(--red)}.div{height:6px;background:#3a3b40;border-radius:3px;margin:3px 0}
+.meta{color:var(--dim);font-size:13px;margin:8px 0 0}.meta b{color:var(--ink)}.err{color:var(--red)}
+.side{margin-top:8px;font-size:13px;color:var(--dim)}
+.taps{position:sticky;bottom:0;background:#16171acc;backdrop-filter:blur(6px);border-top:1px solid #2c2d31;z-index:2}
+.tapgrid{display:flex;flex-wrap:wrap;gap:8px}.tapgrid button{flex:1 1 140px}
+button.g{background:#1d3d28;border-color:#2fb36a}button.r{background:#4a1a17;border-color:var(--red)}button.y{background:#463b12;border-color:var(--yel)}
+.small{font-size:13px;color:var(--dim)}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #2c2d31;vertical-align:top}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.scroll{overflow-x:auto}
+.ok{color:var(--grn)}.late{color:var(--yel)}
+textarea{width:100%;height:160px;background:#0c0c0e;color:var(--ink);border:1px solid #44454a;border-radius:8px;font:12px ui-monospace,monospace}
+@media (prefers-reduced-motion:reduce){.f.flash{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Live check: what the board would show</h1>
+  <p class="small">Both sources are polled every 5 s from this browser. Tap a button the moment you see it happen on your screen. The log below compares each source with your screen.</p>
+  <label>Game <select id="game"></select></label>
+</header>
+<main class="boards">
+  <section class="src" id="PL"><h2>premierleague.com backend</h2><div class="board"></div><p class="meta"></p><div class="side"></div></section>
+  <section class="src" id="ESPN"><h2>ESPN</h2><div class="board"></div><p class="meta"></p><div class="side"></div></section>
+</main>
+<section>
+  <h2>Your taps vs the sources</h2>
+  <p class="small">Δ is how long after your tap the source showed it (negative: the source was ahead of your screen). “Real time” uses the event time the source itself reports.</p>
+  <div class="scroll"><table id="cmp"><thead><tr><th>Your tap</th><th>What</th><th>premierleague.com Δ</th><th>ESPN Δ</th><th>Your screen vs real time</th></tr></thead><tbody></tbody></table></div>
+  <h2 style="margin-top:20px">Source changes</h2>
+  <div class="scroll"><table id="log"><thead><tr><th>Seen</th><th>Source</th><th>Change</th><th>Event time (source)</th><th>Delay</th></tr></thead><tbody></tbody></table></div>
+  <p><button id="copy">Copy log</button> <button id="clear">Clear this game</button></p>
+  <textarea id="out" hidden readonly></textarea>
+</section>
+<section class="taps">
+  <div class="tapgrid">
+    <button class="g" data-k="GOAL">Goal</button><button class="r" data-k="RED">Red card</button><button class="y" data-k="YELLOW">Yellow card</button>
+    <button data-k="VAR">VAR check starts</button><button data-k="NOGOAL">Goal disallowed</button>
+    <button data-k="HT">Half-time whistle</button><button data-k="2H">2nd half kick-off</button><button data-k="FT">Full-time whistle</button>
+    <button id="undo">Undo last tap</button>
+  </div>
+</section>
+<script>
+{
+const GAMES = {
+  'LIV-POR': { pl: '2685473', espn: '401915369', label: 'Liverpool v Porto, 20:00 UK' },
+  'ARS-RMA': { pl: '2685475', espn: '401915367', label: 'Arsenal v Real Madrid, 20:00 UK' },
+  'BET-COM': { pl: '2685469', espn: '401915283', label: 'Betis v Como, 17:45 UK (test)' },
+};
+const HEADER = ['UCL MATCHDAY', '', '6'];
+const PLB = 'https://sdp-prem-prod.premier-league-prod.pulselive.com/api';
+const ESPNB = 'https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions';
+const CLUBS = ['ARSENAL','ASTON VILLA','BOURNEMOUTH','BRENTFORD','BRIGHTON','CHELSEA','COVENTRY CITY','CRYSTAL PALACE','EVERTON','FULHAM','HULL CITY','IPSWICH TOWN','LEEDS UNITED','LIVERPOOL','MAN CITY','MAN UNITED','NEWCASTLE',"NOTT'M FOREST",'SUNDERLAND','TOTTENHAM'];
+const norm = s => String(s || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z]/g, '');
+const ALIAS = { manutd: 'MAN UNITED', manchesterunited: 'MAN UNITED', manchestercity: 'MAN CITY', spurs: 'TOTTENHAM', tottenhamhotspur: 'TOTTENHAM',
+  nottinghamforest: "NOTT'M FOREST", newcastleunited: 'NEWCASTLE', brightonandhovealbion: 'BRIGHTON', leeds: 'LEEDS UNITED', afcbournemouth: 'BOURNEMOUTH' };
+const FLAP = Object.fromEntries(CLUBS.map(c => [norm(c), c]));
+const club = n => FLAP[norm(n)] || ALIAS[norm(n)] || 'OPPONENT';
+const RANK = { 'KICK OFF': 0, '1ST HALF': 1, 'HALF TIME': 2, '2ND HALF': 3, 'EXTRA TIME': 4, 'PENALTIES': 5, 'FULL TIME': 6, 'POSTPONED': 7 };
+const PL_PERIOD = { PreMatch: 'KICK OFF', FirstHalf: '1ST HALF', HalfTime: 'HALF TIME', SecondHalf: '2ND HALF', FullTime: 'FULL TIME',
+  ExtraFirstHalf: 'EXTRA TIME', ExtraHalfTime: 'EXTRA TIME', ExtraSecondHalf: 'EXTRA TIME', ShootOut: 'PENALTIES', PenaltyShootout: 'PENALTIES', Postponed: 'POSTPONED', Abandoned: 'POSTPONED' };
+const PL_EV = { GOAL: 'GOAL!', PENALTY_SCORED: 'GOAL!', OWN_GOAL: 'GOAL!', RED_CARD: 'RED CARD', SECOND_YELLOW_CARD: 'RED CARD', YELLOW_CARD: 'yellow',
+  GOAL_DISALLOWED: 'NO GOAL', VAR_GOAL_DISALLOWED: 'NO GOAL', FIRST_HALF_END: 'HALF TIME', SECOND_HALF_START: '2ND HALF', SECOND_HALF_END: 'FULL TIME', FIRST_HALF_START: 'KICK OFF' };
+const BOARD_EV = ['GOAL!', 'RED CARD', 'NO GOAL', 'VAR CHECK'];
+const TAP = { GOAL: 'GOAL!', RED: 'RED CARD', YELLOW: 'yellow', VAR: 'VAR CHECK', NOGOAL: 'NO GOAL', HT: 'HALF TIME', '2H': '2ND HALF', FT: 'FULL TIME' };
+const TAPLABEL = { GOAL: 'Goal', RED: 'Red card', YELLOW: 'Yellow card', VAR: 'VAR check', NOGOAL: 'Goal disallowed', HT: 'Half-time whistle', '2H': '2nd half kick-off', FT: 'Full-time whistle' };
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const hms = t => t ? new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+const digits = n => n == null || isNaN(n) ? ['', ''] : [n < 10 ? '' : String(Math.floor(n / 10)), String(n % 10)];
+const espnMinute = c => { const m = String(c || '').match(/\d+/g); return m ? m.reduce((a, b) => a + +b, 0) : null; };
+
+let gameId = 'LIV-POR', store, S;
+const fresh = () => ({ taps: [], log: [], seen: {} });
+const key = () => 'livecheck-v1-' + gameId;
+function load() {
+  try { store = JSON.parse(localStorage.getItem(key())) || fresh(); } catch { store = fresh(); }
+  S = { PL: { events: [], regress: 0 }, ESPN: { events: [], regress: 0 } };
+}
+function save() { try { localStorage.setItem(key(), JSON.stringify(store)); } catch {} }
+function addLog(src, cat, text, tEvent) {
+  const now = Date.now();
+  store.log.push({ t: now, src, cat, text, tEvent: tEvent || null });
+  save(); renderTables();
+}
+
+function update(src, next) {
+  const prev = S[src].state;
+  if (prev) {
+    const back = (RANK[next.status] ?? 0) < (RANK[prev.status] ?? 0) ||
+      (next.status === prev.status && next.minute != null && prev.minute != null && next.minute < prev.minute) ||
+      (next.h ?? 0) < (prev.h ?? 0) || (next.a ?? 0) < (prev.a ?? 0);
+    if (back) { S[src].regress++; addLog(src, 'back', `went backwards: ${prev.status} ${prev.minute ?? ''}' → ${next.status} ${next.minute ?? ''}'`); }
+    if (prev.status !== next.status) addLog(src, next.status, `status ${prev.status} → ${next.status}`);
+    if (prev.h !== next.h || prev.a !== next.a) addLog(src, 'score', `score ${prev.h ?? '–'}-${prev.a ?? '–'} → ${next.h}-${next.a}`);
+  }
+  S[src].state = next; S[src].ok = Date.now(); S[src].err = null;
+}
+function newEvents(src, list) {
+  for (const e of list) {
+    const k = src + '|' + e.id;
+    if (store.seen[k]) continue;
+    store.seen[k] = true;
+    const firstLoad = !S[src].loaded;
+    if (!firstLoad) addLog(src, e.kind, `${e.kind === 'yellow' ? 'yellow card (no flap)' : e.kind} ${e.minute ?? ''}' ${e.club}${e.note ? ' (' + e.note + ')' : ''}`, e.tEvent);
+  }
+  S[src].events = list; S[src].loaded = true; save();
+}
+
+async function getJSON(u) { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
+
+async function pollPL() {
+  const gid = gameId, g = GAMES[gid];
+  // The matchweek list is fresher than /v1/matches/{id}, which the CDN can serve up to 30 s old.
+  const list = await getJSON(`${PLB}/v2/matches?competition=5&season=2026&matchweek=6&_limit=50`);
+  const m = list.data.find(x => x.matchId === g.pl);
+  if (!m) throw new Error('match not in the matchweek list');
+  const tl = await getJSON(`${PLB}/v1/matches/${g.pl}/timeline`);
+  if (gid !== gameId) return;
+  const side = id => id === m.homeTeam.id ? 'home' : id === m.awayTeam.id ? 'away' : null;
+  const name = { home: club(m.homeTeam.name), away: club(m.awayTeam.name) };
+  const status = PL_PERIOD[m.period] || m.period;
+  const minute = m.clock != null && /1ST HALF|2ND HALF|EXTRA TIME/.test(status) ? +m.clock : null;
+  update('PL', { status, raw: m.period, minute, h: m.homeTeam.score, a: m.awayTeam.score, home: name.home, away: name.away, kickoff: m.kickoff });
+  const evs = [];
+  for (const e of tl) {
+    let kind = PL_EV[e.eventType] || (/^VAR_/.test(e.eventType) ? 'VAR CHECK' : null);
+    if (!kind) continue;
+    let s = side(e.teamId), note = '';
+    if (e.eventType === 'OWN_GOAL') { s = s === 'home' ? 'away' : s === 'away' ? 'home' : null; note = 'own goal'; }
+    if (/^VAR_/.test(e.eventType)) note = e.eventType.toLowerCase().replace(/_/g, ' ');
+    evs.push({ id: [e.eventType, e.isoTimestampUtc, e.playerId].join('|'), kind, minute: e.minutes != null ? e.minutes + 1 : null,
+      club: s ? name[s] : '', tEvent: e.isoTimestampUtc, note });
+  }
+  newEvents('PL', evs);
+}
+
+async function pollESPN() {
+  const gid = gameId, g = GAMES[gid];
+  const sb = await getJSON(`${ESPNB}/scoreboard`);
+  if (gid !== gameId) return;
+  const ev = sb.events.find(e => e.id === g.espn);
+  if (!ev) throw new Error('match not in today’s scoreboard');
+  const c = ev.competitions[0], H = c.competitors.find(x => x.homeAway === 'home'), A = c.competitors.find(x => x.homeAway === 'away');
+  const st = ev.status, n = st.type.name, p = st.period;
+  const status = /SCHEDULED/.test(n) || st.type.state === 'pre' ? 'KICK OFF' : /FIRST_HALF/.test(n) ? '1ST HALF' : /HALFTIME/.test(n) ? 'HALF TIME'
+    : /SECOND_HALF/.test(n) ? '2ND HALF' : /SHOOTOUT/.test(n) ? 'PENALTIES' : /POSTPONED|CANCELED|ABANDONED/.test(n) ? 'POSTPONED'
+    : /EXTRA|OVERTIME/.test(n) ? 'EXTRA TIME' : st.type.state === 'post' ? 'FULL TIME'
+    : /IN_PROGRESS/.test(n) ? (p === 1 ? '1ST HALF' : p === 2 ? '2ND HALF' : 'EXTRA TIME') : n;
+  const name = { home: club(H.team.displayName), away: club(A.team.displayName) };
+  const minute = /1ST HALF|2ND HALF|EXTRA TIME/.test(status) ? espnMinute(st.displayClock) : null;
+  update('ESPN', { status, raw: n, minute, h: +H.score, a: +A.score, home: name.home, away: name.away, kickoff: ev.date });
+  const sideOf = id => id === H.team.id ? 'home' : id === A.team.id ? 'away' : null;
+  const evs = (c.details || []).map(d => {
+    const kind = d.scoringPlay ? 'GOAL!' : d.redCard ? 'RED CARD' : d.yellowCard ? 'yellow' : null;
+    if (!kind) return null;
+    const s = sideOf(d.team?.id);
+    return { id: [d.type?.id, d.clock?.value, d.team?.id, (d.athletesInvolved || []).map(a => a.id).join(',')].join('|'), kind,
+      minute: espnMinute(d.clock?.displayValue), club: s ? name[s] : '', tEvent: null, note: d.ownGoal ? 'own goal' : '' };
+  }).filter(Boolean);
+  newEvents('ESPN', evs);
+}
+
+function rowsFor(src) {
+  const s = S[src].state; if (!s) return null;
+  const ko = new Date(s.kickoff.includes('T') ? s.kickoff : s.kickoff.replace(' ', 'T') + 'Z');
+  const ukHour = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hour12: false }).format(ko).split(':');
+  const statusDigits = s.status === 'KICK OFF' ? [String(+ukHour[0]), ':' + ukHour[1]] : s.minute != null ? digits(s.minute) : ['', ''];
+  const score = v => s.status === 'KICK OFF' || v == null ? ['', ''] : ['', String(v)];
+  const rows = [HEADER, 'div', [s.status, ...statusDigits], [s.home, ...score(s.h)], [s.away, ...score(s.a)], 'div'];
+  for (const e of S[src].events.filter(e => BOARD_EV.includes(e.kind)).slice(-7)) { rows.push([e.kind, ...digits(e.minute)]); rows.push([e.club, '', '']); }
+  return rows;
+}
+const last = {};
+function renderBoard(src) {
+  const el = document.querySelector(`#${src} .board`), rows = rowsFor(src);
+  if (!rows) { el.innerHTML = '<p class="meta">Waiting for data…</p>'; return; }
+  let i = 0;
+  el.innerHTML = rows.map(r => r === 'div' ? '<div class="div"></div>' : '<div class="row">' + r.map((v, j) => {
+    const id = src + (i++), bad = j === 0 && i > 3 && v && !(v in RANK) && !['GOAL!', 'RED CARD', 'NO GOAL', 'VAR CHECK', 'OPPONENT', ''].includes(v) && !CLUBS.includes(v);
+    const fl = last[id] !== undefined && last[id] !== v ? ' flash' : ''; last[id] = v;
+    return `<div class="f${j === 0 ? ' n' : ''}${r === HEADER ? ' h' : ''}${bad ? ' bad' : ''}${fl}" title="${bad ? 'no flap for this' : ''}">${esc(v)}</div>`;
+  }).join('') + '</div>').join('');
+  renderMeta(src);
+}
+function renderMeta(src) {
+  const st = S[src];
+  const yel = st.events.filter(e => e.kind === 'yellow').map(e => `${e.minute}' ${e.club}`).join(', ');
+  document.querySelector(`#${src} .side`).textContent = yel ? 'Yellow cards (no flap): ' + yel : '';
+  const age = st.ok ? Math.round((Date.now() - st.ok) / 1000) : null;
+  document.querySelector(`#${src} .meta`).innerHTML = (st.err ? `<span class="err">Error: ${esc(st.err)}</span> · ` : '') +
+    `Raw status <b>${esc(st.state?.raw)}</b> · minute <b>${esc(st.state?.minute ?? '–')}</b> · updated ${age == null ? '–' : age + ' s ago'} · went backwards <b>${st.regress}</b>×`;
+}
+
+function matchFor(tap, src, used) {
+  const cat = TAP[tap.k];
+  return store.log.find(l => l.src === src && !used.has(l) && (l.cat === cat || (cat === 'GOAL!' && l.cat === 'score')) && l.t > tap.t - 180000 && l.t < tap.t + 300000);
+}
+function renderTables() {
+  const used = new Set();
+  $('#cmp tbody').innerHTML = store.taps.map(tap => {
+    const cells = ['PL', 'ESPN'].map(src => { const m = matchFor(tap, src, used); if (!m) return { txt: '–' }; used.add(m); return { d: Math.round((m.t - tap.t) / 1000), m }; });
+    const real = cells.map(c => c.m?.tEvent).find(Boolean);
+    const fmt = c => c.d == null ? '–' : `<span class="${c.d <= 0 ? 'ok' : c.d > 60 ? 'err' : 'late'}">${c.d > 0 ? '+' : ''}${c.d} s</span>`;
+    return `<tr><td class="n">${hms(tap.t)}</td><td>${esc(TAPLABEL[tap.k])}</td><td class="n">${fmt(cells[0])}</td><td class="n">${fmt(cells[1])}</td><td class="n">${real ? '+' + Math.round((tap.t - Date.parse(real)) / 1000) + ' s behind' : '–'}</td></tr>`;
+  }).join('') || '<tr><td colspan="5" class="small">No taps yet.</td></tr>';
+  $('#log tbody').innerHTML = store.log.slice().reverse().map(l => `<tr><td class="n">${hms(l.t)}</td><td>${esc(l.src)}</td><td>${esc(l.text)}</td><td class="n">${l.tEvent ? hms(l.tEvent) : ''}</td><td class="n">${l.tEvent ? Math.round((l.t - Date.parse(l.tEvent)) / 1000) + ' s' : ''}</td></tr>`).join('') ||
+    '<tr><td colspan="5" class="small">Changes appear here as the sources update.</td></tr>';
+}
+
+const busy = {};
+async function run(src, fn) {
+  if (busy[src]) return; busy[src] = true;
+  try { await fn(); } catch (e) { S[src].err = /fetch|HTTP 403/.test(e.message) ? 'this browser was refused (' + e.message + '); the recorder still logs this source' : e.message; } finally { busy[src] = false; renderBoard(src); }
+}
+function tick() { run('PL', pollPL); run('ESPN', pollESPN); }
+
+$('#game').innerHTML = Object.entries(GAMES).map(([k, g]) => `<option value="${k}">${esc(g.label)}</option>`).join('');
+$('#game').addEventListener('change', e => { gameId = e.target.value; load(); for (const k in last) delete last[k]; renderTables(); tick(); });
+document.querySelectorAll('.tapgrid button[data-k]').forEach(b => b.addEventListener('click', () => {
+  store.taps.push({ t: Date.now(), k: b.dataset.k }); save(); renderTables();
+  b.textContent = TAPLABEL[b.dataset.k] + ' ✓'; setTimeout(() => { b.textContent = b.dataset.k === 'VAR' ? 'VAR check starts' : TAPLABEL[b.dataset.k]; }, 900);
+}));
+$('#undo').addEventListener('click', () => { store.taps.pop(); save(); renderTables(); });
+$('#clear').addEventListener('click', () => { store = fresh(); save(); S.PL.loaded = S.ESPN.loaded = false; renderTables(); tick(); });
+$('#copy').addEventListener('click', async () => {
+  const text = JSON.stringify({ game: gameId, copied: new Date().toISOString(), taps: store.taps.map(t => ({ ...t, iso: new Date(t.t).toISOString() })),
+    log: store.log.map(l => ({ ...l, iso: new Date(l.t).toISOString() })) });
+  try { await navigator.clipboard.writeText(text); $('#copy').textContent = 'Copied'; }
+  catch { const o = $('#out'); o.hidden = false; o.value = text; o.select(); $('#copy').textContent = 'Select and copy the text below'; }
+});
+load(); renderTables(); tick();
+setInterval(tick, 5000);
+setInterval(() => { renderMeta('PL'); renderMeta('ESPN'); }, 1000);
+}
+</script>
+</body>
+</html>

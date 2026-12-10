@@ -9,8 +9,8 @@ source; binaries are never committed.
 
 | Folder | What |
 |---|---|
-| [`module/`](module/) | Module board firmware (STM32G031, RS-485 slave) + the RS-485 bridge build |
-| [`bringup/`](bringup/) | Bring-up test firmware for a newly assembled module board (LED, hall, encoder, motor self-test) |
+| [`module/`](module/) | Module board firmware (STM32G031 for boards v0.1/v0.2, PY32F003 for v0.3; RS-485 slave) + the RS-485 bridge build |
+| [`bringup/`](bringup/) | Checks for a newly assembled module board, one folder per chip: [`stm32/`](bringup/stm32/) (bring-up firmware: LED, hall, encoder, motor self-test) and [`py32/`](bringup/py32/) (SWD smoke test) |
 | [`controller/`](controller/) | Default controller (ESP32): the `sfctl` library + a serial bench console |
 | [`shared/`](shared/) | Code both ends compile in: [`sfbus.h`](shared/sfbus.h), the RS-485 bus protocol |
 

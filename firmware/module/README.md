@@ -38,11 +38,23 @@ controller, not here.
 
 ## Tests
 
-    pio test -e native      unit tests on the PC: protocol (CRC, framing, parser, wire sizes, defaults)
-                            and motion maths (flap targets, duties, self-test verdicts, lead learning)
+    pio test -e native      unit tests on the PC: protocol (CRC, framing, parser, wire sizes, defaults),
+                            motion maths (flap targets, duties, self-test verdicts, lead learning), and the
+                            module logic itself (addressing, replies and their timing, homing, moves, stall and
+                            over-current protection)
 
-They cover the hardware-free headers [`../shared/sfbus.h`](../shared/sfbus.h) and `include/motion.h`; `src/` (timers, GPIO,
-USART) needs a board. CI runs them and builds every board env on each PR (`.github/workflows/firmware.yml`).
+The first two cover the hardware-free headers [`../shared/sfbus.h`](../shared/sfbus.h) and `include/motion.h`. The
+third runs `src/node.cpp` unchanged against a software fake of the hardware (`test/support/hw_fake.h`). CI runs
+them and builds every board env on each PR (`.github/workflows/firmware.yml`).
+
+## Hardware seam
+
+`src/node.cpp` reaches the chip only through [`include/hw.h`](include/hw.h) (time, LED, ENUM pins, encoder, hall
+sensor, motor PWM, current ADC, chip identity) and the bus UART in `src/usart.h`. `src/hw_stm32.cpp` implements
+the seam for the STM32G031 with the register sequences that used to sit in `node.cpp`; the unit tests implement it
+with the fake, and a host-side simulation can implement it against a model of the motor. A new chip (the PY32 port)
+needs its own implementation of `hw.h` and `usart.h`, not changes to `node.cpp`. The contracts, notably that
+`delayMicroseconds()` lets time pass while bytes keep arriving, are in the header.
 Native tests need a host C++ compiler; on Windows without one, run them in Docker from `firmware/`
 (it mounts `shared/` too):
 
@@ -56,6 +68,10 @@ Commands: ping, status, stop, home, flap, drive, move, rev, set, get, zero, test
 - Settings (`sfbus.h` `KEY_DEFAULTS`) are the N20 bench values: 52 flaps, 10856 counts/rev, fast 40 %,
   slow 20 %, home 25 %. The module keeps them in RAM only. The ESP32 stores them (`save`) and re-sends them
   after a reset.
+- **Home ends on the blank flap.** On every drum the blank comes 39 flaps after the hall edge, so `foff`
+  defaults to 8142 counts (39 × 10856 / 52) and flap 0 is the blank; `rest` defaults to 0, so after homing the
+  module moves on to it. A value stored on the controller (`set`, `cal`, `here`) overrides these; `forget`
+  returns a module to them.
 - **Motor direction** `dir` defaults to 0: every v0.1 board ran backwards with the bench rig's 1
   (2026-10-29). If a drum turns the wrong way (flaps should fall), use `set dir 1` then `save` on the host.
 - The drive is slow decay (drive/brake PWM, as the TB6612 on the bench rig did), not the coast PWM that

@@ -5,7 +5,7 @@
 #include <freertos/task.h>
 #include "display_commit.h"
 #include "sfctl.h"
-#include "network.h"
+#include "sfctl_network.h"
 #include "ha.h"
 
 namespace sfctl {

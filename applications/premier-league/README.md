@@ -23,6 +23,7 @@ fixed at 20: the EPL build is likely 21 (a header row), and the display is desig
 | [plan.md](plan.md) | phased plan for option 2, open questions |
 | [flap-sets/flap-sets.md](flap-sets/flap-sets.md) | what goes on every flap of every drum (the single list) |
 | [other-leagues.md](other-leagues.md) | which other leagues the same hardware can show, and where each breaks |
+| [data-sources.md](data-sources.md) | where the table and live-score data comes from: free and paid sources, terms, architecture |
 | [`hardware/rail`](../../hardware/rail/) | the main rail / trunk on the right: options, current, leaning |
 | [`firmware/controller/wiring`](../../firmware/controller/wiring/) | bench wiring: controller + modules on one RS-485 bus |
 

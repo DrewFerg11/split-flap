@@ -10,7 +10,7 @@
 #include <atomic>
 #include <mutex>
 
-#include "network.h"
+#include "sfctl_network.h"
 #include "ota_policy.h"
 #include "sfctl.h"
 #include "version.h"

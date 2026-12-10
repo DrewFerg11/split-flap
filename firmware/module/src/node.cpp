@@ -13,8 +13,14 @@
 //
 // Motor drive is slow decay (drive / brake PWM), like the TB6612 on the bench rig, so the bench duty
 // settings carry over. One direction pin is held high and the other PWMs: IN low = drive, IN high = brake.
+//
+// This file touches no hardware directly: every pin, timer and register is behind include/hw.h (implemented for
+// the STM32 in hw_stm32.cpp) and the bus UART behind usart.h, so the logic below also compiles and runs on the PC.
 #ifndef SFBUS_BRIDGE
-#include <Arduino.h>
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+#include "hw.h"
 #include "sfbus.h"
 #include "motion.h"
 #include "usart.h"
@@ -22,18 +28,27 @@
 #include "boot_stm32_layout.h"
 #endif
 
-using namespace sfbus;
+// The Arduino core's main() calls these two with C linkage (its Arduino.h declares them that way; this file no
+// longer includes it).
+extern "C" void setup();
+extern "C" void loop();
 
-static const uint32_t PWM_HZ        = 20000;
+using namespace sfbus;
+using hw::delayMicroseconds;
+using hw::enumIn;
+using hw::enumOut;
+using hw::millis;
+
 static const uint32_t REPLY_DELAY_US = 500;    // let the host turn its transceiver round
 static const uint32_t SETTLE_MS     = 200;
 static const uint32_t DRIVE_MAX_MS  = 10000;
 static const uint32_t ILIM_HOLD_MS  = 250;
 
+template <typename T> static T clampTo(T v, T lo, T hi) { return v < lo ? lo : (v > hi ? hi : v); }
+
 static int32_t cfg[K_COUNT];
 static Parser  parser;
-static uint32_t D_HALL, D_ISEN;
-static uint32_t pwmTop;                        // ARR + 1
+static uint32_t pwmTop;                        // ARR + 1 (full-scale compare value)
 
 // --------------------------------------------------------------- state ---
 
@@ -63,85 +78,32 @@ static volatile bool     hallHit = false;
 static volatile int32_t  hallRaw = 0;
 static volatile uint32_t hallEdges = 0;
 
-// ---------------------------------------------------------------- ENUM ---
-
-static bool enumIn() { return GPIOB->IDR & (1u << 7); }
-static void enumOut(bool on) { GPIOB->BSRR = on ? (1u << 9) : (1u << 25); }
-
-// ----------------------------------------------------------------- LED ---
-
-static void ledInit() { __HAL_RCC_GPIOC_CLK_ENABLE(); GPIOC->MODER = (GPIOC->MODER & ~(3u << 30)) | (1u << 30); }
-static void ledSet(bool on) { GPIOC->BSRR = on ? (1u << 15) : (1u << 31); }
-
 // ------------------------------------------------------------- encoder ---
-
-static void encInit() {
-  __HAL_RCC_TIM2_CLK_ENABLE();
-  __HAL_RCC_GPIOA_CLK_ENABLE();
-  GPIO_InitTypeDef g = {};
-  g.Pin = GPIO_PIN_0 | GPIO_PIN_1;
-  g.Mode = GPIO_MODE_AF_PP;
-  g.Pull = GPIO_NOPULL;                        // 10 k pull-ups on the board
-  g.Speed = GPIO_SPEED_FREQ_LOW;
-  g.Alternate = GPIO_AF2_TIM2;
-  HAL_GPIO_Init(GPIOA, &g);
-  TIM2->CR1 = 0;
-  TIM2->PSC = 0;
-  TIM2->ARR = 0xFFFFFFFF;
-  TIM2->CCMR1 = (1 << 0) | (1 << 8) | (0x3 << 4) | (0x3 << 12);  // TI1/TI2, filter 8 samples
-  TIM2->CCER = 0;
-  TIM2->SMCR = 3;                              // encoder mode 3: both edges of both inputs
-  TIM2->CNT = 0;
-  TIM2->CR1 = TIM_CR1_CEN;
-}
 
 // + = forward (flaps falling). Board #1: IN1 drive made the raw count rise; 'dir' flips both together.
 static int32_t toFwd(int32_t raw) { return cfg[K_DIR] ? -raw : raw; }
-static int32_t enc() { return toFwd((int32_t)TIM2->CNT); }
+static int32_t enc() { return toFwd(hw::encRaw()); }
 
 // ---------------------------------------------------------------- hall ---
 
 static void hallIsr() {
   hallEdges++;
-  if (!hallHit) { hallRaw = (int32_t)TIM2->CNT; hallHit = true; }
+  if (!hallHit) { hallRaw = hw::encRaw(); hallHit = true; }
 }
-static bool hallActive() { return digitalRead(D_HALL) == LOW; }
 
 // --------------------------------------------------------------- motor ---
 
-static void pwmInit() {
-  __HAL_RCC_GPIOA_CLK_ENABLE();
-  __HAL_RCC_TIM3_CLK_ENABLE();
-  GPIO_InitTypeDef g = {};
-  g.Pin = GPIO_PIN_6 | GPIO_PIN_7;
-  g.Mode = GPIO_MODE_AF_PP;
-  g.Pull = GPIO_NOPULL;
-  g.Speed = GPIO_SPEED_FREQ_LOW;
-  g.Alternate = GPIO_AF1_TIM3;
-  HAL_GPIO_Init(GPIOA, &g);
-  pwmTop = HAL_RCC_GetPCLK1Freq() / PWM_HZ;    // APB prescaler 1: timer clock = PCLK
-  TIM3->CR1 = 0;
-  TIM3->PSC = 0;
-  TIM3->ARR = pwmTop - 1;
-  TIM3->CCR1 = 0;
-  TIM3->CCR2 = 0;
-  TIM3->CCMR1 = (6u << TIM_CCMR1_OC1M_Pos) | TIM_CCMR1_OC1PE | (6u << TIM_CCMR1_OC2M_Pos) | TIM_CCMR1_OC2PE;  // PWM1
-  TIM3->CCER = TIM_CCER_CC1E | TIM_CCER_CC2E;
-  TIM3->EGR = TIM_EGR_UG;
-  TIM3->CR1 = TIM_CR1_ARPE | TIM_CR1_CEN;
-}
-
 static void setDuty(int pct) {                 // signed: + forward, - reverse, 0 coast
-  pct = constrain(pct, -100, 100);
+  pct = clampTo(pct, -100, 100);
   dutyPct = pct;
-  if (pct == 0) { TIM3->CCR1 = 0; TIM3->CCR2 = 0; return; }
+  if (pct == 0) { hw::pwmWrite(1, 0); hw::pwmWrite(2, 0); return; }
   bool in1 = (pct > 0) != (cfg[K_DIR] != 0);   // drive OUT1 high (raw count rises)
   uint32_t pwm = pwmTop * (uint32_t)(100 - abs(pct)) / 100;   // share of the period spent braking
-  if (in1) { TIM3->CCR1 = pwmTop; TIM3->CCR2 = pwm; }
-  else     { TIM3->CCR2 = pwmTop; TIM3->CCR1 = pwm; }
+  if (in1) { hw::pwmWrite(1, pwmTop); hw::pwmWrite(2, pwm); }
+  else     { hw::pwmWrite(2, pwmTop); hw::pwmWrite(1, pwm); }
 }
 
-static void brake() { dutyPct = 0; TIM3->CCR1 = pwmTop; TIM3->CCR2 = pwmTop; }
+static void brake() { dutyPct = 0; hw::pwmWrite(1, pwmTop); hw::pwmWrite(2, pwmTop); }
 
 static void settle(Settle kind, uint32_t now) {
   brake();
@@ -164,7 +126,7 @@ static void startMotion(uint8_t m, int pct) {
   overSince = 0;
   moveStartMs = lastMoveMs = now;
   moveStartCount = lastSeenCount = enc();
-  setDuty(m == M_DRIVE || cfg[K_RAMP] <= 0 ? pct : min(pct, (int)cfg[K_SLOW]));   // MOVE/HOMING ramp up
+  setDuty(m == M_DRIVE || cfg[K_RAMP] <= 0 ? pct : (pct < (int)cfg[K_SLOW] ? pct : (int)cfg[K_SLOW]));   // MOVE/HOMING ramp up
 }
 
 static int rampUpDuty(int top, uint32_t now) {
@@ -212,13 +174,13 @@ static void replyStatus(uint8_t cmd) {
   Status s = {};
   s.fw = FW_VERSION;
   s.mode = mode;
-  s.flags = (homed ? F_HOMED : 0) | (hallActive() ? F_HALL : 0) | (fresh ? F_FRESH : 0)
-          | ((GPIOB->IDR & (1u << 7)) ? F_ENUM : 0);
+  s.flags = (homed ? F_HOMED : 0) | (hw::hallActive() ? F_HALL : 0) | (fresh ? F_FRESH : 0)
+          | (enumIn() ? F_ENUM : 0);
   s.stop = stopReason;
   s.count = enc();
   s.flapX100 = homed ? (int16_t)lroundf(currentFlap() * 100) : -1;
-  s.lastErr = constrain(lastErr, -32768, 32767);
-  s.aux = constrain(aux, -32768, 32767);
+  s.lastErr = clampTo<int32_t>(lastErr, -32768, 32767);
+  s.aux = clampTo<int32_t>(aux, -32768, 32767);
   s.duty = dutyPct;
   s.target = targetFlap;
   s.mA = milliamps;
@@ -229,15 +191,16 @@ static void replyStatus(uint8_t cmd) {
 }
 
 static Ping moduleIdentity() {
+  uint32_t uid[3];
+  hw::uid(uid);
 #ifdef SFBUS_RELOCATED
   update::Image image{};
   update::parseImage(reinterpret_cast<const uint8_t *>(moduleBoot::METADATA),
                      update::HEADER_BYTES, image);
-  return { FW_VERSION, { HAL_GetUIDw0(), HAL_GetUIDw1(), HAL_GetUIDw2() },
-           image.version, moduleBoot::VERSION, uint16_t(HAL_GetDEVID()), moduleBoot::REVISION };
+  return { FW_VERSION, { uid[0], uid[1], uid[2] }, image.version, moduleBoot::VERSION, hw::deviceId(),
+           moduleBoot::REVISION };
 #else
-  return { FW_VERSION, { HAL_GetUIDw0(), HAL_GetUIDw1(), HAL_GetUIDw2() },
-           0, 0, uint16_t(HAL_GetDEVID()), 0 };
+  return { FW_VERSION, { uid[0], uid[1], uid[2] }, 0, 0, hw::deviceId(), 0 };
 #endif
 }
 
@@ -292,11 +255,10 @@ static void handle(const Frame &f) {
         return;
       }
       setDuty(0);
-      moduleBoot::mailbox()[1] = myAddr | ((GPIOB->ODR & (1u << 9)) ? 0x100u : 0u);
+      moduleBoot::mailbox()[1] = myAddr | (hw::enumOutHigh() ? 0x100u : 0u);
       moduleBoot::mailbox()[0] = moduleBoot::REQUEST;
       reply(f.cmd, &response, sizeof response);
-      NVIC_SystemReset();
-      return;
+      hw::systemReset();
     }
 #endif
     case C_PING: {
@@ -335,7 +297,7 @@ static void handle(const Frame &f) {
         }
       }
       break;
-    case C_ZERO:  TIM2->CNT = 0; homed = false; break;
+    case C_ZERO:  hw::encZero(); homed = false; break;
     case C_TEST:
       if (mode == M_IDLE) { mode = M_TEST; testStage = 1; testT0 = millis(); testC0 = enc(); stopReason = R_NONE; setDuty(30); }
       break;
@@ -368,24 +330,12 @@ static void testStep(uint32_t now) {
 
 void setup() {
   for (int i = 0; i < K_COUNT; i++) cfg[i] = KEY_DEFAULTS[i];
-  ledInit();
-  pwmInit();                                   // motor coasting before anything else
-  encInit();
-
-  D_HALL = pinNametoDigitalPin(PA_5);
-  D_ISEN = pinNametoDigitalPin(PA_4);
-  pinMode(D_HALL, INPUT);                      // 10 k pull-up on the board
-  pinMode(D_ISEN, INPUT_ANALOG);
-  analogReadResolution(12);
-  attachInterrupt(D_HALL, hallIsr, FALLING);
-
-  __HAL_RCC_GPIOB_CLK_ENABLE();                // PB7 ENUM_IN: input with pull-down
-  GPIOB->MODER &= ~(3u << 14);
-  GPIOB->PUPDR = (GPIOB->PUPDR & ~(3u << 14)) | (2u << 14);
-  enumOut(false);                              // PB9 ENUM_OUT: output, low until this module is placed
-  GPIOB->MODER = (GPIOB->MODER & ~(3u << 18)) | (1u << 18);
-  // Co-bonded pins (PB8, PC14, PA8, PB0-2, PA11/12, PA15, PB4-6) stay analog: design §7.1.
-
+  hw::ledInit();
+  pwmTop = hw::pwmInit();                      // motor coasting before anything else
+  hw::encInit();
+  hw::adcInit();
+  hw::hallInit(hallIsr);
+  hw::enumInit();
   bus_init(BAUD);
 }
 
@@ -402,8 +352,7 @@ void loop() {
   static uint32_t adcMs = 0;
   if (now - adcMs >= 5) {
     adcMs = now;
-    // analogRead() wants the analog pin name (PA4 = A2); the digital number from pinNametoDigitalPin() reads as no pin and returns 0
-    uint32_t mA = (uint32_t)analogRead(PA4) * 10000u / 4095u;   // 3.3 V / 0.33 ohm full scale
+    uint32_t mA = hw::adcRead() * 10000u / 4095u;   // 12-bit, 3.3 V / 0.33 ohm full scale
     milliamps = (milliamps * 3 + mA) / 4;
     bool running = mode == M_DRIVE || mode == M_MOVE || mode == M_HOMING;
     if (running && milliamps > peakmA) peakmA = milliamps;
@@ -475,6 +424,6 @@ void loop() {
   else if (myAddr == ADDR_NEW)     led = (now % 500) < 250;
   else if (since < 600u * myAddr + 500) led = since >= 500 && ((since - 500) % 600) < 300;
   else                             led = mode != M_IDLE || now < rxFlashUntil || (now % 1000) < 60;
-  ledSet(led);
+  hw::ledSet(led);
 }
 #endif

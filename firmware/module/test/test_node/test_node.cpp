@@ -1,0 +1,474 @@
+// Module logic (src/node.cpp) on the PC, against the hardware fake (test/support/hw_fake.h): addressing over the
+// ENUM chain, replies and their timing, status, settings, homing, moves, stall and over-current protection.
+//
+// node.cpp is compiled unchanged: it reaches the chip only through include/hw.h and src/usart.h, and the fake
+// stands in for both. Time is virtual and moves when the firmware blocks or the test advances it.
+#include <string.h>
+#include <unity.h>
+#include "../support/hw_fake.h"
+#include "../../src/node.cpp"
+
+using fake::w;
+
+// node.cpp keeps its state in file-scope statics; the real chip starts from reset values once, a test run starts
+// every case from them again. (loop() also has function-local statics for its ADC and hall-noise timers; the fake's
+// clock keeps running across cases, so those stay consistent.)
+static void resetNodeState() {
+  myAddr = ADDR_NEW;
+  placedMs = 0;
+  mode = M_IDLE;
+  stopReason = R_NONE;
+  fresh = true;
+  homed = false;
+  hallZero = 0;
+  target = 0;
+  targetFlap = 255;
+  dutyPct = 0;
+  lastErr = aux = 0;
+  moveStartMs = lastMoveMs = 0;
+  moveStartCount = lastSeenCount = 0;
+  settleUntil = 0;
+  settleKind = S_STOP;
+  identUntil = rxFlashUntil = 0;
+  milliamps = peakmA = overSince = 0;
+  testStage = 0;
+  testT0 = 0;
+  testC0 = testC1 = 0;
+  hallHit = false;
+  hallRaw = 0;
+  hallEdges = 0;
+  parser = Parser();
+}
+
+void setUp() {
+  fake::reset();
+  resetNodeState();
+  setup();
+}
+void tearDown() {}
+
+// ---------------------------------------------------------------------------------------------- helpers ---
+
+static void send(uint8_t addr, uint8_t cmd, const void *payload = nullptr, uint8_t size = 0) {
+  uint8_t buf[MAX_FRAME];
+  size_t n = encode(buf, addr, cmd, payload, size);
+  for (size_t i = 0; i < n; i++) w.rx.push_back(buf[i]);
+}
+
+// Run loop() passes, 100 us apart, for the given virtual milliseconds.
+static void run(uint32_t ms) {
+  uint64_t end = w.nowUs + (uint64_t)ms * 1000;
+  while (w.nowUs < end) {
+    loop();
+    fake::advanceUs(100);
+  }
+}
+
+// Run until the module reports it is idle again (or give up after maxMs).
+static void runUntilIdle(uint32_t maxMs) {
+  uint64_t end = w.nowUs + (uint64_t)maxMs * 1000;
+  while (w.nowUs < end) {
+    loop();
+    fake::advanceUs(100);
+    if (mode == M_IDLE) return;
+  }
+}
+
+static Frame frameOf(const fake::TxFrame &tx) {
+  Parser p;
+  for (size_t i = 0; i < tx.bytes.size(); i++) {
+    if (p.feed(tx.bytes[i], (uint32_t)(tx.startUs / 1000))) return p.frame();
+  }
+  TEST_FAIL_MESSAGE("transmitted bytes are not a valid frame");
+  return Frame{};
+}
+
+static Frame onlyReply() {
+  TEST_ASSERT_EQUAL_UINT32(1, w.tx.size());
+  return frameOf(w.tx[0]);
+}
+
+// Place the module at an address the way the host does: ENUM_IN high, discover, assign.
+static void place(uint8_t address) {
+  w.enumInPin = true;
+  uint8_t seed = 0;
+  send(ADDR_NEW, C_DISCOVER, &seed, 1);
+  run(20);
+  AssignMsg m = {};
+  memcpy(m.uid, w.uid, sizeof m.uid);
+  m.addr = address;
+  send(ADDR_NEW, C_ASSIGN, &m, sizeof m);
+  run(5);
+  w.tx.clear();
+}
+
+static Status statusOf(uint8_t address) {
+  w.tx.clear();
+  send(address, C_STATUS);
+  run(5);
+  Frame f = onlyReply();
+  TEST_ASSERT_EQUAL_UINT8(address, f.addr);
+  TEST_ASSERT_EQUAL_UINT8(C_STATUS | REPLY, f.cmd);
+  TEST_ASSERT_EQUAL_UINT8(sizeof(Status), f.len);
+  Status s;
+  memcpy(&s, f.data, sizeof s);
+  w.tx.clear();
+  return s;
+}
+
+static void set(uint8_t address, uint8_t key, int32_t value) {
+  SetMsg m = {key, value};
+  send(address, C_SET, &m, sizeof m);
+  run(5);
+  w.tx.clear();
+}
+
+// ------------------------------------------------------------------------------------------------ boot ---
+
+void test_boot_leaves_the_motor_coasting_and_enum_out_low() {
+  TEST_ASSERT_EQUAL_UINT32(0, w.pwm[1]);
+  TEST_ASSERT_EQUAL_UINT32(0, w.pwm[2]);
+  TEST_ASSERT_FALSE(w.enumOutPin);
+  TEST_ASSERT_NOT_NULL(w.hallIsr);
+}
+
+void test_unplaced_module_blinks_at_2hz() {
+  int toggles = 0;
+  bool last = w.led;
+  uint64_t end = w.nowUs + 1000000;
+  while (w.nowUs < end) {
+    loop();
+    fake::advanceUs(100);
+    if (w.led != last) { toggles++; last = w.led; }
+  }
+  TEST_ASSERT_INT_WITHIN(1, 4, toggles);   // 2 Hz: on 250 ms, off 250 ms
+}
+
+void test_unplaced_module_answers_only_enumeration() {
+  send(1, C_PING);
+  send(ADDR_BCAST, C_STATUS);
+  run(10);
+  TEST_ASSERT_EQUAL_UINT32(0, w.tx.size());
+}
+
+// ------------------------------------------------------------------------------------------- enumeration ---
+
+void test_discover_needs_enum_in_and_replies_in_its_slot() {
+  uint8_t seed = 7;
+  send(ADDR_NEW, C_DISCOVER, &seed, 1);
+  run(30);
+  TEST_ASSERT_EQUAL_UINT32(0, w.tx.size());          // ENUM_IN low: not eligible
+
+  w.enumInPin = true;
+  uint64_t t0 = w.nowUs;
+  send(ADDR_NEW, C_DISCOVER, &seed, 1);
+  run(30);
+  Frame f = onlyReply();
+  TEST_ASSERT_EQUAL_UINT8(ADDR_NEW, f.addr);
+  TEST_ASSERT_EQUAL_UINT8(C_DISCOVER | REPLY, f.cmd);
+  TEST_ASSERT_EQUAL_UINT8(sizeof(Ping), f.len);
+  Ping ping;
+  memcpy(&ping, f.data, sizeof ping);
+  TEST_ASSERT_EQUAL_UINT8(FW_VERSION, ping.fw);
+  TEST_ASSERT_EQUAL_UINT32_ARRAY(w.uid, ping.uid, 3);
+  TEST_ASSERT_EQUAL_UINT16(w.devid, ping.chip);
+  // The module waits its slot, then the 500 us the host needs to turn its transceiver round.
+  uint32_t slot = discoverSlot(w.uid, seed);
+  TEST_ASSERT_EQUAL_UINT64(t0 + (uint64_t)slot * SLOT_US + 500, w.tx[0].startUs);
+}
+
+void test_assign_takes_the_address_and_enum_out_waits_for_advance() {
+  w.enumInPin = true;
+  AssignMsg other = {};
+  other.uid[0] = 1;
+  other.addr = 9;
+  send(ADDR_NEW, C_ASSIGN, &other, sizeof other);    // someone else's UID
+  run(5);
+  TEST_ASSERT_EQUAL_UINT32(0, w.tx.size());
+
+  AssignMsg mine = {};
+  memcpy(mine.uid, w.uid, sizeof mine.uid);
+  mine.addr = 5;
+  uint64_t t0 = w.nowUs;
+  send(ADDR_NEW, C_ASSIGN, &mine, sizeof mine);
+  run(5);
+  Frame f = onlyReply();
+  TEST_ASSERT_EQUAL_UINT8(5, f.addr);
+  TEST_ASSERT_EQUAL_UINT8(C_ASSIGN | REPLY, f.cmd);
+  TEST_ASSERT_EQUAL_UINT64(t0 + 500, w.tx[0].startUs);
+  TEST_ASSERT_FALSE(w.enumOutPin);                   // not until the host advances
+
+  send(ADDR_BCAST, C_ADVANCE);
+  run(2);
+  TEST_ASSERT_TRUE(w.enumOutPin);
+
+  send(ADDR_BCAST, C_UNASSIGN);
+  run(2);
+  TEST_ASSERT_FALSE(w.enumOutPin);
+  w.tx.clear();
+  send(5, C_PING);
+  run(5);
+  TEST_ASSERT_EQUAL_UINT32(0, w.tx.size());          // back to unplaced
+}
+
+void test_assign_outside_the_address_range_is_refused() {
+  w.enumInPin = true;
+  AssignMsg m = {};
+  memcpy(m.uid, w.uid, sizeof m.uid);
+  m.addr = 0;
+  send(ADDR_NEW, C_ASSIGN, &m, sizeof m);
+  run(5);
+  TEST_ASSERT_EQUAL_UINT32(0, w.tx.size());
+}
+
+// ------------------------------------------------------------------------------------------------ replies ---
+
+void test_placed_module_answers_ping_after_the_reply_delay() {
+  place(3);
+  uint64_t t0 = w.nowUs;
+  send(3, C_PING);
+  run(5);
+  Frame f = onlyReply();
+  TEST_ASSERT_EQUAL_UINT8(3, f.addr);
+  TEST_ASSERT_EQUAL_UINT8(C_PING | REPLY, f.cmd);
+  TEST_ASSERT_EQUAL_UINT64(t0 + 500, w.tx[0].startUs);
+}
+
+void test_frames_for_other_addresses_and_broadcasts_get_no_reply() {
+  place(3);
+  send(4, C_PING);
+  send(ADDR_BCAST, C_STATUS);
+  run(10);
+  TEST_ASSERT_EQUAL_UINT32(0, w.tx.size());
+}
+
+void test_status_reports_pins_count_and_defaults() {
+  place(3);
+  w.encoder = 123;
+  w.hallLow = true;
+  Status s = statusOf(3);
+  TEST_ASSERT_EQUAL_UINT8(FW_VERSION, s.fw);
+  TEST_ASSERT_EQUAL_UINT8(M_IDLE, s.mode);
+  TEST_ASSERT_BITS_HIGH(F_FRESH | F_HALL | F_ENUM, s.flags);
+  TEST_ASSERT_BITS_LOW(F_HOMED, s.flags);
+  TEST_ASSERT_EQUAL_INT32(123, s.count);
+  TEST_ASSERT_EQUAL_INT16(-1, s.flapX100);
+  TEST_ASSERT_EQUAL_UINT8(255, s.target);
+}
+
+void test_set_clears_fresh_and_dir_flips_the_count_sign() {
+  place(3);
+  w.encoder = 100;
+  set(3, K_DIR, 1);
+  Status s = statusOf(3);
+  TEST_ASSERT_BITS_LOW(F_FRESH, s.flags);
+  TEST_ASSERT_EQUAL_INT32(-100, s.count);
+}
+
+void test_get_returns_the_settings_table() {
+  place(3);
+  send(3, C_GET);
+  run(5);
+  Frame f = onlyReply();
+  TEST_ASSERT_EQUAL_UINT8(sizeof(int32_t) * K_COUNT, f.len);
+  int32_t values[K_COUNT];
+  memcpy(values, f.data, sizeof values);
+  TEST_ASSERT_EQUAL_INT32_ARRAY(KEY_DEFAULTS, values, K_COUNT);
+}
+
+void test_zero_resets_the_encoder_and_forgets_home() {
+  place(3);
+  w.encoder = 500;
+  send(3, C_ZERO);
+  run(5);
+  TEST_ASSERT_EQUAL_INT32(0, w.encoder);
+  w.tx.clear();
+}
+
+// ---------------------------------------------------------------------------------------------- motion ---
+
+void test_homing_stops_at_the_hall_edge_and_coasts() {
+  place(3);
+  set(3, K_REST, -1);                                 // homing alone, without the move on to the rest flap
+  w.hallEdgeAt = 600;
+  w.countsPerSecondAtFull = 20000;
+  send(3, C_HOME);
+  run(5);
+  TEST_ASSERT_EQUAL_UINT8(M_HOMING, mode);
+  w.tx.clear();
+  runUntilIdle(5000);
+  Status s = statusOf(3);
+  TEST_ASSERT_EQUAL_UINT8(M_IDLE, s.mode);
+  TEST_ASSERT_EQUAL_UINT8(R_HOMED, s.stop);
+  TEST_ASSERT_BITS_HIGH(F_HOMED, s.flags);
+  TEST_ASSERT_GREATER_OR_EQUAL_INT32(600, s.count);  // the edge was passed, not missed
+  TEST_ASSERT_EQUAL_UINT32(0, w.pwm[1]);             // coasting again
+  TEST_ASSERT_EQUAL_UINT32(0, w.pwm[2]);
+}
+
+void test_homing_without_a_hall_edge_gives_up() {
+  place(3);
+  w.countsPerSecondAtFull = 80000;
+  send(3, C_HOME);
+  run(5);
+  w.tx.clear();
+  runUntilIdle(20000);
+  Status s = statusOf(3);
+  TEST_ASSERT_EQUAL_UINT8(R_NOHALL, s.stop);
+  TEST_ASSERT_BITS_LOW(F_HOMED, s.flags);
+}
+
+void test_homing_ends_on_the_blank_by_default() {
+  place(3);                                           // default rest 0: the module moves on to flap 0, the blank
+  w.hallEdgeAt = 600;
+  w.countsPerSecondAtFull = 20000;
+  send(3, C_HOME);
+  run(5);
+  w.tx.clear();
+  runUntilIdle(20000);
+  Status s = statusOf(3);
+  TEST_ASSERT_EQUAL_UINT8(M_IDLE, s.mode);
+  TEST_ASSERT_EQUAL_UINT8(R_DONE, s.stop);
+  TEST_ASSERT_BITS_HIGH(F_HOMED, s.flags);
+  TEST_ASSERT_INT32_WITHIN(150, 600 + KEY_DEFAULTS[K_FOFF], s.count);  // flap 0 is foff counts past the hall edge
+}
+
+void test_flap_command_needs_a_home_first() {
+  place(3);
+  uint8_t flap = 10;
+  send(3, C_FLAP, &flap, 1);
+  run(5);
+  w.tx.clear();
+  Status s = statusOf(3);
+  TEST_ASSERT_EQUAL_UINT8(R_NOTHOMED, s.stop);
+  TEST_ASSERT_EQUAL_UINT8(M_IDLE, s.mode);
+}
+
+void test_flap_move_after_homing_finishes() {
+  place(3);
+  w.hallEdgeAt = 600;
+  w.countsPerSecondAtFull = 20000;
+  send(3, C_HOME);
+  run(5);
+  runUntilIdle(5000);
+  uint8_t flap = 10;
+  send(3, C_FLAP, &flap, 1);
+  run(5);
+  w.tx.clear();
+  runUntilIdle(20000);
+  Status s = statusOf(3);
+  TEST_ASSERT_EQUAL_UINT8(M_IDLE, s.mode);
+  TEST_ASSERT_EQUAL_UINT8(R_DONE, s.stop);
+  TEST_ASSERT_EQUAL_UINT8(10, s.target);
+}
+
+void test_moves_only_go_forward() {
+  place(3);
+  int32_t back = -100;
+  send(3, C_MOVE, &back, sizeof back);
+  run(5);
+  w.tx.clear();
+  TEST_ASSERT_EQUAL_UINT8(M_IDLE, mode);
+}
+
+void test_a_jammed_drum_trips_the_stall_guard() {
+  place(3);
+  w.motorFree = false;
+  int8_t pct = 50;
+  send(3, C_DRIVE, &pct, 1);
+  run(5);
+  w.tx.clear();
+  runUntilIdle(5000);
+  Status s = statusOf(3);
+  TEST_ASSERT_EQUAL_UINT8(R_STALL, s.stop);
+  TEST_ASSERT_EQUAL_UINT32(0, w.pwm[1]);
+  TEST_ASSERT_EQUAL_UINT32(0, w.pwm[2]);
+}
+
+void test_sustained_over_current_stops_the_motor() {
+  place(3);
+  set(3, K_ILIM, 500);
+  w.adc = 2048;                                      // about 5 A at the sense resistor
+  w.countsPerSecondAtFull = 20000;
+  int8_t pct = 30;
+  send(3, C_DRIVE, &pct, 1);
+  run(5);
+  w.tx.clear();
+  runUntilIdle(3000);
+  Status s = statusOf(3);
+  TEST_ASSERT_EQUAL_UINT8(R_OVERCURRENT, s.stop);
+}
+
+void test_drive_stops_by_itself_after_the_time_limit() {
+  place(3);
+  w.countsPerSecondAtFull = 20000;
+  int8_t pct = 30;
+  send(3, C_DRIVE, &pct, 1);
+  run(5);
+  w.tx.clear();
+  runUntilIdle(15000);
+  Status s = statusOf(3);
+  TEST_ASSERT_EQUAL_UINT8(R_TIMEOUT, s.stop);
+}
+
+void test_stop_command_brakes_then_coasts() {
+  place(3);
+  w.countsPerSecondAtFull = 20000;
+  int8_t pct = 30;
+  send(3, C_DRIVE, &pct, 1);
+  run(50);
+  TEST_ASSERT_EQUAL_UINT8(M_DRIVE, mode);
+  send(3, C_STOP);
+  run(5);
+  TEST_ASSERT_EQUAL_UINT8(M_SETTLE, mode);
+  w.tx.clear();
+  runUntilIdle(1000);
+  Status s = statusOf(3);
+  TEST_ASSERT_EQUAL_UINT8(R_USER, s.stop);
+  TEST_ASSERT_EQUAL_UINT32(0, w.pwm[1]);
+}
+
+void test_identify_blinks_the_led_fast() {
+  place(3);
+  send(3, C_IDENT);
+  run(5);
+  int toggles = 0;
+  bool last = w.led;
+  uint64_t end = w.nowUs + 500000;
+  while (w.nowUs < end) {
+    loop();
+    fake::advanceUs(100);
+    if (w.led != last) { toggles++; last = w.led; }
+  }
+  // 5 Hz (100 ms on, 100 ms off) gives 5 edges in 500 ms; the unplaced 2 Hz blink would give 2.
+  TEST_ASSERT_GREATER_OR_EQUAL_INT(4, toggles);
+  w.tx.clear();
+}
+
+int main(int, char **) {
+  UNITY_BEGIN();
+  RUN_TEST(test_boot_leaves_the_motor_coasting_and_enum_out_low);
+  RUN_TEST(test_unplaced_module_blinks_at_2hz);
+  RUN_TEST(test_unplaced_module_answers_only_enumeration);
+  RUN_TEST(test_discover_needs_enum_in_and_replies_in_its_slot);
+  RUN_TEST(test_assign_takes_the_address_and_enum_out_waits_for_advance);
+  RUN_TEST(test_assign_outside_the_address_range_is_refused);
+  RUN_TEST(test_placed_module_answers_ping_after_the_reply_delay);
+  RUN_TEST(test_frames_for_other_addresses_and_broadcasts_get_no_reply);
+  RUN_TEST(test_status_reports_pins_count_and_defaults);
+  RUN_TEST(test_set_clears_fresh_and_dir_flips_the_count_sign);
+  RUN_TEST(test_get_returns_the_settings_table);
+  RUN_TEST(test_zero_resets_the_encoder_and_forgets_home);
+  RUN_TEST(test_homing_stops_at_the_hall_edge_and_coasts);
+  RUN_TEST(test_homing_without_a_hall_edge_gives_up);
+  RUN_TEST(test_flap_command_needs_a_home_first);
+  RUN_TEST(test_flap_move_after_homing_finishes);
+  RUN_TEST(test_moves_only_go_forward);
+  RUN_TEST(test_a_jammed_drum_trips_the_stall_guard);
+  RUN_TEST(test_sustained_over_current_stops_the_motor);
+  RUN_TEST(test_drive_stops_by_itself_after_the_time_limit);
+  RUN_TEST(test_stop_command_brakes_then_coasts);
+  RUN_TEST(test_identify_blinks_the_led_fast);
+  RUN_TEST(test_homing_ends_on_the_blank_by_default);   // last: its long move leaves the hall-noise timer running
+  return UNITY_END();
+}
