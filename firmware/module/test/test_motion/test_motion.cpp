@@ -169,6 +169,25 @@ static void test_learn_lead() {
   TEST_ASSERT_EQUAL(600, learnLead(590, 100));
 }
 
+static void test_extend16() {
+  TEST_ASSERT_EQUAL_INT32(105, extend16(100, 1000, 1005));           // forward
+  TEST_ASSERT_EQUAL_INT32(95, extend16(100, 1000, 995));             // backward
+  TEST_ASSERT_EQUAL_INT32(110, extend16(100, 65530, 4));             // forward across 65535 -> 0
+  TEST_ASSERT_EQUAL_INT32(90, extend16(100, 4, 65530));              // backward across 0 -> 65535
+  TEST_ASSERT_EQUAL_INT32(100 + 32767, extend16(100, 0, 32767));     // largest step forward
+  TEST_ASSERT_EQUAL_INT32(100 - 32768, extend16(100, 0, 32768));     // a bigger jump reads as backward
+  TEST_ASSERT_EQUAL_INT32(INT32_MIN + 8, extend16(INT32_MAX, 65530, 3));   // +9: the 32-bit count wraps too
+  // many reads over several 16-bit wraps add up to the true distance
+  int32_t count = 0;
+  uint16_t hw = 0;
+  for (int i = 0; i < 1000; i++) {
+    const uint16_t next = (uint16_t)(hw + 300);
+    count = extend16(count, hw, next);
+    hw = next;
+  }
+  TEST_ASSERT_EQUAL_INT32(300000, count);
+}
+
 // --------------------------------------------- equivalence with the old inline code
 
 static uint32_t rng = 12345;
@@ -212,6 +231,7 @@ int main() {
   RUN_TEST(test_move_duty);
   RUN_TEST(test_test_verdict);
   RUN_TEST(test_learn_lead);
+  RUN_TEST(test_extend16);
   RUN_TEST(test_equivalent_to_legacy);
   return UNITY_END();
 }

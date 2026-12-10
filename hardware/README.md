@@ -19,6 +19,7 @@ published on MakerWorld and linked from the release.
 | [`parts-shortlist.md`](parts-shortlist.md) | module parts: the N20 encoder motor and its sources |
 | [`flap-printing.md`](flap-printing.md) | printing flaps: settings, filaments, keeping the plate from ghosting |
 | [`filaments.md`](filaments.md) | every filament the flaps need: slots, what's in use, what's been tried |
+| [`screws-33mm.svg`](screws-33mm.svg) | which screw goes where on the 33 mm digit module |
 
 The digit and name modules (CAD, generation scripts, print files) live in `modules/`, which is
 **git-ignored for now**: it's kept on the development machine until it's decided how the 3D model

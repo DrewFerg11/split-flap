@@ -2,15 +2,23 @@
 # Notes for this release. The release tag's version must match.
 version = "0.1"
 status = "Prototype"
-status_details = ["not yet ordered", "not yet brought up"]
-prerelease_note = "the first prototype: designed and checked (ERC, DRC), not yet built."
+status_details = ["ordered from main", "board #1 brought up on the bench 2026-12-10", "one module at a time on the bench port; trunk not yet tested"]
+prerelease_note = "the first prototype: built, power, Wi-Fi, 12 V monitor, RS-485 bias and ENUM drive pass on the bench; places and drives an STM32 module (v0.1) and places a PY32 module (v0.3, no motor fitted) on the bench port."
 
 [bringup]
-"Power (12 V in, 5 V buck, dev board 3V3)" = "not tested"
-"RS-485 to modules (bench port and trunk)" = "not tested"
-"ENUM placement" = "not tested"
-"INA226 voltage / current" = "not tested"
-"Status LED, SETUP button, front panel (OLED, buttons, LEDs)" = "not tested"
+"Power (12 V in, 5 V buck, dev board 3V3)" = "pass"
+"USB back-feed (VBUS 0 V on both ports with 12 V on)" = "pass"
+"Wi-Fi, web UI, console" = "pass"
+"INA226 voltage, Display off / on" = "pass"
+"INA226 current (shunt on J6)" = "pending"
+"RS-485 idle bias and termination" = "pass"
+"ENUM drive (3.3 V running, 0 V in reset)" = "pass"
+"RS-485 to a module (bench port J5)" = "pass"
+"ENUM placement (one module, STM32 and PY32)" = "pass"
+"Several modules, trunk J4" = "pending"
+"Status LED" = "pass"
+"Reverse-polarity blocking" = "pending"
+"SETUP button, front panel (OLED, buttons, LEDs), fan" = "pending"
 +++
 
 ## Summary
@@ -25,4 +33,5 @@ external shunt). A bench port takes dupont leads to a module or a row.
 
 - Every part was checked in JLC's placement preview (2026-11-30); check again after any re-upload.
 - The silkscreen labels are 0.8 mm tall: order with JLC's high-precision silkscreen option if it is offered.
-- Not yet brought up: the bring-up checks are DESIGN-1 open item 9 (USB back-feed first).
+- Board #1 bring-up and its measurements: [design/BRINGUP-1.md](design/BRINGUP-1.md). Still to do: several modules and the trunk, reverse polarity, SETUP button, panel, fan, shunt.
+- Bring-up used controller firmware `dev-ddcf1d7eba94`; its console and status LED issues were fixed in #82.

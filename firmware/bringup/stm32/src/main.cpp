@@ -92,7 +92,7 @@ static void autoTest(uint32_t now) {
 static float senseMilliamps() {
   analogReadResolution(12);
   uint32_t s = 0;
-  for (int i = 0; i < 16; i++) s += analogRead(D_ISEN);
+  for (int i = 0; i < 16; i++) s += analogRead(PA4);   // analog pin name: analogRead(D_ISEN) reads no pin and returns 0
   float v = (s / 16.0f) * 3.3f / 4095.0f;
   return v / R_SENSE * 1000.0f;
 }
@@ -152,6 +152,15 @@ void setup() {
   drive(COAST, 0);
 
   encInit();
+#ifdef BUS_TXTEST
+  // RS-485 driver test: DE (PB3) held high, DI (PA9, remapped onto the PA11 pin) toggled by hand in loop()
+  __HAL_RCC_SYSCFG_CLK_ENABLE();
+  SYSCFG->CFGR1 |= SYSCFG_CFGR1_PA11_RMP;
+  __HAL_RCC_GPIOB_CLK_ENABLE();
+  GPIOA->MODER = (GPIOA->MODER & ~(3u << 18)) | (1u << 18);   // PA9 output
+  GPIOB->MODER = (GPIOB->MODER & ~(3u << 6)) | (1u << 6);     // PB3 output
+  GPIOB->BSRR = 1u << 3;                                       // DE high: driver on
+#endif
   Dbg.begin(115200);
   Dbg.println(F("\r\nModule board v0.1 bring-up"));
   help();
@@ -176,6 +185,11 @@ void loop() {
   }
 #endif
   ledSet(now < ledHold || beat);
+#ifdef BUS_TXTEST
+  bool hi = (now / 3000) % 2;                // DI high 3 s, low 3 s; the LED shows DI
+  GPIOA->BSRR = hi ? (1u << 9) : (1u << 25);
+  ledSet(hi);
+#endif
 
   // Motion guards.
   if (mode == FWD || mode == REV) {

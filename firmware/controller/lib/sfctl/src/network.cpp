@@ -1,4 +1,4 @@
-#include "network.h"
+#include "sfctl_network.h"
 #include "board_services.h"
 
 #include <Arduino.h>

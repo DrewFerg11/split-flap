@@ -94,7 +94,7 @@ encoder before scaling up.
 
 * New firmware: bus protocol, motion, homing/encoder, table logic.
 * Data source: an EPL API whose licence allows this use, with sensible behaviour when it's
-  down (brief issue 9).
+  down (brief issue 9). Options ranked in [data-sources.md](data-sources.md).
 
 ## Phase 7 — full display
 

@@ -16,6 +16,12 @@ inline float countsPerFlap(int32_t cpr, int32_t flaps) { return (float)cpr / fla
 inline int32_t countDiff(int32_t a, int32_t b) { return (int32_t)((uint32_t)a - (uint32_t)b); }   // a - b
 inline int32_t countAdd(int32_t a, int64_t d) { return (int32_t)((uint32_t)a + (uint32_t)d); }    // a + d
 
+// A 16-bit hardware counter (the PY32's TIM3) extended to the 32-bit count: adds the signed change since the
+// last read. Exact as long as it is read before the counter moves 32768 counts in either direction.
+inline int32_t extend16(int32_t count, uint16_t last, uint16_t now) {
+  return countAdd(count, (int16_t)(uint16_t)(now - last));
+}
+
 // Flap number folded into 0..flaps-1 (so -1 is the last flap).
 inline int wrapFlap(int flap, int flaps) { return ((flap % flaps) + flaps) % flaps; }
 
