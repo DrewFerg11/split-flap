@@ -138,12 +138,23 @@ void startModuleUpdate(uint8_t address, const std::string &path, bool revert) {
       skipped[skippedCount++] = candidate;
       continue;
     }
-    if (!ping.bootloaderVersion ||
-        validateTarget(image, MAX_MODULE_IMAGE, ping.chip, ping.revision,
-                       ping.applicationVersion, revert) != Validation::ok ||
-        (revert && image.version >= ping.applicationVersion)) {
-      Serial.printf("[%u] %s, skipped\n", candidate,
-                    ping.bootloaderVersion ? "image incompatible" : "no bootloader");
+    const char *reason = nullptr;
+    if (!ping.bootloaderVersion) {
+      reason = "no bootloader";
+    } else {
+      switch (validateTarget(image, MAX_MODULE_IMAGE, ping.chip, ping.revision, ping.applicationVersion,
+                             revert)) {
+        case Validation::ok:
+          if (revert && image.version >= ping.applicationVersion) reason = "image is not older, use fwupdate";
+          break;
+        case Validation::downgrade: reason = "image is older than the installed one, use fwrevert"; break;
+        case Validation::incompatible: reason = "image is for another chip or board revision"; break;
+        case Validation::tooLarge: reason = "image too large"; break;
+        default: reason = "image invalid"; break;
+      }
+    }
+    if (reason) {
+      Serial.printf("[%u] %s, skipped\n", candidate, reason);
       skipped[skippedCount++] = candidate;
       continue;
     }
@@ -712,9 +723,15 @@ void runConsole(void *context) {
         vTaskDelay(1);
         continue;
       }
-      for (size_t i = 0; i < moduleUpdate->count; ++i)
-        Serial.printf("[%u] update %s (module result: %s)\n", moduleUpdate->addresses[i],
-                      outcomeName(moduleUpdate->outcomes[i]), resultName(moduleUpdate->results[i]));
+      for (size_t i = 0; i < moduleUpdate->count; ++i) {
+        const auto outcome = moduleUpdate->outcomes[i];
+        // The module's result is only meaningful when it answered (installed or rejected).
+        if (outcome == UpdateJob::Outcome::committed || outcome == UpdateJob::Outcome::rejected)
+          Serial.printf("[%u] update %s (module result: %s)\n", moduleUpdate->addresses[i],
+                        outcomeName(outcome), resultName(moduleUpdate->results[i]));
+        else
+          Serial.printf("[%u] update %s\n", moduleUpdate->addresses[i], outcomeName(outcome));
+      }
       moduleUpdate.reset();
       placePending = true;
     }
