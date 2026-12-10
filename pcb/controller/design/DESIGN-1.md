@@ -3,8 +3,8 @@
 **Board:** the display's controller: a carrier for an ESP32-S3 dev board that sits at the bottom of the
 display, drives the RS-485 trunk and the ENUM wire, and takes its own 12 V from the PSU.
 **Status (2026-12-10):** steps 1–4 done (this document, schematic ERC-clean, board routed, **DRC 0 errors**,
-**fab package in `fab/`**). Ordered 2026-12-01 (step 5). Board #1 bring-up stages 1–7 pass
-([BRINGUP-1](BRINGUP-1.md)); next: modules on the bench port.
+**fab package in `fab/`**). Ordered 2026-12-01 (step 5). Board #1 bring-up stages 1–8 pass
+([BRINGUP-1](BRINGUP-1.md)); next: several modules, then a row on the trunk.
 **Date:** 2026-11-23
 **Target:** KiCad 10, fabricated and assembled by JLCPCB. Tracking issue: #28.
 
@@ -16,7 +16,7 @@ display, drives the RS-485 trunk and the ENUM wire, and takes its own 12 V from 
 | 2 | Board outline: dev board footprint, connector edges, mounting holes, antenna clearance; placement | **done, §8** (row spacing provisional) |
 | 3 | Schematic in KiCad, ERC-clean | **done, §12** |
 | 4 | Layout, DRC, verify scripts, fab package in `fab/` | **done, §12b** |
-| 5 | Order 5 boards (assemble 2), bring up with the controller firmware: console, bus to 4 modules, Wi-Fi | ordered 2026-12-01; board #1 stages 1–7 pass 2026-12-10 ([BRINGUP-1](BRINGUP-1.md)); modules on the bus to do |
+| 5 | Order 5 boards (assemble 2), bring up with the controller firmware: console, bus to 4 modules, Wi-Fi | ordered 2026-12-01; board #1 stages 1–8 pass 2026-12-10 ([BRINGUP-1](BRINGUP-1.md)): STM32 and PY32 modules placed on J5; 4 modules on the bus to do |
 
 ---
 
@@ -73,7 +73,7 @@ display, drives the RS-485 trunk and the ENUM wire, and takes its own 12 V from 
 | F5 | 12 V input with fuse, reverse-polarity block and TVS; buck to 5 V for the dev board |
 | F6 | Read the 12 V supply voltage; read the whole display's current if a shunt is fitted |
 | F7 | Status LED, power LED, setup button; optional front panel (OLED, buttons, LED); spare GPIO header |
-| F8 | Bench port: dupont leads from J5 to a module or a row (same pinout as a module's J2 socket); from a breadboard for several rows |
+| F8 | Bench port: dupont leads from J5 to a module or a row (same pin order as the module's headers; EN goes to the module's J1, where pin 5 is ENUM_IN); from a breadboard for several rows |
 | S1 | Trunk sized for the full display: 21+ rows, 63+ modules, rows not fixed |
 | E1 | JLC 2-layer, JLC assembly (top side); THT connectors JLC-placed |
 
@@ -189,7 +189,7 @@ console runs unchanged. I²C on GPIO8/9 is the Arduino-ESP32 default for the S3.
 |---|---|---|---|
 | J1 | 12 V in from the PSU | 5.08 mm screw terminal, 2 P, WJ500V-5.08-2P `C8465` | 1 +12V_IN · 2 GND |
 | J4 | Trunk to the rail | 3.5 mm screw terminal, 4 P, DB125-3.5-4P `C2757925` | 1 GND · 2 A · 3 B · 4 ENUM (rail order without 12 V) |
-| J5 | Bench port | 5-pin vertical female socket `C7499325` (ZX-PM2.54-1-5PY, same family as J2/J3), same pinout as the module board's J2 | 1 +12V · 2 GND · 3 A · 4 B · 5 ENUM: dupont leads to a module or a breadboard (socket rated ~3 A per pin; F1 is a slow overload device, not a limiter, and dupont wire is the weak link at roughly 1-2 A) |
+| J5 | Bench port | 5-pin vertical female socket `C7499325` (ZX-PM2.54-1-5PY, same family as J2/J3), same pin order as the module board's J1/J2; for a module on the bench, lead pin 5 to **J1** (ENUM_IN; J2.5 is ENUM_OUT) | 1 +12V · 2 GND · 3 A · 4 B · 5 ENUM: dupont leads to a module or a breadboard (socket rated ~3 A per pin; F1 is a slow overload device, not a limiter, and dupont wire is the weak link at roughly 1-2 A) |
 | J6 | Shunt sense | 3.5 mm screw terminal, 2 P, DB125-3.5-2P `C466970` | 1 SHUNT+ (PSU side) · 2 SHUNT− (load side) |
 | J7 | Front panel | 2×7 2.54 mm shrouded header `C11215` (JLC-fitted) | 1 3V3 · 2 GND · 3 SDA · 4 SCL · 5 NEXT · 6 DO · 7 RESET · 8 GND · 9 LED1 · 10 LED2 · 11 LED3 · 12, 13 spare · 14 GND |
 | J8, J10 | Expansion (DNP) | two identical 1×8 bare-pad strips **under the dev board**, mirrored 10.5 mm in from each side edge: pull the dev board, solder wires, run them out the side | J8: 3V3 · IO10 · IO11 · IO12 · IO13 · IO48 · 5V · GND. J10: 3V3 · IO39 · IO40 · IO41 · IO47 · IO38 · 5V · GND. One of IO38/IO48 also drives the dev board's RGB LED (board revision) |

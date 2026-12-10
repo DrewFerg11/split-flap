@@ -5,7 +5,8 @@ dev board, the dev board before USB, the bus before a module), and the next stag
 one passes. The expected values come from the schematic ([DESIGN-1](DESIGN-1.md)) and the controller firmware;
 the measured column is board #1.
 
-**Result: stages 1–7 pass.** Stage 8 (a module on the bench port J5) is still to do.
+**Result: stages 1–8 pass.** The controller places and talks to both an STM32 module (v0.1) and a PY32 module
+(v0.3) through the bench port J5.
 
 ## Setup
 
@@ -127,18 +128,50 @@ The SETUP button test (hold SW1 through a reset to open the hotspot) was not run
 The idle values are the bias divider with only this board's 120 Ω termination: 3.3 V × 120 / 900. With a
 terminated module on the bus, A − B drops to about 0.24 V.
 
-## Stage 8: a module on the bench port (to do)
+## Stage 8: a module on the bench port
 
-J5 (silk, left to right: 12V GND A B EN) to the module's J2 socket, name to name. Both are sockets, so the leads
-are male-to-male. Power off while wiring. A known-good STM32 module first, then the PY32 board. Console: `enum`,
-`id`, `test`, `home`, `f 1`. Keep J5 under about 1 A continuous (≈ 9 modules moving); F1 is a slow polyfuse, not a
-current limiter.
+J5 (silk, left to right: 12V GND A B EN) to the module's **J1** header (the input side), name to name, with
+male-to-female leads. 12V, GND, A and B are the same on J1 and J2, but pin 5 is `ENUM_IN` on J1 and `ENUM_OUT`
+on J2: with EN on J2 the module is never placed and `enum` reports none. Power off while wiring. Keep J5 under
+about 1 A continuous (≈ 9 modules moving); F1 is a slow polyfuse, not a current limiter.
+
+**STM32 module (v0.1, motor and hall fitted).** A known-good module first, so a failure points at the controller.
+
+| Console | Result |
+|---|---|
+| `enum` | 1 module placed: address 1, position 0, fw 2 |
+| `ping` | fw 2, UID reported |
+| `test` | PASS: forward +966, reverse −994 counts |
+| `home` | homed, 62 counts past the hall edge |
+| `f 1`, `f 10` | at 1.17 and 10.12, peak 36 mA |
+| 12 V monitor during the moves | 12.37 V, Display on |
+
+**PY32 module (v0.3 board #1, `node_py32`).** No motor, no hall sensor, C1 not fitted (C1 is the motor rail's
+bulk capacitor, not needed without a motor). The module's LED blinks at 2 Hz while unplaced.
+
+| Console | Result |
+|---|---|
+| `enum` | 1 module placed: address 1, position 0, fw 5 |
+| `ping` | fw 5, UID reported |
+| `s` | idle, not homed, ENUM in high. Motion stops with "STALL (no encoder counts)", as expected with no motor |
+
+This is the PY32 board's first run on the bus with the controller: its RS-485 transceiver, DE control and ENUM
+input work with `node_py32`.
+
+## USB console resets the controller
+
+Opening and closing the native USB serial port with a terminal's default line settings resets the ESP32-S3
+(DTR/RTS drive the S3's USB reset logic). Measured: uptime from `/api/status` fell from 35 s to 8 s after a bare
+open and close. Once, the reset left the console silent and the controller off Wi-Fi until RST was pressed. With
+DTR and RTS held low before the port opens, the console works and the controller does not reset (uptime kept
+counting). A board that drops off the network after a console session has most likely been reset this way.
 
 ## Not tested yet
 
 - Reverse polarity on J1 (needs a current-limited supply).
 - SETUP button, front panel (J7), fan (J9), shunt current (J6), trunk (J4).
-- RS-485 traffic and ENUM placement with modules (stage 8).
+- More than one module on the bus, and a full row on the trunk J4 (ENUM at the far module's MCU pin).
+- Motor moves on the PY32 board.
 - Supply current at each stage (no bench supply with a current display).
 
 ## Firmware follow-ups
@@ -146,4 +179,6 @@ current limiter.
 - Default status LED duty (12/255) is too dim to read in normal light.
 - The boot line with flash and PSRAM sizes is lost on the native USB console after a reset; a console command
   that prints it would help.
-- After esptool's RTS reset over the native USB port, the console stayed silent until RST was pressed.
+- After esptool's RTS reset over the native USB port, the console stayed silent until RST was pressed. Related:
+  opening the port with default DTR/RTS resets the controller (see above); the bench docs should say how to open
+  the console without a reset.
