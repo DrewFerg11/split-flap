@@ -2,9 +2,13 @@
 #include <Preferences.h>
 #include <stdarg.h>
 #include <atomic>
+#ifdef SFCTL_COOPERATIVE
+#include <deque>
+#else
 #include <freertos/queue.h>
 #include <freertos/semphr.h>
 #include <freertos/task.h>
+#endif
 #include "calib.h"
 #include "module_update_bus.h"
 #include "board_policy.h"
@@ -40,18 +44,35 @@ struct BusJob {
 };
 
 static constexpr unsigned BUS_QUEUE_DEPTH = 8;
+#ifdef SFCTL_COOPERATIVE
+static std::deque<BusJob> jobs;
+static bool inBusWorker = false;
+using BusWait = bool;
+static constexpr BusWait NO_WAIT = false, WAIT = true;
+static bool onBusTask() { return inBusWorker; }
+static bool queueReady() { return Bus != nullptr; }
+static void busDelay(uint32_t ms) { delay(ms); }
+#else
 static QueueHandle_t jobs = nullptr;
 static TaskHandle_t busTask = nullptr;
+using BusWait = TickType_t;
+static constexpr BusWait NO_WAIT = 0, WAIT = portMAX_DELAY;
+static bool onBusTask() { return xTaskGetCurrentTaskHandle() == busTask; }
+static bool queueReady() { return jobs != nullptr; }
+static void busDelay(uint32_t ms) { vTaskDelay(pdMS_TO_TICKS(ms)); }
+#endif
 static std::atomic<bool> busInitialized{false};
 // Low bit marks a disabled bus. Every transition invalidates queued work.
 static std::atomic<uint32_t> busPower{0};
 static std::atomic<int> powerAlertPin{-1};
 static bool busExclusive = false;   // accessed only on the UART worker
 
+static void initializeBus();
+#ifndef SFCTL_COOPERATIVE
 static void runBus(void *);
+#endif
 static bool requestOnBus(uint8_t addr, uint8_t cmd, Frame &out, const void *p, uint8_t n, int tries,
                          uint32_t replyMs = REPLY_MS);
-static bool onBusTask() { return xTaskGetCurrentTaskHandle() == busTask; }
 
 static void serialLog(const char *fmt, ...) {
   char buf[256];
@@ -156,9 +177,13 @@ static void rememberUid(uint8_t addr, const Ping &ping) {
 }
 
 bool begin(HardwareSerial &bus, Pins p) {
-  if (jobs) return false;
+  if (queueReady()) return false;
   Bus = &bus;
   pins = p;
+#ifdef SFCTL_COOPERATIVE
+  initializeBus();
+  return busWorkerReady();
+#else
   jobs = xQueueCreate(BUS_QUEUE_DEPTH, sizeof(BusJob));
   if (!jobs) return false;
 #if CONFIG_IDF_TARGET_ESP32S3 && !CONFIG_FREERTOS_UNICORE
@@ -172,6 +197,7 @@ bool begin(HardwareSerial &bus, Pins p) {
   vQueueDelete(jobs);
   jobs = nullptr;
   return false;
+#endif
 }
 
 void setBusPower(bool powered) {
@@ -194,29 +220,62 @@ static bool allowBus() {
 
 bool busWorkerReady() { return busInitialized.load(); }
 
-static void runBus(void *) {
+static void initializeBus() {
   pinMode(pins.de, OUTPUT);
   digitalWrite(pins.de, LOW);
   if (pins.enumHead >= 0) { pinMode(pins.enumHead, OUTPUT); digitalWrite(pins.enumHead, LOW); }
   Bus->begin(BAUD, SERIAL_8N1, pins.rx, pins.tx);
-  vTaskDelay(pdMS_TO_TICKS(300));
+  busDelay(300);
   busInitialized.store(static_cast<bool>(*Bus));
+}
+
+static void dispatchBusJob(const BusJob &job) {
+  const bool allowed = carrier::permitsBusJob(busPowerGeneration(), job.generation);
+  if (job.exclusive) {
+    busExclusive = true;
+    job.exclusive(job.context, allowed);
+    busExclusive = false;
+    return;
+  }
+  Frame reply{};
+  bool ok = allowed && requestOnBus(job.addr, job.cmd, reply, job.payload, job.len, job.tries);
+  if (job.callback) job.callback(job.context, ok, reply);
+}
+
+#ifdef SFCTL_COOPERATIVE
+bool serviceBus() {
+  if (onBusTask() || !queueReady()) return false;
+  allowBus();
+  if (jobs.empty()) return false;
+  const auto job = jobs.front();
+  jobs.pop_front();
+  inBusWorker = true;
+  dispatchBusJob(job);
+  inBusWorker = false;
+  return true;
+}
+
+static bool enqueueBusJob(const BusJob &job, BusWait wait) {
+  if (jobs.size() >= BUS_QUEUE_DEPTH && (!wait || !serviceBus())) return false;
+  if (jobs.size() >= BUS_QUEUE_DEPTH) return false;
+  jobs.push_back(job);
+  return true;
+}
+#else
+static bool enqueueBusJob(const BusJob &job, BusWait wait) {
+  return xQueueSend(jobs, &job, wait) == pdPASS;
+}
+
+static void runBus(void *) {
+  initializeBus();
   for (;;) {
     BusJob job;
     allowBus();
     if (xQueueReceive(jobs, &job, pdMS_TO_TICKS(10)) != pdTRUE) continue;
-    const bool allowed = carrier::permitsBusJob(busPowerGeneration(), job.generation);
-    if (job.exclusive) {
-      busExclusive = true;
-      job.exclusive(job.context, allowed);
-      busExclusive = false;
-      continue;
-    }
-    Frame reply{};
-    bool ok = allowed && requestOnBus(job.addr, job.cmd, reply, job.payload, job.len, job.tries);
-    if (job.callback) job.callback(job.context, ok, reply);
+    dispatchBusJob(job);
   }
 }
+#endif
 
 // ---------------------------------------------------------------- bus ---
 
@@ -241,7 +300,11 @@ static bool waitReply(uint8_t addr, uint8_t cmd, Frame &out, uint32_t replyMs = 
         if (f.addr == addr && f.cmd == (cmd | REPLY)) { out = f; return true; }
       }
     }
+#ifdef SFCTL_COOPERATIVE
+    delay(1);
+#else
     vTaskDelay(1);
+#endif
   }
   return false;
 }
@@ -259,8 +322,8 @@ static bool requestOnBus(uint8_t addr, uint8_t cmd, Frame &out, const void *p, u
 }
 
 static bool queueRequest(uint8_t addr, uint8_t cmd, const void *p, uint8_t n, int tries,
-                         ReplyFn callback, void *context, TickType_t wait) {
-  if (!jobs || n > MAX_PAYLOAD || (n && !p) || tries < 1) return false;
+                         ReplyFn callback, void *context, BusWait wait) {
+  if (!queueReady() || n > MAX_PAYLOAD || (n && !p) || tries < 1) return false;
   BusJob job{};
   job.generation = busPowerGeneration();
   if (!busPowered()) return false;
@@ -271,16 +334,16 @@ static bool queueRequest(uint8_t addr, uint8_t cmd, const void *p, uint8_t n, in
   if (n) memcpy(job.payload, p, n);
   job.callback = callback;
   job.context = context;
-  return xQueueSend(jobs, &job, wait) == pdPASS;
+  return enqueueBusJob(job, wait);
 }
 
 bool postRequest(uint8_t addr, uint8_t cmd, const void *p, uint8_t n, int tries,
                  ReplyFn callback, void *context) {
-  return queueRequest(addr, cmd, p, n, tries, callback, context, 0);
+  return queueRequest(addr, cmd, p, n, tries, callback, context, NO_WAIT);
 }
 
 bool ModuleUpdateBus::post(Read source, Complete finished, void *callbackContext) {
-  if (!jobs || !source || !finished || read || !busPowered() || onBusTask()) return false;
+  if (!queueReady() || !source || !finished || read || !busPowered() || onBusTask()) return false;
   read = source;
   complete = finished;
   context = callbackContext;
@@ -289,7 +352,7 @@ bool ModuleUpdateBus::post(Read source, Complete finished, void *callbackContext
   entry.generation = generation;
   entry.exclusive = run;
   entry.context = this;
-  if (xQueueSend(jobs, &entry, 0) == pdPASS) return true;
+  if (enqueueBusJob(entry, NO_WAIT)) return true;
   read = nullptr;
   return false;
 }
@@ -314,7 +377,11 @@ void ModuleUpdateBus::run(void *arg, bool allowed) {
       ok = requestOnBus(request.addr, request.cmd, reply, request.data, request.len, 1,
                         UPDATE_REPLY_MS);
     if (ok && request.cmd == C_UPDATE_DATA && request.addr == ADDR_BCAST)
+#ifdef SFCTL_COOPERATIVE
+      delay(DATA_SETTLE_MS + 1);
+#else
       vTaskDelay(pdMS_TO_TICKS(DATA_SETTLE_MS) + 1);
+#endif
     if (!powered()) break;
     transfer.job.finish(ok, reply);
   }
@@ -325,6 +392,21 @@ void ModuleUpdateBus::run(void *arg, bool allowed) {
 bool request(uint8_t addr, uint8_t cmd, Frame &out, const void *p, uint8_t n, int tries) {
   if (n > MAX_PAYLOAD || (n && !p) || tries < 1) return false;
   if (onBusTask()) return busExclusive && requestOnBus(addr, cmd, out, p, n, tries);
+#ifdef SFCTL_COOPERATIVE
+  struct Result {
+    Frame &reply;
+    bool done = false;
+    bool ok = false;
+  } result{out};
+  auto complete = [](void *context, bool ok, const Frame &reply) {
+    auto &result = *static_cast<Result *>(context);
+    result.ok = ok;
+    if (ok) result.reply = reply;
+    result.done = true;
+  };
+  if (!queueRequest(addr, cmd, p, n, tries, complete, &result, WAIT)) return false;
+  while (!result.done) serviceBus();
+#else
   StaticSemaphore_t storage;
   struct Result {
     SemaphoreHandle_t ready;
@@ -339,6 +421,7 @@ bool request(uint8_t addr, uint8_t cmd, Frame &out, const void *p, uint8_t n, in
   };
   if (!queueRequest(addr, cmd, p, n, tries, complete, &result, portMAX_DELAY)) return false;
   xSemaphoreTake(result.ready, portMAX_DELAY);
+#endif
   return result.ok;
 }
 
@@ -498,7 +581,11 @@ static int collect(uint8_t cmd, Frame *out, int max, bool &sawBytes) {
         if (f.addr == ADDR_NEW && f.cmd == (cmd | REPLY) && n < max) out[n++] = f;
       }
     }
+#ifdef SFCTL_COOPERATIVE
+    delay(1);
+#else
     vTaskDelay(1);
+#endif
   }
   return n;
 }
@@ -580,7 +667,19 @@ static int enumerateOnBus(FoundFn found) {
 }
 
 int enumerate(FoundFn found) {
-  if (!jobs || onBusTask() || !busPowered()) return 0;
+  if (!queueReady() || onBusTask() || !busPowered()) return 0;
+#ifdef SFCTL_COOPERATIVE
+  // Work queued before the enumeration stays ahead of it. Work posted by
+  // callbacks during enumeration is serviced after the exclusive operation.
+  const auto generation = busPowerGeneration();
+  auto pending = jobs.size();
+  while (pending-- != 0) serviceBus();
+  if (!carrier::permitsBusJob(busPowerGeneration(), generation)) return 0;
+  inBusWorker = busExclusive = true;
+  const int count = enumerateOnBus(found);
+  inBusWorker = busExclusive = false;
+  return count;
+#else
   StaticSemaphore_t storage;
   struct Result {
     SemaphoreHandle_t ready;
@@ -598,6 +697,7 @@ int enumerate(FoundFn found) {
   if (xQueueSend(jobs, &job, portMAX_DELAY) != pdPASS) return 0;
   xSemaphoreTake(result.ready, portMAX_DELAY);
   return result.count;
+#endif
 }
 
 // ------------------------------------------------------------ settings ---

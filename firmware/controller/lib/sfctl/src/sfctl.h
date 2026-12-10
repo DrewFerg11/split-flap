@@ -45,6 +45,11 @@ HardwareSerial &defaultBus();
 
 // Starts the UART worker and loads the saved settings from flash.
 bool begin(HardwareSerial &bus = defaultBus(), Pins pins = defaultPins());
+#ifdef SFCTL_COOPERATIVE
+// Run one queued job on the calling thread. Blocking APIs service their own
+// requests; call this from the bench loop for posted asynchronous work.
+bool serviceBus();
+#endif
 
 using LogFn = void (*)(const char *fmt, ...);
 void setLog(LogFn fn);
