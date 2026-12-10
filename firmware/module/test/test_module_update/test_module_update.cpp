@@ -1,6 +1,7 @@
 #include <unity.h>
 #include "module_update.h"
 #include "module_update_dispatch.h"
+#include "module_boot_image.h"
 #include "sfbus.h"
 
 using namespace sfbus::update;
@@ -231,6 +232,26 @@ static void test_dispatch_filters_and_responds_to_update_frames() {
   TEST_ASSERT_TRUE(flash.published);
 }
 
+static void test_boot_requires_valid_identity_vectors_and_crc() {
+  const BootSlot slot{0x08002000, 0x20000000, 8184, 7, 2};
+  uint8_t application[] = {0xf8, 0x1f, 0x00, 0x20, 0x09, 0x20, 0x00, 0x08, 0x00, 0xbf};
+  uint32_t header[] = {0x31504653u, sizeof application, crc32(application, sizeof application),
+                       1, 0x00020007};
+  const auto *bytes = reinterpret_cast<const uint8_t *>(header);
+  Image image{};
+  TEST_ASSERT_TRUE(bootable(bytes, application, sizeof application, slot, image));
+  TEST_ASSERT_EQUAL_UINT32(1, image.version);
+  TEST_ASSERT_FALSE(bootable(bytes, application, sizeof application - 1, slot, image));
+  header[4] = 0x00030007;
+  TEST_ASSERT_FALSE(bootable(bytes, application, sizeof application, slot, image));
+  header[4] = 0x00020007;
+  application[9] ^= 1;
+  TEST_ASSERT_FALSE(bootable(bytes, application, sizeof application, slot, image));
+  application[4] &= ~1u;
+  header[2] = crc32(application, sizeof application);
+  TEST_ASSERT_FALSE(bootable(bytes, application, sizeof application, slot, image));
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_crc_and_target_checks);
@@ -240,5 +261,6 @@ int main() {
   RUN_TEST(test_receiver_preserves_only_valid_transfer_progress);
   RUN_TEST(test_commit_verifies_flash_before_publishing);
   RUN_TEST(test_dispatch_filters_and_responds_to_update_frames);
+  RUN_TEST(test_boot_requires_valid_identity_vectors_and_crc);
   return UNITY_END();
 }

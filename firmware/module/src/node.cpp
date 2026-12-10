@@ -24,6 +24,9 @@
 #include "sfbus.h"
 #include "motion.h"
 #include "usart.h"
+#ifdef SFBUS_RELOCATED
+#include "boot_stm32_layout.h"
+#endif
 
 // The Arduino core's main() calls these two with C linkage (its Arduino.h declares them that way; this file no
 // longer includes it).
@@ -190,7 +193,15 @@ static void replyStatus(uint8_t cmd) {
 static Ping moduleIdentity() {
   uint32_t uid[3];
   hw::uid(uid);
+#ifdef SFBUS_RELOCATED
+  update::Image image{};
+  update::parseImage(reinterpret_cast<const uint8_t *>(moduleBoot::METADATA),
+                     update::HEADER_BYTES, image);
+  return { FW_VERSION, { uid[0], uid[1], uid[2] }, image.version, moduleBoot::VERSION, hw::deviceId(),
+           moduleBoot::REVISION };
+#else
   return { FW_VERSION, { uid[0], uid[1], uid[2] }, 0, 0, hw::deviceId(), 0 };
+#endif
 }
 
 // C_DISCOVER / C_ASSIGN, sent to address 0. Only a module that is not placed and has ENUM_IN high takes part.
@@ -235,6 +246,21 @@ static void handle(const Frame &f) {
   rxFlashUntil = millis() + 40;
 
   switch (f.cmd) {
+#ifdef SFBUS_RELOCATED
+    case C_UPDATE_ENTER: {
+      if (!mine) return;
+      const update::ReplyMsg response{0, f.len ? update::Result::invalid : update::Result::ok};
+      if (f.len) {
+        reply(f.cmd, &response, sizeof response);
+        return;
+      }
+      setDuty(0);
+      moduleBoot::mailbox()[1] = myAddr | (hw::enumOutHigh() ? 0x100u : 0u);
+      moduleBoot::mailbox()[0] = moduleBoot::REQUEST;
+      reply(f.cmd, &response, sizeof response);
+      hw::systemReset();
+    }
+#endif
     case C_PING: {
       if (!mine) return;
       const Ping p = moduleIdentity();

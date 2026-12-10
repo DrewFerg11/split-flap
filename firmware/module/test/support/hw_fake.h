@@ -112,6 +112,7 @@ inline void ledSet(bool on) { fake::w.led = on; }
 inline void enumInit() { fake::w.enumOutPin = false; }
 inline bool enumIn() { return fake::w.enumInPin; }
 inline void enumOut(bool high) { fake::w.enumOutPin = high; }
+inline bool enumOutHigh() { return fake::w.enumOutPin; }
 
 inline void encInit() { fake::w.encoder = 0; }
 inline int32_t encRaw() { return fake::w.encoder; }

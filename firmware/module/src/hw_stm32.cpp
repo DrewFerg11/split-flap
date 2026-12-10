@@ -34,6 +34,7 @@ void ledSet(bool on) { GPIOC->BSRR = on ? (1u << 15) : (1u << 31); }
 
 bool enumIn() { return GPIOB->IDR & (1u << 7); }
 void enumOut(bool on) { GPIOB->BSRR = on ? (1u << 9) : (1u << 25); }
+bool enumOutHigh() { return GPIOB->ODR & (1u << 9); }
 
 void enumInit() {
   __HAL_RCC_GPIOB_CLK_ENABLE();                // PB7 ENUM_IN: input with pull-down
@@ -130,6 +131,13 @@ void uid(uint32_t out[3]) {
 }
 
 uint16_t deviceId() { return uint16_t(HAL_GetDEVID()); }
+
+// ---- reset -----------------------------------------------------------------------------------------------
+
+void systemReset() {
+  NVIC_SystemReset();
+  while (true) {}
+}
 
 }  // namespace hw
 #endif

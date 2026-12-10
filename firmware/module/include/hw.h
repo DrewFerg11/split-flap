@@ -35,6 +35,7 @@ void ledSet(bool on);
 void enumInit();
 bool enumIn();
 void enumOut(bool high);
+bool enumOutHigh();          // the level ENUM_OUT is driven to (read back from the output latch)
 
 // ---- quadrature encoder ----------------------------------------------------------------------------------
 // A free-running 32-bit count of both edges of both channels. The firmware applies direction itself.
@@ -62,5 +63,8 @@ uint32_t adcRead();
 // ---- identity --------------------------------------------------------------------------------------------
 void uid(uint32_t out[3]);   // the 96-bit unique ID
 uint16_t deviceId();         // the chip's device ID (DBGMCU_IDCODE DEV_ID)
+
+// ---- reset -----------------------------------------------------------------------------------------------
+[[noreturn]] void systemReset();   // a software reset of the whole chip
 
 }  // namespace hw

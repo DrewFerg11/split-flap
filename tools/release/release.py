@@ -205,6 +205,17 @@ def build(t, d, man):
                 raise Fail(f"build produced no {art} for env {env}")
             stem, ext = os.path.splitext(art)
             shutil.copy2(src, os.path.join(out, f"{man['asset_prefix']}-v{t['version']}-{env}{'' if stem == 'firmware' else '-' + stem}{ext}"))
+        update = man.get("pages", {}).get(env, {}).get("update")
+        if update:
+            from module_image import package, version_number
+            with open(os.path.join(proj, ".pio", "build", env, "firmware.bin"), "rb") as stream:
+                try:
+                    image = package(stream.read(), update["capacity"], version_number(t["version"]),
+                                    update["chip_id"], update["revision_id"])
+                except ValueError as exc:
+                    raise Fail(f"invalid module update image for {env}: {exc}") from exc
+            with open(os.path.join(out, f"{man['asset_prefix']}-v{t['version']}-{env}.sfp"), "wb") as stream:
+                stream.write(image)
     print("built:", ", ".join(sorted(os.listdir(out))))
 
 
@@ -230,7 +241,7 @@ def collect(t, d, man, out):
     if t["type"] in BUILT_IN_CI and os.path.isdir(built):
         for f in sorted(os.listdir(built)):
             shutil.copy2(os.path.join(built, f), os.path.join(adir, f))
-            rows.append((f, "firmware, built by CI from this tag" if f.endswith(".bin") else "debug symbols"))
+            rows.append((f, "firmware, built by CI from this tag" if f.endswith((".bin", ".sfp")) else "debug symbols"))
     sums = [(sha256(os.path.join(adir, n)), n) for n, _ in rows]
     with open(os.path.join(adir, "SHA256SUMS"), "w", newline="\n") as f:
         f.writelines(f"{h}  {n}\n" for h, n in sums)
