@@ -91,6 +91,7 @@ static void reply(uint8_t command, const void *payload, uint8_t length) {
 static void setEnum(bool high) { GPIOB->BSRR = high ? (1u << 9) : (1u << 25); }
 
 static void handle(const Frame &request) {
+  if (request.cmd & REPLY) return;             // another module's reply, as the application ignores them
   if (request.cmd == C_UNASSIGN && request.addr == ADDR_BCAST) {
     address = ADDR_NEW;
     setEnum(false);
@@ -165,6 +166,10 @@ void setup() {
   GPIO_InitTypeDef pins{};
   pins.Pin = GPIO_PIN_9;
   pins.Mode = GPIO_MODE_OUTPUT_PP;
+  HAL_GPIO_Init(GPIOB, &pins);
+  pins.Pin = GPIO_PIN_7;                       // ENUM_IN: input with pull-down, as in the application
+  pins.Mode = GPIO_MODE_INPUT;
+  pins.Pull = GPIO_PULLDOWN;
   HAL_GPIO_Init(GPIOB, &pins);
   uid[0] = HAL_GetUIDw0();
   uid[1] = HAL_GetUIDw1();

@@ -249,7 +249,9 @@ static bool waitReply(uint8_t addr, uint8_t cmd, Frame &out, uint32_t replyMs = 
 static bool requestOnBus(uint8_t addr, uint8_t cmd, Frame &out, const void *p, uint8_t n, int tries,
                          uint32_t replyMs) {
   if (addr == ADDR_BCAST) return sendFrame(addr, cmd, p, n);
-  if (cmd == C_UPDATE_ERASE) replyMs = 1000;
+  // ERASE clears the metadata page and the whole application slot: 28 pages on the G031 at up to 40 ms each
+  // (datasheet t_ERASE max), about 1.1 s. Wait long enough that a slow but successful erase is acknowledged.
+  if (cmd == C_UPDATE_ERASE) replyMs = 2000;
   for (int i = 0; i < tries; i++) {
     if (!sendFrame(addr, cmd, p, n)) return false;
     if (waitReply(addr, cmd, out, replyMs)) return true;
@@ -307,7 +309,7 @@ void ModuleUpdateBus::run(void *arg, bool allowed) {
   };
   // Keep the bus quiet while a module erases or programs a flash page.
   constexpr uint32_t DATA_SETTLE_MS = 50;
-  constexpr uint32_t UPDATE_REPLY_MS = 1000;
+  constexpr uint32_t UPDATE_REPLY_MS = 2000;   // BEGIN can erase the whole slot first (see requestOnBus)
   Frame request{};
   while (powered() && transfer.job.next(request, [&](uint32_t offset, uint8_t *bytes, size_t length) {
     return transfer.read(transfer.context, offset, bytes, length);

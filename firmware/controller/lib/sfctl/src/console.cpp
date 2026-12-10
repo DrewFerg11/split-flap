@@ -57,6 +57,32 @@ struct ConsoleUpdate {
 
 std::unique_ptr<ConsoleUpdate> moduleUpdate;
 
+const char *outcomeName(UpdateJob::Outcome outcome) {
+  switch (outcome) {
+    case UpdateJob::Outcome::pending: return "pending";
+    case UpdateJob::Outcome::committed: return "installed";
+    case UpdateJob::Outcome::rejected: return "rejected by the module";
+    case UpdateJob::Outcome::transportError: return "failed: no reply";
+    case UpdateJob::Outcome::sourceError: return "failed: image read error";
+  }
+  return "?";
+}
+
+const char *resultName(Result result) {
+  switch (result) {
+    case Result::ok: return "ok";
+    case Result::invalid: return "invalid request";
+    case Result::incompatible: return "incompatible image";
+    case Result::tooLarge: return "image too large";
+    case Result::downgrade: return "downgrade refused";
+    case Result::badCrc: return "CRC mismatch";
+    case Result::noTransfer: return "no transfer";
+    case Result::missingData: return "missing data";
+    case Result::flashError: return "flash error";
+  }
+  return "?";
+}
+
 bool updateCommand(uint8_t address, uint8_t command) {
   Frame reply{};
   return sfctl::request(address, command, reply, nullptr, 0, 1) &&
@@ -84,25 +110,42 @@ void startModuleUpdate(uint8_t address, const std::string &path, bool revert) {
     Serial.println("Module bus unavailable");
     return;
   }
+  uint8_t skipped[MAX_ADDR]{};
+  size_t skippedCount = 0;
+  const auto printSkipped = [&] {
+    if (!skippedCount) return;
+    Serial.print("Skipped:");
+    for (size_t i = 0; i < skippedCount; ++i) Serial.printf(" %u", skipped[i]);
+    Serial.println();
+  };
   for (unsigned candidate = 1; candidate <= MAX_ADDR; ++candidate) {
     if (address == ADDR_BCAST ? !sfctl::known(candidate) : candidate != address) continue;
     if (!sfctl::busPowered() || sfctl::busPowerGeneration() != generation) break;
     Ping ping{};
-    if (!sfctl::ping(candidate, ping, 1) || !ping.bootloaderVersion ||
+    if (!sfctl::ping(candidate, ping, 2)) {
+      Serial.printf("[%u] no reply, skipped\n", candidate);
+      skipped[skippedCount++] = candidate;
+      continue;
+    }
+    if (!ping.bootloaderVersion ||
         validateTarget(image, MAX_MODULE_IMAGE, ping.chip, ping.revision,
                        ping.applicationVersion, revert) != Validation::ok ||
         (revert && image.version >= ping.applicationVersion)) {
-      Serial.printf("[%u] image incompatible or module unavailable\n", candidate);
+      Serial.printf("[%u] %s, skipped\n", candidate,
+                    ping.bootloaderVersion ? "image incompatible" : "no bootloader");
+      skipped[skippedCount++] = candidate;
       continue;
     }
     if (!updateCommand(candidate, C_UPDATE_ENTER)) {
-      Serial.printf("[%u] did not enter the bootloader\n", candidate);
+      Serial.printf("[%u] did not enter the bootloader, skipped\n", candidate);
+      skipped[skippedCount++] = candidate;
       continue;
     }
     if (transfer->bus->add(candidate)) transfer->addresses[transfer->count++] = candidate;
   }
   if (!transfer->count) {
     Serial.println("No modules accepted the update");
+    printSkipped();
     return;
   }
   // Allow the last application to reset and start the bootloader before BEGIN.
@@ -119,13 +162,17 @@ void startModuleUpdate(uint8_t address, const std::string &path, bool revert) {
     transfer.complete.store(true, std::memory_order_release);
   };
   if (!transfer->bus->post(read, finish, transfer.get(), generation)) {
-    Serial.println("Could not queue module update");
+    Serial.print("Could not queue module update. These modules are now in their bootloader:");
+    for (size_t i = 0; i < transfer->count; ++i) Serial.printf(" %u", transfer->addresses[i]);
+    Serial.println(". Run fwupdate again to install the image.");
+    printSkipped();
     return;
   }
   cycleLeft = 0;
   cycleInFlight = false;
   memset(following, 0, sizeof following);
   Serial.printf("Updating %u module(s)\n", unsigned(transfer->count));
+  printSkipped();
   moduleUpdate = std::move(transfer);
 }
 
@@ -622,8 +669,8 @@ void runConsole(void *context) {
         continue;
       }
       for (size_t i = 0; i < moduleUpdate->count; ++i)
-        Serial.printf("[%u] update outcome %u, module result %u\n", moduleUpdate->addresses[i],
-                      unsigned(moduleUpdate->outcomes[i]), unsigned(moduleUpdate->results[i]));
+        Serial.printf("[%u] update %s (module result: %s)\n", moduleUpdate->addresses[i],
+                      outcomeName(moduleUpdate->outcomes[i]), resultName(moduleUpdate->results[i]));
       moduleUpdate.reset();
       placePending = true;
     }
