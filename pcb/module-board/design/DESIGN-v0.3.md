@@ -15,7 +15,7 @@ outline, connectors, power, protection, motor driver, sensors, bus and enumerati
 | 2 | Layout: v0.2 placement plus R16/R17; C5/C6/C7 and R2 moved to the PY32 pins; DRC clean | **done 2026-11-27**, re-routed 2026-11-28 |
 | 2b | Motor-driver layout revision: R7 beside U4 pin 7, C10 beside pin 5 (open item 4) | **done 2026-11-30**, JLC preview checked 2026-11-30 |
 | 3 | Fab package (single board + 2 × 2 panel), JLC quote, order 5–10 boards | **ordered 2026-11-30** (10 single boards); package rebuilt 2026-11-30 |
-| 4 | Firmware port (`firmware/module-py32/`), programmer, bring-up as v0.2 | |
+| 4 | Firmware port (`firmware/module/`, `src/py32/`), programmer, bring-up as v0.2 | |
 
 ## Why
 

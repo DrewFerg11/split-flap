@@ -62,7 +62,7 @@ ST-Link clone does not work with the PY32.
   (including through a module in its bootloader), motor drive (self-test passes on both motor boards, homing
   on the hall edge lands on the blank flap, moves land within a few counts), the encoder (10,855 counts per
   revolution; three turns within 15 counts), and the bus bootloader (SWD install, update, revert, erase and
-  recovery, an interrupted update, and a mixed STM32 + PY32 broadcast). Firmware: `firmware/module-py32/`.
+  recovery, an interrupted update, and a mixed STM32 + PY32 broadcast). Firmware: `firmware/module/` (`src/py32/`).
 - **Current sense (ISEN) is not verified.** The PY32 boards report 0 mA peak during moves, where the STM32
   module showed 36 mA. The likely cause is the PY32 ADC reading, not the board; check it before relying on the
   module current limit.
