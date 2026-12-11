@@ -1,7 +1,7 @@
 # bringup/py32
 
-Bring-up for the [module board](../../../pcb/module-board-py32/) v0.3 (PY32F003F18P6). Board design:
-[DESIGN-v0.3.md](../../../pcb/module-board-py32/design/DESIGN-v0.3.md). This folder has an SWD smoke test that needs
+Bring-up for the [module board](../../../pcb/module-board/) v0.3 (PY32F003F18P6). Board design:
+[DESIGN-v0.3.md](../../../pcb/module-board/design/DESIGN-v0.3.md). This folder has an SWD smoke test that needs
 no firmware; the module firmware for this board is the `node_py32` build in [`../module`](../../module/).
 
 ## Probe

@@ -19,7 +19,10 @@ JAR = os.path.expanduser(r"~/.kicad-mcp/freerouting-2.1.0.jar")
 POUR_NETS = {"GND"}
 FINISH = "--finish" in sys.argv
 SCHEDULE = [int(x) for x in sys.argv[1:] if x.isdigit()] or     ([30, 30, 40, 40] if FINISH else [60, 60, 80, 80, 100, 100, 60, 120])
-NO_B_CU = []          # B.Cu is the ground plane; signals may hop under, at a cost
+# B.Cu is the ground plane; signals may hop under, at a cost. Rectangles here stay free of B.Cu tracks:
+# J3 pin 2 (encoder GND, THT) to U4's thermal pad: without it the router boxed the pin in on both layers
+# (v0.3, 2026-11-23), cutting the encoder's ground off the plane.
+NO_B_CU = [(22.6, 42.5, 23.8, 49.2), (22.6, 40.8, 24.6, 42.6)]
 
 # F.Cu is the signal layer; B.Cu (ground plane) only for short hops.
 AUTOROUTE_SETTINGS = """
@@ -120,29 +123,42 @@ def main():
         procs.append((k, passes, out, log, subprocess.Popen(
             ["java", "-jar", JAR, "-de", dsn, "-do", out, "-mp", str(passes), "--gui.enabled=false"],
             stdout=log, stderr=subprocess.STDOUT)))
-    best = None
     for k, passes, out, log, pr in procs:
         try:
             pr.wait(timeout=1800)
         except subprocess.TimeoutExpired:
             pr.kill()
         log.close()
-        text_log = open(log.name, encoding="utf-8", errors="replace").read()
-        m = re.findall(r'"incomplete_count":\s*(\d+)', text_log)
-        v = re.findall(r'"vias":\s*\{\s*"total_count":\s*(\d+)', text_log)
-        if not m or not os.path.exists(out):
+    for z in tmp:
+        board.Remove(z)
+    base = os.path.join(work, "base.kicad_pcb")
+    pcbnew.SaveBoard(base, board)
+    # Score each try by importing it and letting KiCad count what is still unconnected. Freerouting's
+    # own "incomplete_count" is logged once, before routing ends (always 0), and some tries silently
+    # leave whole nets out of the SES. GND is the pours + stitching, the same unconnected baseline for
+    # every try, so the counts compare.
+    best = None
+    for k, passes, out, log, pr in procs:
+        if not os.path.exists(out) or os.path.getsize(out) == 0:     # empty: nothing left to route (--finish)
             print(f"  try {k}: no result"); continue
-        score = (int(m[-1]), int(v[-1]) if v else 999)
-        print(f"  try {k} (-mp {passes}): incomplete {score[0]}, vias {score[1]}")
+        b2 = pcbnew.LoadBoard(base)
+        if not pcbnew.ImportSpecctraSES(b2, out):
+            print(f"  try {k}: SES import failed"); continue
+        b2.BuildConnectivity()
+        open_ = b2.GetConnectivity().GetUnconnectedCount(False)
+        vias = sum(1 for t in b2.GetTracks() if t.GetClass() == "PCB_VIA")
+        score = (open_, vias)
+        print(f"  try {k} (-mp {passes}): unconnected {open_}, vias {vias}")
         if best is None or score < best[0]:
             best = (score, out)
+    if best is None and FINISH:
+        print("nothing left to route")
+        pcbnew.SaveBoard(PCB, board)
+        return
     assert best, "no SES produced"
     import shutil
     shutil.copy(best[1], ses)
-    print("best:", best[0])
-    assert os.path.exists(ses), "no SES produced"
-    for z in tmp:
-        board.Remove(z)
+    print("best:", best[0], "(unconnected includes GND until stitch.py fills the pours)")
     assert pcbnew.ImportSpecctraSES(board, ses), "SES import failed"
     pcbnew.SaveBoard(PCB, board)
     print("routed ->", PCB)

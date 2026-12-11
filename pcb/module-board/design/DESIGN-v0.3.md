@@ -1,13 +1,10 @@
 # Split-flap module board v0.3 — PY32F003 prototype
 
-**Status (2026-11-28): steps 1–2 done, step 3 built** with the final J6/debug arrangement (below). **Ordered 2026-11-30** (10 boards, JLCPCB Economic PCBA, LeadFree HASL, top side); not yet received.
-**Folder:** `pcb/module-board-py32/` while v0.3 is being proven; v0.2 stays untouched in
-[`../../module-board/`](../../module-board/). If v0.3 works it moves into `pcb/module-board/` and is
-released as `pcb/module-board/v0.3`; if not, this folder goes.
+**Status (2026-12-10):** ordered 2026-11-30 (10 boards, JLCPCB Economic PCBA, LeadFree HASL, top side) and built; all ten pass the SWD smoke test and three are bench-tested on controller v0.1 #1 (results in [`../RELEASE-NOTES.md`](../RELEASE-NOTES.md)). Released as `pcb/module-board/v0.3`; v0.1 and v0.2 stay at their tags.
 
 v0.3 is v0.2 with a cheaper MCU, kept as close to v0.2 as the MCU allows: same functions, same J6
 pads (SWD + debug UART), same flashing method (SWD). Everything not listed here is unchanged from v0.2, and
-[`../../module-board/design/DESIGN-1.md`](../../module-board/design/DESIGN-1.md) still describes it:
+[`DESIGN-1.md`](DESIGN-1.md) still describes it:
 outline, connectors, power, protection, motor driver, sensors, bus and enumeration.
 
 ## Steps
@@ -179,5 +176,5 @@ placement preview was re-checked the same day. Reasons below; script: `scripts/a
 2. Get a CMSIS-DAP probe (WCH-LinkE in ARM/DAP mode, or a DAPLink).
 3. Port the firmware to `firmware/module-py32/` (see "Firmware differences from v0.2" above).
 4. Bring-up as v0.2 (DESIGN-1 §14): power, SWD, LED/hall/encoder, motor, ISEN, RS-485, ENUM.
-5. If it works: move this folder into `pcb/module-board/`, write RELEASE-NOTES for 0.3, update the v0.3
-   entry in `pcb/module-board/README.md` → Revisions, release `pcb/module-board/v0.3`.
+5. Done: v0.3 is in `pcb/module-board/`, with its RELEASE-NOTES and its entry in
+   `pcb/module-board/README.md` → Revisions; released as `pcb/module-board/v0.3`.

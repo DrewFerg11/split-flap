@@ -1,13 +1,14 @@
-# Split-flap module board v0.2
+# Split-flap module board v0.3
 
-**Status (2026-11-29): v0.2 designed, not yet built.** Silkscreen-only changes from v0.1 (board name, JP1 label, J3/J5 bottom pin names); the copper is the ten v0.1 boards' copper, now fully brought up (ENUM, ISEN, current measured: [`design/current-measurements.md`](design/current-measurements.md)). v0.1's ordered files are on its release, `pcb/module-board/v0.1`.
+**Status (2026-12-10): v0.3 ordered 2026-11-30 (10 boards) and built; all ten pass the SWD smoke test and three are bench-tested on controller v0.1 #1: power, RS-485, ENUM chain, motor, hall, encoder and bus updates pass; current sense (ISEN) and reverse polarity are pending.** Results: [`RELEASE-NOTES.md`](RELEASE-NOTES.md). This folder holds the newest version; v0.1 and v0.2 are at their release tags (`pcb/module-board/v0.1`, `v0.2`).
 
 **Revisions:** every board version, what changed and where its files are: [Revisions](#revisions) below.
 
-![top](fab/images/split-flap-module-board-v0.2-top.png)
-Start with [`design/DESIGN-1.md`](design/DESIGN-1.md).
+![top](fab/images/split-flap-module-board-v0.3-top.png)
 
-One small board per split-flap module (digit and name) of the [Premier League display](../../applications/premier-league/README.md): STM32G031 + DRV8870 driving one 12 V
+Start with [`design/DESIGN-v0.3.md`](design/DESIGN-v0.3.md) (what v0.3 changed, pin map, programming); everything it doesn't list is as v0.2's [`design/DESIGN-1.md`](design/DESIGN-1.md).
+
+One small board per split-flap module (digit and name) of the [Premier League display](../../applications/premier-league/README.md): a PY32F003 (v0.1 and v0.2: STM32G031) + DRV8870 driving one 12 V
 N20 encoder motor, A3144 homing, RS-485 to a single ESP32 host, chained module-to-module through
 right-angle headers on the board edges.
 
@@ -18,14 +19,14 @@ sensor leads plug in.
 
 The record of every module-board version: what changed from the one before, its status, and where
 its files and notes are. Each release page has the full details for that version, and links to the source at
-that version's tag; the design documents explain the decisions. This folder holds the newest released
-version; a prototype in development has its own folder until it is released.
+that version's tag; the design documents explain the decisions. This folder holds the newest version;
+older ones are at their tags. All PCBs: [`../README.md`](../README.md).
 
 | Version | Date | Status | Change from the previous version | Copper | Files |
 |---|---|---|---|---|---|
 | **v0.1** | ordered 2026-10-19 | 10 built (JLCPCB), all working | first board | new | [release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board/v0.1) |
 | **v0.2** | released 2026-11-29 | released, not yet built | silkscreen only: board name on the front, JP1 label, J3/J5 back pin names | same as v0.1 | [release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board/v0.2) |
-| **v0.3** | ordered 2026-11-30 | prototype: 10 built (JLCPCB), 3 bench-tested 2026-12-10; current sense and reverse polarity pending | PY32F003 MCU in place of the STM32G031, new pin map, R16/R17, Preferred D1/DZ1, R5 100 k, shunt moved beside the driver | new | [release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board-py32/v0.3) |
+| **v0.3** | ordered 2026-11-30 | 10 built (JLCPCB), 3 bench-tested 2026-12-10; current sense and reverse polarity pending | PY32F003 MCU in place of the STM32G031, new pin map, R16/R17, Preferred D1/DZ1, R5 100 k, shunt moved beside the driver | new | [release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board/v0.3) |
 
 ### v0.1 — first board (ordered 2026-10-19)
 
@@ -64,13 +65,10 @@ version; a prototype in development has its own folder until it is released.
 - **Files:** the [v0.2 release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board/v0.2)
   (`split-flap-module-board-v0.2-*`) and the `pcb/module-board/v0.2` tag.
 
-### v0.3 — PY32F003 prototype (designed 2026-11-28)
+### v0.3 — PY32F003 (ordered 2026-11-30)
 
 The same board with a cheaper MCU (about $0.80 less per board), kept as close to v0.2 as the MCU
-allows. It lives in [`../module-board-py32/`](../module-board-py32/) until ten prototypes are built
-and brought up; then it moves into this folder and is released as `pcb/module-board/v0.3`. Full
-reasoning, pin map and rejected options:
-[`DESIGN-v0.3.md`](../module-board-py32/design/DESIGN-v0.3.md).
+allows. Full reasoning, pin map and rejected options: [`design/DESIGN-v0.3.md`](design/DESIGN-v0.3.md).
 
 - **Changed:**
   - **U2:** STM32G031F8P6 → **PY32F003F18P6TU** (`C5379864`). TSSOP-20 pinout 1 of the F003 (the
@@ -98,25 +96,27 @@ reasoning, pin map and rejected options:
   hand-soldered.
 - **Programming:** SWD on J6 as before, but with a CMSIS-DAP probe (WCH-LinkE in ARM mode, or a
   DAPLink); the ST-Link clone used for v0.1/v0.2 isn't supported by Puya's tools.
-- **Status:** ERC/DRC clean (two J1/J2 library warnings, as v0.2), fab package built; ordered 2026-11-30 (10 boards), not yet received.
-- **Files:** [`../module-board-py32/fab/`](../module-board-py32/fab/) (single boards; the 2 × 2 panel
-  is generated when ordering in bulk).
+- **Status:** ERC/DRC clean (two J1/J2 library warnings, as v0.2); 10 boards built. Bench results on 3 boards are in [`RELEASE-NOTES.md`](RELEASE-NOTES.md); ISEN reads 0 mA on the PY32 boards and reverse polarity is untested.
+- **Files:** the [v0.3 release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board/v0.3) and [`fab/`](fab/) (single boards; the 2 × 2 panel is generated when ordering in bulk, see `fab/README.md`).
 
 ### Firmware
 
-v0.1 and v0.2 run the same `firmware/module` image. Motor current (ISEN) needs firmware from
-2026-11-29 or later ([PR #36](https://github.com/DrewFerg11/split-flap/pull/36)); older builds report
-0 mA. v0.3 needs its own port (`firmware/module-py32/`, not started): DE by GPIO, a 16-bit encoder
-counter extended in software, motor PWM on two timers; images for v0.1/v0.2 don't run on it.
+One firmware project, [`firmware/module`](../../firmware/module/), builds both boards: the STM32G031
+image (v0.1, v0.2) and the PY32F003 image (v0.3), with `firmware/module/src/py32/` holding the
+register-level PY32 port. Images are not interchangeable between the two MCUs, but both speak the same
+bus protocol and update over the bus (a mixed STM32 + PY32 broadcast works). Motor current (ISEN)
+needs firmware from 2026-11-29 or later ([PR #36](https://github.com/DrewFerg11/split-flap/pull/36));
+older builds report 0 mA.
 
 ```
 design/
-  DESIGN-1.md          requirements, decisions, parts, pin map, outline, open questions  <- read this
+  DESIGN-v0.3.md       what v0.3 changed: PY32 pin map, programming  <- read this first
+  DESIGN-1.md          requirements, decisions, parts, outline, open questions (v0.1/v0.2, still the base)
 (project root)
   split-flap-module-board.kicad_pro/_sch    KiCad 10 project (generated by scripts/)
   split-flap-module-board-schematic.pdf
   split-flap-module-board.kicad_pcb         32 x 54 mm, 2 layers (generated by scripts/)
-  split-flap-module-board.kicad_sym  project symbols (library sfmb:) (+12V_CHAIN/FUSED/LOCAL, GM3085E)
+  split-flap-module-board.kicad_sym  project symbols (library sfmb:) (+12V_CHAIN/FUSED/LOCAL, GM3085E, PY32F003F18P6)
   fab/                 JLC package: gerbers/ + zip, BOM, CPL, STEP, layers PDF, check reports
     images/            top / bottom / 3D renders and screenshots
   scripts/             build.py: schematic + ERC + PDF + netlist
@@ -128,4 +128,5 @@ design/
 ```
 python scripts/build.py        # schematic (seconds)
 python scripts/route_all.py    # board + fab package (~10 min, Freerouting)
+"C:/Program Files/KiCad/10.0/bin/python.exe" scripts/panel.py   # 2 x 2 panel (seconds)
 ```

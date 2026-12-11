@@ -7,15 +7,19 @@
    From this board's own first JLC preview (2026-10-15, Drew's screenshots), the THT connectors:
      J1 R/A header   model's pins pointed down, must point right (+x)       +90
      J2 R/A socket   model's body lay below its pin row, must point left    +270
-     J5 PH vertical  model stood across its 3 pads                          +90
-   Second upload (same day): all three now sit correctly. J3 (ZH), D1, DZ1, Q1, U1-U4 checked fine.
+     J5 PH vertical  model stood across its 3 pads                          +270 (was +90, see below)
+   Second upload (same day): J3 (ZH), D1, DZ1, Q1, U1-U4 checked fine.
+   J5: the housing's open slot must face the board interior (up). That is how the footprint silk and
+   KiCad's 3D model draw it, and how all ten v0.1 boards came out. +90 puts the slot at the bottom
+   edge; the v0.1 order (2026-10-19) was uploaded with +90 and JLC's own "Corrected Part Placement"
+   rotated J5. The v0.3 preview (2026-11-30) showed the same error at +90 and the right result at +270.
    Passives / C1 not checked (C1 is hand-soldered).
    ALWAYS check pin 1 / polarity of every part in JLC's preview after uploading.
 2. Position: for through-hole parts KiCad's origin is pin 1, but JLC centres its model on the CPL
    point, so THT parts report the centre of their pad pattern.
 """
 
-JLC_ROT = {"U2": 270, "U3": 270, "U4": 270, "U1": 180, "Q1": 180, "J1": 90, "J2": 270, "J5": 90}
+JLC_ROT = {"U2": 270, "U3": 270, "U4": 270, "U1": 180, "Q1": 180, "J1": 90, "J2": 270, "J5": 270}
 
 
 def place(ref, origin, rot, pads):

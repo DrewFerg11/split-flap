@@ -1,4 +1,4 @@
-"""Generate split-flap-module-board.kicad_sch per design/DESIGN-1.md.
+"""Generate split-flap-module-board.kicad_sch (v0.3: PY32F003 MCU) per design/DESIGN-v0.3.md.
 
     python gen_schematic.py
 
@@ -46,10 +46,47 @@ def write_project_lib():
     rs = rs.replace('(property "Value" "MAX3485"', '(property "Value" "GM3085E"', 1)
     rs = rs.replace('(property "Footprint" ""', '(property "Footprint" "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"', 1)
     syms += "\n\t" + rs
+    syms += "\n\t" + py32_symbol()
     io.open(LIB, "w", encoding="utf-8").write(
         '(kicad_symbol_lib\n\t(version 20251024)\n\t(generator "gen_schematic.py")\n\t(generator_version "10.0")'
         + syms + "\n)\n")
     symlib.PROJECT_LIBS["sfmb"] = LIB
+
+
+# PY32F003F18P6 (TSSOP-20, pinout 1): KiCad ships no Puya symbols. Pins drawn in package order
+# (1-10 down the left, 11-20 up the right); names from the PY32F003 datasheet, Figure 3-3.
+PY32_PINS = ["PA2", "PA3", "PA4", "PA5", "PA6", "PA7", "VSS", "PA12", "VCC", "PA13/SWDIO",
+             "PA14/SWCLK", "PB5", "PB6", "PB7", "PF4/BOOT0", "PF0", "PF1", "PF2/NRST", "PA0", "PA1"]
+
+
+def py32_symbol():
+    font = "(effects\n\t\t\t\t\t\t(font\n\t\t\t\t\t\t\t(size 1.27 1.27)\n\t\t\t\t\t\t)\n\t\t\t\t\t)"
+
+    def pin(num, name, x, y, ang):
+        kind = "power_in" if name in ("VCC", "VSS") else "bidirectional"
+        return (f'\n\t\t\t(pin {kind} line\n\t\t\t\t(at {x} {y} {ang})\n\t\t\t\t(length 2.54)'
+                f'\n\t\t\t\t(name "{name}"\n\t\t\t\t\t{font}\n\t\t\t\t)\n\t\t\t\t(number "{num}"\n\t\t\t\t\t{font}\n\t\t\t\t)\n\t\t\t)')
+
+    def prop_(name, val, y, hide=False):
+        h = "\n\t\t\t(hide yes)" if hide else ""
+        return (f'\n\t\t(property "{name}" "{val}"\n\t\t\t(at 0 {y} 0){h}'
+                f'\n\t\t\t(effects\n\t\t\t\t(font\n\t\t\t\t\t(size 1.27 1.27)\n\t\t\t\t)\n\t\t\t)\n\t\t)')
+
+    pins = ""
+    for i, name in enumerate(PY32_PINS):
+        n = i + 1
+        if n <= 10:
+            pins += pin(n, name, -15.24, f(12.7 - 2.54 * i), 0)
+        else:
+            pins += pin(n, name, 15.24, f(-10.16 + 2.54 * (n - 11)), 180)
+    return ('(symbol "PY32F003F18P6"\n\t\t(exclude_from_sim no)\n\t\t(in_bom yes)\n\t\t(on_board yes)'
+            + prop_("Reference", "U", 17.78) + prop_("Value", "PY32F003F18P6", -15.24)
+            + prop_("Footprint", "Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm", -17.78, True)
+            + prop_("Datasheet", "", -20.32, True)
+            + '\n\t\t(symbol "PY32F003F18P6_0_1"\n\t\t\t(rectangle\n\t\t\t\t(start -12.7 15.24)\n\t\t\t\t(end 12.7 -12.7)'
+              '\n\t\t\t\t(stroke\n\t\t\t\t\t(width 0.254)\n\t\t\t\t\t(type default)\n\t\t\t\t)'
+              '\n\t\t\t\t(fill\n\t\t\t\t\t(type background)\n\t\t\t\t)\n\t\t\t)\n\t\t)'
+            + '\n\t\t(symbol "PY32F003F18P6_1_1"' + pins + '\n\t\t)\n\t)')
 
 
 write_project_lib()
@@ -179,11 +216,11 @@ part("Q1", "Transistor_FET:AO3401A", 96.52, 55.88, {"3": "+12V_FUSED", "2": "+12
      value="AO3401A", fp="Package_TO_SOT_SMD:SOT-23", lcsc="C15127", ref_at=(91.44, 48.26), val_at=(100.33, 48.26))
 T("Q1: drain to F1, source to +12V_LOCAL", 83.82, 68.58, 1.0, False)
 # DZ1 clamps Vgs: cathode on SOURCE (+12V_LOCAL), anode on the gate
-two("DZ1", "Device:D_Zener", 127, 55.88, "+12V_LOCAL", "Q1_GATE", "MM1Z10 10V", "Diode_SMD:D_SOD-123", "C107591")
+two("DZ1", "Device:D_Zener", 127, 55.88, "+12V_LOCAL", "Q1_GATE", "BZT52C10 10V", "Diode_SMD:D_SOD-123", "C19077408")
 R("R1", 127, 76.2, "Q1_GATE", "GND", "100k", LCSC["r100k"])
-two("D1", "Diode:SMAJ18A", 144.78, 55.88, "+12V_LOCAL", "GND", "SMAJ18A", "Diode_SMD:D_SMA", "C908771")
+two("D1", "Diode:SMAJ18A", 144.78, 55.88, "+12V_LOCAL", "GND", "SMAJ18A", "Diode_SMD:D_SMA", "C19077538")
 two("C1", "Device:C_Polarized", 162.56, 55.88, "+12V_LOCAL", "GND", "100u 35V", "Capacitor_SMD:CP_Elec_6.3x5.4", "C3151830")
-C("C2", 180.34, 55.88, "+12V_LOCAL", "GND", "100n 50V (VM)", LCSC["c100n"])
+C("C2", 180.34, 55.88, "+12V_LOCAL", "GND", "100n 50V", LCSC["c100n"])
 
 # ============================================================================= B  3.3 V logic rail
 T("B  3.3 V LOGIC RAIL  HT7533-1 (30 V in, 100 mA)", 200.66, 30.48)
@@ -194,23 +231,23 @@ C("C3", 203.2, 55.88, "+12V_LOCAL", "GND", "1u 50V", LCSC["c1u"])
 C("C4", 248.92, 55.88, "+3V3", "GND", "10u", LCSC["c10u"])
 
 # ============================================================================= C  MCU
-T("C  MCU  STM32G031F8P6 (64 KB)", 20.32, 111.76)
-T("Pin map checked against ST STM32_open_pin_data (STM32G031F(4-6-8)Px, GPIO-STM32G03x modes) 2026-10-15.", 20.32, 115.57, 1.0, False)
-T("TIM2 encoder (PA0/PA1 AF2)  TIM3 PWM (PA6/PA7 AF1)  USART1 TX/RX PA9/PA10 (remap, AF1) + DE PB3 (AF4)  USART2 debug PA2/PA3 (AF1)", 20.32, 118.11, 1.0, False)
-T("Co-bonded pads stay analog in firmware: PB8 (1), PC14 (2), PA8/PB0/PB1 (15), PA11/PA12 (16/17), PA15 (19), PB4/PB5/PB6 (20).", 20.32, 120.65, 1.0, False)
-part("U2", "MCU_ST_STM32G0:STM32G031F8Px", 71.12, 160.02, {
-    "4": "+3V3", "5": "GND", "6": "NRST",
-    "1": "ENUM_IN", "2": "ENUM_OUT", "3": "LED", "20": "RS485_DE",
-    "7": "ENC_A", "8": "ENC_B", "9": "DBG_TX", "10": "DBG_RX", "11": "ISEN_ADC", "12": "HALL",
-    "13": "MOT_IN1", "14": "MOT_IN2", "15": None, "16": "RS485_TX", "17": "RS485_RX",
-    "18": "SWDIO", "19": "SWCLK"},
-    value="STM32G031F8P6", fp="Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm", lcsc="C529334",
-    ref_at=(73.66, 132.08), val_at=(73.66, 134.62), justify="left")
-T("PB7 ENUM_IN  PB9 ENUM_OUT  PC15 LED", 22.86, 190.5, 1.0, False)
-T("pin 15 (PA8/PB0/PB1/PB2) spare", 106.68, 190.5, 1.0, False)
+T("C  MCU  PY32F003F18P6 (64 KB / 8 KB, TSSOP-20 pinout 1: the digit after F selects the pinout)", 20.32, 111.76)
+T("Pin map checked against the PY32F003 datasheet (Figure 3-3, Table 3-2) 2026-11-23.", 20.32, 115.57, 1.0, False)
+T("Pins face their parts: bus PA2/PA3/PA4 toward U3, filters below the left side, motor PWM down the right side to U4. TIM3 encoder PA6/PA7 (16-bit, extended in firmware).", 20.32, 118.11, 1.0, False)
+T("USART2 bus PA2/PA3, DE on PA4 as GPIO (no hardware DE). USART1 debug PF1 TX / PB7 RX on J6 pads 6/7, as on v0.2. PWM: TIM1_CH3 PB6 + TIM14_CH1 PF0.", 20.32, 120.65, 1.0, False)
+part("U2", "sfmb:PY32F003F18P6", 71.12, 160.02, {
+    "9": "+3V3", "7": "GND", "18": "NRST",
+    "1": "RS485_TX", "2": "RS485_RX", "3": "RS485_DE", "4": "ISEN_ADC", "5": "ENC_A", "6": "ENC_B", "8": "HALL",
+    "10": "SWDIO", "11": "SWCLK", "12": "LED", "13": "MOT_IN1", "14": "DBG_RX", "15": "BOOT0",
+    "16": "MOT_IN2", "17": "DBG_TX", "19": "ENUM_IN", "20": "ENUM_OUT"},
+    value="PY32F003F18P6", fp="Package_SO:TSSOP-20_4.4x6.5mm_P0.65mm", lcsc="C5379864",
+    ref_at=(73.66, 140.97), val_at=(73.66, 143.51), justify="left")
+T("PA0 ENUM_IN  PA1 ENUM_OUT  PB5 LED  PF1/PB7 debug   (all 18 I/O used)", 22.86, 190.5, 1.0, False)
 C("C5", 132.08, 137.16, "+3V3", "GND", "100n", LCSC["c100n"])
 C("C6", 147.32, 137.16, "+3V3", "GND", "1u", LCSC["c1u"])
 C("C7", 132.08, 165.1, "NRST", "GND", "100n", LCSC["c100n"])
+R("R16", 147.32, 165.1, "BOOT0", "GND", "10k", LCSC["r10k"])
+T("R16 holds BOOT0 low so the chip always starts its own firmware (PF4 also has an internal pull-down). Flashing is by SWD only.", 106.68, 193.04, 1.0, False)
 
 # ============================================================================= D  RS-485 + enumeration
 T("D  RS-485  GM3085E (MAX3485 pinout; project symbol sfmb:GM3085E)", 172.72, 111.76)
@@ -222,14 +259,16 @@ part("U3", "sfmb:GM3085E", 205.74, 144.78, {
     ref_at=(208.28, 127), val_at=(208.28, 129.54), justify="left")
 C("C8", 233.68, 132.08, "+3V3", "GND", "100n", LCSC["c100n"])
 R("R2", 182.88, 165.1, "RS485_DE", "GND", "100k", LCSC["r100k"])
+R("R17", 198.12, 165.1, "+3V3", "RS485_RX", "10k", LCSC["r10k"])
+T("R17: RO pull-up. DE and /RE are tied, so RO lets go while this node transmits; R17 holds RX idle (high) then and before the firmware starts.", 172.72, 177.8, 1.0, False)
 R("R3", 241.3, 152.4, "RS485_A", "TERM_B", "120R", LCSC["r120"])
 part("JP1", "Connector_Generic:Conn_01x02", 274.32, 152.4, {"1": "TERM_B", "2": "RS485_B"},
      value="JP_TERM bench only", fp="Connector_PinHeader_2.54mm:PinHeader_1x02_P2.54mm_Vertical",
      lcsc="C492401", dnp=True, ref_at=(276.86, 147.32), val_at=(276.86, 157.48), justify="left")
 
-T("ENUMERATION  1k series both ways (hot-plug into an unpowered MCU); 10k pull-down on ENUM_IN", 172.72, 180.34, 1.0, True)
+T("ENUMERATION  1k series both ways (hot-plug into an unpowered MCU); 100k pull-down on ENUM_IN", 172.72, 180.34, 1.0, True)
 R("R4", 182.88, 190.5, "ENUM_IN_RAW", "ENUM_IN", "1k", LCSC["r1k"], horizontal=True)
-R("R5", 213.36, 195.58, "ENUM_IN", "GND", "10k", LCSC["r10k"])
+R("R5", 213.36, 195.58, "ENUM_IN", "GND", "100k", LCSC["r100k"])
 R("R6", 238.76, 190.5, "ENUM_OUT", "ENUM_OUT_RAW", "1k", LCSC["r1k"], horizontal=True)
 
 # ============================================================================= E  motor driver
@@ -275,7 +314,7 @@ C("C14", 370.84, 210.82, "HALL", "GND", "1n", LCSC["c1n"])
 
 # ============================================================================= H  debug, LED, test points
 T("H  DEBUG / LED / TEST POINTS", 20.32, 213.36)
-T("J6: SWD (first flash) + USART2 debug. Pads only (DNP); a pogo jig or a hand-soldered header.", 20.32, 217.17, 1.0, False)
+T("J6: SWD (first flash) + USART1 debug on pads 6/7 (PF1 TX, PB7 RX). Pads only (DNP); a pogo jig or a hand-soldered header.", 20.32, 217.17, 1.0, False)
 part("J6", "Connector_Generic:Conn_01x07", 33.02, 236.22, {
     "1": "+3V3", "2": "SWDIO", "3": "SWCLK", "4": "NRST", "5": "GND", "6": "DBG_TX", "7": "DBG_RX"}, mirror=True,
     value="SWD + UART pads (DNP)", fp="Connector_PinHeader_2.54mm:PinHeader_1x07_P2.54mm_Vertical", dnp=True,
@@ -295,7 +334,7 @@ for i, net in enumerate(("+12V_CHAIN", "+12V_FUSED", "+12V_LOCAL", "GND")):
     part(f"#FLG{i + 1:02d}", "power:PWR_FLAG", x, 233.68, {"1": net}, value="PWR_FLAG", hide_ref=True,
          val_at=(x, 228.6), in_bom=False)
 
-T("Split-flap module board v0.2  -  per design/DESIGN-1.md  -  generated by scripts/gen_schematic.py, do not hand-edit", 20.32, 20.32, 2.0)
+T("Split-flap module board v0.3 (PY32F003)  -  per design/DESIGN-v0.3.md  -  generated by scripts/gen_schematic.py, do not hand-edit", 20.32, 20.32, 2.0)
 T("One board per module (digit and name). Single sheet; power symbols are global rails, labels are sheet-local.", 20.32, 24.13, 1.2, False)
 
 
@@ -335,8 +374,8 @@ def main():
     out = io.StringIO()
     out.write('(kicad_sch\n\t(version 20260101)\n\t(generator "eeschema")\n\t(generator_version "10.0")\n')
     out.write(f'\t(uuid "{ROOT_UUID}")\n\t(paper "A3")\n')
-    out.write('\t(title_block\n\t\t(title "Split-flap module board v0.2")\n\t\t(date "2026-11-13")\n\t\t(rev "0.2")\n'
-              '\t\t(company "Split-Flap Display")\n\t\t(comment 1 "Per design/DESIGN-1.md; generated by scripts/gen_schematic.py")\n\t)\n')
+    out.write('\t(title_block\n\t\t(title "Split-flap module board v0.3")\n\t\t(date "2026-11-23")\n\t\t(rev "0.3")\n'
+              '\t\t(company "Split-Flap Display")\n\t\t(comment 1 "Per design/DESIGN-v0.3.md; generated by scripts/gen_schematic.py")\n\t)\n')
     out.write("\t" + libblk + "\n")
     for p in ncs:
         out.write(f'\t(no_connect\n\t\t(at {f(p[0])} {f(p[1])})\n\t\t(uuid "{uid()}")\n\t)\n')

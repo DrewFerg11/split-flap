@@ -235,9 +235,13 @@ def prune(board):
         for t in tracks:
             for p in (t.GetStart(), t.GetEnd()):
                 ends[(p.x, p.y, t.GetLayer())] = ends.get((p.x, p.y, t.GetLayer()), 0) + 1
-        def anchored(p, layer, net):
+        def anchored(p, layer, net, me):
             for v in board.GetTracks():
                 if v.GetClass() == "PCB_VIA" and v.GetNetname() == net and (v.GetPosition() - p).EuclideanNorm() < mm(0.05):
+                    return True
+            # a T-junction: the end lands partway along another track of the same net (Freerouting does this)
+            for v in tracks:
+                if v is not me and v.GetNetname() == net and v.GetLayer() == layer and v.HitTest(p, 0):
                     return True
             for fp in board.GetFootprints():
                 for pad in fp.Pads():
@@ -245,7 +249,7 @@ def prune(board):
                         return True
             return False
         dead = [t for t in tracks if not t.IsLocked() and any(
-            ends[(p.x, p.y, t.GetLayer())] < 2 and not anchored(p, t.GetLayer(), t.GetNetname())
+            ends[(p.x, p.y, t.GetLayer())] < 2 and not anchored(p, t.GetLayer(), t.GetNetname(), t)
             for p in (t.GetStart(), t.GetEnd()))]
         if not dead:
             return total

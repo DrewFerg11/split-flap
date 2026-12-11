@@ -1,5 +1,5 @@
 // PY32F003 implementation of the module hardware seam (include/hw.h), for module board v0.3
-// (pcb/module-board-py32, pin map in design/DESIGN-v0.3.md). Register level, no vendor HAL.
+// (pcb/module-board, pin map in design/DESIGN-v0.3.md). Register level, no vendor HAL.
 //
 //   PB5  LED                      PA6/PA7 ENC_A/B   TIM3 encoder mode (AF1), 16-bit, extended here to 32
 //   PB6  MOT_IN1  TIM1_CH3 (AF1)  PF0 MOT_IN2       TIM14_CH1 (AF2)
