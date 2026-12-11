@@ -10,6 +10,9 @@
 #ifdef SFBUS_PY32
 #include "py32f003x8.h"
 #include "usart.h"
+#ifdef SFBUS_RELOCATED
+#include "boot_py32_layout.h"
+#endif
 
 extern "C" void setup();
 extern "C" void loop();
@@ -21,7 +24,11 @@ void SystemInit(void) {
   const uint32_t trim24 = *(const volatile uint32_t *)0x1FFF0F10 & 0x1FFF;
   RCC->ICSCR = (RCC->ICSCR & 0xFFFF0000u) | (4u << RCC_ICSCR_HSI_FS_Pos) | trim24;   // HSI_FS 4 = 24 MHz
   while (!(RCC->CR & RCC_CR_HSIRDY)) {}
+#ifdef SFBUS_RELOCATED
+  SCB->VTOR = moduleBoot::APPLICATION;      // behind the bus bootloader (node-v03)
+#else
   SCB->VTOR = FLASH_BASE;
+#endif
 }
 }
 
@@ -48,6 +55,7 @@ static void watchdogStart() {
   IWDG->KR = 0xAAAA;
 }
 
+#ifndef SFBUS_BOOT
 static void printHex(uint32_t v) {
   uint8_t s[8];
   for (int i = 0; i < 8; i++) s[i] = "0123456789ABCDEF"[(v >> (28 - 4 * i)) & 0xF];
@@ -59,11 +67,13 @@ static void print(const char *s) {
   while (s[n]) n++;
   dbg_write((const uint8_t *)s, n);
 }
+#endif
 
 int main() {
   SysTick_Config(SystemCoreClock / 1000);
   NVIC_SetPriority(SysTick_IRQn, 0);
 
+#ifndef SFBUS_BOOT
   // Boot banner on the debug UART (J6 pads 6/7, 115200 8N1): chip UID and why it reset.
   const uint32_t csr = RCC->CSR;
   RCC->CSR |= RCC_CSR_RMVF;
@@ -73,6 +83,7 @@ int main() {
   print(" reset ");
   printHex(csr);
   print("\r\n");
+#endif
 
   setup();
   watchdogStart();

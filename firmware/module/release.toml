@@ -8,8 +8,9 @@ asset_prefix = "split-flap-module-fw"
 system = "platformio"
 # One firmware, one image per chip: "node" for the STM32 boards (v0.1/v0.2), "node_py32" for the PY32
 # board (v0.3). Every module of a chip runs the same image (placed by the ESP over the ENUM chain).
-# "node-v02" is the STM32 application relocated behind the "boot-v02" bootloader, for updates over the bus.
-envs = ["node", "node_py32", "bridge", "node-v02", "boot-v02"]
+# "node-v02" / "node-v03" are the STM32 / PY32 applications relocated behind the "boot-v02" / "boot-v03"
+# bus bootloaders, for updates over the bus.
+envs = ["node", "node_py32", "bridge", "node-v02", "boot-v02", "node-v03", "boot-v03"]
 artifacts = ["firmware.bin", "firmware.elf"]
 
 [links]
@@ -45,3 +46,19 @@ bootloader_env = "boot-v02"
 name = "Module bootloader (SWD)"
 chip = "STM32G031"
 revision = "v0.2"
+
+[pages.node-v03]
+name = "Module application with bootloader (PY32)"
+chip = "PY32F003"
+revision = "v0.3"
+
+[pages.node-v03.update]
+capacity = 55296
+chip_id = 0x1000
+revision_id = 3
+bootloader_env = "boot-v03"
+
+[pages.boot-v03]
+name = "Module bootloader (PY32, SWD)"
+chip = "PY32F003"
+revision = "v0.3"

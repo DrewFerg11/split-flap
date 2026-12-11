@@ -74,6 +74,7 @@ void ledSet(bool on) { GPIOB->BSRR = on ? (1u << 5) : (1u << 21); }
 
 bool enumIn() { return GPIOA->IDR & (1u << 0); }
 void enumOut(bool on) { GPIOA->BSRR = on ? (1u << 1) : (1u << 17); }
+bool enumOutHigh() { return GPIOA->ODR & (1u << 1); }
 
 void enumInit() {
   RCC->IOPENR |= RCC_IOPENR_GPIOAEN;
@@ -221,6 +222,13 @@ void uid(uint32_t out[3]) {
 // PY32 reports IDCODE's low half-word (0x1000 on the v0.3 boards) instead. It differs from the STM32G031's
 // 0x466, which is what the update path needs.
 uint16_t deviceId() { return uint16_t(DBGMCU->IDCODE & 0xFFFF); }
+
+// ---- reset -----------------------------------------------------------------------------------------------
+
+void systemReset() {
+  NVIC_SystemReset();
+  while (true) {}
+}
 
 }  // namespace hw
 #endif

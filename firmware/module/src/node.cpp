@@ -24,7 +24,9 @@
 #include "sfbus.h"
 #include "motion.h"
 #include "usart.h"
-#ifdef SFBUS_RELOCATED
+#if defined(SFBUS_RELOCATED) && defined(SFBUS_PY32)
+#include "boot_py32_layout.h"
+#elif defined(SFBUS_RELOCATED)
 #include "boot_stm32_layout.h"
 #endif
 
