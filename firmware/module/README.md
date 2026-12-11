@@ -192,5 +192,7 @@ First install over SWD (Pico debug probe on J6, board powered from 12 V; from `f
     pyocd flash -t py32f003x8 --base-address 0x0800F800 node-v03-header.bin
     pyocd reset -t py32f003x8
 
-From then on `fwupdate` installs `.sfp` images over the bus. The PY32 bootloader still needs its
-bench run.
+From then on `fwupdate` installs `.sfp` images over the bus. `node-v03` links with `-Wl,-n`: without
+it the linker loads the ELF headers in a segment from `0x08000000`, and flashing the ELF overwrites the
+bootloader. Bench-tested on controller v0.1 #1 (#88): SWD install, update (14 KB in 13.7 s), refused
+downgrade and revert, erase with `enum` and recovery, and a reset mid-update.
