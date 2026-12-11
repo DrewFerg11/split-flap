@@ -32,6 +32,8 @@ constexpr size_t MAX_RUNS = 8;
 
 std::mutex storeLock;
 std::vector<Image> held;
+// Web uploads and the catalog download share the staging file: one at a time, and no delete in between.
+std::mutex uploadLock;
 
 void scan() {
   std::vector<Image> found;
@@ -304,6 +306,8 @@ const char *upload(const char *name, size_t length, Reader read, void *context, 
   if (!catalog::validImageName(name)) return "Use a name of letters, digits, - _ . ending in .sfp";
   if (length <= HEADER_BYTES || length > MAX_PACKAGE) return "Image size is out of range";
   if (busyFlag.load()) return "A module update is running";
+  std::unique_lock<std::mutex> staging(uploadLock, std::try_to_lock);
+  if (!staging.owns_lock()) return "Another image is being stored; try again shortly";
   {
     std::lock_guard<std::mutex> lock(storeLock);
     bool replacing = false;
@@ -349,6 +353,7 @@ const char *upload(const char *name, size_t length, Reader read, void *context, 
 const char *remove(const char *name) {
   if (!catalog::validImageName(name)) return "Unknown image";
   if (busyFlag.load()) return "A module update is running";
+  std::lock_guard<std::mutex> staging(uploadLock);
   const String path = String(IMAGE_DIR) + "/" + name;
   if (!LittleFS.exists(path)) return "Unknown image";
   if (!LittleFS.remove(path)) return "Could not delete the image";
