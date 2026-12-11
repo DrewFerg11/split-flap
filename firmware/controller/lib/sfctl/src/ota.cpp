@@ -211,14 +211,22 @@ std::vector<ModuleImage> checkIndex() {
   std::lock_guard<std::mutex> guard(stateLock);
   available = slot ? select(document.as<JsonObjectConst>(), SFCTL_PROJECT, SFCTL_BOARD, CHIP,
                             SFCTL_VERSION, prereleases, slot->size) : Image{};
-  return selectModules(document.as<JsonObjectConst>(), prereleases, modulefw::MAX_IMAGE + 20);
+  return selectModules(document.as<JsonObjectConst>(), prereleases, modulefw::MAX_PACKAGE);   // as upload() takes
 }
 
 // Reads the HTTP body for the module image store and hashes it on the way.
 struct HashedHttp {
   Http *http;
   mbedtls_sha256_context sha;
+  const std::array<uint8_t, 32> *expected;
 };
+
+bool matchesCatalog(void *context) {
+  auto &source = *static_cast<HashedHttp *>(context);
+  std::array<uint8_t, 32> digest{};
+  mbedtls_sha256_finish(&source.sha, digest.data());
+  return digest == *source.expected;
+}
 
 int readHashed(void *context, uint8_t *out, size_t size) {
   auto &source = *static_cast<HashedHttp *>(context);
@@ -239,17 +247,12 @@ void fetchModules(const std::vector<ModuleImage> &offered) {
       problem = "Module image download unavailable";
       continue;
     }
-    HashedHttp source{&http, {}};
+    HashedHttp source{&http, {}, &image.hash};
     mbedtls_sha256_init(&source.sha);
     mbedtls_sha256_starts(&source.sha, 0);
-    const char *why = modulefw::upload(image.name.c_str(), image.size, readHashed, &source);
-    std::array<uint8_t, 32> digest{};
-    mbedtls_sha256_finish(&source.sha, digest.data());
+    // The catalog's SHA-256 is checked before the image becomes visible, so a mismatch is never installable.
+    const char *why = modulefw::upload(image.name.c_str(), image.size, readHashed, &source, matchesCatalog);
     mbedtls_sha256_free(&source.sha);
-    if (!why && digest != image.hash) {
-      modulefw::remove(image.name.c_str());
-      why = "Module image checksum did not match the catalog";
-    }
     if (why) problem = why;
     else ++fetched;
   }

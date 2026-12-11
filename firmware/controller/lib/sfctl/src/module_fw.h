@@ -6,11 +6,13 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "module_catalog.h"
+#include "module_update.h"
 
 namespace sfctl::modulefw {
 
 constexpr char IMAGE_DIR[] = "/modules";
 constexpr uint32_t MAX_IMAGE = 64 * 1024;          // application capacity limit, header excluded
+constexpr uint32_t MAX_PACKAGE = MAX_IMAGE + sfbus::update::HEADER_BYTES;   // a whole .sfp file
 
 enum class State : uint8_t { none, queued, updating, installed, failed, skipped, erased };
 
@@ -24,8 +26,10 @@ void begin();                                      // creates /modules and reads
 size_t images(Image *out, size_t max);             // a copy of the list, sorted by name
 bool newestFor(uint16_t chip, uint16_t revision, Image &out);
 using Reader = int (*)(void *context, uint8_t *out, size_t size);   // like httpd_req_recv: bytes read, <= 0 fails
+// Called after the whole image is read and its header and CRC pass, before it becomes visible: false refuses it.
+using Accept = bool (*)(void *context);
 // Stores an uploaded image under name, replacing one with the same name. Returns nullptr or the reason.
-const char *upload(const char *name, size_t length, Reader read, void *context);
+const char *upload(const char *name, size_t length, Reader read, void *context, Accept accept = nullptr);
 const char *remove(const char *name);
 void refresh();                                    // re-reads /modules after files change outside this API
 

@@ -300,9 +300,9 @@ bool newestFor(uint16_t chip, uint16_t revision, Image &out) {
   return true;
 }
 
-const char *upload(const char *name, size_t length, Reader read, void *context) {
+const char *upload(const char *name, size_t length, Reader read, void *context, Accept accept) {
   if (!catalog::validImageName(name)) return "Use a name of letters, digits, - _ . ending in .sfp";
-  if (length <= HEADER_BYTES || length > MAX_IMAGE + HEADER_BYTES) return "Image size is out of range";
+  if (length <= HEADER_BYTES || length > MAX_PACKAGE) return "Image size is out of range";
   if (busyFlag.load()) return "A module update is running";
   {
     std::lock_guard<std::mutex> lock(storeLock);
@@ -331,6 +331,10 @@ const char *upload(const char *name, size_t length, Reader read, void *context) 
   if (validation != Validation::ok) {
     LittleFS.remove(UPLOAD_TEMP);
     return validation == Validation::badCrc ? "Image CRC does not match its header" : "Not a valid module image";
+  }
+  if (accept && !accept(context)) {
+    LittleFS.remove(UPLOAD_TEMP);
+    return "Module image checksum did not match the catalog";
   }
   const String path = String(IMAGE_DIR) + "/" + name;
   LittleFS.remove(path);
@@ -389,7 +393,8 @@ const char *queueOutdated(size_t &count) {
   for (unsigned a = 1; a <= MAX_ADDR; ++a) {
     const auto *entry = module(a);
     Image newest{};
-    if (entry->known && entry->ping.bootloaderVersion && newestFor(entry->ping.chip, entry->ping.revision, newest) &&
+    if (entry->known && entry->hasUid && entry->ping.bootloaderVersion &&
+        newestFor(entry->ping.chip, entry->ping.revision, newest) &&
         catalog::outdated(entry->ping.bootloaderVersion, entry->ping.applicationVersion, &newest))
       setState(a, State::queued);
   }
