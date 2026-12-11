@@ -3,6 +3,7 @@
 #include "ota.h"
 #include "version.h"
 #include "ha.h"
+#include "module_fw.h"
 
 #include <Arduino.h>
 #if __has_include(<mbedtls/pkcs5.h>)
@@ -54,7 +55,8 @@ struct Admin {
   uint8_t digest[32];
 };
 
-enum class Kind : uint8_t { action, readSettings, saveSettings, forget, board, restore, app };
+enum class Kind : uint8_t { action, readSettings, saveSettings, forget, board, restore, app, moduleUpdate,
+                            moduleUpdateOutdated, moduleErase };
 
 struct Job {
   Kind kind;
@@ -305,6 +307,12 @@ String modulesJson(const Snapshot &current, const String &board) {
         item["bootloaderVersion"] = module.ping.bootloaderVersion;
         item["chipId"] = module.ping.chip;
         item["boardRevision"] = module.ping.revision;
+        modulefw::Image latest{};
+        if (modulefw::newestFor(module.ping.chip, module.ping.revision, latest)) {
+          item["latestVersion"] = latest.version;
+          item["latestImage"] = latest.name;
+          item["outdated"] = catalog::outdated(module.ping.bootloaderVersion, module.ping.applicationVersion, &latest);
+        }
       }
     }
     if (module.hasStatus) {
@@ -316,6 +324,13 @@ String modulesJson(const Snapshot &current, const String &board) {
       item["currentMa"] = s.mA;
       item["stop"] = s.stop < sizeof STOP_NAMES / sizeof STOP_NAMES[0] ? STOP_NAMES[s.stop] : "?";
       item["lastSeenMsAgo"] = millis() - module.lastSeen;
+    }
+    const char *reason = "";
+    const auto state = modulefw::state(a, reason);
+    if (state != modulefw::State::none) {
+      auto update = item["update"].to<JsonObject>();
+      update["state"] = modulefw::stateName(state);
+      if (*reason) update["reason"] = reason;
     }
   }
   String body;
@@ -442,6 +457,22 @@ esp_err_t readRoute(httpd_req_t *request) {
   if (!strcmp(path, "/api/status")) return statusPage(request, *current);
   if (!strcmp(path, "/api/modules")) return json(request, modulesJson(*current, *board));
   if (!strcmp(path, "/api/board")) return json(request, *board);
+  if (!strcmp(path, "/api/module-images")) {
+    JsonDocument doc;
+    auto list = doc["images"].to<JsonArray>();
+    modulefw::Image images[16];
+    const size_t count = modulefw::images(images, 16);
+    for (size_t i = 0; i < count; ++i) {
+      auto item = list.add<JsonObject>();
+      item["name"] = images[i].name;
+      item["size"] = images[i].size;
+      item["version"] = images[i].version;
+      item["chipId"] = images[i].chip;
+      item["boardRevision"] = images[i].revision;
+    }
+    modulefw::status(doc["update"].to<JsonObject>());
+    return json(request, doc);
+  }
   if (!strcmp(path, "/api/backup")) return backupPage(request, *current, *board);
   if (!strncmp(path, "/api/jobs/", 10)) return jobPage(request, path + 10);
   if (!strcmp(path, "/api/settings/board")) {
@@ -497,6 +528,30 @@ esp_err_t writeRoute(httpd_req_t *request) {
       return httpd_req_recv(static_cast<httpd_req_t *>(context), reinterpret_cast<char *>(out), size);
     };
     const char *why = ota::upload(request->content_len, replaceApp, read, request);
+    if (why) {
+      httpd_resp_set_hdr(request, "Connection", "close");
+      error(request, why);
+      return ESP_FAIL;  // the client may still be streaming a rejected image
+    }
+    return json(request, String("{\"ok\":true}"));
+  }
+  constexpr char imagePrefix[] = "/api/module-images/";
+  if (request->method == HTTP_POST && !strncmp(request->uri, imagePrefix, sizeof imagePrefix - 1)) {
+    char name[catalog::MAX_NAME + 8]{};
+    strlcpy(name, request->uri + sizeof imagePrefix - 1, sizeof name);
+    char *suffix = strstr(name, "/delete");
+    if (suffix && !strcmp(suffix, "/delete")) {
+      *suffix = 0;
+      const char *why = modulefw::remove(name);
+      return why ? error(request, why) : json(request, String("{\"ok\":true}"));
+    }
+    if (httpd_req_get_hdr_value_str(request, "Content-Type", contentType, sizeof contentType) != ESP_OK ||
+        strcasecmp(contentType, "application/octet-stream"))
+      return error(request, "Use application/octet-stream", "415 Unsupported Media Type");
+    const auto read = [](void *context, uint8_t *out, size_t size) {
+      return httpd_req_recv(static_cast<httpd_req_t *>(context), reinterpret_cast<char *>(out), size);
+    };
+    const char *why = modulefw::upload(name, request->content_len, read, request);
     if (why) {
       httpd_resp_set_hdr(request, "Connection", "close");
       error(request, why);
@@ -561,7 +616,22 @@ esp_err_t writeRoute(httpd_req_t *request) {
   std::unique_ptr<Job> work(new Job{Kind::action});
   uint8_t address;
   const char *part;
-  if (moduleRoute(path, MAX_ADDR, address, part)) {
+  if (!isPut && !strcmp(path, "/api/modules/update")) {
+    if (!doc["image"].is<const char *>() || !catalog::validImageName(doc["image"]) ||
+        (!doc["revert"].isUnbound() && !doc["revert"].is<bool>()) ||
+        (!doc["addresses"].isUnbound() && !doc["addresses"].is<JsonArray>()))
+      return error(request, "Expected an image name, and optionally addresses and revert");
+    for (JsonVariantConst a : doc["addresses"].as<JsonArrayConst>())
+      if (!a.is<uint8_t>() || !a.as<uint8_t>() || a.as<uint8_t>() > MAX_ADDR) return error(request, "Invalid address");
+    work->kind = Kind::moduleUpdate;
+  } else if (!isPut && !strcmp(path, "/api/modules/update-outdated")) {
+    work->kind = Kind::moduleUpdateOutdated;
+  } else if (moduleRoute(path, MAX_ADDR, address, part) && !isPut && !strcmp(part, "erase")) {
+    if (!catalog::confirmsErase(doc["confirm"].as<const char *>(), address))
+      return error(request, "Type the confirmation exactly, for example \"erase 3\"");
+    work->kind = Kind::moduleErase;
+    work->address = address;
+  } else if (moduleRoute(path, MAX_ADDR, address, part)) {
     work->address = address;
     if (isPut && !strcmp(part, "settings")) {
       int32_t values[K_COUNT]{};
@@ -861,6 +931,31 @@ bool execute(Job &work) {
       }
       break;
     }
+    case Kind::moduleUpdate: {
+      deserializeJson(input, work.content);
+      const char *image = input["image"];
+      const bool revert = input["revert"] | false;
+      size_t queued = 0;
+      if (input["addresses"].is<JsonArray>()) {
+        for (JsonVariantConst a : input["addresses"].as<JsonArrayConst>()) {
+          if ((failure = modulefw::queue(image, a.as<uint8_t>(), revert))) break;
+          ++queued;
+        }
+      } else if (!(failure = modulefw::queue(image, ADDR_BCAST, revert))) {
+        queued = 1;
+      }
+      out["queued"] = queued;
+      break;
+    }
+    case Kind::moduleUpdateOutdated: {
+      size_t count = 0;
+      failure = modulefw::queueOutdated(count);
+      out["modules"] = count;
+      break;
+    }
+    case Kind::moduleErase:
+      failure = modulefw::erase(work.address);
+      break;
     case Kind::app:
       if (work.content.length()) deserializeJson(input, work.content);
       if (!app->webRequest(work.path.c_str(), work.write, input.as<JsonObjectConst>(), out["data"].to<JsonObject>()))
@@ -907,6 +1002,8 @@ const char *mapModule(uint8_t address, uint16_t row, uint16_t column) {
 }
 
 bool occupiesHttpPort() { return portBusy.load(); }
+
+void notifyModules() { ++revision; }
 
 bool serviceConsole() {
   if (!jobs) return false;

@@ -25,6 +25,10 @@ nav a[aria-current] { border-color: var(--accent); }
 main { padding-bottom: 3rem; }
 #notice { min-height: 1.55em; color: var(--accent); }
 #notice.error { color: #9a3225; }
+.badge { display: inline-block; margin-left: .35rem; padding: 0 .4rem; border-radius: .7rem; font-size: .78rem;
+  background: var(--line); white-space: nowrap; }
+.badge.outdated, .badge.failed { background: #f3d9b1; }
+.badge.installed { background: #cfe5cf; }
 .section-head, .actions { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .section-head { justify-content: space-between; margin-bottom: .8rem; }
 .section-head h2 { margin: 0; }

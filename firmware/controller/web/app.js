@@ -5,6 +5,9 @@ const info = element("notice");
 let selectedModule = null;
 let scanActive = false;
 let statusInfo = {};
+let firmwareModule = null;
+let moduleList = [];
+let imageList = [];
 
 function notice(message, failure = false) {
   info.textContent = message;
@@ -113,14 +116,43 @@ async function readModules() {
   renderModules(await api("/api/modules"));
 }
 
-function moduleFirmware(module) {
-  if (!module.bootloaderVersion) return module.firmware ?? "—";
-  const version = module.applicationVersion;
-  const boot = `boot ${module.bootloaderVersion}`;
-  if (!version) return boot;
+// Module firmware versions are numeric: major, minor, patch and release candidate in one byte each (255 = final).
+function versionText(version) {
   const release = `${version >>> 24}.${(version >>> 16) & 255}.${(version >>> 8) & 255}`;
   const candidate = version & 255;
-  return `${release}${candidate === 255 ? "" : `-rc.${candidate}`} · ${boot}`;
+  return `${release}${candidate === 255 ? "" : `-rc.${candidate}`}`;
+}
+
+const CHIPS = { 0x466: "STM32", 0x1000: "PY32" };
+
+function boardText(chip, revision) {
+  if (!chip) return "—";
+  return `${CHIPS[chip] || `chip 0x${chip.toString(16)}`} · v0.${revision}`;
+}
+
+function badge(text, kind) {
+  const output = node("span", text);
+  output.className = `badge ${kind || ""}`;
+  return output;
+}
+
+function moduleFirmware(module) {
+  const cell = node("td");
+  if (!module.bootloaderVersion) {
+    cell.textContent = module.firmware ?? "—";
+    return cell;
+  }
+  const version = module.applicationVersion;
+  cell.textContent = version ? `${versionText(version)} · boot ${module.bootloaderVersion}`
+    : `no application · boot ${module.bootloaderVersion}`;
+  const update = module.update;
+  if (update && update.state) {
+    const label = update.reason ? `${update.state}: ${update.reason}` : update.state;
+    cell.append(badge(label, update.state));
+  } else if (module.outdated) {
+    cell.append(badge(`update to ${versionText(module.latestVersion)}`, "outdated"));
+  }
+  return cell;
 }
 
 function renderModules(modules) {
@@ -130,8 +162,10 @@ function renderModules(modules) {
     const flap = m.flap === undefined ? "—" : Number(m.flap).toFixed(2);
     const position = m.row ? `${m.row}, ${m.column} · ${m.drum}${m.enumMismatch ? ` · ENUM position ${m.enumPosition}` : ""}` : "—";
     const state = m.mode ? `${m.mode} / ${m.homed ? "homed" : "unhomed"}` : m.known ? "Seen" : "Missing";
-    for (const value of [m.address, position, moduleFirmware(m), state, flap,
-      m.currentMa === undefined ? "—" : `${m.currentMa} mA`, m.stop || "—", seen]) row.append(node("td", value));
+    row.append(node("td", m.address), node("td", position), moduleFirmware(m),
+      node("td", boardText(m.chipId, m.boardRevision)));
+    for (const value of [state, flap, m.currentMa === undefined ? "—" : `${m.currentMa} mA`, m.stop || "—", seen])
+      row.append(node("td", value));
 
     const cell = node("td");
     const tools = node("div");
@@ -150,21 +184,44 @@ function renderModules(modules) {
         return moduleAction(m.address, "flap", { flap: Number(target.value) });
       }));
     }
-    tools.append(button(m.saved ? "Settings · saved" : "Settings", () => readModuleSettings(m.address)));
+    if (m.known && m.bootloaderVersion) {
+      if (m.outdated) tools.append(button("Update", () => installImage([m.address], m.latestImage, false)));
+      tools.append(button("Firmware", () => {
+        if (!element("module-firmware").hidden && firmwareModule === m.address) closePanel("module-firmware");
+        else openFirmware(m.address);
+      }));
+    }
+    tools.append(button(m.saved ? "Settings · saved" : "Settings", () => {
+      if (!element("module-settings").hidden && selectedModule === m.address) return closePanel("module-settings");
+      return readModuleSettings(m.address);
+    }));
     cell.append(tools);
     row.append(cell);
     return row;
   });
+  moduleList = modules;
+  const outdated = modules.filter((m) => m.known && m.outdated).length;
+  element("update-outdated").hidden = !outdated;
+  element("update-outdated").textContent = `Update outdated (${outdated})`;
   const table = element("module-rows");
   if (table.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
   if (rows.length === 0) {
     const row = node("tr");
     const cell = node("td", "No modules detected. Run a scan to refresh the list.");
-    cell.colSpan = 9;
+    cell.colSpan = 10;
     row.append(cell);
     rows.push(row);
   }
   table.replaceChildren(...rows);
+}
+
+function closePanel(id) {
+  element(id).hidden = true;
+  if (id === "module-settings") selectedModule = null;
+  if (id === "module-firmware") {
+    firmwareModule = null;
+    element("erase-confirm").value = "";
+  }
 }
 
 async function readModuleSettings(address) {
@@ -183,6 +240,79 @@ async function readModuleSettings(address) {
     return label;
   }));
   element("module-settings").hidden = false;
+}
+
+async function readImages() {
+  const result = await api("/api/module-images");
+  imageList = result.images;
+  const update = result.update;
+  element("images-state").textContent = update.transferring ? `Updating modules with ${update.image}…`
+    : update.busy ? `${update.queued} module update${update.queued === 1 ? "" : "s"} queued`
+      : imageList.length ? "" : "No module images yet. Upload one, or enable daily checks on the Update page.";
+  element("image-rows").replaceChildren(...imageList.map((image) => {
+    const row = node("tr");
+    row.append(node("td", image.name), node("td", boardText(image.chipId, image.boardRevision)),
+      node("td", versionText(image.version)), node("td", `${(image.size / 1024).toFixed(1)} KB`));
+    const cell = node("td");
+    cell.append(button("Delete", async () => {
+      if (!confirm(`Delete ${image.name}?`)) return;
+      await api(`/api/module-images/${image.name}/delete`, "POST", {});
+      notice(`${image.name} deleted`);
+      await readImages();
+    }));
+    row.append(cell);
+    return row;
+  }));
+}
+
+async function installImage(addresses, image, revert) {
+  await job("/api/modules/update", "POST", { image, addresses, revert });
+  notice(`${revert ? "Older version" : "Update"} queued for module${addresses.length === 1 ? "" : "s"} ${addresses.join(", ")}`);
+  await readImages();
+}
+
+function openFirmware(address) {
+  const module = moduleList.find((m) => m.address === address);
+  if (!module) return;
+  firmwareModule = address;
+  element("firmware-title").textContent = `Module ${address} firmware`;
+  element("firmware-facts").textContent = `${boardText(module.chipId, module.boardRevision)} · installed ${
+    module.applicationVersion ? versionText(module.applicationVersion) : "none"} · bootloader ${module.bootloaderVersion}`;
+  const fits = imageList.filter((image) => image.chipId === module.chipId && image.boardRevision === module.boardRevision);
+  element("firmware-image").replaceChildren(...(fits.length ? fits.map((image) => {
+    const option = node("option", `${versionText(image.version)} · ${image.name}`);
+    option.value = image.name;
+    option.selected = image.name === module.latestImage;
+    return option;
+  }) : [node("option", "No images for this board")]));
+  element("erase-phrase").textContent = `erase ${address}`;
+  element("erase-confirm").value = "";
+  element("module-firmware").hidden = false;
+  element("module-firmware").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function sendImage(file) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const progress = element("image-progress");
+    xhr.open("POST", `/api/module-images/${encodeURIComponent(file.name)}`);
+    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    xhr.setRequestHeader("X-Admin-Password", element("admin-password").value);
+    progress.hidden = false;
+    progress.value = 0;
+    xhr.upload.onprogress = (event) => { if (event.lengthComputable) progress.value = 100 * event.loaded / event.total; };
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) resolve();
+      else {
+        let message = "Image upload failed";
+        try { message = JSON.parse(xhr.responseText).error || message; } catch {}
+        reject(new Error(message));
+      }
+    };
+    xhr.onerror = () => reject(new Error("Connection interrupted during image upload"));
+    xhr.onloadend = () => { progress.hidden = true; };
+    xhr.send(file);
+  });
 }
 
 function renderLayout(board) {
@@ -215,6 +345,7 @@ async function readUpdate(loadFields = false) {
   }
   element("install-update").disabled = update.busy || !update.available;
   const percent = update.total ? Math.floor(100 * update.received / update.total) : 0;
+  element("module-catalog").textContent = update.moduleImages || "";
   element("update-state").textContent = update.error || (
     update.busy ? (update.total ? `Updating firmware · ${percent}%` : "Checking firmware catalog…")
       : update.available ? `Version ${update.available} is available.` : `Installed ${update.version}`);
@@ -263,7 +394,10 @@ async function showPage() {
     element("carrier-settings").hidden = false;
   }
   if (activePage() === "update") await readUpdate(true);
-  if (activePage() === "modules") await readModules();
+  if (activePage() === "modules") {
+    await readImages();
+    await readModules();
+  }
   if (activePage() === "layout") {
     const board = await api("/api/board");
     renderLayout(board);
@@ -294,6 +428,41 @@ element("home-all").addEventListener("click", () => action(element("home-all"), 
   await job("/api/modules/home-all", "POST", {});
   notice("Home command sent");
 }));
+element("settings-close").addEventListener("click", () => closePanel("module-settings"));
+element("firmware-close").addEventListener("click", () => closePanel("module-firmware"));
+addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || activePage() !== "modules") return;
+  for (const id of ["module-firmware", "module-settings"]) if (!element(id).hidden) closePanel(id);
+});
+element("update-outdated").addEventListener("click", () => action(element("update-outdated"), async () => {
+  const result = await job("/api/modules/update-outdated", "POST", {});
+  notice(result.modules ? `Updating ${result.modules} module${result.modules === 1 ? "" : "s"}` : "All modules are up to date");
+  await readImages();
+}));
+bindForm("module-firmware", async (form) => {
+  if (!imageList.some((image) => image.name === form.get("image"))) throw new Error("Choose an image for this board");
+  await installImage([firmwareModule], form.get("image"), false);
+});
+element("firmware-revert").addEventListener("click", () => action(element("firmware-revert"), async () => {
+  const image = element("firmware-image").value;
+  if (!imageList.some((entry) => entry.name === image)) throw new Error("Choose an image for this board");
+  await installImage([firmwareModule], image, true);
+}));
+element("firmware-erase").addEventListener("click", () => action(element("firmware-erase"), async () => {
+  const typed = element("erase-confirm").value;
+  if (typed.trim() !== `erase ${firmwareModule}`) throw new Error(`Type "erase ${firmwareModule}" to confirm`);
+  await job(`/api/modules/${firmwareModule}/erase`, "POST", { confirm: typed });
+  element("erase-confirm").value = "";
+  notice(`Module ${firmwareModule} erased: it waits in its bootloader for an image`);
+}));
+bindForm("image-upload", async () => {
+  const file = element("image-upload").elements.image.files[0];
+  await sendImage(file);
+  element("image-upload").reset();
+  notice(`${file.name} stored`);
+  await readImages();
+  await readModules();
+});
 element("forget").addEventListener("click", () => action(element("forget"), async () => {
   await job(`/api/modules/${selectedModule}/forget`, "POST", {});
   notice("Saved settings removed");
@@ -394,7 +563,10 @@ events.addEventListener("modules", async (event) => {
   if (scanActive) return;
   scanActive = true;
   try {
-    if (activePage() === "modules") renderModules(JSON.parse(event.data));
+    if (activePage() === "modules") {
+      renderModules(JSON.parse(event.data));
+      await readImages();
+    }
     else if (activePage() === "status") await readStatus();
   } catch (error) {
     notice(error.message, true);

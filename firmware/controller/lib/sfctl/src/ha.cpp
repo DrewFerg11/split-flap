@@ -1,4 +1,5 @@
 #include "ha.h"
+#include "module_fw.h"
 #include "board_services.h"
 
 #include <Arduino.h>
@@ -55,7 +56,7 @@ esp_mqtt_client_handle_t client = nullptr;
 uint32_t lastSnapshot = 0;
 bool detailsPublished = false;
 std::string errorDetails = "[]", versions = "[]", mode = "idle";
-unsigned found = 0, errors = 0, timeoutRate = 0;
+unsigned found = 0, errors = 0, outdatedCount = 0, timeoutRate = 0;
 
 template<typename Item>
 bool enqueue(QueueHandle_t queue, Item *item) {
@@ -221,7 +222,7 @@ void snapshot(uint32_t now) {
   next = (next + 1) % 61;
   if (used < 61) ++used;
   bool moving = false, homing = false;
-  found = errors = 0;
+  found = errors = outdatedCount = 0;
   JsonDocument faults, firmware;
   auto addresses = faults.to<JsonArray>();
   auto versionsByAddress = firmware.to<JsonArray>();
@@ -233,6 +234,19 @@ void snapshot(uint32_t now) {
       auto entry = versionsByAddress.add<JsonObject>();
       entry["address"] = address;
       entry["version"] = item->ping.fw;
+      if (item->ping.bootloaderVersion) {
+        entry["application"] = item->ping.applicationVersion;
+        entry["bootloader"] = item->ping.bootloaderVersion;
+        entry["chip"] = item->ping.chip;
+        entry["revision"] = item->ping.revision;
+        modulefw::Image latest{};
+        if (modulefw::newestFor(item->ping.chip, item->ping.revision, latest)) {
+          const bool old = catalog::outdated(item->ping.bootloaderVersion, item->ping.applicationVersion, &latest);
+          entry["outdated"] = old;
+          entry["latest"] = latest.version;
+          if (old) ++outdatedCount;
+        }
+      }
     }
     if (!item->hasStatus) continue;
     const auto &status = item->status;
@@ -327,6 +341,8 @@ void addControllerEntities(Runtime &runtime) {
   options.remove("unit_of_measurement");
   options["json_attributes_topic"] = base + "firmware/attributes";
   entities.add(Type::sensor, "firmware", "Firmware", [] { return SFCTL_VERSION; }, {}, options.as<JsonObjectConst>());
+  entities.add(Type::sensor, "modules_outdated", "Outdated modules", [] { return std::to_string(outdatedCount); }, {},
+               options.as<JsonObjectConst>());
   entities.add(Type::update, "controller_update", "Firmware update", [] {
     JsonDocument document;
     ota::homeAssistantState(document.to<JsonObject>());
@@ -339,6 +355,11 @@ void addControllerEntities(Runtime &runtime) {
   options.clear();
   options["entity_category"] = "config";
   entities.add(Type::button, "scan", "Scan", {}, {}, options.as<JsonObjectConst>());
+  // Installs the newest image the controller holds on every out-of-date module (one run per chip and revision).
+  entities.add(Type::button, "update_modules", "Update modules", {}, [](const std::string &) {
+    size_t count = 0;
+    if (const char *why = modulefw::queueOutdated(count)) Serial.printf("Update modules: %s\n", why);
+  }, options.as<JsonObjectConst>());
   entities.add(Type::toggle, "pause", "Pause updates",
                [&runtime] { return runtime.automaticUpdatesPaused() ? "ON" : "OFF"; });
   options.clear();

@@ -44,11 +44,11 @@
     <section id="modules" hidden>
       <div class="section-head">
         <h2>Modules</h2>
-        <div class="actions"><button id="scan">Scan</button><button id="home-all">Home all</button></div>
+        <div class="actions"><button id="update-outdated" hidden>Update outdated</button><button id="scan">Scan</button><button id="home-all">Home all</button></div>
       </div>
       <div class="table-wrap">
         <table>
-          <thead><tr><th>Address</th><th>Position</th><th>Firmware</th><th>State</th><th>Flap</th><th>Current</th><th>Last stop</th><th>Last seen</th><th>Actions</th></tr></thead>
+          <thead><tr><th>Address</th><th>Position</th><th>Firmware</th><th>Board</th><th>State</th><th>Flap</th><th>Current</th><th>Last stop</th><th>Last seen</th><th>Actions</th></tr></thead>
           <tbody id="module-rows"></tbody>
         </table>
       </div>
@@ -56,8 +56,35 @@
         <h3 id="module-title">Module settings</h3>
         <p id="settings-source"></p>
         <div id="module-fields" class="fields"></div>
-        <div class="actions"><button type="submit">Save settings</button><button type="button" id="forget">Forget saved settings</button></div>
+        <div class="actions"><button type="submit">Save settings</button><button type="button" id="forget">Forget saved settings</button><button type="button" id="settings-close">Close</button></div>
       </form>
+      <form id="module-firmware" class="panel" hidden>
+        <h3 id="firmware-title">Module firmware</h3>
+        <p id="firmware-facts"></p>
+        <label>Image<select id="firmware-image" name="image"></select></label>
+        <div class="actions">
+          <button type="submit">Install</button>
+          <button type="button" id="firmware-revert">Install older version</button>
+        </div>
+        <label>Erase the application (the module stays in its bootloader until an image is installed). Type
+          <code id="erase-phrase"></code> to confirm.<input id="erase-confirm" autocomplete="off"></label>
+        <div class="actions"><button type="button" id="firmware-erase">Erase</button><button type="button" id="firmware-close">Close</button></div>
+      </form>
+      <div class="panel">
+        <h3>Module images</h3>
+        <p id="images-state" aria-live="polite"></p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Image</th><th>Board</th><th>Version</th><th>Size</th><th></th></tr></thead>
+            <tbody id="image-rows"></tbody>
+          </table>
+        </div>
+        <form id="image-upload" class="fields">
+          <label>Upload an image (.sfp)<input name="image" type="file" accept=".sfp" required></label>
+          <progress id="image-progress" max="100" value="0" hidden></progress>
+          <button type="submit">Upload</button>
+        </form>
+      </div>
     </section>
     <section id="layout" hidden>
       <h2>Board layout</h2>
@@ -106,6 +133,7 @@
     <section id="update" hidden>
       <h2>Firmware update</h2>
       <p id="update-state" aria-live="polite"></p>
+      <p id="module-catalog"></p>
       <form id="update-policy" class="panel fields">
         <label class="check"><input name="enabled" type="checkbox"> Check for updates daily</label>
         <label class="check"><input name="prereleases" type="checkbox"> Include pre-releases</label>

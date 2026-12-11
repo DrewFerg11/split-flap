@@ -49,6 +49,66 @@ static void test_catalog_filters_target_channel_and_path() {
   TEST_ASSERT_TRUE(choose("dev-0123", true).url.empty());
 }
 
+static void addModule(JsonArray versions, const char *name, bool prerelease, const char *env, uint16_t chip,
+                      uint16_t revision, uint32_t number, uint32_t size = 14000) {
+  JsonObject entry;
+  for (JsonObject existing : versions)
+    if (!strcmp(existing["version"] | "", name)) entry = existing;
+  if (entry.isNull()) {
+    entry = versions.add<JsonObject>();
+    entry["version"] = name;
+    entry["prerelease"] = prerelease;
+  }
+  auto update = entry["images"][env]["update"].to<JsonObject>();
+  update["url"] = std::string("firmware/module/") + name + "/" + env + "/application.sfp";
+  update["size"] = size;
+  update["sha256"] = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
+  update["version"] = number;
+  update["chip_id"] = chip;
+  update["revision_id"] = revision;
+}
+
+static void test_module_images_newest_per_chip_and_revision() {
+  JsonDocument index;
+  index["schema"] = 1;
+  auto versions = index["components"]["module"]["versions"].to<JsonArray>();
+  addModule(versions, "1.0.0", false, "node-v02", 0x466, 2, 0x01000000);
+  addModule(versions, "1.0.0", false, "node-v03", 0x1000, 3, 0x01000000);
+  addModule(versions, "1.2.0", false, "node-v03", 0x1000, 3, 0x01020000);
+  addModule(versions, "1.3.0-rc.1", true, "node-v03", 0x1000, 3, 0x01030001);
+  addModule(versions, "1.1.0", false, "node-v02", 0x466, 2, 0x01010000, 999999);   // too large: ignored
+  const auto stable = selectModules(index.as<JsonObjectConst>(), false, 64 * 1024 + 20);
+  TEST_ASSERT_EQUAL(2, stable.size());
+  for (const auto &image : stable) {
+    if (image.chip == 0x466) {
+      TEST_ASSERT_EQUAL_STRING("1.0.0", image.version.c_str());
+      TEST_ASSERT_EQUAL_STRING("node-v02-1.0.0.sfp", image.name.c_str());
+      TEST_ASSERT_EQUAL(2, image.revision);
+    } else {
+      TEST_ASSERT_EQUAL_STRING("1.2.0", image.version.c_str());
+      TEST_ASSERT_EQUAL_HEX32(0x01020000, image.number);
+      TEST_ASSERT_EQUAL_STRING(
+          "https://drewferg11.github.io/split-flap/firmware/module/1.2.0/node-v03/application.sfp", image.url.c_str());
+    }
+  }
+  const auto withPrereleases = selectModules(index.as<JsonObjectConst>(), true, 64 * 1024 + 20);
+  for (const auto &image : withPrereleases)
+    if (image.chip == 0x1000) TEST_ASSERT_EQUAL_STRING("1.3.0-rc.1", image.version.c_str());
+}
+
+static void test_module_images_reject_bad_entries() {
+  JsonDocument index;
+  index["schema"] = 1;
+  auto versions = index["components"]["module"]["versions"].to<JsonArray>();
+  addModule(versions, "2.0.0", false, "node-v03", 0x1000, 3, 0x02000000);
+  versions[0]["images"]["node-v03"]["update"]["url"] = "https://example.invalid/x.sfp";   // must be the release path
+  addModule(versions, "2.1.0", false, "node-v02", 0x466, 2, 0x02010000);
+  versions[1]["images"]["node-v02"]["update"]["sha256"] = "1234";                          // bad hash
+  TEST_ASSERT_EQUAL(0, selectModules(index.as<JsonObjectConst>(), false, 64 * 1024 + 20).size());
+  index["schema"] = 2;
+  TEST_ASSERT_EQUAL(0, selectModules(index.as<JsonObjectConst>(), true, 64 * 1024 + 20).size());
+}
+
 static void test_hash_and_health() {
   std::array<uint8_t, 32> hash;
   TEST_ASSERT_FALSE(parseHash("1234abcd", hash));
@@ -69,5 +129,7 @@ int main() {
   RUN_TEST(test_versions);
   RUN_TEST(test_catalog_filters_target_channel_and_path);
   RUN_TEST(test_hash_and_health);
+  RUN_TEST(test_module_images_newest_per_chip_and_revision);
+  RUN_TEST(test_module_images_reject_bad_entries);
   return UNITY_END();
 }

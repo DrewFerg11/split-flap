@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <vector>
 
 namespace sfctl::ota {
 
@@ -94,6 +95,62 @@ inline Image select(JsonObjectConst index, const char *project, const char *boar
     candidate.size = size;
     newest = version;
     best = std::move(candidate);
+  }
+  return best;
+}
+
+// Module update images (SFP1 packages) published with the module releases. For each chip and board revision,
+// the newest release that carries one, honouring the same pre-release setting as the controller's own
+// updates. name is the file name the controller stores it under: "<env>-<version>.sfp".
+struct ModuleImage {
+  std::string version;
+  std::string name;
+  std::string url;
+  uint32_t size = 0;
+  uint32_t number = 0;          // the numeric version in the image header
+  uint16_t chip = 0;
+  uint16_t revision = 0;
+  std::array<uint8_t, 32> hash{};
+};
+
+inline std::vector<ModuleImage> selectModules(JsonObjectConst index, bool includePrereleases, uint32_t maxSize) {
+  std::vector<ModuleImage> best;
+  std::vector<Version> bestVersion;
+  if (index["schema"] != 1) return best;
+  for (JsonObjectConst release : index["components"]["module"]["versions"].as<JsonArrayConst>()) {
+    const char *name = release["version"].as<const char *>();
+    Version version;
+    if (!parseVersion(name, version) || !release["prerelease"].is<bool>()) continue;
+    if (!includePrereleases && (version.candidate || version.parts[0] == 0 || release["prerelease"].as<bool>()))
+      continue;
+    for (JsonPairConst env : release["images"].as<JsonObjectConst>()) {
+      const JsonObjectConst update = env.value()["update"];
+      if (!update["chip_id"].is<uint16_t>() || !update["revision_id"].is<uint16_t>() ||
+          !update["version"].is<uint32_t>() || !update["size"].is<uint32_t>()) continue;
+      const uint32_t size = update["size"];
+      if (size <= 20 || size > maxSize) continue;
+      const auto path = std::string("firmware/module/") + name + "/" + env.key().c_str() + "/application.sfp";
+      if (update["url"] != path) continue;
+      ModuleImage candidate;
+      if (!parseHash(update["sha256"], candidate.hash)) continue;
+      candidate.version = name;
+      candidate.name = std::string(env.key().c_str()) + "-" + name + ".sfp";
+      candidate.url = SITE + path;
+      candidate.size = size;
+      candidate.number = update["version"];
+      candidate.chip = update["chip_id"];
+      candidate.revision = update["revision_id"];
+      size_t slot = 0;
+      while (slot < best.size() && (best[slot].chip != candidate.chip || best[slot].revision != candidate.revision))
+        ++slot;
+      if (slot == best.size()) {
+        best.push_back(std::move(candidate));
+        bestVersion.push_back(version);
+      } else if (bestVersion[slot] < version) {
+        best[slot] = std::move(candidate);
+        bestVersion[slot] = version;
+      }
+    }
   }
   return best;
 }
