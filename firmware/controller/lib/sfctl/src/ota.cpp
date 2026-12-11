@@ -10,6 +10,7 @@
 #include <atomic>
 #include <mutex>
 
+#include "module_fw.h"
 #include "sfctl_network.h"
 #include "ota_policy.h"
 #include "sfctl.h"
@@ -48,6 +49,7 @@ bool busReady = false;
 std::atomic<bool> started{false};
 bool checkingEnabled = false, prereleases = false, automatic = false;
 uint64_t lastCheckEpoch = 0;
+String moduleCatalog;   // what the last check did with module images (stateLock)
 
 bool busy(Phase current) { return current != Phase::idle; }
 
@@ -168,13 +170,13 @@ const char *writeImage(size_t bytes, bool replaceApp, Read read, void *context, 
   return nullptr;
 }
 
-void checkIndex() {
+std::vector<ModuleImage> checkIndex() {
   Http http(INDEX);
-  if (!http.open() || http.length > int64_t(MAX_INDEX)) { fail("Firmware catalog unavailable"); return; }
+  if (!http.open() || http.length > int64_t(MAX_INDEX)) { fail("Firmware catalog unavailable"); return {}; }
   String bytes;
   if (http.length > 0 && !bytes.reserve(http.length)) {
     fail("Not enough memory for the firmware catalog");
-    return;
+    return {};
   }
   const uint32_t start = millis();
   uint8_t buffer[1024];
@@ -182,12 +184,12 @@ void checkIndex() {
     const int count = http.read(buffer, sizeof buffer);
     if (count < 0 || millis() - start > TRANSFER_MS || bytes.length() + count > MAX_INDEX) {
       fail("Firmware catalog transfer failed");
-      return;
+      return {};
     }
-    if (!count && !http.complete()) { fail("Firmware catalog transfer ended early"); return; }
+    if (!count && !http.complete()) { fail("Firmware catalog transfer ended early"); return {}; }
     if (!bytes.concat(reinterpret_cast<const char *>(buffer), count)) {
       fail("Not enough memory for the firmware catalog");
-      return;
+      return {};
     }
   }
   JsonDocument document;
@@ -197,15 +199,66 @@ void checkIndex() {
   release["version"] = true;
   release["prerelease"] = true;
   release["envs"][SFCTL_BOARD] = true;
+  auto modules = filter["components"]["module"]["versions"][0].to<JsonObject>();
+  modules["version"] = true;
+  modules["prerelease"] = true;
+  modules["images"] = true;
   if (deserializeJson(document, bytes, DeserializationOption::Filter(filter)) || document["schema"] != 1) {
     fail("Firmware catalog format is invalid");
-    return;
+    return {};
   }
   const auto *slot = esp_ota_get_next_update_partition(nullptr);
   std::lock_guard<std::mutex> guard(stateLock);
   available = slot ? select(document.as<JsonObjectConst>(), SFCTL_PROJECT, SFCTL_BOARD, CHIP,
                             SFCTL_VERSION, prereleases, slot->size) : Image{};
+  return selectModules(document.as<JsonObjectConst>(), prereleases, modulefw::MAX_IMAGE + 20);
 }
+
+// Reads the HTTP body for the module image store and hashes it on the way.
+struct HashedHttp {
+  Http *http;
+  mbedtls_sha256_context sha;
+};
+
+int readHashed(void *context, uint8_t *out, size_t size) {
+  auto &source = *static_cast<HashedHttp *>(context);
+  const int count = source.http->read(out, size);
+  if (count > 0) mbedtls_sha256_update(&source.sha, out, count);
+  return count;
+}
+
+// Downloads each catalog module image that is newer than the newest one held for its chip and revision.
+void fetchModules(const std::vector<ModuleImage> &offered) {
+  size_t fetched = 0;
+  const char *problem = nullptr;
+  for (const auto &image : offered) {
+    modulefw::Image held{};
+    if (modulefw::newestFor(image.chip, image.revision, held) && held.version >= image.number) continue;
+    Http http(image.url.c_str());
+    if (!http.open() || (http.length > 0 && uint64_t(http.length) != image.size)) {
+      problem = "Module image download unavailable";
+      continue;
+    }
+    HashedHttp source{&http, {}};
+    mbedtls_sha256_init(&source.sha);
+    mbedtls_sha256_starts(&source.sha, 0);
+    const char *why = modulefw::upload(image.name.c_str(), image.size, readHashed, &source);
+    std::array<uint8_t, 32> digest{};
+    mbedtls_sha256_finish(&source.sha, digest.data());
+    mbedtls_sha256_free(&source.sha);
+    if (!why && digest != image.hash) {
+      modulefw::remove(image.name.c_str());
+      why = "Module image checksum did not match the catalog";
+    }
+    if (why) problem = why;
+    else ++fetched;
+  }
+  std::lock_guard<std::mutex> guard(stateLock);
+  if (problem) moduleCatalog = problem;
+  else if (fetched) moduleCatalog = String("Downloaded ") + fetched + " module image" + (fetched == 1 ? "" : "s");
+  else moduleCatalog = offered.empty() ? "No module images in the catalog" : "Module images are up to date";
+}
+
 
 void download() {
   Image image;
@@ -278,7 +331,8 @@ void worker(void *) {
         }
       }
       if (check) {
-        checkIndex();
+        const auto offered = checkIndex();
+        fetchModules(offered);
         std::lock_guard<std::mutex> guard(stateLock);
         phase.store(checkingEnabled && automatic && available.size ? Phase::queued : Phase::idle);
       }
@@ -331,6 +385,7 @@ void status(JsonObject output) {
   output["received"] = done.load();
   output["total"] = total.load();
   if (failure) output["error"] = failure;
+  if (moduleCatalog.length()) output["moduleImages"] = moduleCatalog;
 }
 
 void homeAssistantState(JsonObject output) {
