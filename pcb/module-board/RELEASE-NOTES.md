@@ -2,7 +2,7 @@
 # Notes for this release. The release tag's version must match.
 version = "0.3"
 status = "Prototype"
-status_details = ["ordered 2026-11-30 (10 boards, JLCPCB Economic PCBA); all 10 pass the SWD smoke test (2026-12-09)", "3 boards run on controller v0.1 #1 (2 with 33 mm motors) on 2026-12-10", "current sense (ISEN) reads 0 mA on the PY32 boards and reverse polarity is untested"]
+status_details = ["ordered 2026-11-30 (10 boards, JLCPCB Economic PCBA); all 10 pass the SWD smoke test (2026-12-09)", "3 boards run on controller v0.1 #1 (2 with 33 mm motors) on 2026-12-10; the J3 ZH motor cable is not yet tested", "current sense (ISEN) reads 0 mA on the PY32 boards and reverse polarity is untested"]
 prerelease_note = "built and bench-tested: power, SWD, RS-485, ENUM chain, motor, hall, encoder and bus updates pass on 3 boards. Current sense reads 0 mA during moves (the STM32 module read 36 mA), so do not rely on the current limit yet; reverse polarity is untested."
 
 [bringup]
@@ -14,7 +14,7 @@ prerelease_note = "built and bench-tested: power, SWD, RS-485, ENUM chain, motor
 "Motor drive" = "pass"
 "Hall sensor (homing)" = "pass"
 "Encoder" = "pass"
-"Motor on J3 with a ZH cable" = "pass"
+"Motor on J3 with a ZH cable" = "pending"
 "Bus bootloader and updates" = "pass"
 "Motor current sense (ISEN)" = "pending"
 "Reverse-polarity blocking" = "pending"

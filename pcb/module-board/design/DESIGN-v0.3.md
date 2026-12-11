@@ -174,7 +174,8 @@ placement preview was re-checked the same day. Reasons below; script: `scripts/a
    `split-flap-module-board-v0.3-*` files, no panel). Still to order: C1 from LCSC (hand-soldered), and the
    JP1 header and shunt for the one far-end trunk module.
 2. Get a CMSIS-DAP probe (WCH-LinkE in ARM/DAP mode, or a DAPLink).
-3. Port the firmware to `firmware/module-py32/` (see "Firmware differences from v0.2" above).
+3. Done: the firmware is the `node_py32` build in `firmware/module/` (the bus bootloader `boot-v03` and the
+   relocated `node-v03` alongside it; see "Firmware differences from v0.2" above).
 4. Bring-up as v0.2 (DESIGN-1 §14): power, SWD, LED/hall/encoder, motor, ISEN, RS-485, ENUM.
 5. Done: v0.3 is in `pcb/module-board/`, with its RELEASE-NOTES and its entry in
    `pcb/module-board/README.md` → Revisions; released as `pcb/module-board/v0.3`.
