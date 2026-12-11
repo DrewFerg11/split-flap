@@ -16,13 +16,9 @@
 #include "sfctl.h"
 #ifndef SFCTL_COOPERATIVE
 #include <freertos/task.h>
-#include <atomic>
-#include <memory>
-#include <esp_random.h>
 #include "board_services.h"
 #include "network_console.h"
-#include "module_update_bus.h"
-#include "module_update_store.h"
+#include "module_fw.h"
 #include "runtime.h"
 #include "version.h"
 #include "web.h"
@@ -50,156 +46,6 @@ static bool     cycleInFlight = false;
 static bool     manualActivity = false;
 static bool     cycleFailed = false;           // cycleAddr == ADDR_BCAST: some module stopped short
 
-#ifndef SFCTL_COOPERATIVE   // module updates need LittleFS and the ESP32 bus worker
-namespace {
-
-using namespace sfbus::update;
-using UpdateJob = sfctl::ModuleUpdateJob<MAX_ADDR>;
-
-struct ConsoleUpdate {
-  fs::File image;
-  std::unique_ptr<sfctl::ModuleUpdateBus> bus;
-  uint8_t addresses[MAX_ADDR]{};
-  UpdateJob::Outcome outcomes[MAX_ADDR]{};
-  Result results[MAX_ADDR]{};
-  size_t count = 0;
-  std::atomic<bool> complete{false};
-};
-
-std::unique_ptr<ConsoleUpdate> moduleUpdate;
-
-const char *outcomeName(UpdateJob::Outcome outcome) {
-  switch (outcome) {
-    case UpdateJob::Outcome::pending: return "pending";
-    case UpdateJob::Outcome::committed: return "installed";
-    case UpdateJob::Outcome::rejected: return "rejected by the module";
-    case UpdateJob::Outcome::transportError: return "failed: no reply";
-    case UpdateJob::Outcome::sourceError: return "failed: image read error";
-  }
-  return "?";
-}
-
-const char *resultName(Result result) {
-  switch (result) {
-    case Result::ok: return "ok";
-    case Result::invalid: return "invalid request";
-    case Result::incompatible: return "incompatible image";
-    case Result::tooLarge: return "image too large";
-    case Result::downgrade: return "downgrade refused";
-    case Result::badCrc: return "CRC mismatch";
-    case Result::noTransfer: return "no transfer";
-    case Result::missingData: return "missing data";
-    case Result::flashError: return "flash error";
-  }
-  return "?";
-}
-
-bool updateCommand(uint8_t address, uint8_t command) {
-  Frame reply{};
-  return sfctl::request(address, command, reply, nullptr, 0, 1) &&
-         reply.len == sizeof(ReplyMsg) && read32(reply.data) == 0 &&
-         reply.data[4] == uint8_t(Result::ok);
-}
-
-void startModuleUpdate(uint8_t address, const std::string &path, bool revert) {
-  auto transfer = std::make_unique<ConsoleUpdate>();
-  Image image{};
-  constexpr uint32_t MAX_MODULE_IMAGE = 64 * 1024;
-  const auto status = sfctl::openModuleImage(path.c_str(), MAX_MODULE_IMAGE, transfer->image, image);
-  if (status != Validation::ok) {
-    Serial.printf("Module image validation failed (%u)\n", unsigned(status));
-    return;
-  }
-  const uint32_t generation = sfctl::busPowerGeneration();
-  uint32_t id = esp_random();
-  if (!id) id = 1;
-  transfer->bus = std::make_unique<sfctl::ModuleUpdateBus>(
-      BeginMsg{id, image.size, image.crc, image.version, image.chip, image.revision,
-               uint8_t(revert ? ALLOW_DOWNGRADE : 0)});
-  Frame stopReply{};
-  if (!sfctl::request(ADDR_BCAST, C_STOP, stopReply)) {
-    Serial.println("Module bus unavailable");
-    return;
-  }
-  uint8_t skipped[MAX_ADDR]{};
-  size_t skippedCount = 0;
-  const auto printSkipped = [&] {
-    if (!skippedCount) return;
-    Serial.print("Skipped:");
-    for (size_t i = 0; i < skippedCount; ++i) Serial.printf(" %u", skipped[i]);
-    Serial.println();
-  };
-  for (unsigned candidate = 1; candidate <= MAX_ADDR; ++candidate) {
-    if (address == ADDR_BCAST ? !sfctl::known(candidate) : candidate != address) continue;
-    if (!sfctl::busPowered() || sfctl::busPowerGeneration() != generation) break;
-    Ping ping{};
-    if (!sfctl::ping(candidate, ping, 2)) {
-      Serial.printf("[%u] no reply, skipped\n", candidate);
-      skipped[skippedCount++] = candidate;
-      continue;
-    }
-    const char *reason = nullptr;
-    if (!ping.bootloaderVersion) {
-      reason = "no bootloader";
-    } else {
-      switch (validateTarget(image, MAX_MODULE_IMAGE, ping.chip, ping.revision, ping.applicationVersion,
-                             revert)) {
-        case Validation::ok:
-          if (revert && image.version >= ping.applicationVersion) reason = "image is not older, use fwupdate";
-          break;
-        case Validation::downgrade: reason = "image is older than the installed one, use fwrevert"; break;
-        case Validation::incompatible: reason = "image is for another chip or board revision"; break;
-        case Validation::tooLarge: reason = "image too large"; break;
-        default: reason = "image invalid"; break;
-      }
-    }
-    if (reason) {
-      Serial.printf("[%u] %s, skipped\n", candidate, reason);
-      skipped[skippedCount++] = candidate;
-      continue;
-    }
-    if (!updateCommand(candidate, C_UPDATE_ENTER)) {
-      Serial.printf("[%u] did not enter the bootloader, skipped\n", candidate);
-      skipped[skippedCount++] = candidate;
-      continue;
-    }
-    if (transfer->bus->add(candidate)) transfer->addresses[transfer->count++] = candidate;
-  }
-  if (!transfer->count) {
-    Serial.println("No modules accepted the update");
-    printSkipped();
-    return;
-  }
-  // Allow the last application to reset and start the bootloader before BEGIN.
-  vTaskDelay(pdMS_TO_TICKS(150) + 1);
-  const auto read = [](void *arg, uint32_t offset, uint8_t *bytes, size_t length) {
-    return sfctl::readModulePayload(&static_cast<ConsoleUpdate *>(arg)->image, offset, bytes, length);
-  };
-  const auto finish = [](void *arg, const UpdateJob &job) {
-    auto &transfer = *static_cast<ConsoleUpdate *>(arg);
-    for (size_t i = 0; i < job.targetCount(); ++i) {
-      transfer.outcomes[i] = job.outcome(i);
-      transfer.results[i] = job.result(i);
-    }
-    transfer.complete.store(true, std::memory_order_release);
-  };
-  if (!transfer->bus->post(read, finish, transfer.get(), generation)) {
-    Serial.print("Could not queue module update. These modules are now in their bootloader:");
-    for (size_t i = 0; i < transfer->count; ++i) Serial.printf(" %u", transfer->addresses[i]);
-    Serial.println(". Run fwupdate again to install the image.");
-    printSkipped();
-    return;
-  }
-  cycleLeft = 0;
-  cycleInFlight = false;
-  memset(following, 0, sizeof following);
-  Serial.printf("Updating %u module(s)\n", unsigned(transfer->count));
-  printSkipped();
-  moduleUpdate = std::move(transfer);
-}
-
-}  // namespace
-#endif
 
 // ------------------------------------------------------------ printing ---
 
@@ -333,9 +179,10 @@ static void printHelp() {
     "  wifi set <ssid> <pass>  provision Wi-Fi (quote values with spaces)\n"
     "  mqtt            broker settings and connection status\n"
     "  mqtt set <json> configure broker (password is write-only)\n"
-    "  fwupdate </path.sfp>  update selected module or * from LittleFS\n"
-    "  fwrevert </path.sfp>  explicitly install an older version\n"
-    "  fwerase confirm      erase the selected module application\n"
+    "  fwlist          module images held in /modules\n"
+    "  fwupdate <image>  update the selected module, or * for all it fits (name from fwlist or a path)\n"
+    "  fwrevert <image>  explicitly install an older version\n"
+    "  fwerase confirm   erase the selected module's application\n"
     "  wifi forget     return to Wi-Fi setup\n"
 #endif
     "\n");
@@ -343,7 +190,7 @@ static void printHelp() {
 
 static void handle(const std::string &raw) {
 #ifndef SFCTL_COOPERATIVE
-  if (moduleUpdate) return;
+  if (sfctl::modulefw::transferring()) return;
 #endif
   console::Parsed p;
   if (!console::parseLine(raw, cur, ADDR_BCAST, MAX_ADDR, p)) return;
@@ -361,11 +208,12 @@ static void handle(const std::string &raw) {
   if (cmd == "info") { printInfo(); return; }
 #ifndef SFCTL_COOPERATIVE
   if (cmd == "fwupdate" || cmd == "fwrevert") {
-    if (rest.empty() || rest.front() != '/' || rest.find(' ') != std::string::npos) {
-      Serial.println("Specify an absolute LittleFS path without spaces");
+    if (rest.empty() || rest.find(' ') != std::string::npos) {
+      Serial.println("usage: [addr|*] fwupdate <image>   (a name from fwlist, or an absolute LittleFS path)");
       return;
     }
-    startModuleUpdate(addr, rest, cmd == "fwrevert");
+    const char *why = sfctl::modulefw::queue(rest.c_str(), addr, cmd == "fwrevert");
+    Serial.println(why ? why : "Update queued");
     return;
   }
   if (cmd == "fwerase") {
@@ -373,13 +221,17 @@ static void handle(const std::string &raw) {
       Serial.println("usage: <address> fwerase confirm");
       return;
     }
-    Ping ping{};
-    if (!sfctl::ping(addr, ping, 1) || !ping.bootloaderVersion || !updateCommand(addr, C_UPDATE_ENTER)) {
-      Serial.println("Module did not enter the bootloader");
-      return;
-    }
-    vTaskDelay(pdMS_TO_TICKS(150) + 1);
-    Serial.println(updateCommand(addr, C_UPDATE_ERASE) ? "Application erased" : "Erase not acknowledged");
+    const char *why = sfctl::modulefw::erase(addr);
+    Serial.println(why ? why : "Application erased");
+    return;
+  }
+  if (cmd == "fwlist") {
+    sfctl::modulefw::Image images[16];
+    const size_t count = sfctl::modulefw::images(images, 16);
+    if (!count) Serial.println("No module images in /modules");
+    for (size_t i = 0; i < count; ++i)
+      Serial.printf("  %-31s %6lu bytes  version %lu  chip 0x%04x  revision %u\n", images[i].name,
+                    (unsigned long)images[i].size, (unsigned long)images[i].version, images[i].chip, images[i].revision);
     return;
   }
 #endif
@@ -717,23 +569,13 @@ void runConsole(void *context) {
 
   for (;;) {
     networkConsole.service();
-    if (moduleUpdate) {
+    if (modulefw::busy()) {
       runtime.cancelCommit();
-      if (!moduleUpdate->complete.load(std::memory_order_acquire)) {
+      if (modulefw::service(!placePending && busPowered())) placePending = true;   // updated modules restarted
+      if (modulefw::transferring()) {
         vTaskDelay(1);
         continue;
       }
-      for (size_t i = 0; i < moduleUpdate->count; ++i) {
-        const auto outcome = moduleUpdate->outcomes[i];
-        // The module's result is only meaningful when it answered (installed or rejected).
-        if (outcome == UpdateJob::Outcome::committed || outcome == UpdateJob::Outcome::rejected)
-          Serial.printf("[%u] update %s (module result: %s)\n", moduleUpdate->addresses[i],
-                        outcomeName(outcome), resultName(moduleUpdate->results[i]));
-        else
-          Serial.printf("[%u] update %s\n", moduleUpdate->addresses[i], outcomeName(outcome));
-      }
-      moduleUpdate.reset();
-      placePending = true;
     }
     manualActivity = false;
     const uint32_t powerGeneration = busPowerGeneration();
@@ -772,7 +614,7 @@ void runConsole(void *context) {
     publishPanel(runtime);
     if (!sfctl::calibrating()) {
       serviceInput();
-      if (moduleUpdate) continue;
+      if (modulefw::transferring()) continue;
       if (!sfctl::calibrating()) {
         panelAction(carrier::nextAction());
         bool stopCycle = false;

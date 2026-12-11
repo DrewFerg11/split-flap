@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "module_fw.h"
 #include "board_services.h"
 #include "ota.h"
 #include "web.h"
@@ -35,6 +36,7 @@ bool Runtime::begin(App *app, HardwareSerial &bus, Pins pins) {
   if (!startConsole(*this)) { ota::begin(false); return false; }
   if (!ota::begin(true)) Serial.println("could not start the firmware update task");
   if (!web::begin(application)) Serial.println("could not initialize the web UI");
+  modulefw::begin();                             // after web::begin, which mounts LittleFS
   return true;
 }
 
