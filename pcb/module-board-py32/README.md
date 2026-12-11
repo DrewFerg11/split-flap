@@ -1,13 +1,13 @@
 # Split-flap module board v0.3 (PY32F003 prototype)
 
-**Status (2026-11-28): schematic (ERC 0) and layout (DRC 0 errors / 0 unconnected) done, fab package built (2 × 2 panel: generated when v0.3 is ordered in bulk); ordered 2026-11-30 (10 boards, JLCPCB Economic PCBA), not yet received or built.** v0.3 is
+**Status (2026-12-10): ordered 2026-11-30 (10 boards, JLCPCB Economic PCBA); all 10 pass the SWD smoke test; 3 boards bench-tested on controller v0.1 #1 (power, RS-485, ENUM chain, motor, hall, encoder, bus updates pass; current sense and reverse polarity pending). Schematic ERC 0, layout DRC 0 errors / 0 unconnected; the 2 × 2 panel is generated when v0.3 is ordered in bulk.** v0.3 is
 [v0.2](../module-board/) with the STM32G031 replaced by a PY32F003F18P6 (~$0.80 less per board) and
 two protection diodes moved to JLC Preferred parts. Start with
 [`design/DESIGN-v0.3.md`](design/DESIGN-v0.3.md); everything it doesn't list is as v0.2's
 [`DESIGN-1.md`](../module-board/design/DESIGN-1.md).
 
-This folder holds v0.3 while it's being proven; v0.2 (released, not yet built) stays in `../module-board/`. If v0.3
-works it replaces `pcb/module-board/` and is released as `pcb/module-board/v0.3`; its entry in
+This folder holds v0.3; v0.2 (released, not yet built) stays in `../module-board/`. v0.3 is released as
+`pcb/module-board-py32/v0.3`; its entry in
 [`../module-board/README.md` → Revisions](../module-board/README.md#revisions) is the summary of what
 changed from v0.2.
 

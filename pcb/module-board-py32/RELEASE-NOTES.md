@@ -2,18 +2,21 @@
 # Notes for this release. The release tag's version must match.
 version = "0.3"
 status = "Prototype"
-status_details = ["ordered 2026-11-30 (10 boards, JLCPCB Economic PCBA); not yet received or built", "v0.2's circuit with a cheaper MCU and a revised motor-driver layout"]
-prerelease_note = "ordered, not yet built or tested. v0.3 swaps the MCU for a PY32F003 and moves two parts next to the motor driver; the rest is v0.2's circuit. It needs its own firmware (not yet written)."
+status_details = ["ordered 2026-11-30 (10 boards, JLCPCB Economic PCBA); all 10 pass the SWD smoke test (2026-12-09)", "3 boards run on controller v0.1 #1 (2 with 33 mm motors) on 2026-12-10", "current sense (ISEN) reads 0 mA on the PY32 boards and reverse polarity is untested"]
+prerelease_note = "built and bench-tested: power, SWD, RS-485, ENUM chain, motor, hall, encoder and bus updates pass on 3 boards. Current sense reads 0 mA during moves (the STM32 module read 36 mA), so do not rely on the current limit yet; reverse polarity is untested."
 
 [bringup]
-"Power (12 V in, 3.3 V rail)" = "pending"
-"SWD flash" = "pending"
-"LED, hall sensor, encoder" = "pending"
-"Motor drive" = "pending"
-"RS-485 (bridge + modules)" = "pending"
-"Bus enumeration (ENUM chain)" = "pending"
+"Power (12 V in, 3.3 V rail)" = "pass"
+"SWD flash" = "pass"
+"LED, UART, watchdog" = "pass"
+"RS-485 (bridge + modules)" = "pass"
+"Bus enumeration (ENUM chain)" = "pass"
+"Motor drive" = "pass"
+"Hall sensor (homing)" = "pass"
+"Encoder" = "pass"
+"Motor on J3 with a ZH cable" = "pass"
+"Bus bootloader and updates" = "pass"
 "Motor current sense (ISEN)" = "pending"
-"Motor on J3 with a ZH cable" = "pending"
 "Reverse-polarity blocking" = "pending"
 +++
 
@@ -53,9 +56,17 @@ ST-Link clone does not work with the PY32.
 
 ## Known issues
 
-- v0.3 was ordered on 2026-11-30 (10 boards, JLCPCB Economic PCBA); none has been received or built yet, and the module firmware has not been ported (`firmware/module-py32/`).
-  v0.2's bring-up results come from the ten v0.1 boards and do not transfer to the new MCU.
-- Not yet tested: J3 with a ZH cable and a motor, and Q1 blocking a reversed 12 V plug.
+- v0.3 was ordered on 2026-11-30 (10 boards, JLCPCB Economic PCBA). All ten passed the SWD smoke test on
+  2026-12-09. On 2026-12-10, three boards (two with 33 mm motors) were chained on controller v0.1 #1 and
+  tested: 3.3 V rail, RS-485 at 250 kbaud (enum, ping, commands), ENUM placement at positions 0, 1 and 2
+  (including through a module in its bootloader), motor drive (self-test passes on both motor boards, homing
+  on the hall edge lands on the blank flap, moves land within a few counts), the encoder (10,855 counts per
+  revolution; three turns within 15 counts), and the bus bootloader (SWD install, update, revert, erase and
+  recovery, an interrupted update, and a mixed STM32 + PY32 broadcast). Firmware: `firmware/module-py32/`.
+- **Current sense (ISEN) is not verified.** The PY32 boards report 0 mA peak during moves, where the STM32
+  module showed 36 mA. The likely cause is the PY32 ADC reading, not the board; check it before relying on the
+  module current limit.
+- Not yet tested: Q1 blocking a reversed 12 V plug.
 - Before plugging a hall cable into a new board, check that J5's open slot faces the board interior
   (as on v0.1; v0.1 was uploaded with the wrong J5 rotation and JLC corrected it). The plug is keyed to the
   housing, so a J5 soldered 180° off would still accept it but put +12 V on the signal pad.

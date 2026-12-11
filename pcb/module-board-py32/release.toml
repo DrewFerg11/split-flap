@@ -1,0 +1,96 @@
+# Release manifest: what a pcb/module-board-py32/vX.Y release ships. See .github/RELEASING.md.
+# Paths are relative to this folder. Update with fab/ whenever the board is rebuilt.
+name = "Split-flap module board"
+component = "module-board-py32"
+asset_prefix = "split-flap-module-board"      # release files: <prefix>-v<version>-<name>
+notes = "RELEASE-NOTES.md"
+image_width = 280
+
+[[checks]]
+kind = "kicad-erc"
+path = "fab/erc-report.txt"
+
+[[checks]]
+kind = "kicad-drc"
+path = "fab/drc-report.txt"
+
+# ---- images (renders, then real photos when there are some: design/images/photo-*.jpg)
+[[images]]
+path = "fab/images/split-flap-module-board-v0.3-3d.png"
+caption = "3D render"
+[[images]]
+path = "fab/images/split-flap-module-board-v0.3-top.png"
+caption = "Top"
+[[images]]
+path = "fab/images/split-flap-module-board-v0.3-bottom.png"
+caption = "Bottom"
+[[images]]
+path = "fab/images/split-flap-module-board-v0.3-assembly-top.png"
+caption = "Top copper + references"
+[[images]]
+path = "fab/images/split-flap-module-board-v0.3-copper-bottom.png"
+caption = "Bottom copper (ground plane)"
+
+# ---- release files (committed; renamed on upload)
+[[assets]]
+path = "fab/split-flap-module-board-v0.3-gerbers.zip"
+name = "gerbers.zip"
+description = "**Upload this to JLCPCB**: Gerbers + Excellon drill"
+[[assets]]
+path = "fab/split-flap-module-board-v0.3-bom-jlc.csv"
+name = "bom-jlc.csv"
+description = "JLC assembly BOM (LCSC part numbers)"
+[[assets]]
+path = "fab/split-flap-module-board-v0.3-cpl-jlc.csv"
+name = "cpl-jlc.csv"
+description = "JLC placement file (J5 rotation +270)"
+[[assets]]
+path = "fab/split-flap-module-board-v0.3-hand-solder.csv"
+name = "hand-solder.csv"
+description = "Parts JLC doesn't place: order from LCSC, solder yourself"
+[[assets]]
+path = "fab/split-flap-module-board-ibom.html"
+name = "ibom.html"
+description = "Interactive BOM: download and open in a browser to find each part on the board"
+[[assets]]
+path = "split-flap-module-board-schematic.pdf"
+name = "schematic.pdf"
+description = "Schematic"
+[[assets]]
+path = "fab/split-flap-module-board-v0.3-layers.pdf"
+name = "layers.pdf"
+description = "Copper, silk and fab layers, one per page"
+[[assets]]
+path = "fab/split-flap-module-board-v0.3.step"
+name = "board.step"
+description = "3D model for enclosure fit checks"
+
+[specs]
+"Size" = "32 × 54 mm body, 39.6 × 54 mm with connector tabs"
+"Layers" = "2 (B.Cu ground plane), 1.6 mm, HASL"
+"MCU" = "PY32F003F18P6TU"
+"Motor" = "12 V N20 encoder gearmotor, DRV8870 driver (0.33 Ω current sense)"
+"Homing" = "A3144 hall sensor (JST PH 3-pin, SplitFlap v5.1-compatible pinout)"
+"Bus" = "RS-485, chained board-to-board on 5-pin right-angle headers"
+"Parts" = "24 BOM lines, 43 placed by JLC, 1 hand-soldered (C1)"
+
+[order]
+steps = [
+  "Upload `gerbers.zip`, pick the settings above, and enable PCB assembly.",
+  "Add `bom-jlc.csv` and `cpl-jlc.csv`.",
+  "In the placement preview, check pin 1 / polarity of U1–U4, Q1, D1, D2 and DZ1; J1 pins point past the right edge, J2's opening past the left; J5's slot faces the board interior (JLC rotation +270).",
+  "Order C1 from LCSC separately and solder it yourself.",
+]
+
+[order.settings]
+"Fab" = "JLCPCB"
+"Layers / thickness" = "2 / 1.6 mm"
+"Surface finish" = "HASL"
+"Assembly" = "Economic PCBA, top side"
+"Upload" = "`gerbers.zip`, then `bom-jlc.csv` + `cpl-jlc.csv`"
+"Hand-solder" = "C1 from LCSC (C3151830), see `hand-solder.csv`"
+
+[links]
+"Design notes" = "design/DESIGN-v0.3.md"
+"Board README" = "README.md"
+"Fab notes" = "fab/README.md"

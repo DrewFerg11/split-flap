@@ -25,7 +25,7 @@ version; a prototype in development has its own folder until it is released.
 |---|---|---|---|---|---|
 | **v0.1** | ordered 2026-10-19 | 10 built (JLCPCB), all working | first board | new | [release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board/v0.1) |
 | **v0.2** | released 2026-11-29 | released, not yet built | silkscreen only: board name on the front, JP1 label, J3/J5 back pin names | same as v0.1 | [release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board/v0.2) |
-| **v0.3** | designed 2026-11-28 | prototype: ordered 2026-11-30 (10 boards), not yet received or built, not released | PY32F003 MCU in place of the STM32G031, new pin map, R16/R17, Preferred D1/DZ1; needs its own firmware | new | [`../module-board-py32/`](../module-board-py32/) |
+| **v0.3** | ordered 2026-11-30 | prototype: 10 built (JLCPCB), 3 bench-tested 2026-12-10; current sense and reverse polarity pending | PY32F003 MCU in place of the STM32G031, new pin map, R16/R17, Preferred D1/DZ1, R5 100 k, shunt moved beside the driver | new | [release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board-py32/v0.3) |
 
 ### v0.1 — first board (ordered 2026-10-19)
 
