@@ -81,12 +81,15 @@ class PagesTest(unittest.TestCase):
     def test_module_metadata_and_rejected_chip(self):
         from module_image import package, version_number
 
-        for env in ("node", "node_py32", "bridge", "node-v02", "boot-v02"):
+        for env in ("node", "node_py32", "bridge", "node-v02", "boot-v02", "node-v03", "boot-v03"):
             (self.assets / f"split-flap-module-fw-v1.0.0-{env}.bin").write_bytes(b"module")
         image = b"module application"
         prefix = self.assets / "split-flap-module-fw-v1.0.0-node-v02"
         Path(f"{prefix}.bin").write_bytes(image)
         Path(f"{prefix}.sfp").write_bytes(package(image, 55296, version_number("1.0.0"), 0x466, 2))
+        py32 = self.assets / "split-flap-module-fw-v1.0.0-node-v03"
+        Path(f"{py32}.bin").write_bytes(image)
+        Path(f"{py32}.sfp").write_bytes(package(image, 55296, version_number("1.0.0"), 0x1000, 3))
         publish(parse_tag("fw/module/v1.0.0"), self.pages, self.assets, self.released)
         images = self.read_index()["components"]["module"]["versions"][0]["images"]
         self.assertEqual((images["node_py32"]["chip"], images["node_py32"]["revision"]), ("PY32F003", "v0.3"))
@@ -101,6 +104,10 @@ class PagesTest(unittest.TestCase):
         self.assertEqual(update["chip_id"], 0x466)
         self.assertEqual((self.pages / update["url"]).read_bytes(), Path(f"{prefix}.sfp").read_bytes())
         self.assertEqual(update["swd_bootloader"], images["boot-v02"]["url"])
+        py32_update = images["node-v03"]["update"]
+        self.assertEqual((py32_update["chip_id"], images["node-v03"]["revision"]), (0x1000, "v0.3"))
+        self.assertEqual((self.pages / py32_update["url"]).read_bytes(), Path(f"{py32}.sfp").read_bytes())
+        self.assertEqual(py32_update["swd_bootloader"], images["boot-v03"]["url"])
         self.esp_build("1.0.0")
         (self.assets / "split-flap-controller-fw-v1.0.0-s3.bin").write_bytes(b"wrong")
         with self.assertRaises(Fail):

@@ -94,9 +94,11 @@ net (four attempts, 1–4 open each). Now each signal leaves the side of U2 that
   R17 holds the line idle then, and before the firmware has enabled PA3's internal pull-up.
 * **Motor PWM on two timers** (TIM1_CH3 + TIM14_CH1): each runs at 20 kHz; one input is held high
   while the other PWMs, as in v0.2's slow-decay drive.
-* **No spare pins.** The board revision (DESIGN-1 open item 15) goes in software: a revision word in
-  a reserved flash page, written at the first SWD flash and checked by the bus bootloader. A v0.2
-  (STM32) and a v0.3 (PY32) module also report different chip IDs.
+* **No spare pins.** The board revision (DESIGN-1 open item 15) goes in software: it is compiled into
+  the bus bootloader (`boot-v03`, revision 3), which is itself flashed once over SWD per board, so no
+  separate revision page or provisioning step is needed (decided 2026-12-10; was a revision word in a
+  reserved flash page). A later PY32 board revision gets its own bootloader build. A v0.2 (STM32) and a
+  v0.3 (PY32) module also report different chip IDs (0x466 and 0x1000).
 
 ## Programming
 

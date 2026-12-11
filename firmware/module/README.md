@@ -157,5 +157,40 @@ chip ID from the device. Reset after programming. The bootloader checks chip, re
 and CRC before handing control to the application.
 
 Bus writes and erases are confined to the application and metadata pages. The last eight bytes
-of SRAM carry the application-to-bootloader request across a software reset. The v0.2 bootstrap
-and recovery paths still need a bench run.
+of SRAM carry the application-to-bootloader request across a software reset. Bench-tested on
+controller v0.1 #1 (#77): SWD install, update, revert, erase and recovery, and a power cut mid-update.
+
+### PY32F003 v0.3 flash map
+
+`boot-v03` and `node-v03` are the PY32 port, with the same map ([`include/boot_py32_layout.h`](include/boot_py32_layout.h)):
+
+| Start | End (exclusive) | Contents |
+| --- | --- | --- |
+| `0x08000000` | `0x08002000` | Bootloader and its vector table |
+| `0x08002000` | `0x0800F800` | Relocated application and its vector table |
+| `0x0800F800` | `0x0800F880` | Metadata page (128 bytes), with the 20-byte SFP1 header at the start |
+
+The PY32 reports chip ID `0x1000` (the low half of DBGMCU_IDCODE) and board revision 3, which is
+compiled into `boot-v03`: a later PY32 board revision gets its own bootloader build. Package
+`node-v03` with capacity 55296, chip `0x1000` and revision 3.
+
+The PY32 programs flash in whole 128-byte pages, after loading the factory erase/program timings for
+the clock in use. The bootloader merges each 64-byte bus chunk into a copy of its page and rewrites
+the page ([`include/flash_page.h`](include/flash_page.h)), so chunks may arrive in any order or twice.
+BEGIN erases only the metadata page; ERASE clears the metadata page and the whole application slot
+(13 sectors and 16 pages).
+
+First install over SWD (Pico debug probe on J6, board powered from 12 V; from `firmware/module`):
+
+    pio run -e boot-v03 -e node-v03
+    python ../../tools/release/module_image.py .pio/build/node-v03/firmware.bin node-v03.sfp \
+        --capacity 55296 --version 1 --chip 0x1000 --revision 3
+    python -c "open('node-v03-header.bin','wb').write(open('node-v03.sfp','rb').read()[:20])"
+    pyocd erase -t py32f003x8 --chip
+    pyocd flash -t py32f003x8 .pio/build/boot-v03/firmware.elf
+    pyocd flash -t py32f003x8 .pio/build/node-v03/firmware.elf
+    pyocd flash -t py32f003x8 --base-address 0x0800F800 node-v03-header.bin
+    pyocd reset -t py32f003x8
+
+From then on `fwupdate` installs `.sfp` images over the bus. The PY32 bootloader still needs its
+bench run.
