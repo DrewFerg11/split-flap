@@ -2,8 +2,8 @@
 # Notes for this release. The release tag's version must match.
 version = "0.1"
 status = "Prototype"
-status_details = ["ordered from main", "board #1 brought up on the bench 2026-12-10", "one module at a time on the bench port; trunk not yet tested"]
-prerelease_note = "the first prototype: built, power, Wi-Fi, 12 V monitor, RS-485 bias and ENUM drive pass on the bench; places and drives an STM32 module (v0.1) and places a PY32 module (v0.3, no motor fitted) on the bench port."
+status_details = ["ordered from main", "board #1 brought up on the bench 2026-12-10", "3 modules (1 STM32 + 2 PY32) chained on the bench port; trunk J4 not yet tested"]
+prerelease_note = "the first prototype: built, power, Wi-Fi, 12 V monitor, RS-485 bias and ENUM drive pass on the bench; places and drives an STM32 module (v0.1) and PY32 modules (v0.3), three chained on the bench port, and updates module firmware over the bus."
 
 [bringup]
 "Power (12 V in, 5 V buck, dev board 3V3)" = "pass"
@@ -15,7 +15,9 @@ prerelease_note = "the first prototype: built, power, Wi-Fi, 12 V monitor, RS-48
 "ENUM drive (3.3 V running, 0 V in reset)" = "pass"
 "RS-485 to a module (bench port J5)" = "pass"
 "ENUM placement (one module, STM32 and PY32)" = "pass"
-"Several modules, trunk J4" = "pending"
+"Several modules on the bench port (3: 1 STM32 + 2 PY32)" = "pass"
+"Module firmware updates over the bus (incl. mixed STM32 + PY32 broadcast)" = "pass"
+"Four modules, trunk J4" = "pending"
 "Status LED" = "pass"
 "Reverse-polarity blocking" = "pending"
 "SETUP button, front panel (OLED, buttons, LEDs), fan" = "pending"
@@ -33,5 +35,5 @@ external shunt). A bench port takes dupont leads to a module or a row.
 
 - Every part was checked in JLC's placement preview (2026-11-30); check again after any re-upload.
 - The silkscreen labels are 0.8 mm tall: order with JLC's high-precision silkscreen option if it is offered.
-- Board #1 bring-up and its measurements: [design/BRINGUP-1.md](design/BRINGUP-1.md). Still to do: several modules and the trunk, reverse polarity, SETUP button, panel, fan, shunt.
+- Board #1 bring-up and its measurements: [design/BRINGUP-1.md](design/BRINGUP-1.md). Still to do: four modules and the trunk (J4), reverse polarity, SETUP button, panel, fan, shunt.
 - Bring-up used controller firmware `dev-ddcf1d7eba94`; its console and status LED issues were fixed in #82.

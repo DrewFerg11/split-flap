@@ -198,10 +198,10 @@ To be settled in phase 6, before the issue is written.
 - **Erase** removes the application and leaves the bootloader running, answering on the bus and in
   discovery (M4, M6).
 - **Header and checks:** size, CRC-32, version, chip, revision. Never erase the bootloader over the bus.
-- **PY32 specifics** (from [`pcb/module-board-py32/design/DESIGN-v0.3.md`](../../pcb/module-board-py32/design/DESIGN-v0.3.md),
+- **PY32 specifics** (from [`pcb/module-board/design/DESIGN-v0.3.md`](../../pcb/module-board/design/DESIGN-v0.3.md),
   not the STM32 `DESIGN-1.md`): flash timings loaded from the factory area (0x1FFF0F00) before any write; the
-  revision word (the source of M7's v0.3 check) lives in a reserved flash page written at the first SWD flash
-  and checked by the bootloader.
+  board revision (the source of M7's v0.3 check) is compiled into the bootloader (`boot-v03`), which is itself
+  flashed once over SWD per board (decided 2026-12-10, in place of a revision word in a reserved flash page).
 - **Which bootloader:** M4/M5/M6 mean our own bus bootloader. The chip's ROM bootloader is a different thing
   and is not used (v0.3 removed its BOOT0 pads; updates in the field go over the bus).
 - **Pacing:** page erase takes ~20–40 ms, so chunks are paced; modules acknowledge or report missing ranges

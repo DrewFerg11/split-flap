@@ -2,7 +2,7 @@
 
 **Status: v0.1 ordered from the fabrication package on `main`; board #1 brought up on the bench 2026-12-10.**
 Power, USB back-feed, Wi-Fi, the 12 V monitor, RS-485 and ENUM pass, with an STM32 and a PY32 module each placed
-and answering on the bench port; several modules and the trunk are next. Procedure and measurements: [`design/BRINGUP-1.md`](design/BRINGUP-1.md). ERC 0; DRC 0 errors /
+and answering on the bench port; three modules chained on the bench port work; four modules and the trunk are next. Procedure and measurements: [`design/BRINGUP-1.md`](design/BRINGUP-1.md). ERC 0; DRC 0 errors /
 0 unconnected. The fabrication package is in `fab/`. Tracking issue: #28.
 
 ![top](fab/images/split-flap-controller-v0.1-top.png)
