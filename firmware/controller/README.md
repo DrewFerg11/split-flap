@@ -277,6 +277,12 @@ write-only.
 | GET or PUT `/api/settings/app` | Optional app-provided settings object |
 | GET, POST or PUT `/api/app/{route}` | Optional routes selected by the app |
 | GET or PUT `/api/backup` | Board layout, observed UID-to-cell mappings and stored module settings. Scan connected modules before export and restore. |
+| GET `/api/module-images` | Module images held in `/modules` (name, size, version, chip, board revision) and the update queue |
+| POST `/api/module-images/{name}` | Upload a module image (`application/octet-stream`). Names are letters, digits, `-`, `_` and `.`, ending `.sfp`. The header and CRC are checked before it is stored; an existing image of the same name is replaced. |
+| POST `/api/module-images/{name}/delete` | Delete a stored image. Send `{}`. |
+| POST `/api/modules/update` | `{"image":"name.sfp","addresses":[2,3],"revert":false}` queues an update. Omit `addresses` for every placed module the image fits. `revert` allows an older version. |
+| POST `/api/modules/update-outdated` | `{}` installs the newest held image on every out-of-date module, one run per chip and board revision. The result gives the number of modules. |
+| POST `/api/modules/{address}/erase` | `{"confirm":"erase 3"}`, typed exactly, erases the module's application; it stays in its bootloader. |
 | GET `/api/events` | Server-Sent Events. Each `modules` event carries the current module list. |
 | GET `/api/jobs/{id}` | Read the result of a queued request |
 
@@ -290,7 +296,6 @@ console's `x` command to stop a calibration in progress.
 On restore, a matching observed UID takes precedence over its old address. Missing UIDs stop the
 restore before writes begin. Entries for modules without a recorded UID use their stored address.
 Power-cycle the modules to apply restored settings through the normal push-after-reset flow.
-Controller updates and module firmware management are covered by their own roadmap issues.
 
 An app can opt in to the settings page with `App::hasWebSettings()` and implement
 `App::webRequest(route, write, input, output)`. The `settings` route supplies the app's JSON settings
@@ -333,7 +338,7 @@ The device identifier uses the last three bytes of the Wi-Fi MAC, such as `split
 
 Discovery configs live under `homeassistant/<component>/<device-id>/<entity>/config`. The controller republishes them on broker reconnect and when Home Assistant publishes `online` to `homeassistant/status`.
 
-The device exposes controller status, modules found, modules with errors, bus timeouts per minute, Wi-Fi signal, firmware, Home all, Stop all, Scan, Pause updates and Display text. Display text starts in the first configured row and column and wraps at the layout width. The row command starts at row 1, column 1. A value absent from its cell’s drum is skipped. Display text is a command-only entity. MQTT command payloads up to 4,096 bytes are accepted, including fragmented messages. Larger payloads are ignored. Pause updates suspends automatic application ticks while manual commands remain available. Bus commands wait during calibration. Use the serial console’s `x` to stop an active calibration. Power readings, the firmware update entity and outdated module counts require the later board services, OTA and module firmware phases.
+The device exposes controller status, modules found, modules with errors, bus timeouts per minute, Wi-Fi signal, firmware, Home all, Stop all, Scan, Pause updates and Display text. Display text starts in the first configured row and column and wraps at the layout width. The row command starts at row 1, column 1. A value absent from its cell’s drum is skipped. Display text is a command-only entity. MQTT command payloads up to 4,096 bytes are accepted, including fragmented messages. Larger payloads are ignored. Pause updates suspends automatic application ticks while manual commands remain available. Bus commands wait during calibration. Use the serial console’s `x` to stop an active calibration. **Outdated modules** counts modules with a bootloader that run an older version than the newest image the controller holds for their chip and board revision; the firmware attributes list each module's application and bootloader versions, chip, revision and whether it is out of date. **Update modules** (a configuration button) installs the newest held image on each of them, as the web UI's "Update outdated" does.
 
 Register app entities in `App::begin()`. For example:
 
@@ -407,11 +412,29 @@ The controller resolves mapped cells to current addresses when it dispatches mov
 Settings follow the full module UID. On the first enumeration after upgrading, keep modules in their original order so the controller can bind each legacy per-address setting to its original UID. The old key is removed after migration succeeds. The controller records the UID first so a power cut during migration cannot transfer those settings to a different module on retry. Backups of UID settings cover detected modules. Scan the connected modules before export or restore.
 ## Module firmware maintenance
 
-Place a packaged module image in LittleFS using a lowercase path without spaces. At the
-controller console, run `2 fwupdate /module.sfp` for module 2, or `* fwupdate /module.sfp`
-for all discovered modules compatible with that image. Use `fwrevert` to explicitly install
-an older version. Use `2 fwerase confirm` to erase module 2's application and leave the
-module in the bootloader. A subsequent update can recover it.
+Modules programmed with the bus bootloader (STM32 `boot-v02`, PY32 `boot-v03`; first install over SWD,
+see the module README) are updated, reverted and erased from the controller. Their images live in
+LittleFS under `/modules`:
 
-The console prints per-module results at completion and re-enumerates the modules.
-These commands require modules programmed with the update-capable bootloader.
+- **Daily check:** with daily checks enabled on the Update page, the controller also downloads the
+  newest module image for each chip and board revision from the release catalog (same pre-release
+  setting as its own updates) when it is newer than the newest one it holds. The SHA-256 from the
+  catalog and the image header and CRC are checked. The Update page shows the result.
+- **Upload:** the Modules page's *Module images* panel takes a `.sfp` file, and lists and deletes images.
+- **Out of date:** a module with a bootloader is out of date when the controller holds a newer image
+  for its chip and revision. The Modules page marks it, offers *Update* on its row and *Update
+  outdated* for all of them; Home Assistant has the same count and button. Updates never start on
+  their own.
+- **Per module:** *Firmware* on a row opens the image list for that board: *Install*, *Install older
+  version* (revert), and *Erase*, which needs `erase <address>` typed exactly.
+
+The Modules table shows each module's application and bootloader versions, its board (chip and
+revision) and the state of the last update (queued, updating, installed, failed or skipped with the
+reason). After a run the modules restart and the controller re-enumerates them; the new versions
+show a few seconds after the run ends.
+
+Console equivalents: `fwlist` lists the images. `2 fwupdate name.sfp` updates module 2 and
+`* fwupdate name.sfp` every placed module the image fits; an image may also be given as an absolute
+LittleFS path. `fwrevert` installs an older version explicitly. `2 fwerase confirm` erases module 2's
+application and leaves it in its bootloader, where a later update recovers it. Runs queue behind one
+another; the console prints per-module results and re-enumerates after each.

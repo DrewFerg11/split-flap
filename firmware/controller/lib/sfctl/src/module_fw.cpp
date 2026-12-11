@@ -425,6 +425,8 @@ const char *erase(uint8_t address) {
   if (!updateCommand(address, C_UPDATE_ENTER)) return "Module did not enter the bootloader";
   vTaskDelay(pdMS_TO_TICKS(150) + 1);
   if (!updateCommand(address, C_UPDATE_ERASE)) return "Erase not acknowledged";
+  Ping refreshed{};
+  sfctl::ping(address, refreshed, 2);          // the bootloader answers: the registry now shows no application
   setState(address, State::erased);
   return nullptr;
 }
