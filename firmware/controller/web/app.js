@@ -186,9 +186,15 @@ function renderModules(modules) {
     }
     if (m.known && m.bootloaderVersion) {
       if (m.outdated) tools.append(button("Update", () => installImage([m.address], m.latestImage, false)));
-      tools.append(button("Firmware", () => openFirmware(m.address)));
+      tools.append(button("Firmware", () => {
+        if (!element("module-firmware").hidden && firmwareModule === m.address) closePanel("module-firmware");
+        else openFirmware(m.address);
+      }));
     }
-    tools.append(button(m.saved ? "Settings · saved" : "Settings", () => readModuleSettings(m.address)));
+    tools.append(button(m.saved ? "Settings · saved" : "Settings", () => {
+      if (!element("module-settings").hidden && selectedModule === m.address) return closePanel("module-settings");
+      return readModuleSettings(m.address);
+    }));
     cell.append(tools);
     row.append(cell);
     return row;
@@ -207,6 +213,15 @@ function renderModules(modules) {
     rows.push(row);
   }
   table.replaceChildren(...rows);
+}
+
+function closePanel(id) {
+  element(id).hidden = true;
+  if (id === "module-settings") selectedModule = null;
+  if (id === "module-firmware") {
+    firmwareModule = null;
+    element("erase-confirm").value = "";
+  }
 }
 
 async function readModuleSettings(address) {
@@ -413,6 +428,12 @@ element("home-all").addEventListener("click", () => action(element("home-all"), 
   await job("/api/modules/home-all", "POST", {});
   notice("Home command sent");
 }));
+element("settings-close").addEventListener("click", () => closePanel("module-settings"));
+element("firmware-close").addEventListener("click", () => closePanel("module-firmware"));
+addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || activePage() !== "modules") return;
+  for (const id of ["module-firmware", "module-settings"]) if (!element(id).hidden) closePanel(id);
+});
 element("update-outdated").addEventListener("click", () => action(element("update-outdated"), async () => {
   const result = await job("/api/modules/update-outdated", "POST", {});
   notice(result.modules ? `Updating ${result.modules} module${result.modules === 1 ? "" : "s"}` : "All modules are up to date");
