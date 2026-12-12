@@ -1,4 +1,28 @@
 {
   "schema": 1,
-  "components": {}
+  "components": {
+    "controller": {
+      "versions": [
+        {
+          "version": "0.1.0-rc.1",
+          "prerelease": true,
+          "released": "2026-12-12",
+          "release_url": "https://github.com/DrewFerg11/split-flap/releases/tag/fw/controller/v0.1.0-rc.1",
+          "envs": {
+            "esp32s3-n16r8": {
+              "name": "Controller carrier (ESP32-S3)",
+              "url": "firmware/controller/0.1.0-rc.1/esp32s3-n16r8/firmware.bin",
+              "size": 1484608,
+              "sha256": "a95567641c4cb22069e06f04ce49b6f5a244a8f1095a901cdb62282a7300c18f",
+              "chip": "ESP32-S3",
+              "project": "controller",
+              "manifest": "firmware/controller/0.1.0-rc.1/esp32s3-n16r8/manifest.json",
+              "ota": "firmware/controller/0.1.0-rc.1/esp32s3-n16r8/firmware.bin"
+            }
+          }
+        }
+      ],
+      "name": "Split-flap controller firmware"
+    }
+  }
 }
