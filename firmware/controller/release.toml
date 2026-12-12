@@ -1,4 +1,4 @@
-# Release manifest for fw/controller/vX.Y.Z (placeholder: nothing released yet). See .github/RELEASING.md.
+# Release manifest for fw/controller/vX.Y.Z. See .github/RELEASING.md.
 # A release also needs RELEASE-NOTES.md with the matching version.
 name = "Split-flap controller firmware"
 component = "controller"
