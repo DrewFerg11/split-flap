@@ -23,6 +23,114 @@
         }
       ],
       "name": "Split-flap controller firmware"
+    },
+    "module": {
+      "versions": [
+        {
+          "version": "0.1.0-rc.1",
+          "prerelease": true,
+          "released": "2026-12-12",
+          "release_url": "https://github.com/DrewFerg11/split-flap/releases/tag/fw/module/v0.1.0-rc.1",
+          "images": {
+            "node-stm32": {
+              "name": "Module node",
+              "url": "firmware/module/0.1.0-rc.1/node-stm32/firmware.bin",
+              "size": 23408,
+              "sha256": "627a8c3f58c5d2c220a05b22516d746b5ae4aeaacd2506d11097261fc520c925",
+              "chip": "STM32G031",
+              "project": "module",
+              "revision": "v0.2",
+              "crc32": "683b7853",
+              "firmware_version": 5
+            },
+            "node-py32": {
+              "name": "Module node (PY32)",
+              "url": "firmware/module/0.1.0-rc.1/node-py32/firmware.bin",
+              "size": 13928,
+              "sha256": "8cbb9060c833142597fa4c1cec4c17685a0cb152f40b2a7c2f35c2a75a34dd57",
+              "chip": "PY32F003",
+              "project": "module",
+              "revision": "v0.3",
+              "crc32": "a05f3a3e",
+              "firmware_version": 5
+            },
+            "bridge-stm32": {
+              "name": "Bench bridge",
+              "url": "firmware/module/0.1.0-rc.1/bridge-stm32/firmware.bin",
+              "size": 6688,
+              "sha256": "24495da7bfd84934a2f2bdef97939c53b9d789e17b813231f76d5ea309dd4b01",
+              "chip": "STM32G031",
+              "project": "module",
+              "revision": "v0.2",
+              "crc32": "658725bb",
+              "firmware_version": 5
+            },
+            "app-stm32": {
+              "name": "Module application with bootloader",
+              "url": "firmware/module/0.1.0-rc.1/app-stm32/firmware.bin",
+              "size": 23504,
+              "sha256": "683a8d6350df1a30502551ccc7eca97086f6d46b17a0fd05c7665d9500bfb41f",
+              "chip": "STM32G031",
+              "project": "module",
+              "revision": "v0.2",
+              "crc32": "a0b89062",
+              "firmware_version": 5,
+              "update": {
+                "url": "firmware/module/0.1.0-rc.1/app-stm32/application.sfp",
+                "size": 23524,
+                "sha256": "0d3689ab186058906d48b932c19b38a3e44d51be981f8762af8404ae8a8f81e2",
+                "version": 65537,
+                "chip_id": 1126,
+                "revision_id": 2,
+                "swd_bootloader": "firmware/module/0.1.0-rc.1/boot-stm32/firmware.bin"
+              }
+            },
+            "boot-stm32": {
+              "name": "Module bootloader (SWD)",
+              "url": "firmware/module/0.1.0-rc.1/boot-stm32/firmware.bin",
+              "size": 7876,
+              "sha256": "21cac08c26db417a290e6e43d5d1de2590c79b9a263b877c28e670fc1d0b72b2",
+              "chip": "STM32G031",
+              "project": "module",
+              "revision": "v0.2",
+              "crc32": "6fcfc45b",
+              "firmware_version": 5
+            },
+            "app-py32": {
+              "name": "Module application with bootloader (PY32)",
+              "url": "firmware/module/0.1.0-rc.1/app-py32/firmware.bin",
+              "size": 14024,
+              "sha256": "e0beb2a164c2acc5f3154f96af10e40cbf4571477b4e489e3ecb89bb343adea3",
+              "chip": "PY32F003",
+              "project": "module",
+              "revision": "v0.3",
+              "crc32": "b2e9db7b",
+              "firmware_version": 5,
+              "update": {
+                "url": "firmware/module/0.1.0-rc.1/app-py32/application.sfp",
+                "size": 14044,
+                "sha256": "c0b55298ed385bf0a6b6f41d136265bdf606f100e94144e65d65113e490691cd",
+                "version": 65537,
+                "chip_id": 4096,
+                "revision_id": 3,
+                "swd_bootloader": "firmware/module/0.1.0-rc.1/boot-py32/firmware.bin"
+              }
+            },
+            "boot-py32": {
+              "name": "Module bootloader (PY32, SWD)",
+              "url": "firmware/module/0.1.0-rc.1/boot-py32/firmware.bin",
+              "size": 5292,
+              "sha256": "5c2b98c35279ef1b9555abb6114a967ebe7ed260293494f219cb20d99609dc9c",
+              "chip": "PY32F003",
+              "project": "module",
+              "revision": "v0.3",
+              "crc32": "7e46f79c",
+              "firmware_version": 5
+            }
+          }
+        }
+      ],
+      "name": "Split-flap module firmware"
     }
   }
 }
