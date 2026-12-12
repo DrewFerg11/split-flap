@@ -1,7 +1,18 @@
 # split-flap
+
+[![CI / Firmware](https://img.shields.io/github/actions/workflow/status/DrewFerg11/split-flap/firmware.yml?branch=main&label=CI%20%2F%20Firmware&logo=github)](https://github.com/DrewFerg11/split-flap/actions/workflows/firmware.yml)
+[![Docs](https://img.shields.io/github/actions/workflow/status/DrewFerg11/split-flap/docs-deploy.yml?branch=main&label=docs&logo=github)](https://drewferg11.github.io/split-flap/)
+[![Issues](https://img.shields.io/github/issues/DrewFerg11/split-flap?logo=github)](https://github.com/DrewFerg11/split-flap/issues)
+[![Last commit](https://img.shields.io/github/last-commit/DrewFerg11/split-flap?logo=github)](https://github.com/DrewFerg11/split-flap/commits/main)
+[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey)](LICENSE.md)
+[![Discord](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Fv9%2Finvites%2FBp3BUVTgJx%3Fwith_counts%3Dtrue&query=%24.approximate_member_count&suffix=%20members&label=Discord&logo=discord&logoColor=white&color=5865F2)](https://discord.gg/Bp3BUVTgJx)
+
 3D-printable split-flap modules, electronics, and firmware
 
 [Documentation and demos](https://drewferg11.github.io/split-flap/) (site under development).
+
+Questions, build photos and ideas: join the [Discord](https://discord.gg/Bp3BUVTgJx). It's early
+days, so it's quiet for now.
 
 ## Layout
 

@@ -20,7 +20,10 @@ export default defineConfig({
       favicon: '/favicon.svg',
       disable404Route: true,
       customCss: ['./src/styles/extra.css'],
-      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/DrewFerg11/split-flap' }],
+      social: [
+        { icon: 'github', label: 'GitHub', href: 'https://github.com/DrewFerg11/split-flap' },
+        { icon: 'discord', label: 'Discord', href: 'https://discord.gg/Bp3BUVTgJx' },
+      ],
       head: [
         { tag: 'link', attrs: { rel: 'stylesheet', href: base + 'assets/fonts/fonts.css' } },
         ...(preview ? [{ tag: /** @type {'meta'} */ ('meta'), attrs: { name: 'robots', content: 'noindex, nofollow' } }] : []),
