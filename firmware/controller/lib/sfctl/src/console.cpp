@@ -20,11 +20,11 @@
 #include "network_console.h"
 #include "module_fw.h"
 #include "runtime.h"
-#include "version.h"
 #include "web.h"
 #else
 #include "bench.h"
 #endif
+#include "version.h"
 #ifdef SFCTL_PROFILE_LOOP
 #include <atomic>
 #endif
@@ -139,9 +139,11 @@ static int place() {
 static void printInfo() {
   Serial.printf("firmware %s (%s), uptime %lu s\n", SFCTL_VERSION, SFCTL_IDENTITY,
                 (unsigned long)(millis() / 1000));
+#ifndef SFCTL_COOPERATIVE   // the native bench build has no ESP32 runtime
   Serial.printf("Flash %lu bytes, free heap %lu bytes, PSRAM %lu bytes (%lu free)\n",
                 (unsigned long)ESP.getFlashChipSize(), (unsigned long)ESP.getFreeHeap(),
                 (unsigned long)ESP.getPsramSize(), (unsigned long)ESP.getFreePsram());
+#endif
 }
 
 static void printHelp() {
