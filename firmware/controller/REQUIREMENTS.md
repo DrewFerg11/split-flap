@@ -4,8 +4,8 @@
 as the record of what the controller firmware must do and why.
 
 **Target:** ESP32-S3-WROOM-1 N16R8 (dual core, 16 MB flash, 8 MB octal PSRAM) on the
-[controller board](../../pcb/controller/design/DESIGN-1.md). The `esp32dev` and `c3` envs stay as bench
-envs and must keep building; design and test on the S3.
+[controller board](../../pcb/controller/design/DESIGN-1.md), the only supported target (the earlier
+`esp32dev` and `c3` bench envs were removed).
 
 ## 1. Goals
 
@@ -200,7 +200,7 @@ To be settled in phase 6, before the issue is written.
 - **Header and checks:** size, CRC-32, version, chip, revision. Never erase the bootloader over the bus.
 - **PY32 specifics** (from [`pcb/module-board/design/DESIGN-v0.3.md`](../../pcb/module-board/design/DESIGN-v0.3.md),
   not the STM32 `DESIGN-1.md`): flash timings loaded from the factory area (0x1FFF0F00) before any write; the
-  board revision (the source of M7's v0.3 check) is compiled into the bootloader (`boot-v03`), which is itself
+  board revision (the source of M7's v0.3 check) is compiled into the bootloader (`boot-py32`), which is itself
   flashed once over SWD per board (decided 2026-12-10, in place of a revision word in a reserved flash page).
 - **Which bootloader:** M4/M5/M6 mean our own bus bootloader. The chip's ROM bootloader is a different thing
   and is not used (v0.3 removed its BOOT0 pads; updates in the field go over the bus).

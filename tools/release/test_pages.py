@@ -81,33 +81,33 @@ class PagesTest(unittest.TestCase):
     def test_module_metadata_and_rejected_chip(self):
         from module_image import package, version_number
 
-        for env in ("node", "node_py32", "bridge", "node-v02", "boot-v02", "node-v03", "boot-v03"):
+        for env in ("node-stm32", "node-py32", "bridge-stm32", "app-stm32", "boot-stm32", "app-py32", "boot-py32"):
             (self.assets / f"split-flap-module-fw-v1.0.0-{env}.bin").write_bytes(b"module")
         image = b"module application"
-        prefix = self.assets / "split-flap-module-fw-v1.0.0-node-v02"
+        prefix = self.assets / "split-flap-module-fw-v1.0.0-app-stm32"
         Path(f"{prefix}.bin").write_bytes(image)
         Path(f"{prefix}.sfp").write_bytes(package(image, 55296, version_number("1.0.0"), 0x466, 2))
-        py32 = self.assets / "split-flap-module-fw-v1.0.0-node-v03"
+        py32 = self.assets / "split-flap-module-fw-v1.0.0-app-py32"
         Path(f"{py32}.bin").write_bytes(image)
         Path(f"{py32}.sfp").write_bytes(package(image, 55296, version_number("1.0.0"), 0x1000, 3))
         publish(parse_tag("fw/module/v1.0.0"), self.pages, self.assets, self.released)
         images = self.read_index()["components"]["module"]["versions"][0]["images"]
-        self.assertEqual((images["node_py32"]["chip"], images["node_py32"]["revision"]), ("PY32F003", "v0.3"))
-        module = images["node"]
+        self.assertEqual((images["node-py32"]["chip"], images["node-py32"]["revision"]), ("PY32F003", "v0.3"))
+        module = images["node-stm32"]
         self.assertEqual(module["chip"], "STM32G031")
         self.assertEqual(module["revision"], "v0.2")
         self.assertEqual(module["crc32"], f"{zlib.crc32(b'module'):08x}")
         self.assertGreater(module["firmware_version"], 0)
         self.assertNotIn("manifest", module)
-        update = images["node-v02"]["update"]
+        update = images["app-stm32"]["update"]
         self.assertEqual(update["version"], version_number("1.0.0"))
         self.assertEqual(update["chip_id"], 0x466)
         self.assertEqual((self.pages / update["url"]).read_bytes(), Path(f"{prefix}.sfp").read_bytes())
-        self.assertEqual(update["swd_bootloader"], images["boot-v02"]["url"])
-        py32_update = images["node-v03"]["update"]
-        self.assertEqual((py32_update["chip_id"], images["node-v03"]["revision"]), (0x1000, "v0.3"))
+        self.assertEqual(update["swd_bootloader"], images["boot-stm32"]["url"])
+        py32_update = images["app-py32"]["update"]
+        self.assertEqual((py32_update["chip_id"], images["app-py32"]["revision"]), (0x1000, "v0.3"))
         self.assertEqual((self.pages / py32_update["url"]).read_bytes(), Path(f"{py32}.sfp").read_bytes())
-        self.assertEqual(py32_update["swd_bootloader"], images["boot-v03"]["url"])
+        self.assertEqual(py32_update["swd_bootloader"], images["boot-py32"]["url"])
         self.esp_build("1.0.0")
         (self.assets / "split-flap-controller-fw-v1.0.0-s3.bin").write_bytes(b"wrong")
         with self.assertRaises(Fail):

@@ -25,7 +25,7 @@ void SystemInit(void) {
   RCC->ICSCR = (RCC->ICSCR & 0xFFFF0000u) | (4u << RCC_ICSCR_HSI_FS_Pos) | trim24;   // HSI_FS 4 = 24 MHz
   while (!(RCC->CR & RCC_CR_HSIRDY)) {}
 #ifdef SFBUS_RELOCATED
-  SCB->VTOR = moduleBoot::APPLICATION;      // behind the bus bootloader (node-v03)
+  SCB->VTOR = moduleBoot::APPLICATION;      // behind the bus bootloader (app-py32)
 #else
   SCB->VTOR = FLASH_BASE;
 #endif

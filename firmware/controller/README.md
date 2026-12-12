@@ -17,17 +17,15 @@ builds on the same library.
 
 | Env | Board | Bus UART | Console |
 |---|---|---|---|
-| `esp32dev` (default) | ESP32-WROOM DevKit V1 | UART2: RX GPIO16, TX GPIO17 | USB-serial bridge |
 | `s3` | Controller carrier with ESP32-S3-DevKitC-1-N16R8 | UART1: RX GPIO5, TX GPIO6 | native USB (port marked USB) |
-| `c3` | ESP32-C3 Super Mini | UART1: RX GPIO5, TX GPIO6 | native USB |
 
-DE+RE is GPIO4 on all three. The controller carrier has its own RS-485 transceiver. With a bench
+The controller board's ESP32-S3 is the only supported target. DE+RE is GPIO4. The controller carrier has its own RS-485 transceiver. With a bench
 board, use a MAX3485 adapter or the bridge board (a spare module board flashed with the module's
-`bridge` env, wired to its J6 pads 5-7). The bridge board handles DE+RE itself. Wiring pages:
+`bridge-stm32` env, wired to its J6 pads 5-7). The bridge board handles DE+RE itself. Wiring pages:
 [`wiring/bench-max3485.html`](wiring/bench-max3485.html) (MAX3485 adapter) and
 [`wiring/bench-bridge.html`](wiring/bench-bridge.html) (bridge board); open them in a browser.
 
-    pio run -e s3 -t upload        build + flash (substitute your board's env)
+    pio run -e s3 -t upload        build + flash
     pio device monitor -e s3       console, then type ? for commands
 
 The serial port is autodetected; add `upload_port` / `monitor_port` to an env to pin one. At boot it places
@@ -75,14 +73,11 @@ the filesystem to a new offset.
 
 ## Placing modules (ENUM chain)
 
-Boards flashed with the module's `node` env have no address of their own; `enum` (and boot) gives them 1, 2, 3...
+Boards flashed with the module's `node-stm32` env have no address of their own; `enum` (and boot) gives them 1, 2, 3...
 in order along the row. Wire the ESP's **ENUM pin to pin 5 of the row's plug** (the first board's right-edge
 header; its `ENUM_IN`), on top of the usual bus wires and a common GND:
 
-| Env | ENUM pin |
-|---|---|
-| `esp32dev` | GPIO18 |
-| `s3`, `c3` | GPIO7 |
+The ENUM pin is GPIO7.
 
 It is a 3.3 V logic signal: never 12 V. `Pins.enumHead = -1` turns the pin off if you tie pin 5 to 3.3 V instead.
 With the bridge board in front of the row, no ENUM wire is needed: the bridge build holds its ENUM_OUT high,
@@ -226,7 +221,7 @@ on port 80 for the controller web UI. `runtime.networkUp()` reports Wi-Fi connec
 first SNTP sync. The default time zone is UK time, with POSIX rules
 `GMT0BST,M3.5.0/1,M10.5.0`.
 
-The controller carrier LED uses GPIO15. The C3 Super Mini uses active-low GPIO8. A bench sketch can
+The controller carrier LED uses GPIO15. A bench sketch can
 override `Pins.statusLed` and `Pins.statusLedActiveLow`. The indicator uses these patterns in order
 of priority.
 
@@ -245,9 +240,7 @@ assets by uploading the `data/` directory as LittleFS with the board's environme
     pio run -e s3 -t uploadfs
 
 A filesystem upload replaces the LittleFS contents. Keep a backup of `board.json` and any other
-files before uploading an image. The ESP32 DevKit and C3 bench environments use the standard
-4 MiB `min_spiffs.csv` layout to fit the web firmware. The switch keeps the NVS offset and moves the
-bench filesystem. The S3 keeps its 16 MiB layout.
+files before uploading an image.
 
 The editable web assets are in `web/`. Regenerate the deterministic gzip copies after editing from
 the controller directory:
@@ -412,7 +405,7 @@ The controller resolves mapped cells to current addresses when it dispatches mov
 Settings follow the full module UID. On the first enumeration after upgrading, keep modules in their original order so the controller can bind each legacy per-address setting to its original UID. The old key is removed after migration succeeds. The controller records the UID first so a power cut during migration cannot transfer those settings to a different module on retry. Backups of UID settings cover detected modules. Scan the connected modules before export or restore.
 ## Module firmware maintenance
 
-Modules programmed with the bus bootloader (STM32 `boot-v02`, PY32 `boot-v03`; first install over SWD,
+Modules programmed with the bus bootloader (STM32 `boot-stm32`, PY32 `boot-py32`; first install over SWD,
 see the module README) are updated, reverted and erased from the controller. Their images live in
 LittleFS under `/modules`:
 

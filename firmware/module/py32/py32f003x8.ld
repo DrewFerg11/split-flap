@@ -1,4 +1,4 @@
-/* PY32F003x8: 64 KB flash, 8 KB RAM. Used by the node_py32 build (see ../platformio.ini). */
+/* PY32F003x8: 64 KB flash, 8 KB RAM. Used by the node-py32 build (see ../platformio.ini). */
 ENTRY(Reset_Handler)
 
 MEMORY

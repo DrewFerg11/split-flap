@@ -7,7 +7,7 @@ void setUp() {}
 void tearDown() {}
 
 static void test_image_names() {
-  TEST_ASSERT_TRUE(validImageName("node-v03-1.2.0.sfp"));
+  TEST_ASSERT_TRUE(validImageName("app-py32-1.2.0.sfp"));
   TEST_ASSERT_TRUE(validImageName("a.sfp"));
   TEST_ASSERT_FALSE(validImageName(nullptr));
   TEST_ASSERT_FALSE(validImageName(".sfp"));

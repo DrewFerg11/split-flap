@@ -1,4 +1,4 @@
-/* PY32F003x8 relocated application (node-v03): the slot after the bootloader, up to the metadata page at
+/* PY32F003x8 relocated application (app-py32): the slot after the bootloader, up to the metadata page at
    0x0800F800. The last 8 bytes of RAM are the bootloader mailbox (include/boot_py32_layout.h). */
 ENTRY(Reset_Handler)
 
