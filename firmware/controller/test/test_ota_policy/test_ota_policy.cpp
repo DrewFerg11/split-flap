@@ -29,17 +29,17 @@ static void test_catalog_filters_target_channel_and_path() {
     auto entry = versions.add<JsonObject>();
     entry["version"] = name;
     entry["prerelease"] = strstr(name, "-rc.") != nullptr;
-    auto env = entry["envs"]["s3"].to<JsonObject>();
+    auto env = entry["envs"]["esp32s3-n16r8"].to<JsonObject>();
     env["size"] = name[0] == '3' ? 5000 : 1000;
     env["project"] = "controller";
     env["chip"] = name[0] == '4' ? "ESP32-C3" : "ESP32-S3";
     env["ota"] = name[0] == '2' ? "https://example.invalid/file.bin" :
-                 std::string("firmware/controller/") + name + "/s3/firmware.bin";
+                 std::string("firmware/controller/") + name + "/esp32s3-n16r8/firmware.bin";
     env["url"] = env["ota"].as<std::string>();
     env["sha256"] = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
   }
   auto choose = [&](const char *installed, bool prereleases) {
-    return select(index.as<JsonObjectConst>(), "controller", "s3", "ESP32-S3", installed, prereleases, 4096);
+    return select(index.as<JsonObjectConst>(), "controller", "esp32s3-n16r8", "ESP32-S3", installed, prereleases, 4096);
   };
   TEST_ASSERT_EQUAL_STRING("1.1.0", choose("1.0.0", false).version.c_str());
   TEST_ASSERT_EQUAL_STRING("1.2.0-rc.1", choose("1.0.0", true).version.c_str());
@@ -72,23 +72,23 @@ static void test_module_images_newest_per_chip_and_revision() {
   JsonDocument index;
   index["schema"] = 1;
   auto versions = index["components"]["module"]["versions"].to<JsonArray>();
-  addModule(versions, "1.0.0", false, "node-v02", 0x466, 2, 0x01000000);
-  addModule(versions, "1.0.0", false, "node-v03", 0x1000, 3, 0x01000000);
-  addModule(versions, "1.2.0", false, "node-v03", 0x1000, 3, 0x01020000);
-  addModule(versions, "1.3.0-rc.1", true, "node-v03", 0x1000, 3, 0x01030001);
-  addModule(versions, "1.1.0", false, "node-v02", 0x466, 2, 0x01010000, 999999);   // too large: ignored
+  addModule(versions, "1.0.0", false, "app-stm32", 0x466, 2, 0x01000000);
+  addModule(versions, "1.0.0", false, "app-py32", 0x1000, 3, 0x01000000);
+  addModule(versions, "1.2.0", false, "app-py32", 0x1000, 3, 0x01020000);
+  addModule(versions, "1.3.0-rc.1", true, "app-py32", 0x1000, 3, 0x01030001);
+  addModule(versions, "1.1.0", false, "app-stm32", 0x466, 2, 0x01010000, 999999);   // too large: ignored
   const auto stable = selectModules(index.as<JsonObjectConst>(), false, 64 * 1024 + 20);
   TEST_ASSERT_EQUAL(2, stable.size());
   for (const auto &image : stable) {
     if (image.chip == 0x466) {
       TEST_ASSERT_EQUAL_STRING("1.0.0", image.version.c_str());
-      TEST_ASSERT_EQUAL_STRING("node-v02-1.0.0.sfp", image.name.c_str());
+      TEST_ASSERT_EQUAL_STRING("app-stm32-1.0.0.sfp", image.name.c_str());
       TEST_ASSERT_EQUAL(2, image.revision);
     } else {
       TEST_ASSERT_EQUAL_STRING("1.2.0", image.version.c_str());
       TEST_ASSERT_EQUAL_HEX32(0x01020000, image.number);
       TEST_ASSERT_EQUAL_STRING(
-          "https://drewferg11.github.io/split-flap/firmware/module/1.2.0/node-v03/application.sfp", image.url.c_str());
+          "https://drewferg11.github.io/split-flap/firmware/module/1.2.0/app-py32/application.sfp", image.url.c_str());
     }
   }
   const auto withPrereleases = selectModules(index.as<JsonObjectConst>(), true, 64 * 1024 + 20);
@@ -100,10 +100,10 @@ static void test_module_images_reject_bad_entries() {
   JsonDocument index;
   index["schema"] = 1;
   auto versions = index["components"]["module"]["versions"].to<JsonArray>();
-  addModule(versions, "2.0.0", false, "node-v03", 0x1000, 3, 0x02000000);
-  versions[0]["images"]["node-v03"]["update"]["url"] = "https://example.invalid/x.sfp";   // must be the release path
-  addModule(versions, "2.1.0", false, "node-v02", 0x466, 2, 0x02010000);
-  versions[1]["images"]["node-v02"]["update"]["sha256"] = "1234";                          // bad hash
+  addModule(versions, "2.0.0", false, "app-py32", 0x1000, 3, 0x02000000);
+  versions[0]["images"]["app-py32"]["update"]["url"] = "https://example.invalid/x.sfp";   // must be the release path
+  addModule(versions, "2.1.0", false, "app-stm32", 0x466, 2, 0x02010000);
+  versions[1]["images"]["app-stm32"]["update"]["sha256"] = "1234";                          // bad hash
   TEST_ASSERT_EQUAL(0, selectModules(index.as<JsonObjectConst>(), false, 64 * 1024 + 20).size());
   index["schema"] = 2;
   TEST_ASSERT_EQUAL(0, selectModules(index.as<JsonObjectConst>(), true, 64 * 1024 + 20).size());

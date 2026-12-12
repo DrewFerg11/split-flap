@@ -1,4 +1,4 @@
-# PlatformIO pre-script for the PY32 builds (node_py32, node-v03, boot-v03): the Arm CMSIS core headers
+# PlatformIO pre-script for the PY32 builds (node-py32, app-py32, boot-py32): the Arm CMSIS core headers
 # (core_cm0plus.h) from PlatformIO's framework-cmsis package, newlib-nano with no OS stubs, and py32/ on the
 # linker search path so the linker scripts can INCLUDE py32f003x8_sections.ld.
 import os

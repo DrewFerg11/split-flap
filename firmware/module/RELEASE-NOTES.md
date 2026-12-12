@@ -21,11 +21,11 @@ of a chip runs the same image.
 
 | Env | Chip / board | Install |
 |---|---|---|
-| `node` | STM32G031, boards v0.1/v0.2 | SWD, standalone |
-| `node_py32` | PY32F003, board v0.3 | SWD, standalone |
-| `boot-v02` + `node-v02` | STM32G031 | SWD bootloader, then the application over the bus (`.sfp`) |
-| `boot-v03` + `node-v03` | PY32F003 | SWD bootloader, then the application over the bus (`.sfp`) |
-| `bridge` | STM32G031 | SWD: bench RS-485 adapter for the controller |
+| `node-stm32` | STM32G031, boards v0.1/v0.2 | SWD, standalone |
+| `node-py32` | PY32F003, board v0.3 | SWD, standalone |
+| `boot-stm32` + `app-stm32` | STM32G031 | SWD bootloader, then the application over the bus (`.sfp`) |
+| `boot-py32` + `app-py32` | PY32F003 | SWD bootloader, then the application over the bus (`.sfp`) |
+| `bridge-stm32` | STM32G031 | SWD: bench RS-485 adapter for the controller |
 
 ## Known issues
 

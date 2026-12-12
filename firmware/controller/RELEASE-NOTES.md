@@ -2,7 +2,7 @@
 # Notes for this release. The release tag's version must match.
 version = "0.1.0-rc.1"
 status = "Release candidate"
-status_details = ["first controller firmware release", "bench-tested on controller board v0.1 (ESP32-S3)"]
+status_details = ["first controller firmware release", "bench-tested on controller board v0.1 (ESP32-S3)", "the controller board is the only supported target"]
 prerelease_note = "the first release candidate, published so other tools (the emulator, the web flasher) can pin a version. Bench-tested only; not yet run on a full display. Pair it with module firmware v0.1.0-rc.1."
 
 [bringup]
@@ -22,11 +22,7 @@ and manages module firmware over the bus (update, revert, erase). It serves a we
 Home Assistant over MQTT, and updates itself over Wi-Fi from the firmware catalog. Without a network it
 still runs the display.
 
-| Env | Board | Notes |
-|---|---|---|
-| `s3` | Controller board (ESP32-S3-WROOM-1 N16R8) | the target |
-| `esp32dev` | ESP32 DevKit | bench |
-| `c3` | ESP32-C3 Super Mini | bench |
+One build, `esp32s3-n16r8`, for the controller board (ESP32-S3-DevKitC-1 N16R8).
 
 Install from the [firmware guide](https://drewferg11.github.io/split-flap/guide/firmware/) (desktop Chrome
 or Edge).

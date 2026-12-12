@@ -1,4 +1,4 @@
-// Bus bootloader for the PY32F003 module board (v0.3): the boot-v03 build. The same behaviour as the STM32
+// Bus bootloader for the PY32F003 module board (v0.3): the boot-py32 build. The same behaviour as the STM32
 // bootloader (boot_stm32.cpp): on reset it starts a valid application unless the application asked for the
 // bootloader, otherwise it answers on the bus (discovery, ping, update, erase). Chip access goes through the
 // hw.h seam and the PY32 USART code; only the flash port below is specific to this chip.

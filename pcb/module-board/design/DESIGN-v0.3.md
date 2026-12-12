@@ -92,7 +92,7 @@ net (four attempts, 1–4 open each). Now each signal leaves the side of U2 that
 * **Motor PWM on two timers** (TIM1_CH3 + TIM14_CH1): each runs at 20 kHz; one input is held high
   while the other PWMs, as in v0.2's slow-decay drive.
 * **No spare pins.** The board revision (DESIGN-1 open item 15) goes in software: it is compiled into
-  the bus bootloader (`boot-v03`, revision 3), which is itself flashed once over SWD per board, so no
+  the bus bootloader (`boot-py32`, revision 3), which is itself flashed once over SWD per board, so no
   separate revision page or provisioning step is needed (decided 2026-12-10; was a revision word in a
   reserved flash page). A later PY32 board revision gets its own bootloader build. A v0.2 (STM32) and a
   v0.3 (PY32) module also report different chip IDs (0x466 and 0x1000).
@@ -174,8 +174,8 @@ placement preview was re-checked the same day. Reasons below; script: `scripts/a
    `split-flap-module-board-v0.3-*` files, no panel). Still to order: C1 from LCSC (hand-soldered), and the
    JP1 header and shunt for the one far-end trunk module.
 2. Get a CMSIS-DAP probe (WCH-LinkE in ARM/DAP mode, or a DAPLink).
-3. Done: the firmware is the `node_py32` build in `firmware/module/` (the bus bootloader `boot-v03` and the
-   relocated `node-v03` alongside it; see "Firmware differences from v0.2" above).
+3. Done: the firmware is the `node-py32` build in `firmware/module/` (the bus bootloader `boot-py32` and the
+   relocated `app-py32` alongside it; see "Firmware differences from v0.2" above).
 4. Bring-up as v0.2 (DESIGN-1 §14): power, SWD, LED/hall/encoder, motor, ISEN, RS-485, ENUM.
 5. Done: v0.3 is in `pcb/module-board/`, with its RELEASE-NOTES and its entry in
    `pcb/module-board/README.md` → Revisions; released as `pcb/module-board/v0.3`.

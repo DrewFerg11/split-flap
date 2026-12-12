@@ -1,5 +1,5 @@
-// PY32F003x8 (module board v0.3) flash map for the bus bootloader (boot-v03) and the relocated application
-// (node-v03). The same map as the STM32 v0.2 (boot_stm32_layout.h): bootloader 8 KB, application slot up to
+// PY32F003x8 (module board v0.3) flash map for the bus bootloader (boot-py32) and the relocated application
+// (app-py32). The same map as the STM32 v0.2 (boot_stm32_layout.h): bootloader 8 KB, application slot up to
 // the metadata page, and the last 8 bytes of RAM as the mailbox across a software reset. The PY32 erases in
 // 128-byte pages, so the metadata page is 0x0800F800-0x0800F87F.
 #pragma once

@@ -2,7 +2,7 @@
 
 Bring-up for the [module board](../../../pcb/module-board/) v0.3 (PY32F003F18P6). Board design:
 [DESIGN-v0.3.md](../../../pcb/module-board/design/DESIGN-v0.3.md). This folder has an SWD smoke test that needs
-no firmware; the module firmware for this board is the `node_py32` build in [`../module`](../../module/).
+no firmware; the module firmware for this board is the `node-py32` build in [`../module`](../../module/).
 
 ## Probe
 A Raspberry Pi Pico running [debugprobe](https://github.com/raspberrypi/debugprobe/releases)
@@ -38,6 +38,6 @@ that the header pins are soldered.
 
 From [`../../module`](../../module/):
 
-    pio run -e node_py32 -t upload
+    pio run -e node-py32 -t upload
 
-Or with pyOCD directly: `pyocd flash -t py32f003x8 .pio/build/node_py32/firmware.hex`.
+Or with pyOCD directly: `pyocd flash -t py32f003x8 .pio/build/node-py32/firmware.hex`.

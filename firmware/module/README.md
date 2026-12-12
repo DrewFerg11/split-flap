@@ -10,13 +10,13 @@ Wiring pages: [`controller/wiring`](../controller/wiring/).
 
 ## Flash (ST-Link on J6 pads 2-5, board on 12 V)
 
-    pio run -e node   -t upload     every module board: the same image, no address
-    pio run -e bridge -t upload     the bridge board
+    pio run -e node-stm32   -t upload   every module board: the same image, no address
+    pio run -e bridge-stm32 -t upload   the bridge board
 
 **Module board v0.3 (PY32F003)**: CMSIS-DAP probe (a Pico running debugprobe; wiring in
 [`../bringup/py32`](../bringup/py32/)) and pyOCD with Puya's pack (`pyocd pack install py32f003`):
 
-    pio run -e node_py32 -t upload  every v0.3 module board
+    pio run -e node-py32    -t upload   every v0.3 module board
 
 At reset it prints its UID and reset flags on J6 pads 6/7 (115200 8N1; the Pico's USB serial port).
 
@@ -139,7 +139,7 @@ The output contains the SFP1 header followed by the application bytes.
 
 ### STM32G031 v0.2 prototype flash map
 
-Build `boot-v02` and `node-v02` using PlatformIO. The legacy `node` environment remains
+Build `boot-stm32` and `app-stm32` using PlatformIO. The legacy `node-stm32` environment remains
 the standalone SWD image. Use the linked ELF addresses when programming with an SWD probe.
 
 | Start | End (exclusive) | Contents |
@@ -148,11 +148,11 @@ the standalone SWD image. Use the linked ELF addresses when programming with an 
 | `0x08002000` | `0x0800F800` | Relocated application and its vector table |
 | `0x0800F800` | `0x08010000` | Metadata page, with the 20-byte SFP1 header at the start |
 
-For initial bench programming, erase the module user flash and program the `boot-v02` ELF at its
+For initial bench programming, erase the module user flash and program the `boot-stm32` ELF at its
 linked address. With blank metadata, the module stays in the bootloader and can be assigned by
-UID. For an initial SWD application install, program the `node-v02` ELF using page erase so the
+UID. For an initial SWD application install, program the `app-stm32` ELF using page erase so the
 bootloader is preserved, then program the first 20 bytes of the corresponding SFP1 image at
-`0x0800F800`. Package the `node-v02` binary with capacity 55296 and board revision 2. Read the
+`0x0800F800`. Package the `app-stm32` binary with capacity 55296 and board revision 2. Read the
 chip ID from the device. Reset after programming. The bootloader checks chip, revision, vectors
 and CRC before handing control to the application.
 
@@ -162,7 +162,7 @@ controller v0.1 #1 (#77): SWD install, update, revert, erase and recovery, and a
 
 ### PY32F003 v0.3 flash map
 
-`boot-v03` and `node-v03` are the PY32 port, with the same map ([`include/boot_py32_layout.h`](include/boot_py32_layout.h)):
+`boot-py32` and `app-py32` are the PY32 port, with the same map ([`include/boot_py32_layout.h`](include/boot_py32_layout.h)):
 
 | Start | End (exclusive) | Contents |
 | --- | --- | --- |
@@ -171,8 +171,8 @@ controller v0.1 #1 (#77): SWD install, update, revert, erase and recovery, and a
 | `0x0800F800` | `0x0800F880` | Metadata page (128 bytes), with the 20-byte SFP1 header at the start |
 
 The PY32 reports chip ID `0x1000` (the low half of DBGMCU_IDCODE) and board revision 3, which is
-compiled into `boot-v03`: a later PY32 board revision gets its own bootloader build. Package
-`node-v03` with capacity 55296, chip `0x1000` and revision 3.
+compiled into `boot-py32`: a later PY32 board revision gets its own bootloader build. Package
+`app-py32` with capacity 55296, chip `0x1000` and revision 3.
 
 The PY32 programs flash in whole 128-byte pages, after loading the factory erase/program timings for
 the clock in use. The bootloader merges each 64-byte bus chunk into a copy of its page and rewrites
@@ -182,17 +182,17 @@ BEGIN erases only the metadata page; ERASE clears the metadata page and the whol
 
 First install over SWD (Pico debug probe on J6, board powered from 12 V; from `firmware/module`):
 
-    pio run -e boot-v03 -e node-v03
-    python ../../tools/release/module_image.py .pio/build/node-v03/firmware.bin node-v03.sfp \
+    pio run -e boot-py32 -e app-py32
+    python ../../tools/release/module_image.py .pio/build/app-py32/firmware.bin app-py32.sfp \
         --capacity 55296 --version 1 --chip 0x1000 --revision 3
-    python -c "open('node-v03-header.bin','wb').write(open('node-v03.sfp','rb').read()[:20])"
+    python -c "open('app-py32-header.bin','wb').write(open('app-py32.sfp','rb').read()[:20])"
     pyocd erase -t py32f003x8 --chip
-    pyocd flash -t py32f003x8 .pio/build/boot-v03/firmware.elf
-    pyocd flash -t py32f003x8 .pio/build/node-v03/firmware.elf
-    pyocd flash -t py32f003x8 --base-address 0x0800F800 node-v03-header.bin
+    pyocd flash -t py32f003x8 .pio/build/boot-py32/firmware.elf
+    pyocd flash -t py32f003x8 .pio/build/app-py32/firmware.elf
+    pyocd flash -t py32f003x8 --base-address 0x0800F800 app-py32-header.bin
     pyocd reset -t py32f003x8
 
-From then on `fwupdate` installs `.sfp` images over the bus. `node-v03` links with `-Wl,-n`: without
+From then on `fwupdate` installs `.sfp` images over the bus. `app-py32` links with `-Wl,-n`: without
 it the linker loads the ELF headers in a segment from `0x08000000`, and flashing the ELF overwrites the
 bootloader. Bench-tested on controller v0.1 #1 (#88): SWD install, update (14 KB in 13.7 s), refused
 downgrade and revert, erase with `enum` and recovery, and a reset mid-update.

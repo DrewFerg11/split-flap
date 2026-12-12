@@ -117,8 +117,8 @@
   <section class="col">
     <div class="pick" role="group" aria-label="Controller board">
       <span class="dim">Controller:</span>
-      <button type="button" data-board="esp32" aria-pressed="true">ESP32 DevKit V1</button>
-      <button type="button" data-board="s3" aria-pressed="false">ESP32-S3</button>
+      <button type="button" data-board="esp32" aria-pressed="false">ESP32 DevKit V1</button>
+      <button type="button" data-board="s3" aria-pressed="true">ESP32-S3</button>
       <button type="button" data-board="c3" aria-pressed="false">ESP32-C3</button>
     </div>
     <p class="dim" style="margin:8px 0 0; font-size:13.5px">Any of the three works. Pins below and in the diagram follow this choice. Flash with
@@ -359,16 +359,16 @@
   // Pin sets match firmware/controller/lib/sfctl/src/sfctl.cpp defaultPins() (CONFIG_IDF_TARGET_ESP32 vs S3/C3).
   const BOARDS = {
     esp32: { name: "ESP32", sub: "DevKit V1 (n20-bench)", rx: "GPIO16", tx: "GPIO17", en: "GPIO18", v33: "3V3", rxu: "RX2", txu: "TX2",
-             usb: "USB to PC", flash: "pio run -t upload", note: "" },
+             usb: "USB to PC", flash: "not built: the controller firmware supports the ESP32-S3 only", note: "" },
     s3:    { name: "ESP32-S3", sub: "DevKitC-1 or Super Mini", rx: "GPIO5", tx: "GPIO6", en: "GPIO7", v33: "3V3", rxu: "RX1", txu: "TX1",
-             usb: "native USB to PC", flash: "pio run -e s3 -t upload",
+             usb: "native USB to PC", flash: "pio run -e esp32s3-n16r8 -t upload",
              note: "S3: on a DevKitC-1 plug into the port marked <b>USB</b>, not UART, or the console stays silent. On a Super Mini the pins are printed as just <code>4 5 6</code>. If upload can't find the port, hold BOOT, tap RST, release BOOT." },
     c3:    { name: "ESP32-C3", sub: "Super Mini or DevKitM-1", rx: "GPIO5", tx: "GPIO6", en: "GPIO7", v33: "3.3", rxu: "RX1", txu: "TX1",
-             usb: "native USB to PC", flash: "pio run -e c3 -t upload",
+             usb: "native USB to PC", flash: "not built: the controller firmware supports the ESP32-S3 only",
              note: "C3 Super Mini: pins are printed as plain numbers (<code>4 5 6 7</code>) and the 3.3 V pin as <code>3.3</code>. Avoid GPIO2, 8 and 9 (boot pins; 8 is the Super Mini's LED) and 20/21 (boot log comes out there). 4/5/6 are clear. If upload can't find the port, hold BOOT (GPIO9), tap RST, release BOOT." },
   };
   function setBoard(k) {
-    const b = BOARDS[k] || BOARDS.esp32;
+    const b = BOARDS[k] || BOARDS.s3;
     const set = (t, v) => document.querySelectorAll('[data-t="' + t + '"]').forEach(e => e.textContent = v);
     ["name", "sub", "rx", "tx", "en", "v33", "rxu", "txu", "usb", "flash"].forEach(t => set(t, b[t]));
     set("rxrow", b.name + " " + b.rx + " (" + b.rxu + ")");
@@ -382,9 +382,9 @@
     try { localStorage.setItem("sf-bench-board", k); } catch (e) {}
   }
   document.querySelectorAll("[data-board]").forEach(e => e.addEventListener("click", () => setBoard(e.dataset.board)));
-  // ?board=esp32|s3|c3 overrides; otherwise the last choice, else the C3 (current bench board).
-  let saved = "c3";
-  try { saved = localStorage.getItem("sf-bench-board") || "c3"; } catch (e) {}
+  // ?board=esp32|s3|c3 overrides; otherwise the last choice, else the S3 (the only supported controller).
+  let saved = "s3";
+  try { saved = localStorage.getItem("sf-bench-board") || "s3"; } catch (e) {}
   const q = new URLSearchParams(location.search).get("board");
   if (q && BOARDS[q]) saved = q;
   setBoard(saved);
