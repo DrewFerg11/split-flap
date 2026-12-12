@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "components": {
+    "controller": {
+      "versions": [
+        {
+          "version": "0.1.0-rc.1",
+          "prerelease": true,
+          "released": "2026-12-12",
+          "release_url": "https://github.com/DrewFerg11/split-flap/releases/tag/fw/controller/v0.1.0-rc.1",
+          "envs": {
+            "esp32dev": {
+              "name": "ESP32 DevKit",
+              "url": "firmware/controller/0.1.0-rc.1/esp32dev/firmware.bin",
+              "size": 1462752,
+              "sha256": "a68fdaedd943ed3d6c8d4faa792a557789d59c3ea0c230bf6f71c4536f0043ea",
+              "chip": "ESP32",
+              "project": "controller",
+              "manifest": "firmware/controller/0.1.0-rc.1/esp32dev/manifest.json",
+              "ota": "firmware/controller/0.1.0-rc.1/esp32dev/firmware.bin"
+            },
+            "s3": {
+              "name": "Controller carrier (ESP32-S3)",
+              "url": "firmware/controller/0.1.0-rc.1/s3/firmware.bin",
+              "size": 1484608,
+              "sha256": "0b18bd44da177410c3194630cb411ca9102f265b798cfeed81725a95c1b1aa30",
+              "chip": "ESP32-S3",
+              "project": "controller",
+              "manifest": "firmware/controller/0.1.0-rc.1/s3/manifest.json",
+              "ota": "firmware/controller/0.1.0-rc.1/s3/firmware.bin"
+            },
+            "c3": {
+              "name": "ESP32-C3 Super Mini",
+              "url": "firmware/controller/0.1.0-rc.1/c3/firmware.bin",
+              "size": 1595872,
+              "sha256": "0935d8473a10e961ae7ef9a1342553118b26378bb95dbe26b8aa9fa882686e88",
+              "chip": "ESP32-C3",
+              "project": "controller",
+              "manifest": "firmware/controller/0.1.0-rc.1/c3/manifest.json",
+              "ota": "firmware/controller/0.1.0-rc.1/c3/firmware.bin"
+            }
+          }
+        }
+      ],
+      "name": "Split-flap controller firmware"
+    }
+  }
+}
