@@ -36,7 +36,7 @@ IDs are for traceability into the issues.
 | U10 | Channel: stable releases only by default. An "include pre-releases" setting shows `v0.x` and `-rc` builds too. Until v1 every release is a pre-release, so that setting has to be on to see any update. |
 | U7 | Wi-Fi, MQTT, module settings and `board.json` survive an update and a rollback (NVS and LittleFS are not touched). |
 | U8 | The running firmware reports its version, build and project; `dev-<sha>` for local builds. |
-| U9 | Development only: ArduinoOTA in a separate password-protected bench env, `s3-ota` (delivered in phase 5, named in #13). It is never part of a release image; release firmware has no ArduinoOTA server. |
+| U9 | Development only: ArduinoOTA in a separate password-protected bench env, `esp32s3-n16r8-ota` (delivered in phase 5, named in #13). It is never part of a release image; release firmware has no ArduinoOTA server. |
 
 ### Module firmware management
 
@@ -147,8 +147,8 @@ IDs are for traceability into the issues.
       "versions": [
         { "version": "0.2.0", "prerelease": true, "released": "2027-01-10",
           "release_url": "https://github.com/DrewFerg11/split-flap/releases/tag/fw/controller/v0.2.0",
-          "envs": { "s3": { "manifest": "firmware/controller/0.2.0/s3/manifest.json",
-                            "ota": "firmware/controller/0.2.0/s3/firmware.bin",
+          "envs": { "esp32s3-n16r8": { "manifest": "firmware/controller/0.2.0/esp32s3-n16r8/manifest.json",
+                            "ota": "firmware/controller/0.2.0/esp32s3-n16r8/firmware.bin",
                             "size": 1234567, "sha256": "…",
                             "chip": "ESP32-S3", "project": "controller" } } }
       ]
@@ -173,7 +173,7 @@ tests (`pio test -e native`) for everything hardware-free; CI stays green.
 | 2 | **Network.** Wi-Fi, setup hotspot + captive portal, Improv serial, mDNS, SNTP, status LED, `wifi` commands. | N1–N7 | #11 |
 | 3 | **Web UI and API.** API, pages (without the update pages), SSE, password, config backup/restore. | W1–W7 | #12 |
 | 4 | **Home Assistant.** MQTT discovery, controller entities, app entity API, `display/set`. | H1, H2, H4–H6 | #14 |
-| 5 | **Release pipeline, flasher and controller OTA.** Release workflow publishes binaries, manifests and `index.json` to Pages; flasher page; OTA from `index.json` with hash and project/chip checks, rollback, manual upload, update entity in HA, the `s3-ota` bench env (U9, not in release images). | U1–U10 | #30, #13 |
+| 5 | **Release pipeline, flasher and controller OTA.** Release workflow publishes binaries, manifests and `index.json` to Pages; flasher page; OTA from `index.json` with hash and project/chip checks, rollback, manual upload, update entity in HA, the `esp32s3-n16r8-ota` bench env (U9, not in release images). | U1–U10 | #30, #13 |
 | 6 | **Module firmware management.** Bus bootloader for each module chip (STM32 v0.2 and PY32 v0.3), transfer protocol, image store, update / revert / erase / recover, version reporting, outdated-module view in UI and HA. | M1–M10, H3 | #27 (rewrite) |
 | 7 | **Controller board services.** INA226, display-off / power-return handling, OLED panel, fan, LED dimming. | B2–B5 | new |
 | 8 | **Premier League app.** Data source, modes, HA entities, drum tables generated from `flap-sets.json`. | — | #15 |

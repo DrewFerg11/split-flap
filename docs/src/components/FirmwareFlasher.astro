@@ -85,7 +85,7 @@
         const release = projects[component.value].versions.find((item) => item.version === version.value);
         const choices = Object.entries(release?.envs ?? {});
         options(board, choices.map(([id, item]) => [id, item.name]));
-        if (release?.envs.s3) board.value = 's3';
+        if (release?.envs['esp32s3-n16r8']) board.value = 'esp32s3-n16r8';
         updateInstall();
       }
 

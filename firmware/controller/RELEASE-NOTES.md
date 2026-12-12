@@ -22,7 +22,7 @@ and manages module firmware over the bus (update, revert, erase). It serves a we
 Home Assistant over MQTT, and updates itself over Wi-Fi from the firmware catalog. Without a network it
 still runs the display.
 
-One build, `s3`, for the controller board (ESP32-S3-DevKitC-1 N16R8).
+One build, `esp32s3-n16r8`, for the controller board (ESP32-S3-DevKitC-1 N16R8).
 
 Install from the [firmware guide](https://drewferg11.github.io/split-flap/guide/firmware/) (desktop Chrome
 or Edge).
