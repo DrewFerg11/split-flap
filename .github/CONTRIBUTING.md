@@ -28,6 +28,12 @@ click with your GitHub account. Pull requests can't be merged until it's signed.
 - **New firmware libraries:** state the library's license. GPL libraries can't be
   accepted, because GPL code can't be combined with this project's noncommercial license.
 
+## Questions and discussion
+
+Ask build questions in the [Discord](https://discord.gg/Bp3BUVTgJx) `#help` forum, and talk
+through design ideas in `#development` before starting a large change. Report bugs as
+[GitHub issues](https://github.com/DrewFerg11/split-flap/issues).
+
 ## Pull requests
 
 - Keep each PR focused on one change.
