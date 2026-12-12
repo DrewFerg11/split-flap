@@ -196,7 +196,7 @@ def build(t, d, man):
         artifacts = list(b.get("artifacts", ["firmware.bin", "firmware.elf"]))
         files = man.get("pages", {}).get(env, {}).get("files", [])
         if "littlefs.bin" in files:
-            if subprocess.run(["pio", "run", "-d", proj, "-e", env, "-t", "buildfs"]).returncode:
+            if subprocess.run(["pio", "run", "-d", proj, "-e", env, "-t", "buildfs"], env=build_env).returncode:
                 raise Fail(f"pio run -e {env} -t buildfs failed")
             artifacts.append("littlefs.bin")
         for art in artifacts:
