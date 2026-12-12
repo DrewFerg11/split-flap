@@ -129,7 +129,7 @@ IDs are for traceability into the issues.
 - **Partitions (16 MB):** bootloader, NVS, `otadata`, two app slots (sized for Wi-Fi + web + TLS), LittleFS
   (web assets, `board.json`, module image store). A custom table in the repo; the NVS and LittleFS
   partitions are never written by an update.
-- **Releases:** `fw/controller/vX.Y.Z` builds the S3 image (and the bench envs). The release workflow also
+- **Releases:** `fw/controller/vX.Y.Z` builds the S3 image (`esp32s3-n16r8`). The release workflow also
   publishes to Pages: `firmware/<component>/<version>/<env>/` (binaries and an ESP Web Tools manifest) and
   the one `firmware/index.json`. The same file feeds the flasher page, controller OTA and module images.
 - **Module images** are separate components in `index.json` (`fw/module/*`), one entry per chip and board
@@ -220,6 +220,6 @@ To be settled in phase 6, before the issue is written.
 
 ## 8. Existing issues to update when this is agreed
 
-#10 and #11 assume a single-core C3 as the target: rewrite for the S3 (C3 stays a bench env). #13 should use
+#10 and #11 assume a single-core C3 as the target: rewrite for the S3 (the S3 is the only supported target; the `esp32dev` and `c3` envs were later removed). #13 should use
 `index.json` instead of the GitHub releases API. #27 targets the STM32 only and has no revert or erase.
 #14 gains the module-version entities and the 12 V sensors.
