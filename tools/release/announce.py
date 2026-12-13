@@ -7,51 +7,96 @@ Run by .github/workflows/release.yml after publish, and by release-announce.yml 
 existing release by hand. The webhook URL is a secret: anyone holding it can post to the channel.
 A missing webhook is a warning, never a failed release. Standard library only (Python 3.11+).
 """
-import argparse, json, os, subprocess, sys, urllib.request
+import argparse, json, os, re, subprocess, sys, urllib.request
 
-PRERELEASE_COLOR = 0xE67E22
-RELEASE_COLOR = 0x2ECC71
-STATUS_MAX = 300      # the status line can be long (PCB bring-up details)
-PARAGRAPH_MAX = 600
+
+REPO_URL = "https://github.com/DrewFerg11/split-flap"
+DOCS = "https://drewferg11.github.io/split-flap/"
+FIRMWARE_GUIDE = DOCS + "guide/firmware/"
+# Per release type: the author line (with an emoji) and the embed colour.
+TYPES = {
+    "pcb": ("🧩 PCB", 0x2E7D32),
+    "hw": ("🛠️ Hardware", 0xF57C00),
+    "fw": ("💾 Firmware", 0x1E88E5),
+    "app": ("📺 Application", 0x8E24AA),
+}
+STATUS_MAX = 250      # the status line can be long (PCB bring-up details)
+PARAGRAPH_MAX = 350
+GALLERY_MAX = 4       # Discord shows at most 4 images per gallery
+IMG_RE = re.compile(r'<img\s[^>]*src="(https://[^"]+)"')
 
 
 def clip(text, limit):
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
-def summary(body):
-    """The status line and the first prose paragraph of the release notes (the templates put the
-    status line first, then an optional > note, then the summary prose, then tables and ## sections)."""
+def sections(body):
+    """(status line, first prose paragraph) of the release notes. The templates put the status line
+    first, then an optional > note, then the summary prose, then images, tables and ## sections."""
     blocks = [b.strip() for b in body.replace("\r\n", "\n").split("\n\n") if b.strip()]
     if not blocks:
-        return ""
-    status, rest = blocks[0], blocks[1:]
-    prose = next((b for b in rest if not b.startswith((">", "|", "#", "-", "*", "```"))), "")
-    parts = [clip(status, STATUS_MAX)]
-    if prose:
-        parts.append(clip(" ".join(prose.split()), PARAGRAPH_MAX))
-    return "\n\n".join(parts)
+        return "", ""
+    prose = next((b for b in blocks[1:] if not b.startswith((">", "|", "#", "-", "*", "<", "```"))), "")
+    return clip(blocks[0], STATUS_MAX), sentences(" ".join(prose.split()), PARAGRAPH_MAX)
+
+
+def sentences(text, limit):
+    """Whole sentences up to limit; clip mid-sentence only if the first sentence is already too long."""
+    if len(text) <= limit:
+        return text
+    end = text.rfind(". ", 0, limit)
+    return text[: end + 1] if end > 0 else clip(text, limit)
+
+
+def images(body):
+    """The release's images in page order (3D render, top, bottom, ..., then photos)."""
+    seen = []
+    for url in IMG_RE.findall(body):
+        if url not in seen:
+            seen.append(url)
+    return seen[:GALLERY_MAX]
 
 
 def payload(release):
-    prerelease = release["isPrerelease"]
+    tag = release["tagName"]
+    kind, version = tag.split("/", 1)[0], tag.rsplit("/", 1)[-1]
+    author, color = TYPES.get(kind, ("Release", 0x95A5A6))
+    status, prose = sections(release["body"] or "")
+    links = [f"[Release notes]({release['url']})"]
+    links.append(f"[Firmware guide]({FIRMWARE_GUIDE})" if kind in ("fw", "app") else f"[Docs]({DOCS})")
+    fields = []
+    if status:
+        fields.append({"name": "Status", "value": status, "inline": False})
+    fields += [
+        {"name": "Version", "value": f"`{version}`" + (" · pre-release" if release["isPrerelease"] else ""), "inline": True},
+        {"name": "Links", "value": " · ".join(links), "inline": True},
+    ]
+    main = {
+        "author": {"name": author, "url": REPO_URL},
+        "title": clip(release["name"] or tag, 256),
+        "url": release["url"],
+        "description": prose,
+        "color": color,
+        "fields": fields,
+        "footer": {"text": tag},
+    }
+    if release.get("publishedAt"):
+        main["timestamp"] = release["publishedAt"]
+    pictures = images(release["body"] or "")
+    if pictures:
+        main["image"] = {"url": pictures[0]}
+    # Embeds sharing the main embed's url are merged by Discord into one image gallery.
+    gallery = [{"url": release["url"], "image": {"url": u}} for u in pictures[1:]]
     return {
         "username": "split-flap releases",
-        "content": "New pre-release" if prerelease else "New release",
         "allowed_mentions": {"parse": []},   # release notes must never ping @everyone or a role
-        "embeds": [{
-            "title": clip(release["name"] or release["tagName"], 256),
-            "url": release["url"],
-            "description": summary(release["body"] or ""),
-            "color": PRERELEASE_COLOR if prerelease else RELEASE_COLOR,
-            "footer": {"text": release["tagName"]},
-        }],
+        "embeds": [main, *gallery],
     }
 
 
 def fetch(tag):
     out = subprocess.run(
-        ["gh", "release", "view", tag, "--json", "name,tagName,url,isPrerelease,isDraft,body"],
+        ["gh", "release", "view", tag, "--json", "name,tagName,url,isPrerelease,isDraft,publishedAt,body"],
         check=True, capture_output=True, text=True, encoding="utf-8",
     ).stdout
     return json.loads(out)
