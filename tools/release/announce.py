@@ -22,7 +22,7 @@ TYPES = {
 }
 STATUS_MAX = 250      # the status line can be long (PCB bring-up details)
 PARAGRAPH_MAX = 350
-GALLERY_MAX = 4       # Discord shows at most 4 images per gallery
+GALLERY_MAX = 3       # 3 = one large render with two smaller images beside it (4 = equal small tiles)
 IMG_RE = re.compile(r'<img\s[^>]*src="(https://[^"]+)"')
 
 
