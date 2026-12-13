@@ -1,4 +1,5 @@
 #include "network_console.h"
+#include "console_io.h"
 
 #include <improv.h>
 #include <vector>
@@ -18,7 +19,7 @@ void sendPacket(uint8_t type, const uint8_t *data, size_t count) {
   for (size_t i = 0; i < 9 + count; ++i) checksum += frame[i];
   frame[9 + count] = checksum;
   frame[10 + count] = '\n';
-  Serial.write(frame, 11 + count);
+  Console.write(frame, 11 + count);
 }
 
 void sendValue(uint8_t type, uint8_t value) {
@@ -70,25 +71,25 @@ bool NetworkConsole::command(const std::string &line) {
     const char *mode = status.state == NetworkState::online ? "connected" :
                        status.state == NetworkState::setup ? "setup hotspot" :
                        status.state == NetworkState::connecting ? "connecting" : "offline";
-    Serial.printf("Wi-Fi %s, hostname %s, IP %s", mode, status.hostname, IPAddress(status.ip).toString().c_str());
-    if (status.state == NetworkState::online) Serial.printf(", RSSI %ld dBm", long(status.rssi));
-    if (status.provision == network::Provision::failed) Serial.print(", last setup attempt failed");
-    Serial.println();
+    Console.printf("Wi-Fi %s, hostname %s, IP %s", mode, status.hostname, IPAddress(status.ip).toString().c_str());
+    if (status.state == NetworkState::online) Console.printf(", RSSI %ld dBm", long(status.rssi));
+    if (status.provision == network::Provision::failed) Console.print(", last setup attempt failed");
+    Console.println();
     return true;
   }
   if (next == Word::found && strcasecmp(action.c_str(), "forget") == 0 && readWord(line, offset, extra) == Word::end) {
-    Serial.println(network::forget() ? "Wi-Fi forget queued" : "Wi-Fi setup busy");
+    Console.println(network::forget() ? "Wi-Fi forget queued" : "Wi-Fi setup busy");
     return true;
   }
   if (next == Word::found && strcasecmp(action.c_str(), "set") == 0 && readWord(line, offset, ssid) == Word::found) {
     const Word pass = readWord(line, offset, password);
     if (pass != Word::malformed && readWord(line, offset, extra) == Word::end) {
-      Serial.println(network::setCredentials(ssid.c_str(), password.c_str()) ?
+      Console.println(network::setCredentials(ssid.c_str(), password.c_str()) ?
                      "Wi-Fi connection queued" : "Wi-Fi settings invalid or setup busy");
       return true;
     }
   }
-  Serial.println("usage: wifi | wifi set <ssid> <pass> | wifi forget");
+  Console.println("usage: wifi | wifi set <ssid> <pass> | wifi forget");
   return true;
 }
 

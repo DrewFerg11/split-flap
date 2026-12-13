@@ -1,4 +1,5 @@
 #include "module_fw.h"
+#include "console_io.h"
 
 #include <Arduino.h>
 #include <LittleFS.h>
@@ -170,7 +171,7 @@ void startRun(const Run &run) {
   const String path = pathFor(run.path.c_str());
   const char *name = strrchr(path.c_str(), '/') + 1;
   if (openModuleImage(path.c_str(), MAX_IMAGE, transfer->image, image) != Validation::ok) {
-    Serial.printf("Module image %s is missing or invalid\n", path.c_str());
+    Console.printf("Module image %s is missing or invalid\n", path.c_str());
     return;
   }
   const uint32_t generation = busPowerGeneration();
@@ -181,7 +182,7 @@ void startRun(const Run &run) {
                uint8_t(run.revert ? ALLOW_DOWNGRADE : 0)});
   Frame stopReply{};
   if (!request(ADDR_BCAST, C_STOP, stopReply)) {
-    Serial.println("Module bus unavailable");
+    Console.println("Module bus unavailable");
     return;
   }
   uint8_t skipped[MAX_ADDR]{};
@@ -198,7 +199,7 @@ void startRun(const Run &run) {
     const char *reason = answered ? skipReason(image, info, run.revert) : "no reply";
     if (!reason && !updateCommand(candidate, C_UPDATE_ENTER)) reason = "did not enter the bootloader";
     if (reason) {
-      Serial.printf("[%u] %s, skipped\n", candidate, reason);
+      Console.printf("[%u] %s, skipped\n", candidate, reason);
       setState(candidate, State::skipped, reason);
       skipped[skippedCount++] = candidate;
       continue;
@@ -210,12 +211,12 @@ void startRun(const Run &run) {
   }
   const auto printSkipped = [&] {
     if (!skippedCount) return;
-    Serial.print("Skipped:");
-    for (size_t i = 0; i < skippedCount; ++i) Serial.printf(" %u", skipped[i]);
-    Serial.println();
+    Console.print("Skipped:");
+    for (size_t i = 0; i < skippedCount; ++i) Console.printf(" %u", skipped[i]);
+    Console.println();
   };
   if (!transfer->count) {
-    Serial.printf("No modules accepted %s\n", name);
+    Console.printf("No modules accepted %s\n", name);
     printSkipped();
     return;
   }
@@ -233,16 +234,16 @@ void startRun(const Run &run) {
     transfer.complete.store(true, std::memory_order_release);
   };
   if (!transfer->bus->post(read, finish, transfer.get(), generation)) {
-    Serial.print("Could not queue module update. These modules are now in their bootloader:");
+    Console.print("Could not queue module update. These modules are now in their bootloader:");
     for (size_t i = 0; i < transfer->count; ++i) {
-      Serial.printf(" %u", transfer->addresses[i]);
+      Console.printf(" %u", transfer->addresses[i]);
       setState(transfer->addresses[i], State::failed, "could not start the transfer");
     }
-    Serial.println(". Run the update again to install the image.");
+    Console.println(". Run the update again to install the image.");
     printSkipped();
     return;
   }
-  Serial.printf("Updating %u module(s) with %s\n", unsigned(transfer->count), name);
+  Console.printf("Updating %u module(s) with %s\n", unsigned(transfer->count), name);
   printSkipped();
   {
     std::lock_guard<std::mutex> lock(statusLock);
@@ -257,10 +258,10 @@ void finishRun() {
     const auto address = active->addresses[i];
     // The module's result is only meaningful when it answered (installed or rejected).
     if (outcome == UpdateJob::Outcome::committed || outcome == UpdateJob::Outcome::rejected)
-      Serial.printf("[%u] update %s (module result: %s)\n", address, outcomeName(outcome),
+      Console.printf("[%u] update %s (module result: %s)\n", address, outcomeName(outcome),
                     resultName(active->results[i]));
     else
-      Serial.printf("[%u] update %s\n", address, outcomeName(outcome));
+      Console.printf("[%u] update %s\n", address, outcomeName(outcome));
     if (outcome == UpdateJob::Outcome::committed) setState(address, State::installed);
     else setState(address, State::failed,
                   outcome == UpdateJob::Outcome::rejected ? resultName(active->results[i]) : outcomeName(outcome));
