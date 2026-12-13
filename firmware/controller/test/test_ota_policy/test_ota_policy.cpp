@@ -29,17 +29,17 @@ static void test_catalog_filters_target_channel_and_path() {
     auto entry = versions.add<JsonObject>();
     entry["version"] = name;
     entry["prerelease"] = strstr(name, "-rc.") != nullptr;
-    auto env = entry["envs"]["esp32s3-n16r8"].to<JsonObject>();
+    auto env = entry["envs"]["controller"].to<JsonObject>();
     env["size"] = name[0] == '3' ? 5000 : 1000;
     env["project"] = "controller";
     env["chip"] = name[0] == '4' ? "ESP32-C3" : "ESP32-S3";
     env["ota"] = name[0] == '2' ? "https://example.invalid/file.bin" :
-                 std::string("firmware/controller/") + name + "/esp32s3-n16r8/firmware.bin";
+                 std::string("firmware/controller/") + name + "/controller/firmware.bin";
     env["url"] = env["ota"].as<std::string>();
     env["sha256"] = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
   }
   auto choose = [&](const char *installed, bool prereleases) {
-    return select(index.as<JsonObjectConst>(), "controller", "esp32s3-n16r8", "ESP32-S3", installed, prereleases, 4096);
+    return select(index.as<JsonObjectConst>(), "controller", "controller", "ESP32-S3", installed, prereleases, 4096);
   };
   TEST_ASSERT_EQUAL_STRING("1.1.0", choose("1.0.0", false).version.c_str());
   TEST_ASSERT_EQUAL_STRING("1.2.0-rc.1", choose("1.0.0", true).version.c_str());

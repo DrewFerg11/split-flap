@@ -6,14 +6,14 @@ asset_prefix = "split-flap-controller-fw"
 
 [build]
 system = "platformio"
-envs = ["esp32s3-n16r8"]
+envs = ["controller"]
 # bootloader + partitions + app: what ESP Web Tools needs to flash a blank chip
 artifacts = ["firmware.bin", "bootloader.bin", "partitions.bin", "firmware.elf"]
 
 [links]
 "Module firmware" = "../module/README.md"
 
-[pages.esp32s3-n16r8]
-name = "Controller carrier (ESP32-S3)"
+[pages.controller]
+name = "Controller board (ESP32-S3 N16R8)"
 chip = "ESP32-S3"
 files = ["bootloader.bin", "partitions.bin", "firmware.bin", "littlefs.bin"]

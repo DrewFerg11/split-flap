@@ -13,7 +13,7 @@ revision = subprocess.run(
     capture_output=True, text=True, check=False,
 ).stdout.strip() or "unknown"
 env.Append(CPPDEFINES=[("SFCTL_BOARD_TOKEN", board), ("SFCTL_DEV_REV", revision)])
-if env.subst("$PIOENV") == "esp32s3-n16r8-ota":
+if env.subst("$PIOENV") == "controller-ota":
     password = os.environ.get("SFCTL_DEV_OTA_PASSWORD")
     if password:
         digest = hashlib.md5(password.encode(), usedforsecurity=False).hexdigest()
