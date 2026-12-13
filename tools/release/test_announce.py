@@ -81,7 +81,7 @@ class SectionsTest(unittest.TestCase):
 
 class ImagesTest(unittest.TestCase):
     def test_page_order_capped_for_the_gallery(self):
-        self.assertEqual(images(PCB_BODY), [RAW + n for n in ("3d.png", "top.png", "bottom.png", "a.png")])
+        self.assertEqual(images(PCB_BODY), [RAW + n for n in ("3d.png", "top.png", "bottom.png")])
         self.assertEqual(len(images(PCB_BODY)), GALLERY_MAX)
 
     def test_none(self):
@@ -106,7 +106,7 @@ class PayloadTest(unittest.TestCase):
         embeds = payload(pcb_release())["embeds"]
         self.assertEqual(embeds[0]["author"]["name"], TYPES["pcb"][0])
         self.assertEqual(embeds[0]["image"], {"url": RAW + "3d.png"})
-        self.assertEqual([e["image"]["url"] for e in embeds[1:]], [RAW + n for n in ("top.png", "bottom.png", "a.png")])
+        self.assertEqual([e["image"]["url"] for e in embeds[1:]], [RAW + n for n in ("top.png", "bottom.png")])
         self.assertTrue(all(e["url"] == embeds[0]["url"] for e in embeds))   # same url = one gallery
         self.assertNotIn(FIRMWARE_GUIDE, embeds[0]["fields"][-1]["value"])
 

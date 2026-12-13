@@ -86,7 +86,7 @@ change list since the previous tag of the same component.
 ## Discord announcements
 
 Every published release (pre-releases included) is posted to `#announcements`: the title and
-summary, the status line, the version, links, and a gallery of up to 4 of the release's images
+summary, the status line, the version, links, and a gallery of up to 3 of the release's images
 (renders and photos, so `pcb` and `hw` releases get them). The colour and author line show the
 type. The message never pings anyone. To test the
 webhook, or to re-post a release whose announcement was missed, run **Release / Announce**
