@@ -108,6 +108,8 @@ jobs:
           fi
 
   # Releases created with github.token don't trigger other workflows, so the announcement runs here.
+  # The announcer comes from the default branch, not the tag: a tag on an older commit would
+  # otherwise post in that commit's (older) announcement format.
   announce:
     needs: [check, publish]
     if: ${{ !cancelled() && needs.publish.result == 'success' }}
@@ -116,7 +118,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.check.outputs.sha }}
+          ref: ${{ github.event.repository.default_branch }}
           sparse-checkout: tools/release
       - name: Post to Discord #announcements
         env:
