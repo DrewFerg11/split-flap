@@ -1,0 +1,30 @@
+# Announces an existing release on Discord by hand: to test the webhook, or to re-post a release
+# whose automatic announcement (the announce job in release.yml) was missed.
+name: Release / Announce
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, e.g. fw/module/v0.1.0-rc.1"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  announce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: tools/release
+      - name: Post to Discord #announcements
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DISCORD_RELEASES_WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
+          TAG: ${{ inputs.tag }}
+        run: python3 tools/release/announce.py "$TAG"

@@ -107,6 +107,24 @@ jobs:
             echo "::error::tag $GITHUB_REF_NAME moved while publishing; release deleted"; exit 1
           fi
 
+  # Releases created with github.token don't trigger other workflows, so the announcement runs here.
+  announce:
+    needs: [check, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+          sparse-checkout: tools/release
+      - name: Post to Discord #announcements
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DISCORD_RELEASES_WEBHOOK: ${{ secrets.DISCORD_RELEASES_WEBHOOK }}
+        run: python3 tools/release/announce.py "$GITHUB_REF_NAME"
+
   firmware-pages:
     needs: [check, publish]
     if: needs.check.outputs.build == 'true'
