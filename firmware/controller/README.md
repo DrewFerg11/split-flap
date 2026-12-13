@@ -17,7 +17,7 @@ builds on the same library.
 
 | Env | Board | Bus UART | Console |
 |---|---|---|---|
-| `esp32s3-n16r8` | Controller carrier with ESP32-S3-DevKitC-1-N16R8 | UART1: RX GPIO5, TX GPIO6 | native USB (port marked USB) |
+| `controller` | Controller carrier with ESP32-S3-DevKitC-1-N16R8 | UART1: RX GPIO5, TX GPIO6 | native USB (port marked USB) |
 
 The controller board's ESP32-S3 is the only supported target. DE+RE is GPIO4. The controller carrier has its own RS-485 transceiver. With a bench
 board, use a MAX3485 adapter or the bridge board (a spare module board flashed with the module's
@@ -25,8 +25,8 @@ board, use a MAX3485 adapter or the bridge board (a spare module board flashed w
 [`wiring/bench-max3485.html`](wiring/bench-max3485.html) (MAX3485 adapter) and
 [`wiring/bench-bridge.html`](wiring/bench-bridge.html) (bridge board); open them in a browser.
 
-    pio run -e esp32s3-n16r8 -t upload    build + flash
-    pio device monitor -e esp32s3-n16r8   console, then type ? for commands
+    pio run -e controller -t upload           build + flash
+    pio device monitor -e controller          console, then type ? for commands
 
 The serial port is autodetected; add `upload_port` / `monitor_port` to an env to pin one. At boot it places
 the modules (below) and selects the first one.
@@ -42,7 +42,7 @@ PSRAM. The reset banner is usually gone before the USB port reopens, so use `inf
 
 DTR and RTS on the S3's native USB port drive its reset logic: a terminal that asserts or toggles them
 reboots the controller when the port opens or closes, and can leave it waiting in download mode until
-RST is pressed. The `esp32s3-n16r8` environment sets `monitor_dtr = 0` and `monitor_rts = 0` for
+RST is pressed. The `controller` environment sets `monitor_dtr = 0` and `monitor_rts = 0` for
 `pio device monitor`. Other tools need both lines held low before the port opens (pyserial: set
 `dtr = False` and `rts = False`, then `open()`).
 
@@ -237,7 +237,7 @@ of priority.
 Once Wi-Fi is up, open the controller's `.local` hostname or its IP address. Serve the bundled
 assets by uploading the `data/` directory as LittleFS with the board's environment.
 
-    pio run -e esp32s3-n16r8 -t uploadfs
+    pio run -e controller -t uploadfs
 
 A filesystem upload replaces the LittleFS contents. Keep a backup of `board.json` and any other
 files before uploading an image.
@@ -364,9 +364,9 @@ The updater is available through `GET /api/update`, `PUT /api/update` for policy
 
 ### Development OTA builds
 
-Use the `esp32s3-n16r8-ota` environment on a trusted bench network. Set `SFCTL_DEV_OTA_PASSWORD` in your local shell before building it and flash it over USB once. ArduinoOTA stays disabled if the build has no password. Supply the same password to the development uploader via its `--auth` upload flag and select the controller hostname as the upload port.
+Use the `controller-ota` environment on a trusted bench network. Set `SFCTL_DEV_OTA_PASSWORD` in your local shell before building it and flash it over USB once. ArduinoOTA stays disabled if the build has no password. Supply the same password to the development uploader via its `--auth` upload flag and select the controller hostname as the upload port.
 
-    pio run -e esp32s3-n16r8-ota -t upload --upload-port split-flap-XXXX.local
+    pio run -e controller-ota -t upload --upload-port split-flap-XXXX.local
 
 The release build uses the release tag version and has no ArduinoOTA server. Local builds report `dev-<sha>`.
 

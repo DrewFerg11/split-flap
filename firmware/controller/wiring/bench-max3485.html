@@ -361,7 +361,7 @@
     esp32: { name: "ESP32", sub: "DevKit V1 (n20-bench)", rx: "GPIO16", tx: "GPIO17", en: "GPIO18", v33: "3V3", rxu: "RX2", txu: "TX2",
              usb: "USB to PC", flash: "not built: the controller firmware supports the ESP32-S3 only", note: "" },
     s3:    { name: "ESP32-S3", sub: "DevKitC-1 or Super Mini", rx: "GPIO5", tx: "GPIO6", en: "GPIO7", v33: "3V3", rxu: "RX1", txu: "TX1",
-             usb: "native USB to PC", flash: "pio run -e esp32s3-n16r8 -t upload",
+             usb: "native USB to PC", flash: "pio run -e controller -t upload",
              note: "S3: on a DevKitC-1 plug into the port marked <b>USB</b>, not UART, or the console stays silent. On a Super Mini the pins are printed as just <code>4 5 6</code>. If upload can't find the port, hold BOOT, tap RST, release BOOT." },
     c3:    { name: "ESP32-C3", sub: "Super Mini or DevKitM-1", rx: "GPIO5", tx: "GPIO6", en: "GPIO7", v33: "3.3", rxu: "RX1", txu: "TX1",
              usb: "native USB to PC", flash: "not built: the controller firmware supports the ESP32-S3 only",

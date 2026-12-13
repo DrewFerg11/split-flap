@@ -25,7 +25,7 @@ class PagesTest(unittest.TestCase):
         self.released = date(2026, 12, 4)
 
     def esp_build(self, version):
-        for env, chip in [("esp32s3-n16r8", "ESP32-S3")]:
+        for env, chip in [("controller", "ESP32-S3")]:
             prefix = self.assets / f"split-flap-controller-fw-v{version}-{env}"
             image = bytearray(24)
             image[0] = 0xE9
@@ -60,7 +60,7 @@ class PagesTest(unittest.TestCase):
         self.assertEqual([item["version"] for item in versions], ["1.10.0", "1.10.0-rc.2", "1.2.0"])
         self.assertTrue(versions[1]["prerelease"])
         self.assertEqual(versions[0]["released"], "2026-12-04")
-        self.assertEqual(set(versions[0]["envs"]), {"esp32s3-n16r8"})   # the env release.toml ships
+        self.assertEqual(set(versions[0]["envs"]), {"controller"})   # the env release.toml ships
         for env, entry in versions[0]["envs"].items():
             self.assertEqual(entry["project"], "controller")
             image = (self.pages / entry["ota"]).read_bytes()
@@ -110,7 +110,7 @@ class PagesTest(unittest.TestCase):
         self.assertEqual((self.pages / py32_update["url"]).read_bytes(), Path(f"{py32}.sfp").read_bytes())
         self.assertEqual(py32_update["swd_bootloader"], images["boot-py32"]["url"])
         self.esp_build("1.0.0")
-        (self.assets / "split-flap-controller-fw-v1.0.0-esp32s3-n16r8.bin").write_bytes(b"wrong")
+        (self.assets / "split-flap-controller-fw-v1.0.0-controller.bin").write_bytes(b"wrong")
         with self.assertRaises(Fail):
             publish(parse_tag("fw/controller/v1.0.0"), self.pages, self.assets, self.released)
         self.assertNotIn("controller", self.read_index()["components"])
