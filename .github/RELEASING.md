@@ -79,6 +79,23 @@ change list since the previous tag of the same component.
   only from the four tag patterns.
 - Ruleset **release tags**: `refs/tags/{pcb,hw,fw,app}/**/*` can only be created, moved or
   deleted by admins.
+- Secret **`DISCORD_RELEASES_WEBHOOK`**: the webhook URL of the Discord `#announcements` channel.
+  After publish, the `announce` job posts the release there. Without the secret it logs a
+  warning and the release still succeeds.
+
+## Discord announcements
+
+Every published release (pre-releases included) is posted to `#announcements` with its title,
+status line, first summary paragraph and a link. The message never pings anyone. To test the
+webhook, or to re-post a release whose announcement was missed, run **Release / Announce**
+(`workflows/release-announce.yml`) from the Actions tab with the tag. To see the message without
+posting it:
+
+    python tools/release/announce.py fw/module/v0.1.0-rc.1 --dry-run
+
+The webhook URL is a secret: anyone holding it can post to the channel. If it leaks, delete the
+webhook in Discord (`#announcements` → Edit Channel → Integrations → Webhooks), create a new one
+and update the secret.
 
 ## Firmware catalog and browser installation
 
