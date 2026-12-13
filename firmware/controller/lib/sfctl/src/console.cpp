@@ -14,6 +14,7 @@
 #include <cmath>
 #include <cstring>
 #include "sfctl.h"
+#include "console_io.h"
 #ifndef SFCTL_COOPERATIVE
 #include <freertos/task.h>
 #include "board_services.h"
@@ -53,7 +54,7 @@ static void printStatus(uint8_t addr, const Status &s) {
   char flap[24];
   if (s.flags & F_HOMED) snprintf(flap, sizeof flap, "flap %5.2f", s.flapX100 / 100.0f);
   else                   snprintf(flap, sizeof flap, "not homed ");
-  Serial.printf("[%u] %-6s %s  count %7ld  duty %4d%%  I %4u mA (peak %u)  hall %s  enum %d%s\n",
+  Console.printf("[%u] %-6s %s  count %7ld  duty %4d%%  I %4u mA (peak %u)  hall %s  enum %d%s\n",
                 addr, s.mode < 6 ? MODE_NAMES[s.mode] : "?", flap, (long)s.count, s.duty, s.mA, s.peakmA,
                 (s.flags & F_HALL) ? "MAGNET" : "-", (s.flags & F_ENUM) ? 1 : 0,
                 (s.flags & F_FRESH) ? "  [default settings]" : "");
@@ -63,31 +64,31 @@ static void printResult(uint8_t addr, const Status &s) {
   const char *why = s.stop < sizeof(STOP_NAMES) / sizeof(STOP_NAMES[0]) ? STOP_NAMES[s.stop] : "?";
   switch (s.stop) {
     case R_DONE:
-      if (s.target != 255) Serial.printf("[%u] at flap %d: showing %.2f, error %+d counts, lead now %d, peak %u mA\n",
+      if (s.target != 255) Console.printf("[%u] at flap %d: showing %.2f, error %+d counts, lead now %d, peak %u mA\n",
                                          addr, s.target, s.flapX100 / 100.0f, s.lastErr, s.lead, s.peakmA);
-      else Serial.printf("[%u] move done: error %+d counts, lead now %d, peak %u mA\n", addr, s.lastErr, s.lead, s.peakmA);
+      else Console.printf("[%u] move done: error %+d counts, lead now %d, peak %u mA\n", addr, s.lastErr, s.lead, s.peakmA);
       break;
     case R_HOMED:
-      Serial.printf("[%u] homed: stopped %+d counts past the hall edge, showing flap %.2f\n", addr, s.aux,
+      Console.printf("[%u] homed: stopped %+d counts past the hall edge, showing flap %.2f\n", addr, s.aux,
                     s.flapX100 / 100.0f);
       break;
     case T_PASS: case T_NOCOUNTS: case T_FEW: case T_SAMESIGN: case T_BACKWARDS:
-      Serial.printf("[%u] %s  (forward %+d, reverse %+d counts)\n", addr, why, s.lastErr, s.aux);
+      Console.printf("[%u] %s  (forward %+d, reverse %+d counts)\n", addr, why, s.lastErr, s.aux);
       break;
     default:
-      Serial.printf("[%u] stopped: %s\n", addr, why);
+      Console.printf("[%u] stopped: %s\n", addr, why);
       printStatus(addr, s);
   }
 }
 
 static void printPlaced(uint8_t a, int position, const Ping &p) {
-  Serial.printf("  [%d] position %d in its row  fw %u  uid %08lx-%08lx-%08lx%s\n", a, position, p.fw,
+  Console.printf("  [%d] position %d in its row  fw %u  uid %08lx-%08lx-%08lx%s\n", a, position, p.fw,
                 (unsigned long)p.uid[0], (unsigned long)p.uid[1], (unsigned long)p.uid[2],
                 sfctl::hasSaved(a) ? "  (saved settings here)" : "");
 }
 
 static void printFound(uint8_t a, const Ping &p) {
-  Serial.printf("  [%d] fw %u  uid %08lx-%08lx-%08lx%s\n", a, p.fw, (unsigned long)p.uid[0],
+  Console.printf("  [%d] fw %u  uid %08lx-%08lx-%08lx%s\n", a, p.fw, (unsigned long)p.uid[0],
                 (unsigned long)p.uid[1], (unsigned long)p.uid[2], sfctl::hasSaved(a) ? "  (saved settings here)" : "");
 }
 
@@ -111,7 +112,7 @@ static bool cycleBusy() {                      // a move for the current cycle i
 }
 
 static void scan(int maxAddr) {
-  Serial.printf("scanning 1..%d\n", maxAddr);
+  Console.printf("scanning 1..%d\n", maxAddr);
   int found = sfctl::scan(maxAddr, printFound);
   for (int addr = 1; addr <= maxAddr; addr++) {
     if (!following[addr] || sfctl::known(addr)) continue;
@@ -119,7 +120,7 @@ static void scan(int maxAddr) {
     if (cycleAddr == ADDR_BCAST) cycleFailed = true;
     else if (cycleAddr == addr) { cycleLeft = 0; cycleInFlight = false; }
   }
-  Serial.printf("%d module%s found%s\n", found, found == 1 ? "" : "s",
+  Console.printf("%d module%s found%s\n", found, found == 1 ? "" : "s",
                 found ? "" : ". Check: 12 V on, A/B not swapped, ESP TX->RX crossed, bridge/adapter powered");
 }
 
@@ -129,27 +130,27 @@ static int place() {
   memset(following, 0, sizeof following);
   cycleLeft = 0;
   cycleInFlight = cycleFailed = false;
-  Serial.println("placing modules (ENUM chain)");
+  Console.println("placing modules (ENUM chain)");
   int n = sfctl::enumerate(printPlaced);
-  Serial.printf("%d module%s placed\n", n, n == 1 ? "" : "s");
-  if (!n) Serial.println("none placed. Check: 12 V on, A/B not swapped, ESP TX->RX crossed, board 1 pin 5 high (ESP ENUM wire, or the bridge build flashed)");
+  Console.printf("%d module%s placed\n", n, n == 1 ? "" : "s");
+  if (!n) Console.println("none placed. Check: 12 V on, A/B not swapped, ESP TX->RX crossed, board 1 pin 5 high (ESP ENUM wire, or the bridge build flashed)");
   return n;
 }
 
 static void printInfo() {
-  Serial.printf("firmware %s (%s), uptime %lu s\n", SFCTL_VERSION, SFCTL_IDENTITY,
+  Console.printf("firmware %s (%s), uptime %lu s\n", SFCTL_VERSION, SFCTL_IDENTITY,
                 (unsigned long)(millis() / 1000));
 #ifndef SFCTL_COOPERATIVE   // the native bench build has no ESP32 runtime
-  Serial.printf("Flash %lu bytes, free heap %lu bytes, PSRAM %lu bytes (%lu free)\n",
+  Console.printf("Flash %lu bytes, free heap %lu bytes, PSRAM %lu bytes (%lu free)\n",
                 (unsigned long)ESP.getFlashChipSize(), (unsigned long)ESP.getFreeHeap(),
                 (unsigned long)ESP.getPsramSize(), (unsigned long)ESP.getFreePsram());
 #endif
 }
 
 static void printHelp() {
-  Serial.printf("\nSplit-flap controller - modules over RS-485\n"
+  Console.printf("\nSplit-flap controller - modules over RS-485\n"
                 "  [addr] <command>   addr = 1..%u or * (all, no replies). No addr = the selected module.\n", MAX_ADDR);
-  Serial.print(
+  Console.print(
     "  a; b; c         several commands at once, e.g.  3 f 1; 1 f 2\n"
     "  ?               this list\n"
     "  info            firmware version, uptime, flash, heap and PSRAM\n"
@@ -211,28 +212,28 @@ static void handle(const std::string &raw) {
 #ifndef SFCTL_COOPERATIVE
   if (cmd == "fwupdate" || cmd == "fwrevert") {
     if (rest.empty() || rest.find(' ') != std::string::npos) {
-      Serial.println("usage: [addr|*] fwupdate <image>   (a name from fwlist, or an absolute LittleFS path)");
+      Console.println("usage: [addr|*] fwupdate <image>   (a name from fwlist, or an absolute LittleFS path)");
       return;
     }
     const char *why = sfctl::modulefw::queue(rest.c_str(), addr, cmd == "fwrevert");
-    Serial.println(why ? why : "Update queued");
+    Console.println(why ? why : "Update queued");
     return;
   }
   if (cmd == "fwerase") {
     if (bcast || rest != "confirm") {
-      Serial.println("usage: <address> fwerase confirm");
+      Console.println("usage: <address> fwerase confirm");
       return;
     }
     const char *why = sfctl::modulefw::erase(addr);
-    Serial.println(why ? why : "Application erased");
+    Console.println(why ? why : "Application erased");
     return;
   }
   if (cmd == "fwlist") {
     sfctl::modulefw::Image images[16];
     const size_t count = sfctl::modulefw::images(images, 16);
-    if (!count) Serial.println("No module images in /modules");
+    if (!count) Console.println("No module images in /modules");
     for (size_t i = 0; i < count; ++i)
-      Serial.printf("  %-31s %6lu bytes  version %lu  chip 0x%04x  revision %u\n", images[i].name,
+      Console.printf("  %-31s %6lu bytes  version %lu  chip 0x%04x  revision %u\n", images[i].name,
                     (unsigned long)images[i].size, (unsigned long)images[i].version, images[i].chip, images[i].revision);
     return;
   }
@@ -244,49 +245,49 @@ static void handle(const std::string &raw) {
     char extra;
     if (sscanf(rest.c_str(), "%u %u %u %c", &address, &row, &column, &extra) != 3 ||
         !address || address > MAX_ADDR || !row || row > UINT16_MAX || !column || column > UINT16_MAX) {
-      Serial.println("usage: map <address> <row> <column>");
+      Console.println("usage: map <address> <row> <column>");
       return;
     }
     Frame reply;
-    if (!sfctl::request(address, C_IDENT, reply)) { Serial.println("No module reply"); return; }
+    if (!sfctl::request(address, C_IDENT, reply)) { Console.println("No module reply"); return; }
     const char *failure = sfctl::web::mapModule(address, row, column);
-    Serial.println(failure ? failure : "UID mapping saved; restart to apply");
+    Console.println(failure ? failure : "UID mapping saved; restart to apply");
     return;
   }
 #endif
   if (cmd == "scan") { scan(constrain(hasArg ? arg : 8L, 1, MAX_ADDR)); return; }
-  if (cmd == "use")  { if (hasArg) cur = constrain(arg, 1, MAX_ADDR); Serial.printf("selected module %u\n", cur); return; }
+  if (cmd == "use")  { if (hasArg) cur = constrain(arg, 1, MAX_ADDR); Console.printf("selected module %u\n", cur); return; }
   if (cmd == "x" && !explicitAddr) addr = ADDR_BCAST, bcast = true;
-  if (cmd == "w")    { watchMs = hasArg ? arg : (watchMs ? 0 : 200); if (!bcast) cur = addr; Serial.printf("watch %s\n", watchMs ? "on" : "off"); return; }
+  if (cmd == "w")    { watchMs = hasArg ? arg : (watchMs ? 0 : 200); if (!bcast) cur = addr; Console.printf("watch %s\n", watchMs ? "on" : "off"); return; }
 
   if (cmd == "s") {
     if (bcast) { for (int a = 1; a <= MAX_ADDR; a++) if (sfctl::known(a) && sfctl::getStatus(a, s)) printStatus(a, s); return; }
     if (sfctl::getStatus(addr, s)) { printStatus(addr, s); if (s.stop != R_NONE) printResult(addr, s); }
-    else Serial.printf("[%u] no reply\n", addr);
+    else Console.printf("[%u] no reply\n", addr);
     return;
   }
   if (cmd == "ping") {
-    if (bcast) { Serial.println("ping needs an address"); return; }
+    if (bcast) { Console.println("ping needs an address"); return; }
     Ping pg;
     if (sfctl::ping(addr, pg)) {
-      Serial.printf("[%u] fw %u  uid %08lx-%08lx-%08lx\n", addr, pg.fw, (unsigned long)pg.uid[0], (unsigned long)pg.uid[1], (unsigned long)pg.uid[2]);
+      Console.printf("[%u] fw %u  uid %08lx-%08lx-%08lx\n", addr, pg.fw, (unsigned long)pg.uid[0], (unsigned long)pg.uid[1], (unsigned long)pg.uid[2]);
       if (pg.bootloaderVersion)
-        Serial.printf("     app %lu boot %u chip 0x%04x revision %u\n",
+        Console.printf("     app %lu boot %u chip 0x%04x revision %u\n",
                       (unsigned long)pg.applicationVersion, pg.bootloaderVersion, pg.chip, pg.revision);
-    } else Serial.printf("[%u] no reply\n", addr);
+    } else Console.printf("[%u] no reply\n", addr);
     return;
   }
 
   // a module that has reset gets its saved settings back before the command reaches it
   // and nothing moves on compiled defaults while that push is incomplete
   if (cmd != "x" && cmd != "forget" && !sfctl::restoreIfReset(addr)) {
-    Serial.printf("[%s] stored settings not fully pushed yet (bus errors): command not sent, try again\n",
+    Console.printf("[%s] stored settings not fully pushed yet (bus errors): command not sent, try again\n",
                   bcast ? "*" : std::to_string(addr).c_str());
     return;
   }
 
   if (cmd == "cal" || cmd == "here") {
-    if (bcast) { Serial.println("needs one module"); return; }
+    if (bcast) { Console.println("needs one module"); return; }
     if (cmd == "cal") sfctl::calibrate(addr, hasArg ? constrain(arg, 1, 32) : 3);
     else sfctl::markHere(addr, hasArg ? arg : 0);
     return;
@@ -299,8 +300,8 @@ static void handle(const std::string &raw) {
   else if (cmd == "test") { c = C_TEST; motion = true; }
   else if (cmd == "z")    c = C_ZERO;
   else if (cmd == "id")   c = C_IDENT;
-  else if (cmd == "f")    { if (!hasArg) { Serial.println("usage: f <flap>"); return; } c = C_FLAP; payload[0] = (uint8_t)arg; n = 1; motion = true; }
-  else if (cmd == "d")    { if (!hasArg) { Serial.println("usage: d <pct>"); return; } c = C_DRIVE; payload[0] = (uint8_t)(int8_t)constrain(arg, -100, 100); n = 1; motion = arg != 0; }
+  else if (cmd == "f")    { if (!hasArg) { Console.println("usage: f <flap>"); return; } c = C_FLAP; payload[0] = (uint8_t)arg; n = 1; motion = true; }
+  else if (cmd == "d")    { if (!hasArg) { Console.println("usage: d <pct>"); return; } c = C_DRIVE; payload[0] = (uint8_t)(int8_t)constrain(arg, -100, 100); n = 1; motion = arg != 0; }
   else if (cmd == "go")   { int32_t v = arg; c = C_MOVE; memcpy(payload, &v, 4); n = 4; motion = true; }
   else if (cmd == "rev")  { int16_t v = hasArg ? arg : 1; c = C_REV; memcpy(payload, &v, 2); n = 2; motion = true; }
   else if (cmd == "set") {
@@ -308,25 +309,25 @@ static void handle(const std::string &raw) {
     std::string key = sp2 == std::string::npos ? rest : rest.substr(0, sp2);
     int k = -1;
     for (int i = 0; i < K_COUNT; i++) if (key == KEY_NAMES[i]) k = i;
-    if (k < 0 || sp2 == std::string::npos) { Serial.println("usage: set <key> <value>   (cfg lists the keys)"); return; }
+    if (k < 0 || sp2 == std::string::npos) { Console.println("usage: set <key> <value>   (cfg lists the keys)"); return; }
     SetMsg m = { (uint8_t)k, (int32_t)console::toInt(rest.substr(sp2 + 1)) };
     c = C_SET; memcpy(payload, &m, sizeof m); n = sizeof m;
   }
   else if (cmd == "cfg" || cmd == "save") {
-    if (bcast) { Serial.println("needs an address"); return; }
+    if (bcast) { Console.println("needs an address"); return; }
     int32_t v[K_COUNT];
-    if (!sfctl::getCfg(addr, v)) { Serial.printf("[%u] no reply\n", addr); return; }
+    if (!sfctl::getCfg(addr, v)) { Console.printf("[%u] no reply\n", addr); return; }
     if (cmd == "save") {
-      if (sfctl::storeSettings(addr, v)) Serial.printf("[%u] settings saved on the ESP32\n", addr);
+      if (sfctl::storeSettings(addr, v)) Console.printf("[%u] settings saved on the ESP32\n", addr);
     }
     for (int i = 0; i < K_COUNT; i++)
-      Serial.printf("  %-6s %7ld   %s%s\n", KEY_NAMES[i], (long)v[i], KEY_HELP[i], v[i] != KEY_DEFAULTS[i] ? "  *" : "");
+      Console.printf("  %-6s %7ld   %s%s\n", KEY_NAMES[i], (long)v[i], KEY_HELP[i], v[i] != KEY_DEFAULTS[i] ? "  *" : "");
     return;
   }
   else if (cmd == "forget") {
-    if (bcast) { Serial.println("needs an address"); return; }
+    if (bcast) { Console.println("needs an address"); return; }
     if (sfctl::forget(addr))
-      Serial.printf("[%u] stored settings deleted (module keeps its current ones until reset)\n", addr);
+      Console.printf("[%u] stored settings deleted (module keeps its current ones until reset)\n", addr);
     return;
   }
   else if (cmd == "cycle") {
@@ -334,51 +335,51 @@ static void handle(const std::string &raw) {
       int first = 0, count = 0;
       for (int a = 1; a <= MAX_ADDR; a++) {
         if (!sfctl::known(a)) continue;
-        if (!sfctl::getStatus(a, s)) { Serial.printf("[%d] no reply\n", a); return; }
-        if (!(s.flags & F_HOMED)) { Serial.printf("[%d] not homed, run home first\n", a); return; }
+        if (!sfctl::getStatus(a, s)) { Console.printf("[%d] no reply\n", a); return; }
+        if (!(s.flags & F_HOMED)) { Console.printf("[%d] not homed, run home first\n", a); return; }
         if (!first) {
           int32_t v[K_COUNT];
-          if (!sfctl::getCfg(a, v)) { Serial.printf("[%d] no reply\n", a); return; }
+          if (!sfctl::getCfg(a, v)) { Console.printf("[%d] no reply\n", a); return; }
           first = a; cycleFlaps = v[K_FLAPS];
           cycleNext = (lroundf(s.flapX100 / 100.0f) + 1) % cycleFlaps;
         }
         count++;
       }
-      if (!count) { Serial.println("no modules known (scan first)"); return; }
+      if (!count) { Console.println("no modules known (scan first)"); return; }
       cycleAddr = ADDR_BCAST; cycleFailed = cycleInFlight = false;
       cycleLeft = hasArg ? arg : cycleFlaps;
       cycleAt = millis();
-      Serial.printf("[*] cycling %d modules, %d flaps, 1 s each, from flap %d of module %d (x stops)\n",
+      Console.printf("[*] cycling %d modules, %d flaps, 1 s each, from flap %d of module %d (x stops)\n",
                     count, cycleLeft, cycleNext, first);
       return;
     }
     int32_t v[K_COUNT];
-    if (!sfctl::getCfg(addr, v) || !sfctl::getStatus(addr, s)) { Serial.printf("[%u] no reply\n", addr); return; }
-    if (!(s.flags & F_HOMED)) { Serial.printf("[%u] not homed, run home first\n", addr); return; }
+    if (!sfctl::getCfg(addr, v) || !sfctl::getStatus(addr, s)) { Console.printf("[%u] no reply\n", addr); return; }
+    if (!(s.flags & F_HOMED)) { Console.printf("[%u] not homed, run home first\n", addr); return; }
     cycleAddr = addr; cycleFlaps = v[K_FLAPS]; cycleInFlight = false;
     cycleLeft = hasArg ? arg : cycleFlaps;
     cycleNext = (lroundf(s.flapX100 / 100.0f) + 1) % cycleFlaps;
     cycleAt = millis();
-    Serial.printf("[%u] cycling %d flaps, 1 s each (x stops)\n", addr, cycleLeft);
+    Console.printf("[%u] cycling %d flaps, 1 s each (x stops)\n", addr, cycleLeft);
     return;
   }
-  else { Serial.printf("unknown command '%s' (? for help)\n", cmd.c_str()); return; }
+  else { Console.printf("unknown command '%s' (? for help)\n", cmd.c_str()); return; }
 
   if (cmd == "x") { cycleLeft = 0; cycleInFlight = false; }
   if (bcast) {
     sfctl::request(addr, c, f, payload, n);
-    Serial.printf("[*] sent %s\n", cmd.c_str());
+    Console.printf("[*] sent %s\n", cmd.c_str());
     if (c == C_SET)
       for (int a = 1; a <= MAX_ADDR; a++)
-        if (sfctl::known(a) && !sfctl::autoSave(a)) Serial.printf("[%d] not stored here: run '%d save'\n", a, a);
+        if (sfctl::known(a) && !sfctl::autoSave(a)) Console.printf("[%d] not stored here: run '%d save'\n", a, a);
     if (motion) follow(addr);
     return;
   }
-  if (!sfctl::getStatus(addr, s, c, payload, n)) { Serial.printf("[%u] no reply\n", addr); return; }
+  if (!sfctl::getStatus(addr, s, c, payload, n)) { Console.printf("[%u] no reply\n", addr); return; }
   if (c == C_FLAP && s.stop == R_NOTHOMED) { printResult(addr, s); return; }
   if (motion) follow(addr);
   else if (c == C_SET || c == C_STOP || c == C_ZERO || c == C_IDENT) printStatus(addr, s);
-  if (c == C_SET && sfctl::autoSave(addr)) Serial.printf("[%u] saved\n", addr);
+  if (c == C_SET && sfctl::autoSave(addr)) Console.printf("[%u] saved\n", addr);
 }
 
 #ifndef SFCTL_COOPERATIVE
@@ -400,7 +401,7 @@ static void serviceInput() {
   bool delivered = false;
   auto text = [&](uint8_t ch) {
     if (ch == '\r' || ch == '\n') {
-      if (overflow) Serial.println("console line too long; input discarded");
+      if (overflow) Console.println("console line too long; input discarded");
       else if (!line.empty()
 #ifndef SFCTL_COOPERATIVE
                && !sfctl::NetworkConsole::command(line) && !sfctl::ha::console(line)
@@ -424,11 +425,11 @@ static void serviceInput() {
       else if (overflow < UINT16_MAX) ++overflow;
     }
   };
-  while (Serial.available() && !delivered) {
+  while (Console.available() && !delivered) {
 #ifdef SFCTL_COOPERATIVE
-    text(Serial.read());
+    text(Console.read());
 #else
-    networkConsole.feed(Serial.read(), line.empty() && !overflow, text);
+    networkConsole.feed(Console.read(), line.empty() && !overflow, text);
 #endif
   }
 }
@@ -447,14 +448,14 @@ static void serviceMotion(uint32_t now, uint8_t addr, const Status &status) {
   for (int a = 1; a <= MAX_ADDR; a++) {
     if (!following[a] || now - followStart[a] <= FOLLOW_MAX_MS) continue;
     following[a] = false;
-    Serial.printf("[%d] still moving after 30 s, stopped following\n", a);
+    Console.printf("[%d] still moving after 30 s, stopped following\n", a);
     if (a == cycleAddr) cycleLeft = 0;
     else if (cycleAddr == ADDR_BCAST) cycleFailed = true;
   }
 
   if (cycleAddr == ADDR_BCAST && cycleLeft > 0 && cycleInFlight && !cycleBusy()) {
     cycleInFlight = false;
-    if (cycleFailed) { Serial.println("[*] a module stopped short, cycle stopped"); cycleLeft = 0; }
+    if (cycleFailed) { Console.println("[*] a module stopped short, cycle stopped"); cycleLeft = 0; }
     else if (--cycleLeft > 0) cycleAt = now + 1000;
   }
   if (cycleLeft <= 0 || cycleInFlight || cycleBusy() || (int32_t)(now - cycleAt) < 0) return;
@@ -469,7 +470,7 @@ static void serviceMotion(uint32_t now, uint8_t addr, const Status &status) {
     Status reply;
     sent = sfctl::getStatus(cycleAddr, reply, C_FLAP, &flap, 1);
   }
-  if (!sent) { Serial.printf("[%u] no reply, cycle stopped\n", cycleAddr); cycleLeft = 0; return; }
+  if (!sent) { Console.printf("[%u] no reply, cycle stopped\n", cycleAddr); cycleLeft = 0; return; }
   follow(cycleAddr);
   cycleInFlight = true;
 }
@@ -479,7 +480,7 @@ static void serviceWatch(uint32_t now) {
     lastWatch = now;
     Status status;
     if (sfctl::getStatus(cur, status)) printStatus(cur, status);
-    else Serial.printf("[%u] no reply\n", cur);
+    else Console.printf("[%u] no reply\n", cur);
   }
 }
 
@@ -558,7 +559,7 @@ static void reportLoopTime(uint32_t now) {
   static uint32_t last = now;
   if (now - last < 5000) return;
   last = now;
-  Serial.printf("loop max: %lu us\n", (unsigned long)loopMaxUs.exchange(0));
+  Console.printf("loop max: %lu us\n", (unsigned long)loopMaxUs.exchange(0));
 }
 #endif
 
@@ -598,7 +599,7 @@ void runConsole(void *context) {
       placedPower = powerGeneration;
       placePending = false;
       for (int a = 1; a <= MAX_ADDR; ++a) if (known(a)) { cur = a; break; }
-      Serial.printf("selected module %u\n", cur);
+      Console.printf("selected module %u\n", cur);
       homePending = count && losses != homedLosses;
       homedLosses = losses;
       retryHomeAt = millis();
@@ -641,8 +642,8 @@ void runConsole(void *context) {
       bool abort = action == carrier::Action::stop;
       if (action == carrier::Action::setup || action == carrier::Action::reset) panelAction(action);
       else if (action != carrier::Action::none && !abort) carrier::message("Calibration active");
-      while (Serial.available() && !abort)
-        networkConsole.feed(Serial.read(), true, [&](uint8_t byte) { abort = tolower(byte) == 'x'; });
+      while (Console.available() && !abort)
+        networkConsole.feed(Console.read(), true, [&](uint8_t byte) { abort = tolower(byte) == 'x'; });
       sfctl::serviceCalibration(abort);
     } else {
       Status status{};
@@ -658,10 +659,10 @@ void runConsole(void *context) {
 }
 
 bool startConsole(Runtime &runtime) {
-  Serial.println("\n=== Split-flap controller (modules over RS-485) ===  ? for commands");
+  Console.println("\n=== Split-flap controller (modules over RS-485) ===  ? for commands");
   printInfo();
   if (xTaskCreate(runConsole, "sfconsole", 6144, &runtime, tskIDLE_PRIORITY + 1, nullptr) == pdPASS) return true;
-  Serial.println("could not start the console task");
+  Console.println("could not start the console task");
   return false;
 }
 
@@ -677,13 +678,13 @@ void consoleLoopUs(uint32_t elapsed) {
 namespace sfctl {
 
 bool beginBench(HardwareSerial &bus, Pins pins) {
-  Serial.begin(115200);
+  Console.begin(115200);
   if (!begin(bus, pins)) return false;
-  Serial.println("\n=== Split-flap controller (modules over RS-485) ===  ? for commands");
+  Console.println("\n=== Split-flap controller (modules over RS-485) ===  ? for commands");
   place();
   for (int addr = 1; addr <= MAX_ADDR; ++addr)
     if (known(addr)) { cur = addr; break; }
-  Serial.printf("selected module %u\n", cur);
+  Console.printf("selected module %u\n", cur);
   return true;
 }
 
@@ -692,7 +693,7 @@ void serviceBench() {
   if (!calibrating()) serviceInput();
   if (calibrating()) {
     bool abort = false;
-    while (Serial.available() && !abort) abort = tolower(Serial.read()) == 'x';
+    while (Console.available() && !abort) abort = tolower(Console.read()) == 'x';
     serviceCalibration(abort);
     return;
   }

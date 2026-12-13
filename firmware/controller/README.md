@@ -33,7 +33,10 @@ the modules (below) and selects the first one.
 
 ### S3 controller carrier
 
-Use the DevKitC-1 port marked **USB** for the native USB console. With 12 V on and neither USB
+Use the DevKitC-1 port marked **USB** for the native USB console. The same console is mirrored on the
+port marked **UART** (UART0, GPIO43/44, 115200 8N1, also where ESP-IDF prints its boot log): output goes to
+both, and commands are accepted from either. The UART port doesn't reset the controller when a terminal
+opens it. With 12 V on and neither USB
 port connected, check isolation and verify 0 V on VBUS at both ports before connecting a computer.
 See [the board design and bring-up checks](../../pcb/controller/design/DESIGN-1.md#13-open-questions).
 At reset, and on the `info` command, the console reports the firmware version, uptime, flash size,

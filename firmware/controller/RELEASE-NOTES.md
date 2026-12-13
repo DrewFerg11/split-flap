@@ -1,6 +1,6 @@
 +++
 # Notes for this release. The release tag's version must match.
-version = "0.1.0-rc.2"
+version = "0.1.0-rc.3"
 status = "Release candidate"
 status_details = ["bench-tested on controller board v0.1 (ESP32-S3)", "the controller board is the only supported target"]
 prerelease_note = "a release candidate, published so other tools (the emulator, the web flasher) can pin a version. Bench-tested only; not yet run on a full display. Pair it with module firmware v0.1.0-rc.1."
@@ -28,10 +28,15 @@ after the board they run on (`pcb/controller`), not the chip.
 Install from the [firmware guide](https://drewferg11.github.io/split-flap/guide/firmware/) (desktop Chrome
 or Edge).
 
+## Changes in this candidate
+
+- The console is mirrored on UART0 (the dev board's UART port, GPIO43/44, 115200) as well as native USB, so
+  hosts without USB-CDC (the emulator's QEMU runs) can reach it.
+
 ## Upgrading from v0.1.0-rc.1
 
 rc.1 named this build `esp32s3-n16r8`. A controller checks that an update carries its own build name, so
-rc.1 can't update itself to rc.2: install rc.2 once over USB from the firmware guide. Later releases update
+rc.1 can't update itself to a later release: install once over USB from the firmware guide. rc.2 updates
 over Wi-Fi as usual.
 
 ## Known issues

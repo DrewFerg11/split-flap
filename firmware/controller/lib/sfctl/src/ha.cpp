@@ -1,4 +1,5 @@
 #include "ha.h"
+#include "console_io.h"
 #include "module_fw.h"
 #include "board_services.h"
 
@@ -358,7 +359,7 @@ void addControllerEntities(Runtime &runtime) {
   // Installs the newest image the controller holds on every out-of-date module (one run per chip and revision).
   entities.add(Type::button, "update_modules", "Update modules", {}, [](const std::string &) {
     size_t count = 0;
-    if (const char *why = modulefw::queueOutdated(count)) Serial.printf("Update modules: %s\n", why);
+    if (const char *why = modulefw::queueOutdated(count)) Console.printf("Update modules: %s\n", why);
   }, options.as<JsonObjectConst>());
   entities.add(Type::toggle, "pause", "Pause updates",
                [&runtime] { return runtime.automaticUpdatesPaused() ? "ON" : "OFF"; });
@@ -424,15 +425,15 @@ bool console(const std::string &line) {
   if (line == "mqtt") {
     JsonDocument result;
     settings(result.to<JsonObject>());
-    serializeJson(result, Serial);
-    Serial.println();
+    serializeJson(result, Console);
+    Console.println();
     return true;
   }
   if (line.compare(0, 9, "mqtt set ")) return false;
   JsonDocument input;
   if (deserializeJson(input, line.c_str() + 9) || !input.is<JsonObject>() || !configure(input.as<JsonObjectConst>()))
-    Serial.println("invalid MQTT profile or settings could not be stored");
-  else Serial.println("MQTT settings saved");
+    Console.println("invalid MQTT profile or settings could not be stored");
+  else Console.println("MQTT settings saved");
   return true;
 }
 

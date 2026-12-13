@@ -1,4 +1,5 @@
 #include "sfctl.h"
+#include "console_io.h"
 #include <Preferences.h>
 #include <stdarg.h>
 #include <atomic>
@@ -80,7 +81,7 @@ static void serialLog(const char *fmt, ...) {
   va_start(ap, fmt);
   vsnprintf(buf, sizeof buf, fmt, ap);
   va_end(ap);
-  Serial.print(buf);
+  Console.print(buf);
 }
 static LogFn   say = serialLog;
 

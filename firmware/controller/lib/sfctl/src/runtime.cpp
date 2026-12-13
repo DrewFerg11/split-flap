@@ -1,4 +1,5 @@
 #include "runtime.h"
+#include "console_io.h"
 #include "module_fw.h"
 #include "board_services.h"
 #include "ota.h"
@@ -16,14 +17,14 @@ void consoleLoopUs(uint32_t elapsed);
 
 bool Runtime::begin(App *app, HardwareSerial &bus, Pins pins) {
   const bool networkStarted = network::begin(pins);
-  Serial.begin(115200);
+  Console.begin(115200);
 #if ARDUINO_USB_CDC_ON_BOOT
   while (!Serial && millis() < 3000) delay(10);
 #endif
-  if (!networkStarted) Serial.println("could not start the network task");
-  if (!carrier::begin(pins)) Serial.println("could not start the board services task");
+  if (!networkStarted) Console.println("could not start the network task");
+  if (!carrier::begin(pins)) Console.println("could not start the board services task");
   if (!sfctl::begin(bus, pins)) {
-    Serial.println("could not start the bus worker");
+    Console.println("could not start the bus worker");
     ota::begin(false);
     return false;
   }
@@ -32,10 +33,10 @@ bool Runtime::begin(App *app, HardwareSerial &bus, Pins pins) {
   loadBoard();
   ha::addControllerEntities(*this);
   if (application) application->begin(*this);
-  if (!ha::begin(application ? application->name() : "Controller")) Serial.println("could not start the MQTT task");
+  if (!ha::begin(application ? application->name() : "Controller")) Console.println("could not start the MQTT task");
   if (!startConsole(*this)) { ota::begin(false); return false; }
-  if (!ota::begin(true)) Serial.println("could not start the firmware update task");
-  if (!web::begin(application)) Serial.println("could not initialize the web UI");
+  if (!ota::begin(true)) Console.println("could not start the firmware update task");
+  if (!web::begin(application)) Console.println("could not initialize the web UI");
   modulefw::begin();                             // after web::begin, which mounts LittleFS
   return true;
 }
@@ -47,7 +48,7 @@ void Runtime::loadBoard() {
   JsonDocument json;
   const auto error = deserializeJson(json, file);
   const char *why = error ? error.c_str() : model.load(json.as<JsonVariantConst>(), MAX_ADDR);
-  if (why) Serial.printf("board.json: %s\n", why);
+  if (why) Console.printf("board.json: %s\n", why);
 }
 
 uint16_t Runtime::rowForAddress(uint8_t address) const {
