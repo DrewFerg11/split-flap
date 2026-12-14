@@ -23,6 +23,14 @@ days, so it's quiet for now.
 | [`firmware/`](firmware/) | Shared module and controller firmware; built by CI | `fw/<target>/vX.Y.Z` |
 | [`applications/`](applications/) | Displays built from the above (e.g. Premier League) | `app/<application>/vX.Y.Z` |
 
+## Support
+
+Everything here is free to build, and it'll stay that way. If you'd like to help out:
+
+- ⭐ Star the repo, or share your build in the [Discord](https://discord.gg/Bp3BUVTgJx) or an issue
+- ☕ [GitHub Sponsors](https://github.com/sponsors/DrewFerg11) or [Ko-fi](https://ko-fi.com/drewferg11) if you feel like it
+- 🖨️ More of my printable models are on [MakerWorld](https://makerworld.com/en/@DrewFergDesigns)
+
 ## License
 
 Free to build, modify, and share for noncommercial use under
