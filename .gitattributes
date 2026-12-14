@@ -12,3 +12,6 @@
 *.stp  filter=lfs diff=lfs merge=lfs -text
 *.f3d  filter=lfs diff=lfs merge=lfs -text
 *.f3z  filter=lfs diff=lfs merge=lfs -text
+
+# Generated fab outputs (interactive BOMs): keep them out of GitHub's language stats
+pcb/**/fab/** linguist-generated
