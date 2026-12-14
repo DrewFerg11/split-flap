@@ -187,6 +187,7 @@ static void printHelp() {
     "  fwrevert <image>  explicitly install an older version\n"
     "  fwerase confirm   erase the selected module's application\n"
     "  wifi forget     return to Wi-Fi setup\n"
+    "  radio on|off    start Wi-Fi at boot, or never (restart to apply)\n"
 #endif
     "\n");
 }

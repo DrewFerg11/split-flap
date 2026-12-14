@@ -63,8 +63,27 @@ Word readWord(const std::string &line, size_t &offset, std::string &value) {
 bool NetworkConsole::command(const std::string &line) {
   size_t offset = 0;
   std::string cmd, action, ssid, password, extra;
-  if (readWord(line, offset, cmd) != Word::found || strcasecmp(cmd.c_str(), "wifi") != 0) return false;
+  if (readWord(line, offset, cmd) != Word::found) return false;
+  if (strcasecmp(cmd.c_str(), "radio") == 0) {
+    const Word next = readWord(line, offset, action);
+    const bool on = next == Word::found && strcasecmp(action.c_str(), "on") == 0;
+    const bool off = next == Word::found && strcasecmp(action.c_str(), "off") == 0;
+    if (next == Word::end) {
+      Console.println(network::radioOff() ? "radio off" : "radio on");
+    } else if ((on || off) && readWord(line, offset, extra) == Word::end) {
+      Console.println(network::setRadio(on) ? (on ? "radio on saved; restart to apply" : "radio off saved; restart to apply")
+                                            : "could not save the radio setting");
+    } else {
+      Console.println("usage: radio | radio on | radio off");
+    }
+    return true;
+  }
+  if (strcasecmp(cmd.c_str(), "wifi") != 0) return false;
 
+  if (network::radioOff()) {
+    Console.println("Wi-Fi unavailable: radio off ('radio on', then restart)");
+    return true;
+  }
   const Word next = readWord(line, offset, action);
   if (next == Word::end) {
     const auto status = network::status();
