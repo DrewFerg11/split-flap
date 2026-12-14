@@ -525,12 +525,16 @@ bool begin(const Pins &pins) {
     pinMode(setupPin, INPUT_PULLUP);
     heldAtBoot = digitalRead(setupPin) == LOW;
   }
+#ifdef SFCTL_RADIO_OFF
+  radioDisabled = true;  // fixed at build time: no NVS read, no SETUP override
+#else
   {
     Preferences prefs;
     radioDisabled = prefs.begin(SETTINGS_NS, true) && prefs.getUChar(RADIO_OFF_KEY, 0) == 1;
   }
   // Holding SETUP at power-up turns the radio back on and opens the setup hotspot.
   if (radioDisabled && heldAtBoot) radioDisabled = !setRadio(true);
+#endif
   requests = xQueueCreate(1, sizeof(Request));
   snapshotLock = xSemaphoreCreateMutex();
   if (requests && snapshotLock &&
@@ -547,10 +551,15 @@ bool up() { return state.load() == NetworkState::online; }
 bool radioOff() { return radioDisabled; }
 
 bool setRadio(bool on) {
+#ifdef SFCTL_RADIO_OFF
+  (void)on;
+  return false;
+#else
   Preferences prefs;
   if (!prefs.begin(SETTINGS_NS, false)) return false;
   if (on) return prefs.remove(RADIO_OFF_KEY) || !prefs.isKey(RADIO_OFF_KEY);
   return prefs.putUChar(RADIO_OFF_KEY, 1) == 1;
+#endif
 }
 
 ClockReading clock() {

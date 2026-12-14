@@ -71,8 +71,12 @@ bool NetworkConsole::command(const std::string &line) {
     if (next == Word::end) {
       Console.println(network::radioOff() ? "radio off" : "radio on");
     } else if ((on || off) && readWord(line, offset, extra) == Word::end) {
+#ifdef SFCTL_RADIO_OFF
+      Console.println("this build keeps the radio off");
+#else
       Console.println(network::setRadio(on) ? (on ? "radio on saved; restart to apply" : "radio off saved; restart to apply")
                                             : "could not save the radio setting");
+#endif
     } else {
       Console.println("usage: radio | radio on | radio off");
     }

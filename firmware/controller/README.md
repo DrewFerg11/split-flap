@@ -252,6 +252,10 @@ power-up, before the network task starts. Set it with `radio off` in the console
 the flash image. To turn the radio back on, enter `radio on` and restart, or hold SETUP / NEXT during
 power-up: that clears the key and opens the setup hotspot.
 
+The `controller-radio-off` build fixes the radio off at build time instead: it never reads the key,
+ignores `radio on` and the SETUP hold, and reports its own build name, so it doesn't take the
+regular controller's updates. Use it where NVS can't be written ahead of boot, such as QEMU.
+
 ## Local web UI
 
 Once Wi-Fi is up, open the controller's `.local` hostname or its IP address. Serve the bundled
