@@ -254,7 +254,8 @@ power-up: that clears the key and opens the setup hotspot.
 
 The `controller-radio-off` build fixes the radio off at build time instead: it never reads the key,
 ignores `radio on` and the SETUP hold, and reports its own build name, so it doesn't take the
-regular controller's updates. Use it where NVS can't be written ahead of boot, such as QEMU.
+regular controller's updates. Use it where NVS can't be written ahead of boot. Under QEMU,
+write the key into the release image's NVS instead; the controller uses DIO flash so that it survives there.
 
 ## Local web UI
 
