@@ -6,6 +6,8 @@ import { MotionController } from '../public/demo/engine/motion.js';
 import { app } from '../public/demo/premier-league/config.js';
 import { loadDrums } from '../public/demo/premier-league/flaps.js';
 import { wildcards } from '../public/demo/premier-league/config.js';
+import { app as match2 } from '../public/demo/premier-league-match-2/config.js';
+import { app as match3 } from '../public/demo/premier-league-match-3/config.js';
 
 const flapSets = JSON.parse(readFileSync(new URL('../../applications/premier-league/flap-sets/flap-sets.json', import.meta.url), 'utf8'));
 
@@ -139,6 +141,34 @@ test('Premier League uses the newer planned drum order and preserves every mocku
         const result = prepareFrame(frame, app.layout, drums);
         assert.deepEqual(result.issues, [], id + ': every target must exist on its drum');
         assert.equal(result.targets.length, 63);
+      }
+    }
+  }
+});
+
+test('single-game boards reuse the league drums and every view fits their rows', () => {
+  const drumIds = ['digit', 'name'];
+  for (const [board, rows] of [[match2, 2], [match3, 3]]) {
+    const drums = Object.fromEntries(Object.entries(board.drums).map(([id, definition]) => [id, createDrum(id, definition)]));
+    assert.deepEqual(Object.keys(drums).sort(), drumIds);
+    for (const id of drumIds) assert.deepEqual(board.drums[id].flaps, app.drums[id].flaps);
+    validateLayout(board.layout, drums);
+    assert.equal(board.layout.rows.length, rows);
+    assert(board.layout.rows.every((row) => !row.header && row.modules.every((m) => drumIds.includes(m.drum))));
+    for (const season of ['early', 'end']) for (const clock of ['24', '12']) {
+      const views = board.createViews({ ...board.defaults, season, clock });
+      assert(Object.hasOwn(views, board.defaults.view));
+      for (const [id, view] of Object.entries(views)) {
+        assert(board.groups.some(([group]) => group === view.g), id + ': unknown group');
+        const model = view.build();
+        assert(model.frames.length > 0);
+        assert((model.still || 0) < model.frames.length);
+        for (const frame of model.frames) {
+          assert.equal(frame.length, rows, id + ': one entry per row');
+          const result = prepareFrame(frame, board.layout, drums);
+          assert.deepEqual(result.issues, [], rows + '-row ' + id + ': every target must exist on its drum');
+          assert.equal(result.targets.length, rows * 3);
+        }
       }
     }
   }
