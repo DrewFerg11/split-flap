@@ -37,3 +37,8 @@ demo only; it does not specify printed artwork. The shared `pl-lion` symbol
 maps to the demo's `#lion` text placeholder. Unknown kinds, unsupported
 colours/symbols, missing wildcard illustrations, and incorrect lengths fail
 validation rather than silently inventing printable flaps.
+
+`match.js` builds the single-game boards in `../premier-league-match-2/` (home
+and away rows) and `../premier-league-match-3/` (plus a status row on the same
+main drums, not the header drums). They reuse this folder's main drums, layout
+types, samples and the `num`/`kickoff` helpers from views.js.
