@@ -1,20 +1,23 @@
 import { EARLY, END, GAMES, FIXTURES } from "./data.js";
 // Kept close to the mockup so view changes remain easy to port.
 const M = "−";
+// A number on two digit modules: [left flap, right flap].
+export function num(n) {
+  if (n < 0) { const a = -n; if (a < 10) return [M, String(a)]; if (a < 60) return [M + Math.floor(a / 10), String(a % 10)]; return ["", "?"]; }
+  if (n < 10) return ["", String(n)];
+  if (n < 200) return [String(Math.floor(n / 10)), String(n % 10)];
+  return ["", "?"];
+}
+// "t17:30" in UK time -> [hour flap, minute flap]
+export function kickoff(t, clock) {
+  let [h, m] = t.slice(1).split(":").map(Number);
+  if (clock === "12") { h = h - 5; if (h < 0) h += 24; h = h % 12 || 12; }
+  return [String(h), ":" + String(m).padStart(2, "0")];
+}
 export function createViews(state, bodyRows) {
 
-  function num(n) {
-    if (n < 0) { const a = -n; if (a < 10) return [M, String(a)]; if (a < 60) return [M + Math.floor(a / 10), String(a % 10)]; return ["", "?"]; }
-    if (n < 10) return ["", String(n)];
-    if (n < 200) return [String(Math.floor(n / 10)), String(n % 10)];
-    return ["", "?"];
-  }
   const score = s => s == null ? ["", ""] : ["", String(s)];
-  function time(t) { // "t17:30" in UK time -> [hour flap, minute flap]
-    let [h, m] = t.slice(1).split(":").map(Number);
-    if (state.clock === "12") { h = h - 5; if (h < 0) h += 24; h = h % 12 || 12; }
-    return [String(h), ":" + String(m).padStart(2, "0")];
-  }
+  const time = t => kickoff(t, state.clock);
   const dg = d => typeof d === "string" ? time(d) : d;
   const pad = rows => { while (rows.length < bodyRows) rows.push(["", "", ""]); return rows; };
   const table = () => state.season === "early" ? EARLY : END;
