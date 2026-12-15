@@ -252,10 +252,19 @@ power-up, before the network task starts. Set it with `radio off` in the console
 the flash image. To turn the radio back on, enter `radio on` and restart, or hold SETUP / NEXT during
 power-up: that clears the key and opens the setup hotspot.
 
-The `controller-radio-off` build fixes the radio off at build time instead: it never reads the key,
-ignores `radio on` and the SETUP hold, and reports its own build name, so it doesn't take the
-regular controller's updates. Use it where NVS can't be written ahead of boot. Under QEMU,
-write the key into the release image's NVS instead; the controller uses DIO flash so that it survives there.
+### QEMU build
+
+`controller-qemu` is the controller firmware for QEMU's `esp32s3` machine, published with each
+release next to the controller build (asset names end in `-controller-qemu`). It isn't offered by
+the web installer and isn't for a real board. Two settings differ:
+
+- The radio is fixed off at build time (`SFCTL_RADIO_OFF`): it never reads `radio_off`, and
+  `radio on` and the SETUP hold do nothing. QEMU has no radio, and starting it stalls on PHY
+  calibration before the bus starts.
+- Flash runs in DIO (`dio_opi`). QEMU returns bad data for QIO flash reads, so NVS is erased at boot
+  and LittleFS won't mount.
+
+It carries its own build name, so it never takes, or is offered as, a controller update.
 
 ## Local web UI
 

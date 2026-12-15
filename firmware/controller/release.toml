@@ -6,7 +6,7 @@ asset_prefix = "split-flap-controller-fw"
 
 [build]
 system = "platformio"
-envs = ["controller"]
+envs = ["controller", "controller-qemu"]
 # bootloader + partitions + app: what ESP Web Tools needs to flash a blank chip
 artifacts = ["firmware.bin", "bootloader.bin", "partitions.bin", "firmware.elf"]
 
@@ -17,3 +17,10 @@ artifacts = ["firmware.bin", "bootloader.bin", "partitions.bin", "firmware.elf"]
 name = "Controller board (ESP32-S3 N16R8)"
 chip = "ESP32-S3"
 files = ["bootloader.bin", "partitions.bin", "firmware.bin", "littlefs.bin"]
+
+# Emulator build (radio off, DIO flash): release assets only, kept out of the web installer.
+[pages.controller-qemu]
+name = "Controller for QEMU (radio off, DIO flash)"
+chip = "ESP32-S3"
+files = ["bootloader.bin", "partitions.bin", "firmware.bin", "littlefs.bin"]
+catalog = false

@@ -96,6 +96,8 @@ def publish(tag, pages, assets, released):
     images = entry.setdefault("images" if module else "envs", {})
     for env in release["build"]["envs"]:
         target = config[env]
+        if target.get("catalog") is False:      # release assets only, not offered by the installer
+            continue
         chip = target["chip"]
         relative = Path("firmware", component, version, env)
         destination = pages / relative
