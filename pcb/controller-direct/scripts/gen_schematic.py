@@ -190,7 +190,7 @@ two("F5", "Device:Fuse", 63.5, 50.8, "+12V_JACK", "+12V_IN", "7A fast 2410", "sf
     horizontal=True)
 part("Q1", "sfcm:AOD4185", 99.06, 60.96, {"2": "+12V_IN", "3": "+12V_PROT", "1": "Q1_GATE"}, 90,
      value="AOD4185", fp="Package_TO_SOT_SMD:TO-252-2", lcsc="C400894", ref_at=(93.98, 53.34), val_at=(102.87, 53.34))
-two("DZ1", "Device:D_Zener", 124.46, 60.96, "+12V_PROT", "Q1_GATE", "MM1Z10 10V", "Diode_SMD:D_SOD-123", "C107591")
+two("DZ1", "Device:D_Zener", 124.46, 60.96, "+12V_PROT", "Q1_GATE", "MMSZ5240B 10V", "Diode_SMD:D_SOD-123", "C19077425")
 R("R1", 124.46, 81.28, "Q1_GATE", "GND", "100k", LCSC["r100k"])
 two("D1", "Diode:SMAJ15A", 142.24, 60.96, "+12V_PROT", "GND", "SMAJ15A", "Diode_SMD:D_SMA", "C19077535")
 part("RS1", "Device:R_Shunt", 162.56, 66.04, {"1": "+12V_PROT", "4": "+12V", "2": "SH_P", "3": "SH_N"},

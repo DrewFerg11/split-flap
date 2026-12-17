@@ -444,7 +444,7 @@ Rejected: the XIAO with a J7 jumper rule (Appendix A).
 | Function | Part | LCSC | Tier |
 |---|---|---|---|
 | Input fuse F5 | 0451007.MRL 7 A 2410 | `C99548` | Extended |
-| Reverse block Q1 | AOD4185 DPAK, same line as Q2 (+ DZ1 MM1Z10 `C107591`, R1 100 k) | `C400894` | Extended |
+| Reverse block Q1 | AOD4185 DPAK, same line as Q2 (+ DZ1 MMSZ5240B 10 V `C19077425`, Preferred: no Extended fee; R1 100 k) | `C400894` | Extended |
 | TVS D1 | SMAJ15A | `C19077535` | Preferred |
 | Shunt | RLM25FEER002, 2 mΩ 2 W 2512 | `C160926` | Extended |
 | Monitor | INA226AIDGSR | `C49851` | Extended |

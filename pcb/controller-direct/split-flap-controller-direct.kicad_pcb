@@ -111,7 +111,7 @@
 				)
 			)
 		)
-		(property "Value" "MM1Z10 10V"
+		(property "Value" "MMSZ5240B 10V"
 			(at 0 2.1 0)
 			(layer "F.Fab")
 			(uuid "98a6b771-1dbe-453b-afe9-19444f0f9ec2")
@@ -148,7 +148,7 @@
 				)
 			)
 		)
-		(property "LCSC" "C107591"
+		(property "LCSC" "C19077425"
 			(at 0 0 0)
 			(layer "F.SilkS")
 			(hide yes)

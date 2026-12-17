@@ -8,7 +8,7 @@
 	(property "Reference" "REF**"
 		(at 0 -3.6 0)
 		(layer "F.SilkS")
-		(uuid "c96b8b5c-c4c7-46de-a3a9-35fb89091293")
+		(uuid "82994767-8a47-44b2-bfba-57562ea655e9")
 		(effects
 			(font
 				(size 1.0 1.0)
@@ -19,7 +19,7 @@
 	(property "Value" "MountingHole_M3_Head5.5"
 		(at 0 3.6 0)
 		(layer "F.Fab")
-		(uuid "a934b805-0afa-436f-9be9-cd192cba7a22")
+		(uuid "c607442c-7d35-45f5-9b86-62535fdd4723")
 		(effects
 			(font
 				(size 1.0 1.0)
@@ -37,7 +37,7 @@
 		)
 		(fill no)
 		(layer "F.Fab")
-		(uuid "f7109de2-b31c-4362-b353-b28d6db9f738")
+		(uuid "2bf66d86-2537-4e01-b94a-d13dd775a9c8")
 	)
 	(fp_circle
 		(center 0 0)
@@ -48,13 +48,13 @@
 		)
 		(fill no)
 		(layer "F.CrtYd")
-		(uuid "c9c05ea6-5035-4f9a-afe6-402efa98f596")
+		(uuid "f787f7a7-798d-41d9-b82d-9a3c6855d4d7")
 	)
 	(pad "" np_thru_hole circle
 		(at 0 0)
 		(size 3.2 3.2)
 		(drill 3.2)
 		(layers "*.Cu" "*.Mask")
-		(uuid "cd833c6a-97a4-45de-8206-9d411b5e015a")
+		(uuid "be985f2b-e097-43d1-964a-1837f67cea7c")
 	)
 )
