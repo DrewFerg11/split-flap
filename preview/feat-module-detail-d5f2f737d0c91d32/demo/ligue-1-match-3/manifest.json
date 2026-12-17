@@ -1,0 +1,8 @@
+{
+  "title": "Ligue 1 match (3 rows)",
+  "description": "One game on a status row plus home and away rows, using the full board's modules and flaps.",
+  "category": "sports",
+  "status": "future",
+  "parent": "ligue-1",
+  "tab": "Match, 3 rows"
+}
