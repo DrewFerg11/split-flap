@@ -27,6 +27,7 @@ namespace network {
 namespace {
 
 constexpr char SETTINGS_NS[] = "sfnet";
+constexpr char RADIO_OFF_KEY[] = "radio_off";  // u8, 1 = never start the radio
 constexpr char DEFAULT_TZ[] = "GMT0BST,M3.5.0/1,M10.5.0";
 constexpr uint8_t SETTINGS_VERSION = 1;
 
@@ -62,6 +63,7 @@ bool scanReady = false;
 uint32_t publishedScan = 0;
 std::atomic<uint32_t> requestedScan{0};
 std::atomic<bool> provisioning{false};
+bool radioDisabled = false;  // set once in begin(), before the service task starts
 
 bool claimProvisioning() {
   bool expected = false;
@@ -175,7 +177,7 @@ bool Service::save(const Settings &config) {
 void Service::publish() {
   Status current{};
   current.state = online ? NetworkState::online : serving ? NetworkState::setup :
-                  (joining || active.ssid[0]) ? NetworkState::connecting : NetworkState::offline;
+                  (joining || (active.ssid[0] && !radioDisabled)) ? NetworkState::connecting : NetworkState::offline;
   current.provision = provision;
   current.token = token;
   current.ip = online ? uint32_t(WiFi.localIP()) : serving ? uint32_t(WiFi.softAPIP()) : 0;
@@ -466,6 +468,13 @@ void Service::serviceScan() {
 
 void Service::run() {
   load();
+  if (radioDisabled) {
+    // No Wi-Fi, hotspot or scan: the radio and its PHY calibration never start.
+    for (;;) {
+      publish();
+      vTaskDelay(pdMS_TO_TICKS(500));
+    }
+  }
   server.on("/", HTTP_GET, [this] { showPortal(); });
   server.on("/save", HTTP_POST, [this] { submitPortal(); });
   server.on("/scan", HTTP_POST, [this] {
@@ -516,6 +525,16 @@ bool begin(const Pins &pins) {
     pinMode(setupPin, INPUT_PULLUP);
     heldAtBoot = digitalRead(setupPin) == LOW;
   }
+#ifdef SFCTL_RADIO_OFF
+  radioDisabled = true;  // fixed at build time: no NVS read, no SETUP override
+#else
+  {
+    Preferences prefs;
+    radioDisabled = prefs.begin(SETTINGS_NS, true) && prefs.getUChar(RADIO_OFF_KEY, 0) == 1;
+  }
+  // Holding SETUP at power-up turns the radio back on and opens the setup hotspot.
+  if (radioDisabled && heldAtBoot) radioDisabled = !setRadio(true);
+#endif
   requests = xQueueCreate(1, sizeof(Request));
   snapshotLock = xSemaphoreCreateMutex();
   if (requests && snapshotLock &&
@@ -528,6 +547,20 @@ bool begin(const Pins &pins) {
 }
 
 bool up() { return state.load() == NetworkState::online; }
+
+bool radioOff() { return radioDisabled; }
+
+bool setRadio(bool on) {
+#ifdef SFCTL_RADIO_OFF
+  (void)on;
+  return false;
+#else
+  Preferences prefs;
+  if (!prefs.begin(SETTINGS_NS, false)) return false;
+  if (on) return prefs.remove(RADIO_OFF_KEY) || !prefs.isKey(RADIO_OFF_KEY);
+  return prefs.putUChar(RADIO_OFF_KEY, 1) == 1;
+#endif
+}
 
 ClockReading clock() {
   portENTER_CRITICAL(&clockLock);
@@ -553,7 +586,7 @@ Status status() {
 }
 
 uint32_t setCredentials(const char *ssid, const char *password) {
-  if (!requests || !validCredentials(ssid, password) || !claimProvisioning()) return 0;
+  if (!requests || radioDisabled || !validCredentials(ssid, password) || !claimProvisioning()) return 0;
   Request input{};
   input.type = RequestType::credentials;
   do { input.token = ++nextToken; } while (!input.token);
@@ -566,7 +599,7 @@ uint32_t setCredentials(const char *ssid, const char *password) {
 
 static bool requestSetup(RequestType type) {
   const Request input{type};
-  if (!requests || !claimProvisioning()) return false;
+  if (!requests || radioDisabled || !claimProvisioning()) return false;
   if (xQueueSend(requests, &input, 0) == pdTRUE) return true;
   provisioning.store(false);
   return false;
@@ -577,7 +610,7 @@ bool forget() { return requestSetup(RequestType::forget); }
 
 bool setProfile(const char *ssid, const char *password, const char *hostname, const char *timezone) {
   Request input{};
-  if (!requests || !validCredentials(ssid, password ? password : "") ||
+  if (!requests || radioDisabled || !validCredentials(ssid, password ? password : "") ||
       !validHostname(hostname) || strlen(timezone) >= sizeof input.timezone || !validTimezone(timezone) ||
       (!password && strcmp(ssid, status().ssid)) || !claimProvisioning()) return false;
   input.type = RequestType::credentials;
