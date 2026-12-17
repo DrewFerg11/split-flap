@@ -11,7 +11,8 @@ Three 200 mm modules, one above the other, read as a sentence: `TWENTY-FIVE TO` 
 - **52 positions per drum, flap 0 = blank = home**, flaps 49–51 open.
 - **Minutes** (top): the twelve five-minute phrases in clock order, four times round (flaps 1–48), so each
   five minutes turns one flap. `IT IS` stands on the hour. The drum goes round once every four hours; the
-  step from `FIVE TO` back to `IT IS` at 4:00, 8:00 and 12:00 turns 5 flaps, past the open slots and the
+  step from `FIVE TO` back to `IT IS` at the end of each four-hour round (midnight, 4:00, 8:00, 12:00,
+  16:00 and 20:00) turns 5 flaps, past the open slots and the
   blank.
 - **Hour** (middle): `TWELVE`, `ONE` … `ELEVEN`, four times round. The hour changes at twenty-five to,
   when the phrase starts counting *to* the next hour: one flap an hour, and 5 flaps once every 48 hours.
