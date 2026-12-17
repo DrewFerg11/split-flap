@@ -10,8 +10,9 @@ printing. No club crests or league logos are printed.
 
 ## How the sets work
 
-- **The same layout as the Premier League sets.** Flap 0 is the blank (home), 45 the divider and 46–51
-  the six colours on every drum, so the same colour patterns and zone flashes work.
+- **The same layout as the Premier League sets.** Flap 0 is the blank (home) and 46–51 the six colours on
+  every drum, so the same colour patterns and zone flashes work; 45 is the divider on every drum except
+  the header digit, where 45 is open (its open slots are 39–45).
 - **Main name (43 of 44 text flaps):** the 20 clubs alphabetically, `OPPONENT` for clubs outside the league,
   the match states (`KICK OFF` … `RED CARD`), the days, and `EUROPA LEAGUE` / `CONFERENCE LEAGUE` rows. 1 open.
 - **Header name:** `LA LIGA`, `MATCHDAY`, the stat labels, the Copa del Rey (with QF, SF and final), the
