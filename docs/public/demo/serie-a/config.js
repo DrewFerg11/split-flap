@@ -18,7 +18,7 @@ export const league = {
     if (pos >= 1 && pos <= 4) return 'c:blue'; if (pos >= 5 && pos <= 5) return 'c:orange'; if (pos >= 6 && pos <= 6) return 'c:green'; if (pos >= 18 && pos <= 20) return 'c:red';
     return '';
   },
-  zones: "Champions League blue (1–4), Europa orange (5), Conference green (6), relegation red (18–20), and champions yellow at the end.",
+  zones: "Champions League blue (1–4), Europa orange (5), Conference green (6), relegation red (18–20), and the champions (1st) in yellow at the end of the season.",
   cup: { name: "COPPA ITALIA", final: "COPPA ITALIA FINAL", title: "Coppa Italia", short: "Coppa" },
   europe: EUROPE,
   flag: {"name": "Italian", "colours": ["green", "white", "red"], "vertical": true},
