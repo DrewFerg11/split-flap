@@ -52,6 +52,16 @@ test('planner: the Premier League board needs the rail, extra addresses and new 
   assert.equal(result.chainOk, true);
   // Row of two 33 mm + one 200 mm, one stalled: 130 + 89 + 1000.
   assert.equal(result.current.worstRow, 1219);
+  // All three stalled: 3 A, the chain pin's rating (module-board DESIGN-1 §6.2, current-measurements.md).
+  assert.equal(result.current.rowStalled, 3000);
+});
+
+test('planner: a long row stalled at once is over the chain pin', () => {
+  const board = plan([group(3, { digit: 15 })]);
+  assert.equal(board.current.rowStalled, 15000);
+  assert.equal(board.chainOk, false, 'fifteen stalled modules draw 15 A through the first chain pin');
+  assert.equal(plan([group(1, { digit: 4 })]).chainOk, false, 'four stalled modules are past 3 A');
+  assert.equal(plan([group(2, { digit: 3 })]).chainOk, true);
 });
 
 test('planner: every demo layout converts, and proposed widths are flagged as estimates', async () => {
@@ -72,4 +82,6 @@ test('planner: an empty plan is all zeros', () => {
   assert.equal(result.modules, 0);
   assert.equal(result.controller, null);
   assert.equal(result.flaps, 0);
+  for (const value of Object.values(result.current)) assert(Number.isFinite(value), 'no NaN in an empty plan');
+  assert.equal(result.current.rowStalled, 0);
 });

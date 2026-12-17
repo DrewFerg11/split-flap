@@ -117,8 +117,17 @@ const catalogue = getCatalogue();
         ['Everyday moves', amps(c.moving), 'every module in a ramped move at once'],
         ['Full duty', amps(c.full), 'every motor at full duty'],
         ['Worst case', amps(c.stall), 'full duty with one module stalled, until it stops itself'],
-        ['Worst row', amps(c.worstRow), `full duty with one stall in the heaviest row; the chain’s +12 V pin is rated ${amps(CHAIN_PIN_MA)}` + (r.chainOk ? '' : ' (over it: split the row)')],
+        ['Worst row', amps(c.worstRow), 'full duty with one stall in the heaviest row'],
+        ['Row stalled', amps(c.rowStalled), 'every module in the heaviest row stalled at once, until their stall cut-off stops them'],
       ]));
+      const rowGuard: Record<string, string> = {
+        direct: 'controller-direct feeds each row through a 3 A-hold polyfuse and latches module power off at 4.9 A.',
+        mini: 'controller-mini (planned) has one polyfuse per output.',
+        rail: 'The rail design takes a stalled row of three as 3 A until the jam cut-off; it doesn’t cover longer rows yet.',
+      };
+      out.push(para(`A row’s current reaches it through the first module’s 5-pin chain, whose +12 V pin is rated ${amps(CHAIN_PIN_MA)}; the module board limits each motor to ~1.0 A so that a stalled row of three stays at it. ` +
+        (r.chainOk ? 'Every row here stays within it, stalled or not. ' : `The heaviest row goes over it (${amps(Math.max(c.worstRow, c.rowStalled))}). ` + (r.controller ? rowGuard[r.controller] + ' ' : '')) +
+        'Sources: ', source('geometry'), ', ', source('budget'), ', ', source('rowPitch'), '.'));
       out.push(para(`Each figure includes ${amps(CONTROLLER_MA)} for the controller. Size a separate 12 V supply for the worst case; the controller-direct and controller-mini adapters are rated from the same figures. ` +
         'Keep moves ramped and don’t start every module at full duty at once: an unramped start draws up to ~0.44 A per module. ' +
         'Per-module currents are bench readings from 1–6 modules, scaled up. ' + (r.estimate ? '66 mm and 132 mm modules aren’t built, so they use the 200 mm figures. ' : '') +
@@ -131,12 +140,13 @@ const catalogue = getCatalogue();
         out.push(para(el('strong', board.name), ` (${board.state}) with ${board.supply}, for ${r.modules} modules${loads}, ${r.rows} row${r.rows === 1 ? '' : 's'}, up to ${r.fullest} per row.`));
         if (r.why.length) out.push(para('Past controller-direct because ' + r.why.join('; ') + '.'));
         if (r.controller === 'direct' && c.stall > 4900) out.push(para('The worst case is over controller-direct’s 4.9 A over-current latch: the firmware’s budget keeps commanded moves well below it, so only a fault reaches the latch.'));
-        out.push(para('Boundaries: up to 12 modules in 1–2 rows on controller-mini, up to 48 (four rows, 16 per row) on controller-direct, more on controller-rail. Source: ', source('lineup'), '.'));
+        out.push(para('Boundaries: up to 12 modules in 1–2 rows on controller-mini, up to 48 (four rows, 16 per row) on controller-direct, and 63 and up (21+ rows) on controller-rail. Source: ', source('lineup'), '.'));
       }
 
       out.push(el('h3', 'Addresses'));
       const notes: string[] = [];
-      notes.push(r.addresses.overMax ? `${r.modules} modules is over the bus’s ${ADDR_MAX} addresses: split the display across controllers.`
+      notes.push('Every module on the bus takes its own address, one range shared by all rows; the ENUM wire only sets each module’s order within its row.');
+      notes.push(r.addresses.overMax ? `${r.modules} modules is over the bus’s ${ADDR_MAX} addresses.`
         : r.addresses.needsFlag ? `${r.modules} modules is over the controller build’s default ${DEFAULT_ADDRESSES} addresses: build it with -DSFCTL_MAX_ADDR=${r.modules} or more (up to ${ADDR_MAX}).`
         : `${r.modules} modules fit the controller build’s default ${DEFAULT_ADDRESSES} addresses.`);
       if (r.addresses.needsV3) notes.push(`Modules at addresses above ${OLD_FIRMWARE_ADDRESSES} need module firmware version 3 or later.`);

@@ -82,6 +82,9 @@ export function plan(groups) {
   // Worst row: every module at full duty, the one that draws least at full duty stalled instead.
   const rowStall = (g) => { const list = rowModules(g); return sum(list.map((m) => m.full)) - Math.min(...list.map((m) => m.full)) + MODULES.digit.stall; };
   const worstRow = used.length ? Math.max(...used.map(rowStall)) : 0;
+  // Row stalled: every module in the heaviest row stalled at once, until their stall cut-off stops them
+  // (module-board DESIGN-1 §6.2 sizes a stalled row of three at the chain pin's 3 A).
+  const rowStalled = used.length ? Math.max(...used.map((g) => sum(rowModules(g).map((m) => m.stall)))) : 0;
   const full = each('full');
   const current = {
     idle: each('idle') + CONTROLLER_MA,
@@ -89,6 +92,7 @@ export function plan(groups) {
     full: full + CONTROLLER_MA,
     stall: modules ? full - Math.min(...TYPE_ORDER.filter((t) => counts[t]).map((t) => MODULES[t].full)) + MODULES.digit.stall + CONTROLLER_MA : CONTROLLER_MA,
     worstRow,
+    rowStalled,
   };
 
   const equivalents = sum(TYPE_ORDER.map((type) => counts[type] * MODULES[type].equivalent));
@@ -104,7 +108,7 @@ export function plan(groups) {
   return {
     rows, modules, counts, equivalents, fullest,
     size: { width, height: rows * ROW_PITCH },
-    current, chainOk: worstRow <= CHAIN_PIN_MA,
+    current, chainOk: Math.max(worstRow, rowStalled) <= CHAIN_PIN_MA,
     controller, why,
     addresses: {
       needsFlag: modules > DEFAULT_ADDRESSES, overMax: modules > ADDR_MAX,
