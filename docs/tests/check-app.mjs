@@ -3,7 +3,8 @@ import { createDrum, prepareFrame, validateLayout } from '../public/demo/engine/
 
 // Every option combination of an app's own options (zoom, motion and validation don't change frames).
 export function optionStates(app) {
-  const own = app.options.filter((option) => !['zoom', 'anim', 'marks'].includes(option.id));
+  // Free-text options keep their default; only fixed-value options are enumerated.
+  const own = app.options.filter((option) => option.values && !['zoom', 'anim', 'marks'].includes(option.id));
   return own.reduce((states, option) => states.flatMap((state) => option.values.map(([value]) => ({ ...state, [option.id]: value }))),
     [{ ...app.defaults }]);
 }

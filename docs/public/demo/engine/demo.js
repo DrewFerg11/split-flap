@@ -18,7 +18,9 @@ export async function mountDemo(root, app) {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(storageKey) || '{}') || {}; } catch {}
   for (const option of app.options) {
-    if (option.values.some(([value]) => saved[option.id] === value)) state[option.id] = saved[option.id];
+    if (option.type === 'text' ? typeof saved[option.id] === 'string' : option.values.some(([value]) => saved[option.id] === value)) {
+      state[option.id] = saved[option.id];
+    }
   }
   const views = app.createViews(state);
   if (Object.hasOwn(views, saved.view)) state.view = saved.view;
@@ -130,9 +132,30 @@ export async function mountDemo(root, app) {
     groups[view.g].append(button);
     buttons.push(button);
   }
+  let typing;
   for (const option of app.options) {
     const group = el('div', 'sf-option-group');
     group.append(el('span', 'sf-control-label', option.label));
+    if (option.type === 'text') {
+      // Free text (e.g. a message): typing switches to option.view and re-renders after a short pause.
+      const input = el('textarea', 'sf-text-input');
+      input.rows = option.rows || 3;
+      input.maxLength = option.maxLength || 200;
+      input.placeholder = option.placeholder || '';
+      input.spellcheck = false;
+      input.value = state[option.id] ?? '';
+      input.setAttribute('aria-label', option.label);
+      input.addEventListener('input', () => {
+        state[option.id] = input.value;
+        if (option.view) state.view = option.view;
+        save();
+        clearTimeout(typing);
+        typing = setTimeout(render, 350);
+      });
+      group.append(input);
+      options.append(group);
+      continue;
+    }
     for (const [value, label] of option.values) {
       const button = el('button', '', label);
       button.type = 'button';
@@ -211,7 +234,7 @@ export async function mountDemo(root, app) {
   }
   const reduceChanged = () => { if (reduced.matches) state.anim = 'off'; render(); };
   reduced.addEventListener('change', reduceChanged);
-  const suspend = () => { ++generation; clearTimeout(timer); board.motion.stop(); };
+  const suspend = () => { ++generation; clearTimeout(timer); clearTimeout(typing); board.motion.stop(); };
   const visibility = () => { document.hidden ? suspend() : render(); };
   document.addEventListener('visibilitychange', visibility);
   render();

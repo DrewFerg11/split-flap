@@ -18,6 +18,8 @@
 .sf-control-group, .sf-option-group { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
 .sf-control-label { min-width: 6.7rem; font-size: 0.7rem; color: var(--sf-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .sf-options { display: grid; gap: 0.4rem; padding-top: 0.7rem; border-top: 1px solid var(--sf-line); }
+.sf-text-input { flex: 1 1 18rem; max-width: 32rem; font: 500 0.95rem "IBM Plex Mono", monospace; text-transform: uppercase; color: inherit; background: var(--sf-panel); border: 1px solid var(--sf-line); border-radius: 0.2rem; padding: 0.4rem 0.55rem; resize: vertical; }
+.sf-text-input:focus { outline: 2px solid var(--sl-color-text-accent); outline-offset: 1px; }
 .sf-demo button { font: 500 0.78rem 'Archivo', sans-serif; color: inherit; background: var(--sf-panel); border: 1px solid var(--sf-line); border-radius: 0.2rem; padding: 0.35rem 0.6rem; cursor: pointer; }
 .sf-demo button:hover { border-color: var(--sl-color-text-accent); }
 .sf-demo button[aria-pressed='true'] { color: var(--sl-color-bg); background: var(--sl-color-white); border-color: var(--sl-color-white); }
