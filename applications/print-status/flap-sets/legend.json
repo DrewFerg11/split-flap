@@ -1,0 +1,16 @@
+{
+  "symbols": {
+    "printer": "printer",
+    "thermometer": "thermometer",
+    "nozzle": "nozzle",
+    "pause": "pause",
+    "warning": "warning",
+    "cross": "cross",
+    "snowflake": "snowflake",
+    "check": "check",
+    "hand": "hand",
+    "clock": "clock",
+    "magnifier": "magnifier",
+    "hourglass": "hourglass"
+  }
+}

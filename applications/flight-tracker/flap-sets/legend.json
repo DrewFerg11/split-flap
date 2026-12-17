@@ -1,0 +1,30 @@
+{
+  "colours": {},
+  "symbols": {
+    "narrowbody A320": "narrowbody-a320",
+    "narrowbody A321": "narrowbody-a321",
+    "narrowbody B737": "narrowbody-b737",
+    "narrowbody B738": "narrowbody-b738",
+    "narrowbody B739": "narrowbody-b739",
+    "widebody B77W": "widebody-b77w",
+    "widebody B789": "widebody-b789",
+    "widebody A350": "widebody-a350",
+    "widebody A330": "widebody-a330",
+    "widebody B763": "widebody-b763",
+    "four-engine B744": "four-engine-b744",
+    "four-engine B748": "four-engine-b748",
+    "regional jet E175": "regional-jet-e175",
+    "regional jet CRJ9": "regional-jet-crj9",
+    "regional jet CRJ7": "regional-jet-crj7",
+    "turboprop DH8D": "turboprop-dh8d",
+    "turboprop AT76": "turboprop-at76",
+    "business jet C680": "business-jet-c680",
+    "business jet GLF5": "business-jet-glf5",
+    "light aircraft C172": "light-aircraft-c172",
+    "light aircraft PA28": "light-aircraft-pa28",
+    "helicopter H60": "helicopter-h60",
+    "helicopter EC35": "helicopter-ec35",
+    "unknown UNKNOWN": "unknown-unknown",
+    "clear sky CLEAR SKY": "clear-sky-clear-sky"
+  }
+}
