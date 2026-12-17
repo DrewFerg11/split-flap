@@ -44,7 +44,9 @@ test('application edits flow through the adapter and unsupported definitions fai
   assert.equal(loadDrums(source, options).name.flaps[1], 'UPDATED CLUB');
   source.drums.name[1] = { kind: 'future-kind' };
   assert.throws(() => loadDrums(source, options), /Unsupported flap in name/);
-  assert.throws(() => loadDrums(flapSets, { ...options, wildcards: {} }), /Unsupported flap in digit/);
+  const unillustrated = structuredClone(flapSets);
+  unillustrated.drums.digit[43] = { kind: 'symbol', symbol: 'wildcard' };
+  assert.throws(() => loadDrums(unillustrated, { ...options, wildcards: {} }), /Unsupported flap in digit/);
   source.drums.name.pop();
   assert.throws(() => loadDrums(source, options), /Invalid drum: name/);
 });

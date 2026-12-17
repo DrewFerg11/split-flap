@@ -7,9 +7,8 @@ import { loadDrums } from './flaps.js';
 const colours = { yellow: '#f2c230', blue: '#1f5fbf', orange: '#ee7a1f', green: '#23a05a', red: '#c8231f', white: '#eeeeea' };
 export const bodyRows = CLUBS.length;
 
-// Illustrative artwork for the three undecided main-digit wildcard flaps.
-// This does not change the application JSON or define what will be printed.
-export const wildcards = { digit: ['liver', 'jersey', 'boot'] };
+// Artwork for any `wildcard` symbols in the application JSON, per drum (none at present).
+export const wildcards = {};
 export const drums = loadDrums(flapSets, { colours, icons, wildcards });
 const modules = (header = false) => [
   { type: 'name', drum: header ? 'hname' : 'name' },
@@ -58,7 +57,7 @@ export const app = {
     },
     {
       title: 'Planned flap sets',
-      text: 'The shared application flap sets put the main-name, main-digit, and header-name divider at flap 45 (table slot 46), before the six colours. Header digits have three repeated number blocks and seven spare slots. LION is a text placeholder. LIVER, jersey, and boot illustrate the three undecided digit wildcards; they are not finalized printed artwork. Motion is illustrative, not a calibrated motor-speed simulation.',
+      text: 'The shared application flap sets put the main-name, main-digit, and header-name divider at flap 45 (table slot 46), before the six colours. Header digits have three repeated number blocks and seven spare slots. LION is a text placeholder. The main digit drum carries the football boot (flap 41), ball (flap 42), goal net (flap 43) and the star, the my-team flap (flap 44). Motion is illustrative, not a calibrated motor-speed simulation.',
     },
   ],
 };
