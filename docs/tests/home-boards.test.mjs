@@ -101,18 +101,28 @@ test('countdown: counting down is one flap a tick, except a blank leading digit 
   assert.deepEqual(count(412), ['4', '1', '2']);
   const trip = frames(countdown, 'trip');
   assert.deepEqual(turns(countdown, trip, UNITS).slice(1), [1, 1, 1]);
+  // A leading module that left home for 1 stops at the first 1 on the drum; going home from there is the rest of the
+  // drum (flap 0 is the only blank).
+  const flaps = countdown.drums.digit.flaps;
+  assert.deepEqual(flaps.flatMap((flap, i) => (flap === '' ? [i] : [])), [0]);
+  const goHome = flaps.length - flaps.indexOf('1');
+  assert.deepEqual(column(trip, TENS), ['1', '1', '1', ''], '12, 11, 10, 9');
   const home = turns(countdown, trip, TENS)[3];
-  assert.equal(home, 43);
+  assert.equal(home, goHome);
   assert(board(countdown, trip).every((t) => Math.max(...t.slice(1)) <= home), 'the longest move of the countdown');
-  assert.match(caption(countdown, 'trip'), /tens module turns home to blank, 43 flaps/);
+  assert.match(caption(countdown, 'trip'), new RegExp('tens module turns home to blank, ' + goHome + ' flaps'));
   const hundred = frames(countdown, 'hundred');
-  assert.equal(Math.max(...turns(countdown, hundred, HUNDREDS).slice(1)), 43);
+  assert.equal(Math.max(...turns(countdown, hundred, HUNDREDS).slice(1)), goHome);
+  assert.match(caption(countdown, 'hundred'), new RegExp('hundreds module goes home to blank, ' + goHome + ' flaps'));
   assert.deepEqual([TENS, UNITS].map((m) => turns(countdown, hundred, m)[3]), [1, 1], '100 → 99: tens and units step one');
 });
 
 test('countdown: a leading zero keeps every tick to one flap; counting up costs nine', () => {
   assert(turns(countdown, frames(countdown, 'zero'), TENS).slice(1).every((t) => t <= 1));
-  assert.equal(Math.max(...turns(countdown, frames(countdown, 'blank'), TENS).slice(1)), 43);
+  const flaps = countdown.drums.digit.flaps;
+  const blank = Math.max(...turns(countdown, frames(countdown, 'blank'), TENS).slice(1));
+  assert.equal(blank, flaps.length - flaps.indexOf('1'), 'tens: from the first 1 home to blank');
+  assert.match(caption(countdown, 'blank'), new RegExp('tens module turns home, ' + blank + ' flaps'));
   assert.deepEqual(turns(countdown, frames(countdown, 'since'), UNITS).slice(1), [9, 9, 9]);
   // The timer's event and icon only step forward a flap at a time; the celebration steps through the colours.
   const focus = frames(countdown, 'focus');

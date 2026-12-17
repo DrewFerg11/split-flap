@@ -1,6 +1,6 @@
 # Home Assistant board flap sets (52-flap modules)
 
-**This file is the one place for what goes on each flap** of the home assistant board board. Status:
+**This file is the one place for what goes on each flap** of the Home Assistant board. Status:
 **planned**, for the [demo](https://drewferg11.github.io/split-flap/demo/home-assistant/); nothing is printed
 yet.
 
