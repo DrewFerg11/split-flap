@@ -19,7 +19,7 @@ function createViews() {
     over: view('sky', 'Overhead', 'Overhead now', [sight('narrowbody', 'B738', 'DELTA', 'NE')],
       'A 737-800 to the north-east: the card answers "what is that?", the bottom row says whose it is and where to look. Invented sample.'),
     pass: view('sky', 'Passing', 'Passing over', ['NE', 'E', 'SE', 'S'].map(d => sight('narrowbody', 'A321', 'AMERICAN', d)),
-      'The same aircraft as it crosses the sky: only the direction module turns, one flap per step, because the eight points repeat six times round its drum.', { ms: 2200 }),
+      'The same aircraft as it crosses the sky: only the direction module turns, one flap per step, because the eight points repeat six times round its drum (every 48th step turns 5 flaps, past the open slots and the blank).', { ms: 2200 }),
     heavy: view('sky', 'Widebody', 'A widebody, high up', [sight('widebody', 'B77W', 'UNITED', 'E')], 'A long-haul twin at cruise.'),
     cargo: view('sky', 'Night cargo', 'Night cargo', [sight('widebody', 'B763', 'FEDEX', 'W'), sight('four-engine', 'B748', 'ATLAS AIR', 'NW')],
       'Late-night freighters, one after the other.', { ms: 3000 }),
@@ -44,6 +44,6 @@ export const app = {
   createViews,
   notes: [{
     title: 'Planned flap sets',
-    text: '132 mm and 66 mm are proposed module widths; the 200 mm module exists. 25 aircraft cards grouped by shape, 28 operators as plain text, and the eight compass points six times round. The silhouettes are generic shapes drawn for this project. Motion is illustrative, not a calibrated motor-speed simulation.',
+    text: '132 mm and 66 mm are proposed module widths; the 200 mm module exists. 25 aircraft cards (23 types grouped by shape, plus UNKNOWN and CLEAR SKY), 28 operators as plain text (21 airlines and cargo carriers, plus PRIVATE, MILITARY, MEDICAL, POLICE, NEWS, FLIGHT SCHOOL and UNKNOWN), and the eight compass points six times round. The silhouettes are generic shapes drawn for this project. Motion is illustrative, not a calibrated motor-speed simulation.',
   }],
 };

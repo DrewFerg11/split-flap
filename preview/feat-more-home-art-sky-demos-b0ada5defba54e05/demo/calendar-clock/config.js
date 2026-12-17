@@ -26,13 +26,13 @@ function createViews() {
     now: view('time', 'Now', 'An evening', run('2026-11-09T19:42:00Z', 4),
       'Monday, November 9, 19:42, then a minute at a time. Each minute turns only the units drum one flap; the tens drum steps at :50.', { ms: 2000 }),
     hour: view('time', 'On the hour', 'On the hour', run('2026-11-09T19:58:00Z', 4),
-      '19:58 to 20:01: at the hour three drums step together, each by one flap, because every drum repeats its cycle.', { ms: 2000 }),
+      '19:58 to 20:01: at the hour three drums step together, each usually by one flap, because every drum repeats its cycle. Once per round a drum turns further, past its spares and the blank (the flap plan lists each drum\'s seam).', { ms: 2000 }),
     midnight: view('time', 'Midnight', 'Midnight', run('2026-11-09T23:58:00Z', 4),
       'At midnight the weekday and date step with the time: MON 9 becomes TUE 10.', { ms: 2000 }),
     month: view('date', 'End of a month', 'End of a short month', run('2026-11-30T23:59:00Z', 2),
-      'November has 30 days, so 30 → 1 turns past 31 and the open slots: the date drum\'s one long move, once a month at midnight.', { ms: 3000 }),
+      'November has 30 days, so 30 → 1 turns 23 flaps, past 31, the open slots and the blank: the date drum\'s long move, once a month at midnight (22–25 flaps, depending on the month).', { ms: 3000 }),
     year: view('date', 'New year', 'New year', run('2026-12-31T23:59:00Z', 2),
-      'Every drum steps at once: THU DEC 31 23:59 becomes FRI JAN 1 00:00.', { ms: 3000 }),
+      'Every drum moves at once: THU DEC 31 23:59 becomes FRI JAN 1 00:00, with the date drum\'s month-end turn.', { ms: 3000 }),
     leap: view('date', 'Leap day', 'Leap day', run('2028-02-28T23:59:00Z', 2),
       'February 28 to 29 in a leap year is an ordinary one-flap step; the long move comes the next night.', { ms: 3000 }),
   };
@@ -48,6 +48,6 @@ export const app = {
   createViews,
   notes: [{
     title: 'Planned flap sets',
-    text: '66 mm is a proposed module width; the 33 mm minute modules exist. Every drum repeats its cycle so the next value is one flap ahead: minute units five times, minute tens eight times, hours twice, weekdays seven times, months four times. The date drum prints 1–31 once. A fixed colon insert sits between the hour and the minutes. Motion is illustrative, not a calibrated motor-speed simulation.',
+    text: '66 mm is a proposed module width; the 33 mm minute modules exist. Every drum repeats its cycle so the next value is one flap ahead: minute units five times, minute tens eight times, hours twice, weekdays seven times, months four times. Once per round each turns further, past its open slots and the blank (minute units 3 flaps every 50 minutes; tens, hour and month 5 flaps; weekday 4). The date drum prints 1–31 once, so its month-end wrap is 22–25 flaps. A fixed colon insert sits between the hour and the minutes. Motion is illustrative, not a calibrated motor-speed simulation.',
   }],
 };

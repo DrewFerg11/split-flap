@@ -209,7 +209,7 @@ export default {
         "kind": "open"
       }
     ],
-    "phrase": [
+    "phase": [
       {
         "kind": "blank"
       },
@@ -343,7 +343,85 @@ export default {
       },
       {
         "kind": "text",
-        "text": "RISES"
+        "text": "NEW MOON"
+      },
+      {
+        "kind": "text",
+        "text": "WAXING CRESCENT"
+      },
+      {
+        "kind": "text",
+        "text": "FIRST QUARTER"
+      },
+      {
+        "kind": "text",
+        "text": "WAXING GIBBOUS"
+      },
+      {
+        "kind": "text",
+        "text": "FULL MOON"
+      },
+      {
+        "kind": "text",
+        "text": "WANING GIBBOUS"
+      },
+      {
+        "kind": "text",
+        "text": "LAST QUARTER"
+      },
+      {
+        "kind": "text",
+        "text": "WANING CRESCENT"
+      },
+      {
+        "kind": "text",
+        "text": "NEW MOON"
+      },
+      {
+        "kind": "text",
+        "text": "WAXING CRESCENT"
+      },
+      {
+        "kind": "text",
+        "text": "FIRST QUARTER"
+      },
+      {
+        "kind": "text",
+        "text": "WAXING GIBBOUS"
+      },
+      {
+        "kind": "text",
+        "text": "FULL MOON"
+      },
+      {
+        "kind": "text",
+        "text": "WANING GIBBOUS"
+      },
+      {
+        "kind": "text",
+        "text": "LAST QUARTER"
+      },
+      {
+        "kind": "text",
+        "text": "WANING CRESCENT"
+      },
+      {
+        "kind": "open"
+      },
+      {
+        "kind": "open"
+      },
+      {
+        "kind": "open"
+      }
+    ],
+    "event": [
+      {
+        "kind": "blank"
+      },
+      {
+        "kind": "text",
+        "text": "NOT UP TONIGHT"
       },
       {
         "kind": "text",
@@ -351,11 +429,143 @@ export default {
       },
       {
         "kind": "text",
-        "text": "UP ALL NIGHT"
+        "text": "RISES"
       },
       {
         "kind": "text",
         "text": "NOT UP TONIGHT"
+      },
+      {
+        "kind": "text",
+        "text": "SETS"
+      },
+      {
+        "kind": "text",
+        "text": "RISES"
+      },
+      {
+        "kind": "text",
+        "text": "NOT UP TONIGHT"
+      },
+      {
+        "kind": "text",
+        "text": "SETS"
+      },
+      {
+        "kind": "text",
+        "text": "RISES"
+      },
+      {
+        "kind": "text",
+        "text": "NOT UP TONIGHT"
+      },
+      {
+        "kind": "text",
+        "text": "SETS"
+      },
+      {
+        "kind": "text",
+        "text": "RISES"
+      },
+      {
+        "kind": "text",
+        "text": "NOT UP TONIGHT"
+      },
+      {
+        "kind": "text",
+        "text": "SETS"
+      },
+      {
+        "kind": "text",
+        "text": "RISES"
+      },
+      {
+        "kind": "text",
+        "text": "NOT UP TONIGHT"
+      },
+      {
+        "kind": "text",
+        "text": "SETS"
+      },
+      {
+        "kind": "text",
+        "text": "RISES"
+      },
+      {
+        "kind": "text",
+        "text": "NOT UP TONIGHT"
+      },
+      {
+        "kind": "text",
+        "text": "SETS"
+      },
+      {
+        "kind": "text",
+        "text": "RISES"
+      },
+      {
+        "kind": "text",
+        "text": "NOT UP TONIGHT"
+      },
+      {
+        "kind": "text",
+        "text": "SETS"
+      },
+      {
+        "kind": "text",
+        "text": "RISES"
+      },
+      {
+        "kind": "text",
+        "text": "NOT UP TONIGHT"
+      },
+      {
+        "kind": "text",
+        "text": "SETS"
+      },
+      {
+        "kind": "text",
+        "text": "RISES"
+      },
+      {
+        "kind": "text",
+        "text": "NOT UP TONIGHT"
+      },
+      {
+        "kind": "text",
+        "text": "SETS"
+      },
+      {
+        "kind": "text",
+        "text": "RISES"
+      },
+      {
+        "kind": "text",
+        "text": "NOT UP TONIGHT"
+      },
+      {
+        "kind": "text",
+        "text": "SETS"
+      },
+      {
+        "kind": "text",
+        "text": "RISES"
+      },
+      {
+        "kind": "text",
+        "text": "NOT UP TONIGHT"
+      },
+      {
+        "kind": "text",
+        "text": "SETS"
+      },
+      {
+        "kind": "text",
+        "text": "RISES"
+      },
+      {
+        "kind": "text",
+        "text": "UP ALL NIGHT"
       },
       {
         "kind": "text",
@@ -364,9 +574,6 @@ export default {
       {
         "kind": "text",
         "text": "ECLIPSE TONIGHT"
-      },
-      {
-        "kind": "open"
       },
       {
         "kind": "open"

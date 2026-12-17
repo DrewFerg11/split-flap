@@ -19,7 +19,7 @@ function createViews() {
     slow: view('story', 'Slow growth', 'One scene a day', SCENES.map((_, i) => frame(i)),
       'Left on its own, the sculpture could grow one scene a day, so the city rises and falls over twelve days. Here a day is three seconds.', { ms: 3000 }),
     ...Object.fromEntries(SCENES.map((s, i) => [s, view(i < 6 ? 'scene1' : 'scene2', TITLES[i], 'Scene ' + (i + 1) + ': ' + TITLES[i].toLowerCase(), [frame(i)],
-      'Scene ' + (i + 1) + ' of 12. The cycle is printed four times round the drum, so the next scene is always one flap away.')])),
+      'Scene ' + (i + 1) + ' of 12. The cycle is printed four times round the drum, so the next scene is one flap away (every 48th press turns 5 flaps, past the open slots and the blank).')])),
   };
 }
 
