@@ -5,11 +5,46 @@ application holds its own controller build, configuration and flap sets; it uses
 (the default controller in [`firmware/controller/`](../firmware/), the module firmware, the boards)
 rather than copying them.
 
-| Folder | What |
-|---|---|
-| [`premier-league/`](premier-league/) | Premier League (EPL): table and live scores. Concept, plan, flap sets; firmware planned (#15) |
-| [`nfl/`](nfl/) | NFL: division standings with win–loss records, live games, playoff picture. **Future:** flap plan and demo only |
-| [`nhl/`](nhl/) | NHL: conference standings with points, live games, playoff series. **Future:** flap plan and demo only |
+Each application has a browser demo on the [project site](https://drewferg11.github.io/split-flap/demo/),
+grouped by category and tagged **Built**, **In progress** or **Future**. Future apps have a flap plan and
+a demo but no hardware yet; their demo pages link to an App Ideas discussion where people vote for what
+gets built next.
+
+### Sports
+
+| Folder | Status | What |
+|---|---|---|
+| [`premier-league/`](premier-league/) | In progress | Premier League (EPL): table and live scores. Concept, plan, flap sets; firmware planned (#15) |
+| [`la-liga/`](la-liga/) | Future | La Liga: the Premier League layout with Spain's clubs, cups and zones |
+| [`serie-a/`](serie-a/) | Future | Serie A: the Premier League layout with Italy's clubs, cups and zones |
+| [`bundesliga/`](bundesliga/) | Future | Bundesliga: 18 clubs, the Premier League layout with Germany's cups and zones |
+| [`ligue-1/`](ligue-1/) | Future | Ligue 1: 18 clubs, the Premier League layout with France's cups and zones |
+| [`nfl/`](nfl/) | Future | NFL: division standings with win–loss records, live games, playoff picture |
+| [`nhl/`](nhl/) | Future | NHL: conference standings with points, live games, playoff series |
+| [`mlb/`](mlb/) | Future | MLB: league standings with wins and games back, live games, postseason |
+| [`nba/`](nba/) | Future | NBA: conference standings with wins and games back, live games with scores past 100, playoffs |
+
+### Home & utility
+
+| Folder | Status | What |
+|---|---|---|
+| [`room-sign/`](room-sign/) | Future | Room status sign: an icon and a phrase by a door (`KNOCK FIRST`, `BACK AT 2:30`) |
+| [`print-status/`](print-status/) | Future | 3D print status: state and percentage, finish time and the next human step |
+| [`calendar-clock/`](calendar-clock/) | Future | Calendar clock: weekday, month and date over the time, one flap per minute (proposed 66 mm modules) |
+
+### Sky & nature
+
+| Folder | Status | What |
+|---|---|---|
+| [`moon-phase/`](moon-phase/) | Future | Moon phase: picture, phase, percentage lit, and rise or set time |
+| [`flight-tracker/`](flight-tracker/) | Future | Overhead flight tracker: aircraft silhouette and type, operator, direction (proposed 132 and 66 mm modules) |
+
+### Art & play
+
+| Folder | Status | What |
+|---|---|---|
+| [`drawing-prompts/`](drawing-prompts/) | Future | Drawing prompts: a subject and a constraint, each on its own module |
+| [`seed-city/`](seed-city/) | Future | Seed City: a one-module sculpture that grows from a seed to a city and back |
 
 ## Naming
 
