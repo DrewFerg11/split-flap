@@ -33,6 +33,7 @@ export default defineConfig({
         { label: 'Display demos', slug: 'demo' },
         // Starlight adds Astro's base to sidebar links; prefixing base here would duplicate it.
         { label: 'Premier League demo', link: '/demo/premier-league/' },
+        { label: 'Plan a board', slug: 'guide/planner' },
         { label: 'Firmware', slug: 'guide/firmware' },
       ],
     }),

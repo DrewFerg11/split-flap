@@ -1,0 +1,26 @@
+---
+title: Plan a board
+description: Module count, size, 12 V current, controller and flap count for a display layout.
+---
+
+import BoardPlanner from '../../../components/BoardPlanner.astro';
+
+Start from one of the [display demos](../../demo/) or build a layout row by row. The planner counts
+the modules, works out the size of the board, the current it draws at 12 V and the controller board it
+needs, and how many flaps there are to print.
+
+<BoardPlanner />
+
+## Where the numbers come from
+
+Every figure is from a file in the repository; the page links each one next to the result it sets.
+
+- **Currents:** bench readings at 12 V of 33 mm and 200 mm modules, alone and in rows of three and six
+  ([current measurements](https://github.com/DrewFerg11/split-flap/blob/main/pcb/module-board/design/current-measurements.md)).
+  Larger boards are scaled from those readings, which grew in step with the module count on the bench.
+  The controller-direct power budget is worked the same way and should be confirmed with a scope on the
+  first 3 × 15 build.
+- **Size:** module widths as drawn in the demos (the 33 mm module is 43 mm wide) and a module height of
+  74.45 mm. Frames, end caps and the rail add to it.
+- **Controller boards:** the [controller lineup](https://github.com/DrewFerg11/split-flap/blob/main/pcb/controllers.md).
+  controller-mini is planned and controller-direct is designed but not yet ordered.
