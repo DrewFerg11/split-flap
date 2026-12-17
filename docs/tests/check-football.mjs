@@ -15,4 +15,15 @@ export function checkFootball({ full, match2, match3, clubs, league }) {
   assert.equal(league.zone(1, 'early'), 'c:blue');
   assert.equal(league.zone(clubs.length, 'early'), 'c:red');
   for (const drum of Object.values(full.drums)) assert.deepEqual(drum.flaps.slice(46), ['c:yellow', 'c:blue', 'c:orange', 'c:green', 'c:red', 'c:white']);
+  const { EARLY, END, GAMES } = league.data;
+  // A finished game's result is the score that was on the board at FULL TIME.
+  for (const g of GAMES.filter((g) => g[0] === 'FULL TIME')) assert.deepEqual([g[6], g[7]], [g[3], g[5]], g[2] + ' v ' + g[4]);
+  // The movement column describes one previous table: undoing each move gives every position exactly once.
+  const previous = EARLY.map((r, i) => i + (r[4] === '=' ? 0 : (r[4][0] === '↑' ? 1 : -1) * Number(r[4].slice(1))));
+  assert.deepEqual([...previous].sort((a, b) => a - b), EARLY.map((_, i) => i), 'movement is a consistent reordering');
+  // Goal differences net to zero; tables are sorted by points then goal difference.
+  for (const table of [EARLY, END]) {
+    assert.equal(table.reduce((sum, r) => sum + r[2], 0), 0);
+    table.slice(1).forEach((r, i) => assert(r[1] < table[i][1] || (r[1] === table[i][1] && r[2] <= table[i][2]), r[0] + ' is in order'));
+  }
 }
