@@ -44,6 +44,7 @@ function readDemo(directory: string, slug: string): Demo {
   if (!oneOf(CATEGORIES, manifest.category)) fail('category must be one of ' + CATEGORIES.map((c) => c.id).join(', '));
   if (!oneOf(STATUSES, manifest.status)) fail('status must be one of ' + STATUSES.map((s) => s.id).join(', '));
   if (manifest.parent !== undefined && (typeof manifest.parent !== 'string' || !SLUG.test(manifest.parent))) fail('invalid parent');
+  if (manifest.parent === slug) fail('a demo cannot be its own parent');
   if (manifest.tab !== undefined && typeof manifest.tab !== 'string') fail('tab must be text');
   if (manifest.discussion !== undefined && !(Number.isInteger(manifest.discussion) && manifest.discussion > 0)) {
     fail('discussion must be a GitHub Discussions number');
@@ -78,14 +79,18 @@ export function getCatalogue() {
 
 export const DISCUSSIONS_URL = 'https://github.com/DrewFerg11/split-flap/discussions/';
 
-/** Upvotes per discussion number, written by scripts/fetch-votes.mjs; empty when counts weren't fetched. */
+/**
+ * Upvotes per discussion number, written by scripts/fetch-votes.mjs before every build; empty when it
+ * hasn't run. A corrupt or wrongly shaped file fails the build rather than showing zero votes everywhere.
+ */
 export function getVotes(): Record<string, number> {
   const file = resolve('src/generated/votes.json');
-  try {
-    return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
-  } catch {
-    return {};
-  }
+  if (!existsSync(file)) return {};
+  const votes = JSON.parse(readFileSync(file, 'utf8'));
+  const valid = votes && typeof votes === 'object' && !Array.isArray(votes) &&
+    Object.entries(votes).every(([number, count]) => /^[1-9]\d*$/.test(number) && Number.isInteger(count) && (count as number) >= 0);
+  if (!valid) throw new Error(file + ' is not a map of discussion numbers to vote counts');
+  return votes;
 }
 
 /** A demo and its variants, main demo first; a single entry when there are no variants. */
