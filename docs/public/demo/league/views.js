@@ -88,6 +88,14 @@ export const checker = ({ bodyRows }) => ({ g: "pat", label: "Checker", title: "
 // Horizontal colour bands down the board, top to bottom ("" is a black band of blank flaps).
 export const bands = (colours, bodyRows) => Array.from({ length: bodyRows }, (_, i) => fill(colours[Math.min(colours.length - 1, Math.floor(i * colours.length / bodyRows))]));
 
+// The star (my-team) flap on a team's rows wherever its left digit module is free. Takes finished views.
+export function starTeam(views, name) {
+  const star = row => row[0] === name && row[1] === "" ? [row[0], "#star", row[2]] : row;
+  return Object.fromEntries(Object.entries(views).map(([id, view]) => [id, {
+    ...view, build() { const model = view.build(); return { ...model, frames: model.frames.map(frame => frame.map(star)) }; },
+  }]));
+}
+
 // Prepend the header row to every body frame, as the engine expects.
 export function finishViews(views) {
   return Object.fromEntries(Object.entries(views).map(([id, view]) => [id, {
