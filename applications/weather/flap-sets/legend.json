@@ -1,0 +1,16 @@
+{
+  "symbols": {
+    "sun icon": "sun",
+    "moon icon": "moon",
+    "partly-cloudy icon": "partly-cloudy",
+    "cloud icon": "cloud",
+    "fog icon": "fog",
+    "rain icon": "rain",
+    "storm icon": "storm",
+    "snow icon": "snow",
+    "sleet icon": "sleet",
+    "wind icon": "wind",
+    "hot icon": "hot",
+    "warning icon": "warning"
+  }
+}
