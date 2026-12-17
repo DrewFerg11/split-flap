@@ -1,4 +1,7 @@
 {
   "title": "Premier League (EPL)",
-  "description": "Explore standings, matchday layouts, cups, and colour patterns on a configurable split-flap display."
+  "description": "Explore standings, matchday layouts, cups, and colour patterns on a configurable split-flap display.",
+  "category": "sports",
+  "status": "in-progress",
+  "tab": "Full board"
 }
