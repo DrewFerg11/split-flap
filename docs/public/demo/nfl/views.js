@@ -1,9 +1,17 @@
-import { DIVISIONS, RECORDS, GAMES, RESULTS, SCHEDULE, BYES, SUPER_BOWL } from "./data.js";
+import { MY_TEAM, DIVISIONS, RECORDS, GAMES, RESULTS, SCHEDULE, BYES, SUPER_BOWL } from "./data.js";
 import { num, clockTime } from "../league/numbers.js";
 import { BLANK, DIVIDER, fill, team, pad as padTo, bigScore, gameBlock, gameRows, scoreWave, rainbow, checker, finishViews } from "../league/views.js";
 
 // "t13:00" Eastern -> [hour flap, minute flap] on a 12-hour clock, Eastern or Pacific.
 export const kickoff = (t, zone) => clockTime(t, { shift: zone === "pt" ? -3 : 0, twelveHour: true });
+
+// The star (my-team) flap on the followed team's rows wherever the left digit module is free.
+export function starMyTeam(views) {
+  const star = row => row[0] === MY_TEAM && row[1] === "" ? [row[0], "#star", row[2]] : row;
+  return Object.fromEntries(Object.entries(views).map(([id, view]) => [id, {
+    ...view, build() { const model = view.build(); return { ...model, frames: model.frames.map(frame => frame.map(star)) }; },
+  }]));
+}
 
 export function createViews(state, bodyRows) {
   const time = t => kickoff(t, state.zone);
@@ -83,7 +91,7 @@ export function createViews(state, bodyRows) {
         caption: "A countdown in days over last season's standings. The header digits count to 99; the conference could alternate with the NFC." }) },
 
     td: scoreWave({ bodyRows, label: "Touchdown", title: "Pattern: touchdown", header: ["LIVE", "", ""], holdHeader: ["TOUCHDOWN", "", ""],
-      hold: [["QTR", "", "4"], ["CHIEFS", ...num(31)], ["BRONCOS", ...num(20)]],
+      hold: [["QTR", "", "4"], ["TEXANS", ...num(17)], [MY_TEAM, ...num(31)]],
       caption: "A red band rolls down the board, then the scoring game sits in the middle under TOUCHDOWN in the header. The real speed depends on how fast the drums turn." }),
     champ: { g: "pat", label: "Champions", title: "Pattern: champions",
       build: () => {
@@ -97,5 +105,5 @@ export function createViews(state, bodyRows) {
     check: checker({ bodyRows }),
   };
 
-  return finishViews(VIEWS);
+  return starMyTeam(finishViews(VIEWS));
 }

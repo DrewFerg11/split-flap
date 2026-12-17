@@ -12,7 +12,10 @@ import { num, clockTime } from '../public/demo/league/numbers.js';
 import { boardLayout, rowsLayout } from '../public/demo/league/board.js';
 import { gameRows, scoreWave, champions, finishViews } from '../public/demo/league/views.js';
 import { app as nfl } from '../public/demo/nfl/config.js';
-import { TEAMS as NFL_TEAMS } from '../public/demo/nfl/data.js';
+import { app as nflGame2 } from '../public/demo/nfl-game-2/config.js';
+import { app as nflGame3 } from '../public/demo/nfl-game-3/config.js';
+import { app as nflTeam } from '../public/demo/nfl-team/config.js';
+import { TEAMS as NFL_TEAMS, MY_TEAM as NFL_MY_TEAM } from '../public/demo/nfl/data.js';
 
 const flapSets = JSON.parse(readFileSync(new URL('../../applications/premier-league/flap-sets/flap-sets.json', import.meta.url), 'utf8'));
 
@@ -209,29 +212,39 @@ test('league kit numbers, clocks and layouts work for boards of any size', () =>
   assert.equal(rowsLayout(3).rows.length, 3);
 });
 
-test('NFL: every view in every option fits the board and uses only printed flaps', () => {
+test('NFL: every board, view and option fits its rows and uses only printed flaps', () => {
   const drums = Object.fromEntries(Object.entries(nfl.drums).map(([id, definition]) => [id, createDrum(id, definition)]));
-  validateLayout(nfl.layout, drums);
-  assert.equal(nfl.layout.rows.length, 21);
   assert.equal(NFL_TEAMS.length, 32);
+  assert(NFL_TEAMS.includes(NFL_MY_TEAM));
   for (const name of NFL_TEAMS) assert(drums.name.flaps.includes(name), name + ' is on the name drum');
   for (const drum of Object.values(drums)) {
     assert.equal(drum.flaps.length, 52);
     assert.deepEqual(drum.flaps.slice(46), ['c:yellow', 'c:blue', 'c:orange', 'c:green', 'c:red', 'c:white']);
   }
-  for (const season of ['mid', 'end']) for (const zone of ['et', 'pt']) {
-    const views = nfl.createViews({ ...nfl.defaults, season, zone });
-    assert(Object.hasOwn(views, nfl.defaults.view));
-    for (const [id, view] of Object.entries(views)) {
-      assert(nfl.groups.some(([group]) => group === view.g), id + ': unknown group');
-      const model = view.build();
-      assert(model.frames.length > 0);
-      assert((model.still || 0) < model.frames.length);
-      for (const frame of model.frames) {
-        const result = prepareFrame(frame, nfl.layout, drums);
-        assert.deepEqual(result.issues, [], season + '/' + zone + ' ' + id + ': every target must exist on its drum');
-        assert.equal(result.targets.length, 63);
+  let starred = 0;
+  for (const [board, rows] of [[nfl, 21], [nflGame2, 2], [nflGame3, 3], [nflTeam, 5]]) {
+    const boardDrums = Object.fromEntries(Object.entries(board.drums).map(([id, definition]) => [id, createDrum(id, definition)]));
+    for (const [id, drum] of Object.entries(boardDrums)) assert.deepEqual(drum.flaps, drums[id].flaps, board.id + ' shares the ' + id + ' drum');
+    validateLayout(board.layout, boardDrums);
+    assert.equal(board.layout.rows.length, rows, board.id + ' rows');
+    for (const season of ['mid', 'end']) for (const zone of ['et', 'pt']) {
+      const views = board.createViews({ ...board.defaults, season, zone });
+      assert(Object.hasOwn(views, board.defaults.view));
+      for (const [id, view] of Object.entries(views)) {
+        assert(board.groups.some(([group]) => group === view.g), board.id + ' ' + id + ': unknown group');
+        const model = view.build();
+        assert(model.frames.length > 0);
+        assert((model.still || 0) < model.frames.length);
+        for (const frame of model.frames) {
+          assert.equal(frame.length, rows, board.id + ' ' + id + ': one entry per row');
+          const result = prepareFrame(frame, board.layout, boardDrums);
+          assert.deepEqual(result.issues, [], board.id + ' ' + season + '/' + zone + ' ' + id + ': every target must exist on its drum');
+          assert.equal(result.targets.length, rows * 3);
+          starred += frame.filter((row) => row[1] === '#star').length;
+          assert(frame.every((row) => row[1] !== '#star' || row[0] === NFL_MY_TEAM), 'only the followed team gets the star');
+        }
       }
     }
   }
+  assert(starred > 0, 'the followed team is starred somewhere');
 });

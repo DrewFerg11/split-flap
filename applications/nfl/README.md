@@ -17,6 +17,20 @@ leagues by changing flaps.
 | Results, schedule | 2 rows per game, away above home; the schedule shows kick-off times on a 12-hour clock, Eastern or Pacific. |
 | Season | Bye week, Super Bowl, off-season countdown, and colour patterns (touchdown, champions). |
 
+20 rows because one conference by division is the page people read: 16 teams plus a row naming each
+division. Smaller builds use the same modules and printed drums, following one team:
+
+| Board | Rows | Modules | Shows |
+|---|---|---|---|
+| Full | header + 20 | 63 | everything above |
+| Team board | header + 4 | 15 | the team's division standings, its live game, next game and last result |
+| Game, 3 rows | 3 | 9 | the team's game: status, away, home |
+| Game, 2 rows | 2 | 6 | the team's game: away and home, the score alternating with the quarter |
+
+The followed team is one setting (`MY_TEAM` in the demo's data; the Colts in the samples). The star flap
+marks it wherever a digit module is free, and the single-game boards flash its colour for a touchdown,
+since `TOUCHDOWN` is a header flap.
+
 ## Flap sets
 
 [`flap-sets/flap-sets.md`](flap-sets/flap-sets.md) is the plan, flap by flap, and the reasoning;
