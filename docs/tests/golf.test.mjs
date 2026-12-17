@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { checkApp } from './check-app.mjs';
 import { app, layout, leaderboard, position, toPar, thru, spell } from '../public/demo/golf/config.js';
+import { BIRDIE } from '../public/demo/golf/data.js';
+import { travel } from '../public/demo/league/travel.js';
 
 test('golf: every view fits the 16-module rows and uses only printed flaps', () => {
   checkApp(app, 11);
@@ -28,6 +30,29 @@ test('golf: scores to par, positions with ties, holes and names', () => {
 test('golf: tied players share the better position', () => {
   const rows = leaderboard([['A', -5, 'F'], ['B', -7, 'F'], ['C', -5, 'F'], ['D', -4, 'F']]);
   assert.deepEqual(rows.map((row) => row.slice(0, 2).join('')), ['1', 'T2', 'T2', '4']);
+});
+
+test('golf: the birdie lowers the score by one, holes never go back, and the row rises or holds', () => {
+  const frames = app.createViews(app.defaults).birdie.build().frames;
+  const row = (frame) => frame.slice(1).find((r) => r.slice(2, 12).join('') === BIRDIE.player);
+  const [before, after] = [row(frames[0]), row(frames[2])];
+  const score = (r) => { const t = r.slice(12, 14).join(''); return t === 'E' ? 0 : Number(t.replace('−', '-').replace('+', '')); };
+  const holes = (r) => (r[15] === 'F' ? 18 : Number(r.slice(14, 16).join('')));
+  const place = (r) => Number(r.slice(0, 2).join('').replace('T', ''));
+  assert.equal(score(after), score(before) - 1, 'one stroke better');
+  assert.equal(holes(after), holes(before) + 1, 'one more hole played');
+  assert(place(after) <= place(before), 'the row rises or holds');
+  assert(frames[1].slice(1).some((r) => r.every((cell) => cell === 'c:red')), 'the row flashes red');
+  // Everyone else is the same before and after.
+  const others = (frame) => frame.slice(1).filter((r) => r.slice(2, 12).join('') !== BIRDIE.player && r[2]).map((r) => r.slice(2).join('|'));
+  assert.deepEqual(others(frames[0]).sort(), others(frames[2]).sort());
+});
+
+test('golf: the colour view turns every module both ways, and the apostrophe is printed', () => {
+  const frames = app.createViews(app.defaults).green.build().frames;
+  const steps = travel([...frames, ...frames], layout, app.drums);
+  assert(steps.every((step) => step.moved === 176), JSON.stringify(steps));
+  assert(app.drums.char.flaps.includes("'"));
 });
 
 test('golf: the playoff ends with the winner first and the runner-up second', () => {

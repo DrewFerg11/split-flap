@@ -1,5 +1,5 @@
 import flapSets from './flap-sets.generated.js';
-import { ROUND_3, MOVING, FINAL, PLAYOFF } from './data.js';
+import { ROUND_3, MOVING, FINAL, PLAYOFF, BIRDIE } from './data.js';
 import { COLOURS, TYPOGRAPHY, DISPLAY_OPTIONS, TYPES } from '../league/board.js';
 import { loadDrums } from '../league/flaps.js';
 import { travel } from '../league/travel.js';
@@ -61,8 +61,9 @@ function createViews() {
   const V = (g, label, title, frames, caption, extra = {}) => ({ g, label, title, build: () => ({ frames, caption, ...extra }) });
   const moving = MOVING.map((players) => [header('ROUND 3'), ...pad(leaderboard(players))]);
   const steps = travel(moving, layout, drums).slice(1);
-  const birdie = MOVING[1].map(([name, s, h]) => (name === 'HAYASHI' ? [name, -7, 14] : [name, s, h]));
-  const flashed = pad(leaderboard(birdie)).map((row) => (row.slice(2, 2 + NAME).join('') === 'HAYASHI' ? colourRow('red') : row));
+  // The board one hole earlier for the birdie player only: a stroke worse, a hole fewer. Everyone else holds.
+  const before = BIRDIE.after.map(([name, s, h]) => (name === BIRDIE.player ? [name, s + 1, h - 1] : [name, s, h]));
+  const flashed = pad(leaderboard(before)).map((row) => (row.slice(2, 2 + NAME).join('') === BIRDIE.player ? colourRow('red') : row));
   const finalBoard = pad(leaderboard(FINAL));
   const [a, b] = PLAYOFF.players;
   const playoffRows = (scores) => pad(leaderboard(scores.map(([name, s]) => [name, s, PLAYOFF.hole])));
@@ -78,8 +79,8 @@ function createViews() {
       { ms: 3500 }),
     final: V('board', 'Final round', 'Final round, all finished', [[header('FINAL'), ...finalBoard]],
       'Everyone has finished: F in the last column. Two players tie for the lead at −14.'),
-    birdie: V('moments', 'Birdie', 'A birdie, a climb', [[header('ROUND 3'), ...pad(leaderboard(birdie))], [header('ROUND 3'), ...flashed], [header('ROUND 3'), ...pad(leaderboard(MOVING[1]))]],
-      'A player\'s row flashes red for a birdie on the fifteenth, then the new score shows and the row climbs the board.', { ms: 2400 }),
+    birdie: V('moments', 'Birdie', 'A birdie, a climb', [[header('ROUND 3'), ...pad(leaderboard(before))], [header('ROUND 3'), ...flashed], [header('ROUND 3'), ...pad(leaderboard(BIRDIE.after))]],
+      'HAYASHI birdies the fifteenth: the row flashes red, then shows −8 through 15 and climbs from T7 to T5. Nobody else changes.', { ms: 2400 }),
     playoff: V('moments', 'Playoff', 'Playoff and champion', [
       [header('FINAL'), ...finalBoard],
       [header('PLAYOFF'), ...playoffRows([a, [b[0], -14]])],
@@ -89,7 +90,7 @@ function createViews() {
     green: V('moments', 'Colour bands', 'Pattern: course colours', [
       [colourRow('white'), ...Array.from({ length: bodyRows }, (_, i) => colourRow(i < 7 ? 'green' : i < 9 ? 'yellow' : 'blue'))],
       [header('ROUND 3'), ...pad(leaderboard(ROUND_3))],
-    ], 'Every module turns to a colour, sky, fairway, bunker and water, then back to the leaderboard. Both drums print all six colours.', { ms: 2200 }),
+    ], 'Every module turns to a colour, sky, fairway, bunker and water, then back to the round 3 leaderboard: all 176 modules move both ways. Both drums print all six colours.', { ms: 2200 }),
   };
 }
 

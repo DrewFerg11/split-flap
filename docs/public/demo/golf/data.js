@@ -18,6 +18,9 @@ export const MOVING = [
     ['KRUGER', -5, 'F'], ['THACKERAY', -5, 13]],
 ];
 
+// A birdie: HAYASHI makes 3 on the fifteenth, going from −7 through 14 to −8 through 15 (MOVING[1]).
+export const BIRDIE = { player: 'HAYASHI', after: MOVING[1] };
+
 // Sunday: the final round finished, two players tied for the lead.
 export const FINAL = [
   ['NAKASHIMA', -14, 'F'], ['ALVARADO', -14, 'F'], ['LARSSON', -12, 'F'], ['HAYASHI', -11, 'F'], ['MCALLISTER', -10, 'F'],
