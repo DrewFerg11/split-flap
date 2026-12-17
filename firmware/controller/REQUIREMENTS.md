@@ -4,7 +4,7 @@
 as the record of what the controller firmware must do and why.
 
 **Target:** ESP32-S3-WROOM-1 N16R8 (dual core, 16 MB flash, 8 MB octal PSRAM) on the
-[controller board](../../pcb/controller/design/DESIGN-1.md), the only supported target (the earlier
+[controller-rail board](../../pcb/controller-rail/design/DESIGN-1.md), the only supported target (the earlier
 `esp32dev` and `c3` bench envs were removed).
 
 ## 1. Goals
@@ -104,7 +104,7 @@ IDs are for traceability into the issues.
 
 | ID | Requirement |
 |---|---|
-| B1 | Pin map for the controller board: status LED GPIO15, SETUP / panel NEXT GPIO16, panel DO GPIO18, I²C 8/9, INA226 alert 17, panel LED1 GPIO1 and LED2 GPIO14, fan GPIO42, ENUM GPIO7, bus GPIO4/5/6. |
+| B1 | Pin map for the controller-rail board: status LED GPIO15, SETUP / panel NEXT GPIO16, panel DO GPIO18, I²C 8/9, INA226 alert 17, panel LED1 GPIO1 and LED2 GPIO14, fan GPIO42, ENUM GPIO7, bus GPIO4/5/6. |
 | B2 | 12 V monitor (INA226): supply voltage always; current only when a shunt is configured, otherwise reported as unavailable. |
 | B3 | 12 V lost while the ESP stays alive (USB): stop bus traffic, hold ENUM low, report "display off"; on return, re-address and home. |
 | B4 | Optional OLED front panel with the page / action menu in the board design §7.4; works with Wi-Fi down. |
