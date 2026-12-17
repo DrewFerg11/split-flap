@@ -1,6 +1,6 @@
 +++
 # Notes for this release. The release tag's version must match.
-version = "0.1.0-rc.3"
+version = "0.1.0-rc.4"
 status = "Release candidate"
 status_details = ["bench-tested on controller board v0.1 (ESP32-S3)", "the controller board is the only supported target"]
 prerelease_note = "a release candidate, published so other tools (the emulator, the web flasher) can pin a version. Bench-tested only; not yet run on a full display. Pair it with module firmware v0.1.0-rc.1."
@@ -23,15 +23,19 @@ Home Assistant over MQTT, and updates itself over Wi-Fi from the firmware catalo
 still runs the display.
 
 One build, `controller`, for the controller board (ESP32-S3-DevKitC-1 N16R8). Controller builds are named
-after the board they run on (`pcb/controller`), not the chip.
+after the board they run on (`pcb/controller`), not the chip. A second asset set, `controller-qemu`, is the
+same firmware for the emulator's QEMU runs (radio off, DIO flash); it is not for a real board and the web
+installer doesn't offer it.
 
 Install from the [firmware guide](https://drewferg11.github.io/split-flap/guide/firmware/) (desktop Chrome
 or Edge).
 
 ## Changes in this candidate
 
-- The console is mirrored on UART0 (the dev board's UART port, GPIO43/44, 115200) as well as native USB, so
-  hosts without USB-CDC (the emulator's QEMU runs) can reach it.
+- Radio off: `radio off` in the console (or `radio_off` = 1, `u8`, in the `sfnet` NVS namespace) keeps
+  Wi-Fi from starting at the next boot, for a controller that only drives the bus. `radio on`, or holding
+  SETUP / NEXT at power-up, turns it back on. Without the setting nothing changes.
+- New `controller-qemu` release assets for running the controller under QEMU (radio fixed off, DIO flash).
 
 ## Upgrading from v0.1.0-rc.1
 

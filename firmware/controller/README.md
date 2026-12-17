@@ -212,6 +212,8 @@ Enter each Wi-Fi command on its own line in the USB console.
 | `wifi` | Show connection state, hostname, IP address and signal strength when connected |
 | `wifi set <ssid> <pass>` | Try a network and save it after connecting. Double-quote either value if it contains spaces. Use `""` for an open network. |
 | `wifi forget` | Clear the network profile and start the hotspot |
+| `radio` | Show whether the radio is on or off |
+| `radio on` / `radio off` | Save whether Wi-Fi starts at boot. Applies at the next restart. |
 
 Use the PlatformIO monitor with local echo disabled for password entry. Keep Arduino core logging
 below verbose because its HTTP parser traces form values at that level. The profile is stored in
@@ -234,6 +236,35 @@ of priority.
 | Connecting | 125 ms on, 125 ms off |
 | No recent module reply | Two short flashes every two seconds |
 | Connected | A short heartbeat every two seconds |
+
+### Radio off
+
+With the radio off the controller never starts Wi-Fi: no station, hotspot, scan, web UI, MQTT,
+time sync or update checks. The bus, console, display and panel run as usual. Use it for a
+controller that only drives the bus, or to run the firmware where no radio exists, such as an
+emulator. `wifi` commands and Improv provisioning are refused while it is off, and the saved network
+profile is kept.
+
+The setting is a `u8` key `radio_off` in the `sfnet` NVS namespace (partition `nvs`); `1` turns
+the radio off. A missing key, or any other value, leaves it on, so a freshly erased NVS partition
+starts Wi-Fi as normal. An NVS image holding only this key is valid. The controller reads it once at
+power-up, before the network task starts. Set it with `radio off` in the console, or write it into
+the flash image. To turn the radio back on, enter `radio on` and restart, or hold SETUP / NEXT during
+power-up: that clears the key and opens the setup hotspot.
+
+### QEMU build
+
+`controller-qemu` is the controller firmware for QEMU's `esp32s3` machine, published with each
+release next to the controller build (asset names end in `-controller-qemu`). It isn't offered by
+the web installer and isn't for a real board. Two settings differ:
+
+- The radio is fixed off at build time (`SFCTL_RADIO_OFF`): it never reads `radio_off`, and
+  `radio on` and the SETUP hold do nothing. QEMU has no radio, and starting it stalls on PHY
+  calibration before the bus starts.
+- Flash runs in DIO (`dio_opi`). QEMU returns bad data for QIO flash reads, so NVS is erased at boot
+  and LittleFS won't mount.
+
+It carries its own build name, so it never takes, or is offered as, a controller update.
 
 ## Local web UI
 
@@ -361,7 +392,7 @@ Select **Install available update** to install a matching newer release, or use 
 
 For offline updates, select the raw application `firmware.bin` in **Upload and install**. Use the controller's own binary for the current board. **Replace the current app** allows a different project built for that board. The upload checks the image header, board, chip and inactive slot size. The web server streams it directly into the inactive slot and the upload control shows transfer progress. A bundled USB install image is a different artifact.
 
-A downloaded or manually uploaded image writes only the inactive app partition. Wi-Fi, MQTT, module settings and LittleFS stay in place. The new slot is confirmed after 30 seconds with the bus worker initialized and the configured Wi-Fi connected. If it crashes or resets before confirmation, the rollback-enabled bootloader can return to the previous slot. Firmware that stays up without meeting the health conditions requests rollback after two minutes.
+A downloaded or manually uploaded image writes only the inactive app partition. Wi-Fi, MQTT, module settings and LittleFS stay in place. The new slot is confirmed after 30 seconds with the bus worker initialized and the configured Wi-Fi connected (not required while the radio is off). If it crashes or resets before confirmation, the rollback-enabled bootloader can return to the previous slot. Firmware that stays up without meeting the health conditions requests rollback after two minutes.
 
 The updater is available through `GET /api/update`, `PUT /api/update` for policy, `POST /api/update/install` with `{}`, and `POST /api/update/image` with an `application/octet-stream` body. Include `X-Admin-Password` as required for other writes. The optional `X-Replace-App: true` header permits an explicit project swap.
 
