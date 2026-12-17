@@ -27,9 +27,12 @@ export function checkFootball({ full, match2, match3, clubs, league }) {
     assert(points >= 2 * games && points <= 3 * games, rounds + ' rounds: ' + points + ' points from ' + games + ' games');
     assert(table.every((r) => r[1] <= 3 * rounds && r[1] !== 3 * rounds - 1), 'every club\'s points are reachable');
   }
-  // Goal differences net to zero; tables are sorted by points then goal difference.
+  // Goal differences net to zero; tables are sorted by points, then goal difference, then goals scored.
   for (const table of [EARLY, END]) {
     assert.equal(table.reduce((sum, r) => sum + r[2], 0), 0);
-    table.slice(1).forEach((r, i) => assert(r[1] < table[i][1] || (r[1] === table[i][1] && r[2] <= table[i][2]), r[0] + ' is in order'));
+    table.slice(1).forEach((r, i) => {
+      const a = table[i];
+      assert(r[1] < a[1] || (r[1] === a[1] && (r[2] < a[2] || (r[2] === a[2] && r[3] <= a[3]))), r[0] + ' is in order below ' + a[0]);
+    });
   }
 }
