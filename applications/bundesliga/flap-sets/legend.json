@@ -1,0 +1,17 @@
+{
+  "colours": {
+    "yellow": "yellow",
+    "cl blue": "blue",
+    "europa orange": "orange",
+    "conference green": "green",
+    "red": "red",
+    "white": "white"
+  },
+  "symbols": {
+    "ball": "ball",
+    "trophy": "trophy",
+    "boot": "boot",
+    "goal net": "net",
+    "star": "star"
+  }
+}
