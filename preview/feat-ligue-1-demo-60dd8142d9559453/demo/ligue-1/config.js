@@ -18,7 +18,7 @@ export const league = {
     if (pos >= 1 && pos <= 4) return 'c:blue'; if (pos >= 5 && pos <= 5) return 'c:orange'; if (pos >= 6 && pos <= 6) return 'c:green'; if (pos >= 16 && pos <= 16) return 'c:white'; if (pos >= 17 && pos <= 18) return 'c:red';
     return '';
   },
-  zones: "Champions League blue (1–4), Europa orange (5), Conference green (6), the relegation play-off white (16), relegation red (17–18), and champions yellow at the end.",
+  zones: "Champions League blue (1–4), Europa orange (5), Conference green (6), the relegation play-off white (16), relegation red (17–18), and the champions (1st) in yellow at the end of the season.",
   cup: { name: "COUPE DE FRANCE", final: "COUPE DE FRANCE FINAL", title: "Coupe de France", short: "Coupe" },
   europe: EUROPE,
   flag: {"name": "French", "colours": ["blue", "white", "red"], "vertical": true},
