@@ -10,6 +10,7 @@ rather than copying them.
 | [`premier-league/`](premier-league/) | Premier League (EPL): table and live scores. Concept, plan, flap sets; firmware planned (#15) |
 | [`nfl/`](nfl/) | NFL: division standings with win–loss records, live games, playoff picture. **Future:** flap plan and demo only |
 | [`nhl/`](nhl/) | NHL: conference standings with points, live games, playoff series. **Future:** flap plan and demo only |
+| [`mlb/`](mlb/) | MLB: league standings with wins and games back, live games, postseason. **Future:** flap plan and demo only |
 
 ## Naming
 

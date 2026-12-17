@@ -21,6 +21,12 @@ import { app as nhlGame2 } from '../public/demo/nhl-game-2/config.js';
 import { app as nhlGame3 } from '../public/demo/nhl-game-3/config.js';
 import { app as nhlTeam } from '../public/demo/nhl-team/config.js';
 import { TEAMS as NHL_TEAMS, MY_TEAM as NHL_MY_TEAM } from '../public/demo/nhl/data.js';
+import { app as mlb } from '../public/demo/mlb/config.js';
+import { app as mlbGame2 } from '../public/demo/mlb-game-2/config.js';
+import { app as mlbGame3 } from '../public/demo/mlb-game-3/config.js';
+import { app as mlbTeam } from '../public/demo/mlb-team/config.js';
+import { TEAMS as MLB_TEAMS, MY_TEAM as MLB_MY_TEAM } from '../public/demo/mlb/data.js';
+import { gamesBack } from '../public/demo/mlb/views.js';
 
 const flapSets = JSON.parse(readFileSync(new URL('../../applications/premier-league/flap-sets/flap-sets.json', import.meta.url), 'utf8'));
 
@@ -219,10 +225,10 @@ test('league kit numbers, clocks and layouts work for boards of any size', () =>
 
 // A league demo: every board (full, single-game, team) and view, in every option, fits its rows and asks
 // only for printed flaps; all teams are on the name drum; the star marks only the followed team.
-function checkLeague({ boards, teams, myTeam, zones }) {
+function checkLeague({ boards, teams, teamCount, myTeam, zones }) {
   const [[full]] = boards;
   const drums = Object.fromEntries(Object.entries(full.drums).map(([id, definition]) => [id, createDrum(id, definition)]));
-  assert.equal(teams.length, 32);
+  assert.equal(new Set(teams).size, teamCount);
   assert(teams.includes(myTeam));
   for (const name of teams) assert(drums.name.flaps.includes(name), name + ' is on the name drum');
   for (const drum of Object.values(drums)) {
@@ -258,9 +264,18 @@ function checkLeague({ boards, teams, myTeam, zones }) {
 }
 
 test('NFL: every board, view and option fits its rows and uses only printed flaps', () => {
-  checkLeague({ boards: [[nfl, 21], [nflGame2, 2], [nflGame3, 3], [nflTeam, 5]], teams: NFL_TEAMS, myTeam: NFL_MY_TEAM, zones: ['et', 'pt'] });
+  checkLeague({ boards: [[nfl, 21], [nflGame2, 2], [nflGame3, 3], [nflTeam, 5]], teams: NFL_TEAMS, teamCount: 32, myTeam: NFL_MY_TEAM, zones: ['et', 'pt'] });
 });
 
 test('NHL: every board, view and option fits its rows and uses only printed flaps', () => {
-  checkLeague({ boards: [[nhl, 19], [nhlGame2, 2], [nhlGame3, 3], [nhlTeam, 9]], teams: NHL_TEAMS, myTeam: NHL_MY_TEAM, zones: ['et', 'ct'] });
+  checkLeague({ boards: [[nhl, 19], [nhlGame2, 2], [nhlGame3, 3], [nhlTeam, 9]], teams: NHL_TEAMS, teamCount: 32, myTeam: NHL_MY_TEAM, zones: ['et', 'ct'] });
+});
+
+test('MLB: every board, view and option fits its rows and uses only printed flaps', () => {
+  checkLeague({ boards: [[mlb, 19], [mlbGame2, 2], [mlbGame3, 3], [mlbTeam, 6]], teams: MLB_TEAMS, teamCount: 30, myTeam: MLB_MY_TEAM, zones: ['et', 'ct'] });
+});
+
+test('MLB games back: leader dash, half games and whole games', () => {
+  assert.deepEqual([gamesBack(0), gamesBack(0.5), gamesBack(3.5), gamesBack(7), gamesBack(12.5), gamesBack(42), gamesBack(20.5)],
+    [['', '−'], ['', '½'], ['3', '½'], ['', '7'], ['12', '½'], ['4', '2'], ['', '?']]);
 });
