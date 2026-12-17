@@ -11,7 +11,7 @@ Each drum is a list of 52 entries, index = firmware flap number (0 = blank = hom
     {"kind": "open"}                          slot not decided yet
     {"kind": "divider"}
     {"kind": "colour", "colour": "yellow", "label": "yellow"}   label as written in the table
-    {"kind": "symbol", "symbol": "ball"}      ball, pl-lion, trophy, wildcard
+    {"kind": "symbol", "symbol": "ball"}      ball, pl-lion, trophy, boot, net, star, wildcard
 """
 import json, os, re, sys
 
@@ -22,7 +22,8 @@ FLAPS = 52
 DRUMS = ["name", "header_name", "digit", "header_digit"]       # table columns after "Flap"
 COLOURS = {"yellow": "yellow", "cl blue": "blue", "europa orange": "orange",
            "conference green": "green", "red": "red", "white": "white"}
-SYMBOLS = {"ball": "ball", "pl lion": "pl-lion", "trophy": "trophy", "wildcard": "wildcard"}
+SYMBOLS = {"ball": "ball", "pl lion": "pl-lion", "trophy": "trophy", "boot": "boot", "goal net": "net", "star": "star",
+           "wildcard": "wildcard"}
 
 
 def entry(cell):

@@ -76,12 +76,12 @@ The header row has two drums (name and digit), so there are four columns.
 | 36 | TUESDAY | UECL SF | ↓ | 9 |
 | 37 | WEDNESDAY | UECL FINAL | = | R |
 | 38 | THURSDAY | COMMUNITY SHIELD | ? | L |
-| 39 | FRIDAY | SUPER CUP | ball | open |
-| 40 | SATURDAY | CLUB WORLD CUP | PL lion | open |
-| 41 | SUNDAY | FRIENDLY | trophy | open |
-| 42 | EUROPA LEAGUE | INTERNATIONAL BREAK | wildcard | open |
-| 43 | CONFERENCE LEAGUE | SEASON STARTS IN | wildcard | open |
-| 44 | open | open | wildcard | open |
+| 39 | FRIDAY | SUPER CUP | PL lion | open |
+| 40 | SATURDAY | CLUB WORLD CUP | trophy | open |
+| 41 | SUNDAY | FRIENDLY | boot | open |
+| 42 | EUROPA LEAGUE | INTERNATIONAL BREAK | ball | open |
+| 43 | CONFERENCE LEAGUE | SEASON STARTS IN | goal net | open |
+| 44 | open | open | star | open |
 | 45 | divider | divider | divider | open |
 | 46 | yellow | yellow | yellow | yellow |
 | 47 | CL blue | CL blue | CL blue | CL blue |
@@ -220,8 +220,11 @@ Numbers run like a number line: blank → −5 … −1 → − → 0 → 9 → 
 | 18–31 | 10–23 (left module's two-digit flaps: a pair shows 0–199; 20–23 for 24-hour kick-off times) | 💡 |
 | 32–35 | :00, :15, :30, :45 (right module: kick-off minutes, colon on the left so "17 :30" reads as a time; :00 also the left module's midnight hour) | 💡 |
 | 36–39 | ↑, ↓, = (position movement), ? (data unavailable) | 💡 |
-| 40–42 | ball, PL lion, trophy (simple PL-trophy silhouette: crown on top, handles) | 💡 |
-| 43–45 | **Wildcard** (builder's choice): Liver bird, Liverpool jersey (red shirt silhouette), boot (adidas Copa Mundial side view: white outline, three stripes and sole on the black flap) | 💡 |
+| 40–41 | PL lion, trophy (simple PL-trophy silhouette: crown on top, handles) | 💡 |
+| 42 | football boot (side view: white outline, stripes and sole on the black flap; toe facing right, so boot + ball across the two digit modules reads as a kick) | 💡 |
+| 43 | ball | 💡 |
+| 44 | goal net (goal in three-quarter view with its mouth turned toward the left module, posts and crossbar with the net behind; ball + net across the two digit modules shows the ball going in) | 💡 |
+| 45 | **star: the my-team flap** (marks the builder's club wherever the left digit is free; a builder can print their club's crest here instead) | 💡 |
 | 46 | divider (bar at the same height and thickness as the name divider, so a divider row reads as one line; same slot on every drum, right before the colours — moved here 2026-11-05) | 💡 |
 | 47–52 | **Colours, all together:** yellow (champions / yellow card), CL blue, Europa orange, Conference green, red (relegation / red card), white; 52's back carries the blank's bottom | 💡 |
 
@@ -243,16 +246,23 @@ Numbers run like a number line: blank → −5 … −1 → − → 0 → 9 → 
   GO AL LI VE and KO HT FT (the name flaps say GOAL!, LIVE, HALF TIME etc.), W D L (form needs more
   digit modules than a row has), + (a plus is implied; only negatives get a sign).
 - **Goal difference:** − on the left module covers −1…−9; the squeezed −1 … −5 flaps (like 10–19) cover
-  −10…−59. Bottom clubs pass −39 most seasons; −6 (to −69, Sheffield Utd 2023–24) is left out for now and
-  can replace a wildcard slot later (beyond −59 the display shows ?).
+  −10…−59. Bottom clubs pass −39 most seasons; −6 (to −69, Sheffield Utd 2023–24) is left out for now
+  (beyond −59 the display shows ?).
 - **Colours grouped:** a flap's back shows the next item's bottom half, so grouped colours keep the colour
   filaments on 7 flaps (46–52) instead of spreading them around the drum. Each is two solid colours, no text.
   Yellow and red double as the cards (no separate card flaps).
 - **No competition icons (CL, FA Cup, …):** the header row already names the competition, the logos are
-  trademarks and detailed logos print poorly at digit size. A builder can put one in a wildcard slot.
-- **No club crests outside the wildcard slots:** clubs change every year; only name flaps get reprinted.
-- **Wildcard (44–46):** a short section builders fill with what they like (crests, logos, symbols).
-  Trademarks: builders decide what to print.
+  trademarks and detailed logos print poorly at digit size. A builder can print one on the star flap (45) instead.
+- **No club crests except on the star flap:** clubs change every year; only name flaps get reprinted.
+- **Star (45), the my-team flap:** the default is a plain star, so a board with no club chosen still has a
+  printable flap. Builders can print their club's crest instead. Trademarks: builders decide what to print.
+- **Boot (42):** kick-off (boot + ball on the status row), the strike before a goal, the club taking a
+  penalty, the next kick-off in fixtures, the Golden Boot winner's club, and idle keepy-uppy patterns.
+- **Goal net (44):** the goal animation on the scoring club's row: boot + ball, then ball + net, then GOAL!
+  and the new score. Boot, ball and net are consecutive (42–44) because the drums only turn forward: the
+  left module steps boot → ball and the right module ball → net, one flap each (reordered 2026-12-07; the
+  ball was slot 40).
+  The three wildcards (Liver bird, jersey, boot) became boot, goal net and star (Drew 2026-12-07).
 - Most of the built set below changes, so the 52-flap digit flaps need regenerating.
 
 ### Built set (was stl/digit-52-1, removed 2026-11-04 — git history; 2026-10-18)

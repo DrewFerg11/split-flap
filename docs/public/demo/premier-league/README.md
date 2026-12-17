@@ -27,16 +27,15 @@ can use a different row count, columns, physical sizes, and drum lengths.
 When updating the mockup, change the app files rather than adding league
 logic to ../engine/. All original views are covered by app validation tests.
 Stale captions claiming GOALS FOR/AGAINST were missing header flaps have been
-corrected. Text-only LION and LIVER placeholders are preserved. No club
+corrected. The text-only LION placeholder is preserved. No club
 crests or league logos are distributed.
 
-The three `wildcard` symbols at main-digit firmware flaps 42–44 are
-undecided in the shared data. The explicit `wildcards.digit` list in config.js
-layers LIVER, jersey, and boot illustrations onto those positions for the
-demo only; it does not specify printed artwork. The shared `pl-lion` symbol
-maps to the demo's `#lion` text placeholder. Unknown kinds, unsupported
-colours/symbols, missing wildcard illustrations, and incorrect lengths fail
-validation rather than silently inventing printable flaps.
+The shared `pl-lion` symbol maps to the demo's `#lion` text placeholder; the
+boot, net and star symbols map to `#boot`, `#net` and `#star`. Any `wildcard` symbol takes
+its artwork from the `wildcards` list in config.js (none at present). Unknown
+kinds, unsupported colours/symbols, missing wildcard illustrations, and
+incorrect lengths fail validation rather than silently inventing printable
+flaps.
 
 `match.js` builds the single-game boards in `../premier-league-match-2/` (home
 and away rows) and `../premier-league-match-3/` (plus a status row on the same
