@@ -3,5 +3,6 @@
   "description": "Conference standings with points, a full night of live games, the schedule and the playoff series.",
   "category": "sports",
   "status": "future",
-  "tab": "Full board"
+  "tab": "Full board",
+  "discussion": 112
 }
