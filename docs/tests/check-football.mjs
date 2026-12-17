@@ -21,6 +21,12 @@ export function checkFootball({ full, match2, match3, clubs, league }) {
   // The movement column describes one previous table: undoing each move gives every position exactly once.
   const previous = EARLY.map((r, i) => i + (r[4] === '=' ? 0 : (r[4][0] === '↑' ? 1 : -1) * Number(r[4].slice(1))));
   assert.deepEqual([...previous].sort((a, b) => a - b), EARLY.map((_, i) => i), 'movement is a consistent reordering');
+  // Each game gives out 2 or 3 points, so a table's points total lies between 2 and 3 per game played.
+  for (const [table, rounds] of [[EARLY, 8], [END, league.played]]) {
+    const games = rounds * clubs.length / 2, points = table.reduce((sum, r) => sum + r[1], 0);
+    assert(points >= 2 * games && points <= 3 * games, rounds + ' rounds: ' + points + ' points from ' + games + ' games');
+    assert(table.every((r) => r[1] <= 3 * rounds && r[1] !== 3 * rounds - 1), 'every club\'s points are reachable');
+  }
   // Goal differences net to zero; tables are sorted by points then goal difference.
   for (const table of [EARLY, END]) {
     assert.equal(table.reduce((sum, r) => sum + r[2], 0), 0);
