@@ -1,0 +1,36 @@
+# Runs the emulator's native scenarios against this pull request's firmware:
+# the controller library and the module firmware are built for the host from
+# this commit, wired to the emulator's simulated bus, motors, encoders and hall
+# sensors, and driven through enumeration, homing, flap moves, calibration,
+# stalls, bus noise, sensor and motor faults, power loss and the self-test.
+#
+# It runs only when the code the emulator builds changes. The emulator is
+# pinned by commit, and the same commit supplies the scenarios, so its results
+# change only when the pin is bumped here. The emulator's own nightly run
+# tests this repository's main branch the same way.
+name: CI / Emulator
+
+on:
+  pull_request:
+    paths:
+      - "firmware/controller/**"
+      - "firmware/module/**"
+      - "firmware/shared/**"
+      - ".github/workflows/emulator.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scenarios:
+    name: emulator scenarios
+    uses: DrewFerg11/split-flap-emulator/.github/workflows/reusable-native.yml@89821c036d4e3510c1fb1bdf5f5c8166b5529649
+    with:
+      firmware-ref: ${{ github.event.pull_request.head.sha }}
+      # The head commit lives in the fork for a pull request from one.
+      firmware-repository: ${{ github.event.pull_request.head.repo.full_name }}
+      emulator-ref: 89821c036d4e3510c1fb1bdf5f5c8166b5529649
