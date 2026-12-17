@@ -46,7 +46,10 @@ const nightFrames = [board(LATE, 0), board(LATE, 0, { 0: 'DEPARTED' }), board(LA
   [['', '', '', 'NO MORE TRAINS', '', ''], BLANK, BLANK, BLANK, BLANK, BLANK]];
 const fromHome = travel(layout, drums, [board(TRAINS, 0)])[0];
 const statusTurns = travel(layout, drums, ROLLING).map((turns) => turns[5]);
-const plat = travel(layout, drums, platformFrames)[1][6 + 4];
+// The AIRPORT row's platform module, at the frame where its status reads PLAT CHANGED.
+const AIRPORT_ROW = 1, PLATFORM = 4, STATUS = 5, COLUMNS = layout.rows[0].modules.length;
+const changed = platformFrames.findIndex((frame) => frame[AIRPORT_ROW][STATUS] === 'PLAT CHANGED');
+const plat = travel(layout, drums, platformFrames)[changed][AIRPORT_ROW * COLUMNS + PLATFORM];
 
 function createViews() {
   const { rolling, fixed } = COMPARE;
