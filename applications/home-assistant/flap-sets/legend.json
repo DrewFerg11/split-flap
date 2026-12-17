@@ -1,0 +1,21 @@
+{
+  "symbols": {
+    "lock icon": "lock",
+    "unlock icon": "unlock",
+    "door icon": "door",
+    "garage icon": "garage",
+    "window icon": "window",
+    "washer icon": "washer",
+    "dishes icon": "dishes",
+    "bin icon": "bin",
+    "sun icon": "sun",
+    "battery icon": "battery",
+    "thermometer icon": "thermometer",
+    "drop icon": "drop",
+    "bell icon": "bell",
+    "parcel icon": "parcel",
+    "moon icon": "moon",
+    "check icon": "check",
+    "warning icon": "warning"
+  }
+}
