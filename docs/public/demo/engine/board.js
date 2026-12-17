@@ -37,6 +37,7 @@ export function createBoard(container, layout, drums, renderFlap, stepMs) {
       for (const [key, value] of Object.entries({ width: type.width, 'flap-width': type.flapWidth, 'flap-height': type.flapHeight })) {
         element.style.setProperty('--' + key, value);
       }
+      if (spec.gap) element.style.setProperty('--gap', spec.gap); // mm of frame before this module
       const shell = document.createElement('div');
       shell.className = 'sf-flap-shell';
       shell.append(renderFlap(drum.flaps[drum.home], type));
@@ -51,7 +52,7 @@ export function createBoard(container, layout, drums, renderFlap, stepMs) {
   const motion = new MotionController(modules,
     (module, next, options) => stepFlap(module, next, options, renderFlap, stepMs));
   const height = layout.rows.length * layout.rowHeight + layout.padding * 2;
-  const width = Math.max(...layout.rows.map((row) => row.modules.reduce((sum, spec) => sum + layout.types[spec.type].width, 0))) + layout.padding * 2;
+  const width = Math.max(...layout.rows.map((row) => row.modules.reduce((sum, spec) => sum + layout.types[spec.type].width + (spec.gap || 0), 0))) + layout.padding * 2;
   let zoom = 'fit';
   const scale = () => {
     const byWidth = Math.max(1, container.clientWidth - 38) / width;
