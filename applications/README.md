@@ -28,6 +28,7 @@ gets built next.
 
 | Folder | Status | What |
 |---|---|---|
+| [`message-board/`](message-board/) | Future | Message board: three rows of fifteen character modules for any message up to 45 characters |
 | [`room-sign/`](room-sign/) | Future | Room status sign: an icon and a phrase by a door (`KNOCK FIRST`, `BACK AT 2:30`) |
 | [`print-status/`](print-status/) | Future | 3D print status: state and percentage, finish time and the next human step |
 | [`calendar-clock/`](calendar-clock/) | Future | Calendar clock: weekday, month and date over the time, one flap per minute (proposed 66 mm modules) |
