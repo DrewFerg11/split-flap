@@ -27,6 +27,11 @@ import { app as mlbGame3 } from '../public/demo/mlb-game-3/config.js';
 import { app as mlbTeam } from '../public/demo/mlb-team/config.js';
 import { TEAMS as MLB_TEAMS, MY_TEAM as MLB_MY_TEAM } from '../public/demo/mlb/data.js';
 import { gamesBack } from '../public/demo/mlb/views.js';
+import { app as nba } from '../public/demo/nba/config.js';
+import { app as nbaGame2 } from '../public/demo/nba-game-2/config.js';
+import { app as nbaGame3 } from '../public/demo/nba-game-3/config.js';
+import { app as nbaTeam } from '../public/demo/nba-team/config.js';
+import { TEAMS as NBA_TEAMS, MY_TEAM as NBA_MY_TEAM } from '../public/demo/nba/data.js';
 
 const flapSets = JSON.parse(readFileSync(new URL('../../applications/premier-league/flap-sets/flap-sets.json', import.meta.url), 'utf8'));
 
@@ -273,6 +278,10 @@ test('NHL: every board, view and option fits its rows and uses only printed flap
 
 test('MLB: every board, view and option fits its rows and uses only printed flaps', () => {
   checkLeague({ boards: [[mlb, 19], [mlbGame2, 2], [mlbGame3, 3], [mlbTeam, 6]], teams: MLB_TEAMS, teamCount: 30, myTeam: MLB_MY_TEAM, zones: ['et', 'ct'] });
+});
+
+test('NBA: every board, view and option fits its rows and uses only printed flaps', () => {
+  checkLeague({ boards: [[nba, 16], [nbaGame2, 2], [nbaGame3, 3], [nbaTeam, 6]], teams: NBA_TEAMS, teamCount: 30, myTeam: NBA_MY_TEAM, zones: ['et', 'pt'] });
 });
 
 test('MLB games back: leader dash, half games and whole games', () => {

@@ -1,5 +1,5 @@
 import { MY_TEAM, DIVISIONS, RECORDS, GAMES, RESULTS, SCHEDULE, DIVISION_SERIES, WORLD_SERIES } from "./data.js";
-import { num, clockTime } from "../league/numbers.js";
+import { num, clockTime, gamesBack } from "../league/numbers.js";
 import { BLANK, DIVIDER, fill, team, pad as padTo, bigScore, gameRows, scoreWave, rainbow, checker, finishViews, starTeam } from "../league/views.js";
 
 // "t19:10" Eastern -> [hour flap, minute flap] on a 12-hour clock, Eastern or Central.
@@ -8,13 +8,7 @@ export const firstPitch = (t, zone) => clockTime(t, { shift: zone === "ct" ? -1 
 // The star (my-team) flap on the followed team's rows wherever the left digit module is free.
 export const starMyTeam = views => starTeam(views, MY_TEAM);
 
-// Games back on the two digit modules: the leader shows −, a half game uses the ½ flap (3 and ½ read 3½).
-export function gamesBack(gb) {
-  if (gb === 0) return ["", "−"];
-  const whole = Math.floor(gb);
-  if (gb === whole) return num(whole);
-  return whole === 0 ? ["", "½"] : whole < 20 ? [String(whole), "½"] : ["", "?"];
-}
+export { gamesBack };
 
 export const LEAGUE_NAMES = { NATIONAL: "NATIONAL LEAGUE", AMERICAN: "AMERICAN LEAGUE" };
 

@@ -11,6 +11,7 @@ rather than copying them.
 | [`nfl/`](nfl/) | NFL: division standings with win–loss records, live games, playoff picture. **Future:** flap plan and demo only |
 | [`nhl/`](nhl/) | NHL: conference standings with points, live games, playoff series. **Future:** flap plan and demo only |
 | [`mlb/`](mlb/) | MLB: league standings with wins and games back, live games, postseason. **Future:** flap plan and demo only |
+| [`nba/`](nba/) | NBA: conference standings with wins and games back, live games with scores past 100, playoffs. **Future:** flap plan and demo only |
 
 ## Naming
 
