@@ -9,6 +9,14 @@ export function num(n) {
   return ["", "?"];
 }
 
+// Games back on the two digit modules: the leader shows −, a half game uses the ½ flap (3 and ½ read 3½).
+export function gamesBack(gb) {
+  if (gb === 0) return ["", M];
+  const whole = Math.floor(gb);
+  if (gb === whole) return num(whole);
+  return whole === 0 ? ["", "½"] : whole < 20 ? [String(whole), "½"] : ["", "?"];
+}
+
 // A score on the right digit module only (blank before kick-off).
 export const score = s => s == null ? ["", ""] : ["", String(s)];
 
