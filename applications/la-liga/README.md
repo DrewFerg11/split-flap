@@ -10,7 +10,7 @@ rows, each a 200 mm name module and two 33 mm digit modules. Only the flaps diff
 
 | Mode | Layout |
 |---|---|
-| Standings | One club per row with points, goal difference, goals for or against, or movement; the matchday in the header. Zone colours: 1–4 blue, 5 orange, 6 green, 18–20 red. |
+| Standings | One club per row with points, goal difference, goals for or against, or movement; the header names the stat, or shows the matchday on the points and movement pages. Zone colours: 1–4 blue, 5 orange, 6 green, 18–20 red. |
 | Matchday | 3 rows per game (status and minute, home, away) for 6 games, 4 rows with dividers, or all 10 games at 2 rows; results; fixtures with local kick-off times or 12-hour US Eastern. |
 | Cups, Europe | The Copa del Rey live and its final; the Champions League league phase and knockout ties with aggregates. |
 | Other | International break and off-season countdown; colour patterns (zone flash, champions, goal wave, rainbow, checker, the Spanish flag). |
