@@ -1,0 +1,132 @@
+// Numbers for the "Inside a module" model of the 33 mm module, and the pure kinematics that use them.
+// No three.js here, so tests can load it in Node.
+//
+// Coordinates are the design's own, in millimetres: x is depth (front face +22, back -48), y is up
+// (the drum axis at y = 0), z runs along the drum axis from the outer face of the motor wall (z = 0)
+// to the far rim (z = 42). Angles round the axis start at +x (the front) and run toward +y (up).
+
+export const FLAPS = 52;
+export const STEP = (2 * Math.PI) / FLAPS;
+export const CPR = 10856; // encoder counts per drum turn (firmware default, firmware/module/README.md)
+export const AFTER_HALL = 39; // the blank comes 39 flaps after the hall edge (same README)
+const deg = (d) => (d * Math.PI) / 180;
+
+// Pin holes: 52 on a 20.7 mm circle, half a step either side of the front, so at rest the showing flap's
+// hinge sits just above the front and the flap before it hangs just below.
+export const PIN_R = 20.7;
+export const REST = 0.5 * STEP;
+
+// Flap: 0.48 thick; the hinge tabs sit 1.12 from the tail; 21 mm from hinge to tip. The neck nearest the
+// hinge is 29 wide so it turns between the drum discs; the outer 11.5 mm is the full 32.8 face.
+export const FLAP = { t: 0.48, tail: 1.12, length: 22.12, neck: 10.62, z0: 7.5, z1: 40.3, neckZ0: 9.4, neckZ1: 38.4 };
+
+// How the flaps lie round the drum at rest: [hinge angle, direction from hinge to tip], degrees, the
+// hinge angle running 0–360 from the front upward. Above the front the flaps stand and lean back on
+// each other; past the top they hang behind the drum and swing round underneath.
+const LEAN = [
+  [3.46, 91.2], [7.2, 90.8], [14.1, 97.8], [21.2, 102.2], [28.0, 111.6], [34.9, 118.5], [41.8, 125.5],
+  [48.8, 132.4], [55.7, 139.2], [62.6, 146.3], [69.7, 150.5], [76.5, 160.3], [83.6, 164.2], [90.5, 171.7],
+  [97.4, 178.0], [104.1, 188.2], [111.3, 191.7], [118.0, 202.1], [125.1, 205.4], [131.8, 216.1],
+  [139.0, 219.1], [145.8, 227.7], [152.8, 232.6], [159.5, 244.5], [166.7, 246.0], [173.4, 258.8],
+  [180.3, 261.7], [187.4, 271.0], [194.1, 274.6], [201.4, 275.0], [208.5, 276.4], [215.0, 280.2],
+  [222.0, 281.6], [229.9, 280.6], [237.1, 282.0], [243.0, 294.6], [250.8, 297.7], [256.9, 303.3],
+  [264.1, 304.8], [271.2, 304.8], [279.8, 300.9], [287.3, 297.7], [293.6, 294.6], [301.2, 289.2],
+  [310.1, 281.6], [316.4, 279.4], [323.8, 275.6], [331.9, 270.3], [338.9, 268.8], [345.9, 268.8],
+  [352.8, 268.8], [356.54, 268.8],
+];
+const FRONT_TOP = LEAN[0][0], FRONT_BOTTOM = LEAN[LEAN.length - 1][0];
+
+/**
+ * Which way a flap points (radians, from +x toward +y) when its hinge is at `theta` round the axis.
+ * The drum turns so the hinges at the front move down. The showing flap stands against the window's top
+ * lip until its hinge reaches the front, then falls forward through horizontal and hangs.
+ */
+export function flapDirection(theta) {
+  let a = ((theta * 180) / Math.PI) % 360;
+  if (a < 0) a += 360;
+  if (a >= FRONT_TOP && a <= FRONT_BOTTOM) {
+    let i = 1;
+    while (LEAN[i][0] < a) i++;
+    const [a0, d0] = LEAN[i - 1], [a1, d1] = LEAN[i];
+    return deg(d0 + ((d1 - d0) * (a - a0)) / (a1 - a0));
+  }
+  // Within half a step of the front: hold while the hinge is above it, then fall (gravity, so it speeds up).
+  const above = a < 180 ? a : a - 360; // -3.46 … +3.46
+  if (above >= 0) return deg(LEAN[0][1]);
+  const t = Math.min(1, -above / FRONT_TOP);
+  return deg(LEAN[0][1] - (LEAN[0][1] + (360 - LEAN[LEAN.length - 1][1])) * t * t);
+}
+
+// The hall sensor sits on the motor wall just below the axis, on the 13 mm circle the magnet runs on.
+export const HALL = { theta: deg(-96), r: 13.0 };
+// With the blank showing, the magnet is 39 flaps past the sensor (the drum turns the hinges downward at
+// the front, so "past" is a smaller angle): 39 steps back is 13 steps forward.
+export const MAGNET_AT_REST = HALL.theta + (FLAPS - AFTER_HALL) * STEP;
+
+/** The magnet's angle when the drum has turned `alpha` from rest. */
+export const magnetAngle = (alpha) => MAGNET_AT_REST - alpha;
+
+/** True when the magnet is over the hall sensor (within ±6°). */
+export function hallActive(alpha) {
+  const d = magnetAngle(alpha) - HALL.theta;
+  return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < deg(6);
+}
+
+/** Drum angle at which the magnet reaches the sensor (mod one turn): the hall edge. */
+export const HALL_EDGE = (FLAPS - AFTER_HALL) * STEP;
+
+/** The flap showing for drum angle `alpha`: the one whose hinge is next above the front. */
+export const shownIndex = (alpha) => ((Math.floor((alpha - REST + 1e-6) / STEP) + 1) % FLAPS + FLAPS) % FLAPS;
+
+// The module board (pcb/module-board, v0.3): 32 × 54 × 1.6, standing behind the flaps on two rails,
+// parts facing the flaps (its parts face at x = -42.05, top edge at y = 18.56, motor-side edge at
+// z = 1.5). Footprints from the KiCad layout: [ref, kind, x, y, rotation], board mm with y down from the
+// top edge (the 5-pin chain connectors' edge).
+export const BOARD = { w: 32, h: 54, t: 1.6, x: -42.05, top: 18.56, zMotor: 33.5 };
+export const FOOTPRINTS = [
+  ['J1', 'header5', 29.4, 4, 0], ['J2', 'socket5', 2.6, 4, 0], ['J3', 'zh6', 21.5, 49.5, 0],
+  ['J5', 'ph3', 12, 49.1, 0], ['J6', 'pads7', 2.2, 18, 0], ['J4', 'pads6', 2.2, 37, 0], ['JP1', 'pads2', 18.5, 16, 0],
+  ['U2', 'tssop20', 11.5, 26.5, 0], ['U3', 'soic8', 11, 19, 0], ['U4', 'htsop8', 24.8, 40, 0], ['U1', 'sot89', 26.5, 32.9, 180],
+  ['Q1', 'sot23', 27.5, 22.5, 0], ['C1', 'elec63', 19.8, 31.5, 90], ['D1', 'sma', 27, 26.9, 0], ['DZ1', 'sod123', 22.5, 22.5, 0],
+  ['F1', 'f1812', 27.5, 18.5, 180], ['R7', 'r1206', 30.66, 40.83, -90], ['D2', 'led0603', 11, 44.5, 0],
+  ['C3', 'c0603', 30.3, 34.8, -90], ['C4', 'c0603', 30.3, 31.2, 90], ['C2', 'c0603', 29.7, 46, 0], ['C10', 'c0603', 25.83, 43.65, 180],
+  ['C5', 'c0603', 6, 28.5, 90], ['C6', 'c0603', 6, 32, 90], ['C7', 'c0603', 16.5, 24.85, 90], ['C8', 'c0603', 15.9, 18, 90],
+  ['C9', 'c0603', 18, 44.5, 0], ['C11', 'c0603', 14.5, 35.5, 0], ['C12', 'c0603', 14.5, 38.5, 0], ['C13', 'c0603', 18, 38.5, 0],
+  ['C14', 'c0603', 14.5, 41.5, 0], ['R1', 'r0603', 21.3, 25, 0], ['R2', 'r0603', 5.63, 21.25, 90], ['R3', 'r0603', 18.5, 22.3, 90],
+  ['R4', 'r0603', 22, 16, 0], ['R5', 'r0603', 22, 18.5, 0], ['R6', 'r0603', 6.5, 15, 0], ['R8', 'r0603', 18, 41.5, 0],
+  ['R9', 'r0603', 7.5, 35.5, 0], ['R10', 'r0603', 11, 35.5, 0], ['R11', 'r0603', 7.5, 38.5, 0], ['R12', 'r0603', 11, 38.5, 0],
+  ['R13', 'r0603', 7.5, 41.5, 0], ['R14', 'r0603', 11, 41.5, 0], ['R15', 'r0603', 7.5, 44.5, 0], ['R16', 'r0603', 13.75, 31.1, 0],
+  ['R17', 'r0603', 5.63, 17.9, 90],
+];
+
+// Pulling the module apart, in assembly order reversed: each part makes one or two moves, each during
+// its own stretch of the slider, so the parts come out one after another the way they go in (the board
+// slides out of its rails, then lifts clear so it isn't hidden behind the drum).
+export const EXPLODE = {
+  plate: [[[-26, 0, 0], [0.0, 0.2]], [[0, -84, 0], [0.18, 0.4]]],
+  boardScrew: [[[-24, 0, 0], [0.06, 0.3]]],
+  retainerScrews: [[[0, 0, -40], [0.1, 0.34]]],
+  retainer: [[[0, 0, -26], [0.16, 0.42]]],
+  motor: [[[0, 0, -62], [0.26, 0.58]]],
+  hall: [[[0, 0, -30], [0.3, 0.52]], [[0, -12, 0], [0.5, 0.62]]],
+  board: [[[0, 0, 50], [0.34, 0.58]], [[-2, 44, 0], [0.56, 0.74]]],
+  rotor: [[[0, 0, 92], [0.44, 0.82]]],
+  cap: [[[0, 0, 34], [0.7, 0.92]]],
+  flange: [[[0, 0, 48], [0.66, 0.96]]],
+};
+
+/** How far a part has moved (0–1) at slider value e, eased in and out over its own stretch. */
+export function stage(e, [a, b]) {
+  const t = Math.max(0, Math.min(1, (e - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
+
+/** Where a part is (offset from its assembled place) at slider value e. */
+export function explodeOffset(id, e) {
+  const out = [0, 0, 0];
+  for (const [move, at] of EXPLODE[id] || []) {
+    const s = stage(e, at);
+    for (let i = 0; i < 3; i++) out[i] += move[i] * s;
+  }
+  return out;
+}
