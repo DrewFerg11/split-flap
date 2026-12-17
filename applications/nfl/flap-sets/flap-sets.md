@@ -15,7 +15,7 @@ text; no team or league logos are printed.
 - **Divider at 45 and colours at 46–51** on the name, header name and digit drums, the same slots as the
   other league sets: from home every module travels the same distance to a colour, so a whole-board
   colour change lands together. The header digit drum has no divider.
-- **Main name (44 text flaps, all used):** the 32 team nicknames (`CHIEFS`, `49ERS`), the four division
+- **Main name (44 text flaps, 43 used):** the 32 team nicknames (`CHIEFS`, `49ERS`), the four division
   words (a standings page is the conference in the header, then `EAST` and its four teams, `NORTH` ...:
   4 × 5 = 20 rows), and the game states in game order: `KICKOFF`, `QTR`, `HALFTIME`, `QTR`, `OT`,
   `FINAL`, `FINAL OT`. `QTR` is printed twice so a game only ever steps forward: the second half uses
