@@ -88,7 +88,7 @@ function createViews(state, { by, live, sc, team: club, fill, BLANK, rowCount })
 }
 
 export const createMatchApp = ({ statusRow }) => createLeagueMatchApp({
-  full, statusRow, id: "premier-league", createViews,
+  full, statusRow, id: "premier-league-match", createViews,
   describe: "one game at a time, on the same modules and printed drums as the full board's club rows. All numbers are invented samples.",
   defaults: { view: "live", season: "early", clock: "24", zoom: "fit", anim: "on", marks: "on" },
   groups: [["live", "Matchday"], ["cups", "Cups, Europe"], ["other", "Between games"], ["pat", "Colour patterns"]],
