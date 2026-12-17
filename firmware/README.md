@@ -11,7 +11,7 @@ source; binaries are never committed.
 |---|---|
 | [`module/`](module/) | Module board firmware (STM32G031 for boards v0.1/v0.2, PY32F003 for v0.3; RS-485 slave) + the RS-485 bridge build |
 | [`bringup/`](bringup/) | Checks for a newly assembled module board, one folder per chip: [`stm32/`](bringup/stm32/) (bring-up firmware: LED, hall, encoder, motor self-test) and [`py32/`](bringup/py32/) (SWD smoke test) |
-| [`controller/`](controller/) | Controller firmware (ESP32-S3 on the controller board): the `sfctl` library, web UI and console |
+| [`controller/`](controller/) | Controller firmware (the ESP32-S3 on a controller board; today [controller-rail](../pcb/controller-rail/)): the `sfctl` library, web UI and console |
 | [`shared/`](shared/) | Code both ends compile in: [`sfbus.h`](shared/sfbus.h), the RS-485 bus protocol |
 
 ## Build names (PlatformIO envs)

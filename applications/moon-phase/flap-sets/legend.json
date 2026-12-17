@@ -1,0 +1,12 @@
+{
+  "symbols": {
+    "moon new": "moon-new",
+    "moon waxing crescent": "moon-waxing-crescent",
+    "moon first quarter": "moon-first-quarter",
+    "moon waxing gibbous": "moon-waxing-gibbous",
+    "moon full": "moon-full",
+    "moon waning gibbous": "moon-waning-gibbous",
+    "moon last quarter": "moon-last-quarter",
+    "moon waning crescent": "moon-waning-crescent"
+  }
+}
