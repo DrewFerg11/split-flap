@@ -1,0 +1,186 @@
+---
+import { getCatalogue } from '../lib/demos';
+
+// Start-from list: every top-level demo, by category.
+const catalogue = getCatalogue();
+---
+
+<div class="planner" data-base={import.meta.env.BASE_URL}>
+  <div class="planner-start">
+    <label>Start from a demo
+      <select data-preset>
+        {catalogue.map((category) => (
+          <optgroup label={category.label}>
+            {category.demos.map((demo) => <option value={demo.slug} selected={demo.slug === 'message-board'}>{demo.title}</option>)}
+          </optgroup>
+        ))}
+      </select>
+    </label>
+    <span data-preset-status aria-live="polite"></span>
+  </div>
+
+  <table class="planner-rows">
+    <caption>Rows: each line is one or more identical rows; module order within a row doesn't change the numbers.</caption>
+    <thead>
+      <tr><th scope="col">Rows</th><th scope="col">33 mm</th><th scope="col">66 mm*</th><th scope="col">132 mm*</th><th scope="col">200 mm</th><th scope="col">Row width</th><th scope="col"><span class="sr-only">Remove</span></th></tr>
+    </thead>
+    <tbody data-rows></tbody>
+  </table>
+  <p class="planner-actions">
+    <button type="button" data-add>Add rows</button>
+    <small>* 66 mm and 132 mm modules are proposed, not built: their currents are estimates (the 200 mm figures).</small>
+  </p>
+
+  <div data-results aria-live="polite"></div>
+</div>
+
+<script>
+  import { plan, layoutGroups, group, MODULES, TYPE_ORDER, CONTROLLERS, SOURCES, ROW_PITCH, CHAIN_PIN_MA,
+    DEFAULT_ADDRESSES, ADDR_MAX, OLD_FIRMWARE_ADDRESSES, FLAPS_PER_DRUM, CONTROLLER_MA, amps, fmt } from '../lib/planner.js';
+
+  type Group = ReturnType<typeof group>;
+  const REPO = 'https://github.com/DrewFerg11/split-flap/blob/main/';
+
+  function el(tag: string, text = '', attrs: Record<string, string> = {}) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    return node;
+  }
+  const source = (key: keyof typeof SOURCES) => {
+    const link = el('a', SOURCES[key], { href: REPO + SOURCES[key] });
+    return link;
+  };
+  const para = (...parts: (string | Node)[]) => { const p = el('p'); p.append(...parts); return p; };
+  function table(columns: string[], rows: (string | Node)[][]) {
+    const t = el('table');
+    const head = el('tr');
+    columns.forEach((c) => head.append(el('th', c, { scope: 'col' })));
+    const thead = el('thead');
+    thead.append(head);
+    t.append(thead);
+    const body = el('tbody');
+    rows.forEach((row) => { const tr = el('tr'); row.forEach((cell) => { const td = el('td'); td.append(cell); tr.append(td); }); body.append(tr); });
+    t.append(body);
+    return t;
+  }
+
+  function mount(root: HTMLElement) {
+    const base = root.dataset.base ?? '/';
+    const preset = root.querySelector<HTMLSelectElement>('[data-preset]')!;
+    const status = root.querySelector<HTMLElement>('[data-preset-status]')!;
+    const tbody = root.querySelector<HTMLElement>('[data-rows]')!;
+    const results = root.querySelector<HTMLElement>('[data-results]')!;
+    let groups: Group[] = [group(3, { digit: 15 })];
+
+    function drawRows() {
+      tbody.replaceChildren(...groups.map((g, index) => {
+        const tr = el('tr');
+        const input = (key: keyof Group, label: string) => {
+          const td = el('td');
+          const field = el('input', '', { type: 'number', min: '0', max: key === 'rows' ? '99' : '40', step: '1', value: String(g[key]), 'aria-label': label + ', line ' + (index + 1) }) as HTMLInputElement;
+          field.addEventListener('input', () => {
+            const value = Math.max(0, Math.min(Number(field.max), Math.floor(Number(field.value) || 0)));
+            g[key] = value;
+            update();
+          });
+          td.append(field);
+          return td;
+        };
+        tr.append(input('rows', 'Rows'), ...TYPE_ORDER.map((type) => input(type, MODULES[type].label + ' modules per row')));
+        tr.append(el('td', '', { 'data-width': '' }));
+        const remove = el('button', '×', { type: 'button', 'aria-label': 'Remove line ' + (index + 1) });
+        remove.addEventListener('click', () => { groups.splice(index, 1); drawRows(); update(); });
+        const cell = el('td'); cell.append(remove); tr.append(cell);
+        return tr;
+      }));
+    }
+
+    function update() {
+      tbody.querySelectorAll<HTMLElement>('[data-width]').forEach((cell, index) => {
+        const g = groups[index];
+        cell.textContent = TYPE_ORDER.reduce((w, type) => w + g[type] * MODULES[type].width, 0) + ' mm';
+      });
+      const r = plan(groups);
+      if (!r.modules) { results.replaceChildren(para('Add some modules to see the numbers.')); return; }
+      const out: Node[] = [];
+
+      const mix = TYPE_ORDER.filter((t) => r.counts[t]).map((t) => r.counts[t] + ' × ' + MODULES[t].label).join(', ');
+      out.push(el('h3', 'Modules and size'));
+      out.push(para(`${r.modules} modules in ${r.rows} row${r.rows === 1 ? '' : 's'}: ${mix}. ` +
+        `The modules alone make a face ${Math.round(r.size.width)} × ${Math.round(r.size.height)} mm (the widest row, and ${r.rows} × ${ROW_PITCH} mm module height), before any frame, end caps or rail.`));
+
+      out.push(el('h3', 'Power at 12 V'));
+      const c = r.current;
+      out.push(table(['State', 'Current', 'What it is'], [
+        ['Idle', amps(c.idle), 'every module placed and stopped'],
+        ['Everyday moves', amps(c.moving), 'every module in a ramped move at once'],
+        ['Full duty', amps(c.full), 'every motor at full duty'],
+        ['Worst case', amps(c.stall), 'full duty with one module stalled, until it stops itself'],
+        ['Worst row', amps(c.worstRow), `full duty with one stall in the heaviest row; the chain’s +12 V pin is rated ${amps(CHAIN_PIN_MA)}` + (r.chainOk ? '' : ' (over it: split the row)')],
+      ]));
+      out.push(para(`Each figure includes ${amps(CONTROLLER_MA)} for the controller. Size a separate 12 V supply for the worst case; the controller-direct and controller-mini adapters are rated from the same figures. ` +
+        'Keep moves ramped and don’t start every module at full duty at once: an unramped start draws up to ~0.44 A per module. ' +
+        'Per-module currents are bench readings from 1–6 modules, scaled up. ' + (r.estimate ? '66 mm and 132 mm modules aren’t built, so they use the 200 mm figures. ' : '') +
+        'Sources: ', source('current'), ', ', source('budget'), '.'));
+
+      out.push(el('h3', 'Controller'));
+      const board = r.controller ? CONTROLLERS[r.controller as keyof typeof CONTROLLERS] : null;
+      if (board) {
+        const loads = r.equivalents === r.modules ? '' : ` (${fmt(r.equivalents)} module loads: a wider module counts as ~1.5)`;
+        out.push(para(el('strong', board.name), ` (${board.state}) with ${board.supply}, for ${r.modules} modules${loads}, ${r.rows} row${r.rows === 1 ? '' : 's'}, up to ${r.fullest} per row.`));
+        if (r.why.length) out.push(para('Past controller-direct because ' + r.why.join('; ') + '.'));
+        if (r.controller === 'direct' && c.stall > 4900) out.push(para('The worst case is over controller-direct’s 4.9 A over-current latch: the firmware’s budget keeps commanded moves well below it, so only a fault reaches the latch.'));
+        out.push(para('Boundaries: up to 12 modules in 1–2 rows on controller-mini, up to 48 (four rows, 16 per row) on controller-direct, more on controller-rail. Source: ', source('lineup'), '.'));
+      }
+
+      out.push(el('h3', 'Addresses'));
+      const notes: string[] = [];
+      notes.push(r.addresses.overMax ? `${r.modules} modules is over the bus’s ${ADDR_MAX} addresses: split the display across controllers.`
+        : r.addresses.needsFlag ? `${r.modules} modules is over the controller build’s default ${DEFAULT_ADDRESSES} addresses: build it with -DSFCTL_MAX_ADDR=${r.modules} or more (up to ${ADDR_MAX}).`
+        : `${r.modules} modules fit the controller build’s default ${DEFAULT_ADDRESSES} addresses.`);
+      if (r.addresses.needsV3) notes.push(`Modules at addresses above ${OLD_FIRMWARE_ADDRESSES} need module firmware version 3 or later.`);
+      out.push(para(notes.join(' ') + ' Sources: ', source('addresses'), ', ', source('busMax'), '.'));
+
+      out.push(el('h3', 'Flaps'));
+      const byType = TYPE_ORDER.filter((t) => r.counts[t]).map((t) => r.flapsByType[t] + ' at ' + MODULES[t].label).join(', ');
+      out.push(para(`${r.flaps} flaps to print, ${FLAPS_PER_DRUM} per drum: ${byType}. Print times per flap haven’t been recorded yet, so there’s no print estimate. Source: `, source('flaps'), '.'));
+
+      results.replaceChildren(...out);
+    }
+
+    async function load(slug: string) {
+      status.textContent = 'Loading…';
+      try {
+        const { app } = await import(/* @vite-ignore */ new URL(base + 'demo/' + slug + '/config.js', location.origin).href);
+        groups = layoutGroups(app.layout);
+        status.textContent = '';
+      } catch (error) {
+        status.textContent = 'That demo’s layout could not be loaded.';
+        console.error(error);
+      }
+      drawRows();
+      update();
+    }
+
+    preset.addEventListener('change', () => load(preset.value));
+    root.querySelector('[data-add]')!.addEventListener('click', () => { groups.push(group(1, { digit: 1 })); drawRows(); update(); });
+    load(preset.value);
+  }
+
+  document.querySelectorAll<HTMLElement>('.planner').forEach(mount);
+</script>
+
+<style>
+  .planner-start { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; }
+  .planner-start select { margin-inline-start: 0.5rem; }
+  .planner-rows { width: auto; }
+  .planner-rows caption { caption-side: top; text-align: start; font-size: var(--sl-text-sm); color: var(--sl-color-gray-2); padding-bottom: 0.25rem; }
+  .planner-rows input { width: 4.5rem; }
+  .planner-rows td, .planner-rows th { padding: 0.25rem 0.5rem; }
+  .planner-actions { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; }
+  .planner-actions small { color: var(--sl-color-gray-2); }
+  .planner button { cursor: pointer; padding: 0.2rem 0.6rem; border: 1px solid var(--sl-color-gray-4); border-radius: 0.25rem; background: var(--sl-color-gray-6); color: var(--sl-color-white); }
+  .planner input, .planner select { padding: 0.2rem 0.4rem; border: 1px solid var(--sl-color-gray-4); border-radius: 0.25rem; background: var(--sl-color-black); color: var(--sl-color-white); }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
