@@ -1,25 +1,15 @@
 import { EARLY, END, GAMES, FIXTURES } from "./data.js";
+import { num, score, clockTime } from "../league/numbers.js";
+import { DIVIDER, pad as padTo, gameBlock, gameRows, standings, zoneFlash, champions, scoreWave, rainbow, checker, bands, finishViews } from "../league/views.js";
 // Kept close to the mockup so view changes remain easy to port.
-const M = "−";
-// A number on two digit modules: [left flap, right flap].
-export function num(n) {
-  if (n < 0) { const a = -n; if (a < 10) return [M, String(a)]; if (a < 60) return [M + Math.floor(a / 10), String(a % 10)]; return ["", "?"]; }
-  if (n < 10) return ["", String(n)];
-  if (n < 200) return [String(Math.floor(n / 10)), String(n % 10)];
-  return ["", "?"];
-}
-// "t17:30" in UK time -> [hour flap, minute flap]
-export function kickoff(t, clock) {
-  let [h, m] = t.slice(1).split(":").map(Number);
-  if (clock === "12") { h = h - 5; if (h < 0) h += 24; h = h % 12 || 12; }
-  return [String(h), ":" + String(m).padStart(2, "0")];
-}
+export { num };
+// "t17:30" in UK time -> [hour flap, minute flap]; the 12-hour option shows US Eastern.
+export const kickoff = (t, clock) => clockTime(t, clock === "12" ? { shift: -5, twelveHour: true } : {});
+
 export function createViews(state, bodyRows) {
 
-  const score = s => s == null ? ["", ""] : ["", String(s)];
   const time = t => kickoff(t, state.clock);
-  const dg = d => typeof d === "string" ? time(d) : d;
-  const pad = rows => { while (rows.length < bodyRows) rows.push(["", "", ""]); return rows; };
+  const pad = rows => padTo(rows, bodyRows);
   const table = () => state.season === "early" ? EARLY : END;
   const mw = () => state.season === "early" ? ["", "8"] : ["3", "8"];
 
@@ -29,21 +19,11 @@ export function createViews(state, bodyRows) {
     if (pos <= 4) return "c:blue"; if (pos === 5) return "c:orange"; if (pos === 6) return "c:green"; if (pos >= 18) return "c:red";
     return "";
   }
-  function live(n, perGame) {
-    const rows = [];
-    GAMES.slice(0, n).forEach((g, i) => {
-      if (perGame === 4 && i > 0) rows.push(["|divider", "|divider", "|divider"]);
-      if (perGame >= 3) rows.push([g[0], ...dg(g[1])]);
-      rows.push([g[2], ...score(g[3])]); rows.push([g[4], ...score(g[5])]);
-    });
-    return pad(rows);
-  }
-
-  const blk = (st, d, h, hs, a, as) => [[st, ...d], [h, ...score(hs)], [a, ...score(as)]];
+  const live = (n, perGame) => gameRows(GAMES, n, perGame, { bodyRows, time });
+  const blk = (st, d, h, hs, a, as) => gameBlock(st, d, h, hs, a, as, time);
   const GA = r => r[3] - r[2];
   const PLAYED_EARLY = { "EVERTON": 7, "FULHAM": 7 };
-  const stand = (label, title, header, val, caption) => ({ g: "stand", label, title, seasonal: true,
-    build: () => ({ header: typeof header === "function" ? header() : header, rows: table().map((r, i) => [r[0], ...val(r, i)]), caption }) });
+  const stand = (...args) => standings(table, ...args);
 
   const VIEWS = {
     pts: stand("Points", "Standings: points", () => ["MATCHWEEK", ...mw()], r => num(r[1]),
@@ -63,16 +43,16 @@ export function createViews(state, bodyRows) {
 
     l1: { g: "live", label: "1 game (12:30)", title: "Live: the early game",
       build: () => ({ header: ["LIVE", "", ""], rows: pad([
-        ...blk("2ND HALF", ["6", "7"], "LIVERPOOL", 2, "ARSENAL", 1), ["|divider", "|divider", "|divider"],
+        ...blk("2ND HALF", ["6", "7"], "LIVERPOOL", 2, "ARSENAL", 1), DIVIDER,
         ["GOAL!", "2", "3"], ["LIVERPOOL", "", ""], ["GOAL!", "4", "1"], ["ARSENAL", "", ""],
         ["RED CARD", "5", "8"], ["ARSENAL", "", ""], ["GOAL!", "6", "4"], ["LIVERPOOL", "", ""],
-        ["|divider", "|divider", "|divider"], ...blk("KICK OFF", time("t15:00"), "BRENTFORD", null, "FULHAM", null)]),
+        DIVIDER, ...blk("KICK OFF", time("t15:00"), "BRENTFORD", null, "FULHAM", null)]),
         caption: "One game, so the spare rows can carry an event log: event and minute, then the club, 2 rows per event. Below it, the next kick-off. Printed flaps can't show player names, so the log shows who and when, not the scorer." }) },
     l4g: { g: "live", label: "4 games (3 pm)", title: "Live: the 3 pm group",
       build: () => ({ header: ["LIVE", "", ""], rows: pad([
         ...blk("2ND HALF", ["5", "9"], "BRENTFORD", 1, "FULHAM", 2), ...blk("2ND HALF", ["5", "9"], "EVERTON", 0, "SUNDERLAND", 0),
         ...blk("2ND HALF", ["6", "0"], "NOTT'M FOREST", 3, "IPSWICH TOWN", 1), ...blk("GOAL!", ["5", "8"], "HULL CITY", 1, "COVENTRY CITY", 1),
-        ["|divider", "|divider", "|divider"], ...blk("KICK OFF", time("t17:30"), "MAN CITY", null, "CHELSEA", null)]),
+        DIVIDER, ...blk("KICK OFF", time("t17:30"), "MAN CITY", null, "CHELSEA", null)]),
         caption: "A typical Saturday 3 pm group, 3 rows per game, with the late kick-off waiting below a divider. 16 rows used." }) },
     l3: { g: "live", label: "6 games", title: "Live: 6 games, 3 rows each",
       build: () => ({ header: ["LIVE", "", ""], rows: live(6, 3),
@@ -107,14 +87,14 @@ export function createViews(state, bodyRows) {
         caption: "The next round's ties involving EPL clubs, home first, 2 rows per tie. Without a status row the pairs run together; a divider between ties would cost 5 more rows." }) },
     fafinal: { g: "cups", label: "FA Cup final", title: "FA Cup final",
       build: () => ({ header: ["FA CUP FINAL", "", ""], rows: pad([
-        ...blk("FULL TIME", ["", ""], "MAN CITY", 1, "CHELSEA", 1), ["|divider", "|divider", "|divider"],
-        ...blk("PENALTIES", ["", ""], "MAN CITY", 4, "CHELSEA", 5), ["|divider", "|divider", "|divider"],
+        ...blk("FULL TIME", ["", ""], "MAN CITY", 1, "CHELSEA", 1), DIVIDER,
+        ...blk("PENALTIES", ["", ""], "MAN CITY", 4, "CHELSEA", 5), DIVIDER,
         ["CHELSEA", "", "#trophy"]]),
         caption: "A one-off final: the 120-minute score and the shootout as separate blocks, then the winner with the trophy flap." }) },
     lcsf: { g: "cups", label: "League Cup semi", title: "League Cup semi-final, 2nd leg",
       build: () => ({ header: ["LEAGUE CUP SF", "L", "2"], rows: pad([
         ...blk("2ND HALF", ["8", "1"], "ARSENAL", 1, "NEWCASTLE", 1), ...blk("AGGREGATE", ["", ""], "ARSENAL", 3, "NEWCASTLE", 2),
-        ["|divider", "|divider", "|divider"], ...blk("HALF TIME", ["", ""], "LIVERPOOL", 0, "OPPONENT", 0), ...blk("AGGREGATE", ["", ""], "LIVERPOOL", 1, "OPPONENT", 2)]),
+        DIVIDER, ...blk("HALF TIME", ["", ""], "LIVERPOOL", 0, "OPPONENT", 0), ...blk("AGGREGATE", ["", ""], "LIVERPOOL", 1, "OPPONENT", 2)]),
         caption: "Two-legged semis: tonight's score, then the aggregate, 6 rows per tie. Both semis fit with a divider." }) },
     uclt: { g: "cups", label: "UCL league phase", title: "Champions League: league phase",
       build: () => ({ header: ["UCL MATCHDAY", "", "6"], rows: pad([["ARSENAL", "", "2"], ["LIVERPOOL", "", "5"], ["MAN CITY", "1", "1"], ["CHELSEA", "1", "9"], ["NEWCASTLE", "2", "7"]]),
@@ -128,12 +108,12 @@ export function createViews(state, bodyRows) {
     thu: { g: "cups", label: "Thursday: UEL + UECL", title: "Thursday night: Europa and Conference",
       build: () => ({ header: ["UEL MATCHDAY", "", "3"], rows: pad([
         ...blk("2ND HALF", ["5", "5"], "ASTON VILLA", 2, "OPPONENT", 0), ...blk("1ST HALF", ["3", "1"], "TOTTENHAM", 0, "OPPONENT", 0),
-        ["|divider", "|divider", "|divider"], ["CONFERENCE LEAGUE", "", ""], ...blk("2ND HALF", ["5", "2"], "CRYSTAL PALACE", 1, "OPPONENT", 1)]),
+        DIVIDER, ["CONFERENCE LEAGUE", "", ""], ...blk("2ND HALF", ["5", "2"], "CRYSTAL PALACE", 1, "OPPONENT", 1)]),
         caption: "Europa and Conference League games are both on Thursday, but the header shows one competition. Options: competition names in the main name set (CONFERENCE LEAGUE as a row, as here), or alternate pages, one per competition." }) },
     cs: { g: "cups", label: "Community Shield", title: "Community Shield",
       build: () => ({ header: ["COMMUNITY SHIELD", "", ""], rows: pad([
-        ...blk("FULL TIME", ["", ""], "LIVERPOOL", 2, "CRYSTAL PALACE", 2), ["|divider", "|divider", "|divider"],
-        ...blk("PENALTIES", ["", ""], "LIVERPOOL", 2, "CRYSTAL PALACE", 3), ["|divider", "|divider", "|divider"], ["CRYSTAL PALACE", "", "#trophy"]]),
+        ...blk("FULL TIME", ["", ""], "LIVERPOOL", 2, "CRYSTAL PALACE", 2), DIVIDER,
+        ...blk("PENALTIES", ["", ""], "LIVERPOOL", 2, "CRYSTAL PALACE", 3), DIVIDER, ["CRYSTAL PALACE", "", "#trophy"]]),
         caption: "The season opener in August: no extra time, straight to penalties. Same one-off layout as the FA Cup final." }) },
 
     intl: { g: "other", label: "International break", title: "International break",
@@ -141,64 +121,24 @@ export function createViews(state, bodyRows) {
         caption: "No club games for about two weeks, so the table stays up with a header that says why. The longest header so far; see the squeeze list." }) },
     off: { g: "other", label: "Off-season", title: "Off-season countdown",
       build: () => ({ header: ["SEASON STARTS IN", "4", "2"], rows: END.map(r => [r[0], ...num(r[1])]),
-        caption: "Last season's final table with a countdown in days." }) }
-    ,
-    pzone: { g: "pat", label: "Zone flash", title: "Pattern: zone flash", seasonal: true,
-      build: () => {
-        const t = table().map(r => [r[0], ...num(r[1])]);
-        const z = table().map((r, i) => { const c = zone(i + 1); return c ? [c, c, c] : [r[0], ...num(r[1])]; });
-        return { header: ["PREMIER LEAGUE", "", ""], frames: [t, z], still: 1, ms: 2200,
-          caption: "The table, then the zone rows turn fully into their colour and back. Whole rows read from across the room better than coloured digits alone. Switch to End of season for the champions' yellow." };
-      } },
-    pchamp: { g: "pat", label: "Champions", title: "Pattern: champions",
-      build: () => {
-        const Y = Array.from({ length: bodyRows }, () => ["c:yellow", "c:yellow", "c:yellow"]);
-        const YH = ["c:yellow", "c:yellow", "c:yellow"], PL = ["PREMIER LEAGUE", "", ""];
-        const f2 = Y.map((r, i) => i === 9 ? ["LIVERPOOL", "", "#trophy"] : r);
-        const f3 = END.map(r => [r[0], ...num(r[1])]); f3[0] = ["LIVERPOOL", "", "#trophy"];
-        return { header: PL, hframes: [YH, YH, PL, PL], frames: [Y, f2, f2, f3], still: 1, ms: 1500,
-          caption: "Title clinched: the board goes yellow, the champions appear in the middle with the trophy, then the final table." };
-      } },
-    pgoal: { g: "pat", label: "Goal wave", title: "Pattern: goal wave",
-      build: () => {
-        const fr = [];
-        for (let k = 0; k < bodyRows; k += 2) fr.push(Array.from({ length: bodyRows }, (_, i) => (i >= k && i < k + 3) ? ["c:red", "c:red", "c:red"] : ["", "", ""]));
-        const hold = Array.from({ length: bodyRows }, () => ["c:red", "c:red", "c:red"]);
-        hold[8] = ["GOAL!", "6", "7"]; hold[9] = ["LIVERPOOL", "", "2"]; hold[10] = ["ARSENAL", "", "1"];
-        fr.push(hold, hold, hold);
-        const LV = ["LIVE", "", ""], RD = ["c:red", "c:red", "c:red"];
-        return { header: LV, hframes: fr.map((_, k) => k === 0 ? RD : k >= 10 ? RD : LV), frames: fr, still: 10, ms: 450,
-          caption: "A red band rolls down the board in the scoring club's colour, then the game sits in the middle on a red field. The real speed depends on how fast the drums turn, so this is a visual sequence, not a hardware timing estimate." };
-      } },
-    prain: { g: "pat", label: "Rainbow", title: "Pattern: rainbow bands",
-      build: () => {
-        const P = ["c:red", "c:orange", "c:yellow", "c:green", "c:blue", "c:white"];
-        const fr = P.map((_, f) => Array.from({ length: bodyRows }, (_, i) => { const c = P[(i + 6 - f) % 6]; return [c, c, c]; }));
-        return { header: ["c:red", "c:red", "c:red"], frames: fr, hframes: P.map((_, f) => { const c = P[(11 - f) % 6]; return [c, c, c]; }), ms: 900,
-          caption: "All six colours in repeating bands, scrolling down a row each step. Needs all six colours on the name drum." };
-      } },
-    pcheck: { g: "pat", label: "Checker", title: "Pattern: checker",
-      build: () => {
-        const f = sh => Array.from({ length: bodyRows }, (_, i) => { const a = (i + sh) % 2 ? "c:red" : "c:white", b = (i + sh) % 2 ? "c:white" : "c:red"; return [a, b, a]; });
-        return { header: ["", "", ""], frames: [f(0), f(1)], ms: 1200,
-          caption: "Alternating colours across the three columns. The wide name column dominates, so vertical patterns look lopsided; horizontal bands work better." };
-      } },
+        caption: "Last season's final table with a countdown in days." }) },
+
+    pzone: zoneFlash(table, zone, ["PREMIER LEAGUE", "", ""],
+      "The table, then the zone rows turn fully into their colour and back. Whole rows read from across the room better than coloured digits alone. Switch to End of season for the champions' yellow."),
+    pchamp: champions({ bodyRows, champion: "LIVERPOOL", header: ["PREMIER LEAGUE", "", ""], finalTable: END,
+      caption: "Title clinched: the board goes yellow, the champions appear in the middle with the trophy, then the final table." }),
+    pgoal: scoreWave({ bodyRows, header: ["LIVE", "", ""], hold: [["GOAL!", "6", "7"], ["LIVERPOOL", "", "2"], ["ARSENAL", "", "1"]],
+      caption: "A red band rolls down the board in the scoring club's colour, then the game sits in the middle on a red field. The real speed depends on how fast the drums turn, so this is a visual sequence, not a hardware timing estimate." }),
+    prain: rainbow({ bodyRows }),
+    pcheck: checker({ bodyRows }),
     pflags: { g: "pat", label: "Flags", title: "Pattern: flags",
       build: () => {
-        const bands = cs => Array.from({ length: bodyRows }, (_, i) => { const c = cs[Math.min(cs.length - 1, Math.floor(i * cs.length / bodyRows))]; return [c, c, c]; });
-        const ger = bands(["", "c:red", "c:yellow"]), ned = bands(["c:red", "c:white", "c:blue"]), ukr = bands(["c:blue", "c:yellow"]);
+        const ger = bands(["", "c:red", "c:yellow"], bodyRows), ned = bands(["c:red", "c:white", "c:blue"], bodyRows), ukr = bands(["c:blue", "c:yellow"], bodyRows);
         const irl = Array.from({ length: bodyRows }, () => ["c:green", "c:white", "c:orange"]);
         return { header: ["INTERNATIONAL BREAK", "", ""], frames: [ger, ned, ukr, irl], ms: 2500,
           caption: "Germany (the black band is blank flaps), the Netherlands, Ukraine, then Ireland across the columns. Horizontal-stripe flags work; vertical ones are distorted by the wide name column, and crosses (England, Scotland) can't be drawn." };
-      } }
+      } },
   };
 
-
-return Object.fromEntries(Object.entries(VIEWS).map(([id, view]) => [id, {
-  ...view, build() {
-    const model = view.build();
-    const rows = model.frames || [model.rows];
-    return { ...model, frames: rows.map((frame, index) => [model.hframes?.[index] || model.header, ...frame]) };
-  },
-}]));
+  return finishViews(VIEWS);
 }

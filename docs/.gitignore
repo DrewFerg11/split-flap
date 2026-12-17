@@ -1,5 +1,5 @@
 node_modules/
 .astro/
 dist/
-public/demo/premier-league/flap-sets.generated.js
+public/demo/*/flap-sets.generated.js
 src/generated/

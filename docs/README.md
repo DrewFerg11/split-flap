@@ -36,19 +36,30 @@ deployment paths. Use `npm run preview` to inspect the exported site.
   KiCad render at `../pcb/module-board/fab/images/split-flap-module-board-v0.3-3d.png`.
   The workflow watches that source image too. Theme adjustments live in `src/styles/extra.css`.
   Prefer Starlight components to custom replacements.
-- Add demos under `public/demo/<slug>/` with a `manifest.json` (title and
-  description) and `app.js`. Astro copies the ES modules unchanged, and the
-  generic route and demo list discover the manifest automatically. Reuse
-  `public/demo/engine/` for board rendering, font metrics, validation, and
-  forward-only motion. See the Premier League folder's README for port notes.
-- The Premier League drums come from `../applications/premier-league/flap-sets/flap-sets.json`.
-  Npm hooks generate an ignored local ES module before dev, check, build, and
-  demo tests. Restart the dev server after regenerating the application JSON.
-  Changes under that application's `flap-sets/` directory trigger site deployment.
-  CI also checks that the committed JSON matches its Markdown source before building.
+- Add demos under `public/demo/<slug>/` with a `manifest.json` and `app.js`.
+  The manifest needs `title`, `description`, `category` (`sports`, `home`,
+  `sky`, `art`) and `status` (`built`, `in-progress`, `future`); optional
+  `parent` and `tab` make it a tab on another demo's page, and `discussion`
+  (an App Ideas discussion number) adds a vote link with its upvote count,
+  fetched at build time by `scripts/fetch-votes.mjs`. Astro copies the ES
+  modules unchanged, and the generic route and demo list discover the
+  manifest automatically. Reuse `public/demo/engine/` for board rendering,
+  font metrics, validation, and forward-only motion.
+- League demos on the 200 mm name + two-digit board build on
+  `public/demo/league/`: the board layout and typography, drum loading,
+  number and clock helpers, standings, live-game and pattern views, and the
+  single-game boards. A league folder holds its data, views and config; see
+  the Premier League folder's README.
+- A demo's drums come from `../applications/<slug>/flap-sets/flap-sets.json`,
+  generated from that app's `flap-sets.md` by `../tools/flap-sets/build_json.py`.
+  Npm hooks copy each into its demo folder as an ignored ES module before dev,
+  check, build, and demo tests. Restart the dev server after regenerating.
+  Changes under any app's `flap-sets/` (or the tool) trigger site deployment,
+  and CI checks every committed JSON against its Markdown before building.
 - `npm run test:demo` checks drum traversal, interruptions, unknown targets,
-  a board larger than 20 rows, and every Premier League view in both seasons
-  and clock modes. The engine has no league-specific names or row counts.
+  a board larger than 20 rows, the league kit at several board sizes, and
+  every Premier League view in both seasons and clock modes. The engine has
+  no league-specific names or row counts.
 - `public/assets/fonts/fonts.css` provides local fonts for the site and demos.
   Keep their license texts and third-party notices.
 - Keep runtime resources local: no remote fonts, scripts, analytics, or APIs.
