@@ -21,14 +21,16 @@ on:
       - 'feature/**'
     paths:
       - docs/**
-      - applications/premier-league/flap-sets/**
+      - applications/*/flap-sets/**
+      - tools/flap-sets/**
       - pcb/module-board/fab/images/split-flap-module-board-v0.3-3d.png
       - .github/workflows/docs-deploy.yml
       - .github/workflows/docs-cleanup.yml
   pull_request:
     paths:
       - docs/**
-      - applications/premier-league/flap-sets/**
+      - applications/*/flap-sets/**
+      - tools/flap-sets/**
       - pcb/module-board/fab/images/split-flap-module-board-v0.3-3d.png
       - .github/workflows/docs-deploy.yml
       - .github/workflows/docs-cleanup.yml
@@ -67,7 +69,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check application flap data
-        run: python3 applications/premier-league/flap-sets/build_json.py --check
+        run: |
+          python3 -m unittest discover -s tools/flap-sets
+          python3 tools/flap-sets/build_json.py --check
 
       - name: Set deploy path
         id: path

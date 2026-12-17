@@ -8,6 +8,9 @@ import { loadDrums } from '../public/demo/premier-league/flaps.js';
 import { wildcards } from '../public/demo/premier-league/config.js';
 import { app as match2 } from '../public/demo/premier-league-match-2/config.js';
 import { app as match3 } from '../public/demo/premier-league-match-3/config.js';
+import { num, clockTime } from '../public/demo/league/numbers.js';
+import { boardLayout, rowsLayout } from '../public/demo/league/board.js';
+import { gameRows, scoreWave, champions, finishViews } from '../public/demo/league/views.js';
 
 const flapSets = JSON.parse(readFileSync(new URL('../../applications/premier-league/flap-sets/flap-sets.json', import.meta.url), 'utf8'));
 
@@ -174,4 +177,32 @@ test('single-game boards reuse the league drums and every view fits their rows',
       }
     }
   }
+});
+
+test('league kit numbers, clocks and layouts work for boards of any size', () => {
+  assert.deepEqual([num(0), num(7), num(42), num(186), num(-3), num(-47), num(-60), num(200)],
+    [['', '0'], ['', '7'], ['4', '2'], ['18', '6'], ['−', '3'], ['−4', '7'], ['', '?'], ['', '?']]);
+  assert.deepEqual(clockTime('t13:05'), ['13', ':05']);
+  assert.deepEqual(clockTime('t01:30', { shift: -5, twelveHour: true }), ['8', ':30']);
+  assert.deepEqual(clockTime('t12:00', { twelveHour: true }), ['12', ':00']);
+  for (const bodyRows of [15, 16, 20, 24]) {
+    const layout = boardLayout(bodyRows);
+    assert.equal(layout.rows.length, bodyRows + 1);
+    assert(layout.rows[0].header && !layout.rows[1].header);
+    const games = [['QTR', ['', '3'], 'A', 21, 'B', 17], ['KICK OFF', 't13:00', 'C', null, 'D', null]];
+    const rows = gameRows(games, 2, 3, { bodyRows, time: (t) => clockTime(t) });
+    assert.equal(rows.length, bodyRows);
+    assert.deepEqual(rows.slice(0, 6), [['QTR', '', '3'], ['A', '', '21'], ['B', '', '17'],
+      ['KICK OFF', '13', ':00'], ['C', '', ''], ['D', '', '']]);
+    const views = finishViews({
+      wave: scoreWave({ bodyRows, header: ['LIVE', '', ''], hold: [['TOUCHDOWN', '', ''], ['A', '', '7'], ['B', '', '0']] }),
+      champ: champions({ bodyRows, champion: 'A', header: ['TITLE', '', ''], finalTable: Array.from({ length: bodyRows }, (_, i) => ['T' + i, i]) }),
+    });
+    for (const view of Object.values(views)) {
+      const model = view.build();
+      assert(model.still < model.frames.length);
+      for (const frame of model.frames) assert.equal(frame.length, bodyRows + 1);
+    }
+  }
+  assert.equal(rowsLayout(3).rows.length, 3);
 });
