@@ -33,10 +33,14 @@ on:
       - .github/workflows/docs-deploy.yml
       - .github/workflows/docs-cleanup.yml
   workflow_dispatch:
+  # Daily rebuild of main so the demo cards' idea vote counts stay current.
+  schedule:
+    - cron: '17 6 * * *'
 
 permissions:
   contents: write        # push to gh-pages
   pull-requests: write   # sticky preview-link comment
+  discussions: read      # idea vote counts (scripts/fetch-votes.mjs)
 
 concurrency:
   group: pages-${{ github.ref }}
@@ -113,6 +117,7 @@ jobs:
       - name: Build site
         working-directory: docs
         env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SPLIT_FLAP_PREVIEW: ${{ (github.event_name == 'pull_request' || github.ref_name != 'main') && '1' || '' }}
         run: npm run build
 

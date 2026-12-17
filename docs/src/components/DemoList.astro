@@ -1,9 +1,92 @@
 ---
-import { CardGrid, LinkCard } from '@astrojs/starlight/components';
-import { getDemos } from '../lib/demos';
+import StatusBadge from './StatusBadge.astro';
+import { DISCUSSIONS_URL, STATUSES, getCatalogue, getDemos, getFamily, getVotes } from '../lib/demos';
+
+const base = import.meta.env.BASE_URL;
+const demos = getDemos();
+const votes = getVotes();
 ---
 
-<CardGrid>
-  {getDemos().map((demo) => <LinkCard title={demo.title} description={demo.description}
-    href={import.meta.env.BASE_URL + 'demo/' + demo.slug + '/'} />)}
-</CardGrid>
+<ul class="sf-legend" aria-label="Status key">
+  {STATUSES.map((status) => <li><StatusBadge status={status.id} /> {status.description}</li>)}
+</ul>
+
+{getCatalogue().map((group) => (
+  <section class="sf-category" aria-labelledby={'category-' + group.id}>
+    <h2 id={'category-' + group.id}>{group.label}</h2>
+    <ul class="sf-cards">
+      {group.demos.map((demo) => {
+        const variants = getFamily(demos, demo).length - 1;
+        const count = demo.discussion ? votes[demo.discussion] : undefined;
+        return (
+          <li class="sf-card">
+            <a class="sf-card-title" href={base + 'demo/' + demo.slug + '/'}>{demo.title}</a>
+            <p>{demo.description}</p>
+            <div class="sf-card-foot">
+              <StatusBadge status={demo.status} />
+              {variants > 0 && <span class="sf-card-meta">{variants + 1} layouts</span>}
+              {demo.discussion && (
+                <a class="sf-vote" href={DISCUSSIONS_URL + demo.discussion}
+                  aria-label={'Vote for ' + demo.title + ' on GitHub' + (count !== undefined ? ', ' + count + ' votes so far' : '')}>
+                  <span aria-hidden="true">▲</span> {count !== undefined ? count + ' · ' : ''}Vote
+                </a>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  </section>
+))}
+
+<style>
+  .sf-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.5rem;
+    padding: 0;
+    list-style: none;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-2);
+  }
+  .sf-legend li { margin: 0; }
+  .sf-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+    gap: 1rem;
+    padding: 0;
+    list-style: none;
+  }
+  .sf-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.25rem;
+    background: var(--sl-color-black);
+  }
+  .sf-card:hover { border-color: var(--sl-color-gray-2); }
+  .sf-card-title {
+    color: var(--sl-color-white);
+    font-size: var(--sl-text-lg);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .sf-card-title:hover { color: var(--sl-color-text-accent); }
+  .sf-card p { margin: 0; flex: 1; color: var(--sl-color-gray-2); }
+  .sf-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0.25rem; }
+  .sf-card-meta { font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); }
+  .sf-vote {
+    margin-left: auto;
+    padding: 0.1rem 0.6rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 999px;
+    font-size: var(--sl-text-xs);
+    color: var(--sl-color-text-accent);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .sf-vote:hover { border-color: var(--sl-color-text-accent); }
+</style>

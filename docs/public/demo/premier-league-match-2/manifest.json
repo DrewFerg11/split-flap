@@ -1,4 +1,8 @@
 {
   "title": "Premier League match (2 rows)",
-  "description": "One game on two rows, home and away, using the full board's modules and flaps."
+  "description": "One game on two rows, home and away, using the full board's modules and flaps.",
+  "category": "sports",
+  "status": "in-progress",
+  "parent": "premier-league",
+  "tab": "Match, 2 rows"
 }
