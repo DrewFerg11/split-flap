@@ -18,7 +18,7 @@ export const league = {
     if (pos >= 1 && pos <= 4) return 'c:blue'; if (pos >= 5 && pos <= 5) return 'c:orange'; if (pos >= 6 && pos <= 6) return 'c:green'; if (pos >= 18 && pos <= 20) return 'c:red';
     return '';
   },
-  zones: "Champions League blue (1–4), Europa orange (5), Conference green (6), relegation red (18–20), and the champions (1st) in yellow at the end of the season.",
+  zones: "Champions League blue (1–4), Europa orange (5), Conference green (6), relegation red (18–20), and champions yellow at the end.",
   cup: { name: "COPA DEL REY", final: "COPA DEL REY FINAL", title: "Copa del Rey", short: "Copa" },
   europe: EUROPE,
   flag: {"name": "Spanish", "colours": ["red", "yellow", "red"], "vertical": false},
