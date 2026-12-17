@@ -2,5 +2,6 @@
   "title": "NFL",
   "description": "Division standings with win–loss records, live Sunday games, the schedule and the playoff picture.",
   "category": "sports",
-  "status": "future"
+  "status": "future",
+  "tab": "Full board"
 }
