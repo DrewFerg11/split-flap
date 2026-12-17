@@ -17,8 +17,8 @@ and the time.
 - **Event** (the bottom row's 200 mm module): `NOT UP TONIGHT`, `SETS`, `RISES` repeated twelve times, the
   order a month brings them (new moon; waxing evenings, when the moon sets; full and waning evenings,
   when it rises), so a month is three single steps. After twelve months the seam turn is **17 flaps**
-  (past the specials, the colours and the blank). Then `UP ALL NIGHT`, `SUPERMOON` and
-  `ECLIPSE TONIGHT`, an open slot, and the colour flaps; a special evening turns to its phrase and back.
+  (past the specials, the six open slots, the colours and the blank). Then `UP ALL NIGHT`, `SUPERMOON` and
+  `ECLIPSE TONIGHT`, six open slots (40–45), and the colour flaps; a special evening turns to its phrase and back.
 - **Digits:** `0`–`9`, `10`, `11`, `12`: the percentage lit on the pair (`10` + `0` for 100), and the
   hour on the left with `:00 :15 :30 :45` on the right. `↑` and `↓` start the bottom row.
 - **Pictures** are drawn for the northern hemisphere (the waxing moon lit on the right); a
