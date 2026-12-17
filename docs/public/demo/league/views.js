@@ -11,17 +11,21 @@ export const COLOUR_CYCLE = ["c:red", "c:orange", "c:yellow", "c:green", "c:blue
 
 export const pad = (rows, bodyRows) => { while (rows.length < bodyRows) rows.push(["", "", ""]); return rows; };
 
-// One game as status, home and away rows. `when` is the status digits, or a "tHH:MM" start time.
-export function gameBlock(status, when, home, hs, away, as, time) {
-  return [[status, ...(typeof when === "string" ? time(when) : when)], [home, ...score(hs)], [away, ...score(as)]];
+// A score on both digit modules (tens left, units right), blank before kick-off; for sports that pass 19.
+export const bigScore = s => s == null ? ["", ""] : num(s);
+
+// One game as status, first and second team rows. `when` is the status digits, or a "tHH:MM" start time.
+// `fmt` places a score on the digit modules: `score` (right module only) or `bigScore`.
+export function gameBlock(status, when, home, hs, away, as, time, fmt = score) {
+  return [[status, ...(typeof when === "string" ? time(when) : when)], [home, ...fmt(hs)], [away, ...fmt(as)]];
 }
 
-// The first n games of [status, when, home, hs, away, as] at 2, 3 (status row) or 4 (plus divider) rows each.
-export function gameRows(games, n, perGame, { bodyRows, time }) {
+// The first n games of [status, when, team, score, team, score] at 2, 3 (status row) or 4 (plus divider) rows each.
+export function gameRows(games, n, perGame, { bodyRows, time, fmt = score }) {
   const rows = [];
   games.slice(0, n).forEach((g, i) => {
     if (perGame === 4 && i > 0) rows.push(DIVIDER);
-    const [status, home, away] = gameBlock(...g.slice(0, 6), time);
+    const [status, home, away] = gameBlock(...g.slice(0, 6), time, fmt);
     if (perGame >= 3) rows.push(status);
     rows.push(home, away);
   });
@@ -51,7 +55,9 @@ export const champions = ({ bodyRows, champion, header, finalTable, caption }) =
   } });
 
 // A red band rolls down the board, then one game sits mid-board on a red field (rows: event, home, away).
-export const scoreWave = ({ bodyRows, header, hold, caption }) => ({ g: "pat", label: "Goal wave", title: "Pattern: goal wave",
+// The header shows `header` while the band rolls and `holdHeader` (red by default) while the game holds.
+export const scoreWave = ({ bodyRows, header, hold, caption, holdHeader = fill("c:red"),
+  label = "Goal wave", title = "Pattern: goal wave" }) => ({ g: "pat", label, title,
   build: () => {
     const fr = [];
     for (let k = 0; k < bodyRows; k += 2) fr.push(Array.from({ length: bodyRows }, (_, i) => (i >= k && i < k + 3) ? fill("c:red") : ["", "", ""]));
@@ -61,7 +67,7 @@ export const scoreWave = ({ bodyRows, header, hold, caption }) => ({ g: "pat", l
     const wave = fr.length;
     fr.push(field, field, field);
     const RD = fill("c:red");
-    return { header, hframes: fr.map((_, k) => k === 0 || k >= wave ? RD : header), frames: fr, still: wave, ms: 450, caption };
+    return { header, hframes: fr.map((_, k) => k === 0 ? RD : k >= wave ? holdHeader : header), frames: fr, still: wave, ms: 450, caption };
   } });
 
 export const rainbow = ({ bodyRows }) => ({ g: "pat", label: "Rainbow", title: "Pattern: rainbow bands",

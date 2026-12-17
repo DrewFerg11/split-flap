@@ -11,6 +11,8 @@ import { app as match3 } from '../public/demo/premier-league-match-3/config.js';
 import { num, clockTime } from '../public/demo/league/numbers.js';
 import { boardLayout, rowsLayout } from '../public/demo/league/board.js';
 import { gameRows, scoreWave, champions, finishViews } from '../public/demo/league/views.js';
+import { app as nfl } from '../public/demo/nfl/config.js';
+import { TEAMS as NFL_TEAMS } from '../public/demo/nfl/data.js';
 
 const flapSets = JSON.parse(readFileSync(new URL('../../applications/premier-league/flap-sets/flap-sets.json', import.meta.url), 'utf8'));
 
@@ -205,4 +207,31 @@ test('league kit numbers, clocks and layouts work for boards of any size', () =>
     }
   }
   assert.equal(rowsLayout(3).rows.length, 3);
+});
+
+test('NFL: every view in every option fits the board and uses only printed flaps', () => {
+  const drums = Object.fromEntries(Object.entries(nfl.drums).map(([id, definition]) => [id, createDrum(id, definition)]));
+  validateLayout(nfl.layout, drums);
+  assert.equal(nfl.layout.rows.length, 21);
+  assert.equal(NFL_TEAMS.length, 32);
+  for (const name of NFL_TEAMS) assert(drums.name.flaps.includes(name), name + ' is on the name drum');
+  for (const drum of Object.values(drums)) {
+    assert.equal(drum.flaps.length, 52);
+    assert.deepEqual(drum.flaps.slice(46), ['c:yellow', 'c:blue', 'c:orange', 'c:green', 'c:red', 'c:white']);
+  }
+  for (const season of ['mid', 'end']) for (const zone of ['et', 'pt']) {
+    const views = nfl.createViews({ ...nfl.defaults, season, zone });
+    assert(Object.hasOwn(views, nfl.defaults.view));
+    for (const [id, view] of Object.entries(views)) {
+      assert(nfl.groups.some(([group]) => group === view.g), id + ': unknown group');
+      const model = view.build();
+      assert(model.frames.length > 0);
+      assert((model.still || 0) < model.frames.length);
+      for (const frame of model.frames) {
+        const result = prepareFrame(frame, nfl.layout, drums);
+        assert.deepEqual(result.issues, [], season + '/' + zone + ' ' + id + ': every target must exist on its drum');
+        assert.equal(result.targets.length, 63);
+      }
+    }
+  }
 });
