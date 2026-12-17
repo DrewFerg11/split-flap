@@ -403,7 +403,10 @@ Rejected: the XIAO with a J7 jumper rule (Appendix A).
 ## 11. Bring-up acceptance (first article)
 
 1. **Carrier only, current-limited supply, dev board out:** unpowered rail resistances; polarity; reversed jack (Q1
-   blocks, cold); buck 5.18 V (limits 4.96–5.41 V; record the value); rows stay off through plug-in, unplug/replug, a
+   blocks, cold); buck 5.18 V (limits 4.96–5.41 V; record the value); **buck load step:** USB out, an electronic load after D2 stepping
+   50 ↔ 350 mA; scope +5V_BUCK and the dev board's 5V pin: ringing gone within ~2 cycles, deviation < 150 mV, and no
+   20–30 kHz envelope on the switch node (a sign of low phase margin). C4 stays 75 pF (TI's 5 V value, proven on
+   controller-rail; 56 pF was reviewed 2026-12-17 and not taken); rows stay off through plug-in, unplug/replug, a
    partly charged replug (scope +12V_MOD with a load so a narrow pulse shows); with 12 V present and 3V3 absent,
    **|Vgs| of Q2 < 0.3 V in steady state** (after the plug-in transient, which is captured separately: ngspice showed
    ~−0.5 V momentary, ~16 mV steady). **Unplug with charged rows:** the rows feed the input through Q2's body diode
