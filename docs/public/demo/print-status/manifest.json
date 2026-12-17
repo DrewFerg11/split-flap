@@ -1,6 +1,6 @@
 {
   "title": "3D print status",
-  "description": "Two rows by the printer: its state and percentage, the finish time, and the next thing it needs from you.",
+  "description": "The printer's state and progress, the finish time, and the next thing it needs from you.",
   "category": "home",
   "status": "future",
   "discussion": 119

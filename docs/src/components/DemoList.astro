@@ -52,7 +52,8 @@ const votes = getVotes();
   .sf-legend li { margin: 0; }
   .sf-cards {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+    /* Three across on wide screens, two on tablets, one on phones. */
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1rem;
     padding: 0;
     list-style: none;
@@ -89,4 +90,11 @@ const votes = getVotes();
     white-space: nowrap;
   }
   .sf-vote:hover { border-color: var(--sl-color-text-accent); }
+  @media (max-width: 72rem) { .sf-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 40rem) { .sf-cards { grid-template-columns: minmax(0, 1fr); } }
+</style>
+
+<style is:global>
+  /* The demo index is a card grid, not prose: give it a wider column than Starlight's text width. */
+  :root:has(.sf-cards) { --sl-content-width: 64rem; }
 </style>

@@ -1,6 +1,6 @@
 {
   "title": "Overhead flight tracker",
-  "description": "What's flying over: an aircraft silhouette and type, who operates it, and which way to look.",
+  "description": "What's flying overhead: the aircraft's silhouette and type, who operates it, and where to look.",
   "category": "sky",
   "status": "future",
   "discussion": 125
