@@ -1,0 +1,16 @@
+{
+  "symbols": {
+    "scene seed": "scene-seed",
+    "scene sprout": "scene-sprout",
+    "scene roots": "scene-roots",
+    "scene stem stairs": "scene-stem-stairs",
+    "scene ladder tree": "scene-ladder-tree",
+    "scene window tree": "scene-window-tree",
+    "scene tree house": "scene-tree-house",
+    "scene roof garden": "scene-roof-garden",
+    "scene branch towers": "scene-branch-towers",
+    "scene tree city": "scene-tree-city",
+    "scene falling city": "scene-falling-city",
+    "scene seed fall": "scene-seed-fall"
+  }
+}

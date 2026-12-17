@@ -9,7 +9,15 @@ export const signRow = (label, { icon = 'icon', phrase = 'phrase', digit = 'digi
   label, modules: [{ type: 'digit', drum: icon }, { type: 'name', drum: phrase }, { type: 'digit', drum: digit }, { type: 'digit', drum: digit }],
 });
 
-export const signLayout = rows => ({ rowHeight: 74, padding: 12, types: TYPES, rows });
+// Module types by face width: the built 33 mm (digit) and 200 mm (name), and the proposed 66 mm and 132 mm
+// (not yet built; same flap height, the face scaled from the 200 mm module's proportions).
+export const MODULE_TYPES = {
+  ...TYPES,
+  w66: { width: 74, flapWidth: 66, flapHeight: 42, faceWidth: 61.9, showSqueeze: true },
+  w132: { width: 140, flapWidth: 132, flapHeight: 42, faceWidth: 123.9, showSqueeze: true },
+};
+
+export const signLayout = rows => ({ rowHeight: 74, padding: 12, types: MODULE_TYPES, rows });
 
 /** A row's four flaps: icon, phrase, and the two digits (blank when omitted). */
 export const sign = (icon, phrase, digits = ['', '']) => [icon ? '#' + icon : '', phrase, ...digits];
