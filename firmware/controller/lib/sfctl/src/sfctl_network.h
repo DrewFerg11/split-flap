@@ -32,6 +32,9 @@ struct Status {
 
 bool begin(const Pins &pins);
 bool up();
+// Radio off (NVS sfnet/radio_off = 1): Wi-Fi never starts; setup requests are refused.
+bool radioOff();
+bool setRadio(bool on);  // saves the setting; applies at the next restart
 ClockReading clock();
 void tickLed(uint32_t now, bool busUp);
 Status status();

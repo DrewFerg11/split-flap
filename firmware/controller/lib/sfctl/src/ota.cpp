@@ -297,7 +297,8 @@ void worker(void *) {
   for (;;) {
     const uint32_t now = millis();
     if (pending) {
-      const auto decision = bootDecision(now, busReady && busWorkerReady(), network::status().ssid[0] != 0, network::up());
+      const auto decision = bootDecision(now, busReady && busWorkerReady(),
+                                         network::status().ssid[0] != 0 && !network::radioOff(), network::up());
       if (decision == BootDecision::confirm) {
         if (esp_ota_mark_app_valid_cancel_rollback() == ESP_OK) { pending = false; pendingBoot.store(false); }
         else if (now >= ROLLBACK_MS) esp_ota_mark_app_invalid_rollback_and_reboot();
