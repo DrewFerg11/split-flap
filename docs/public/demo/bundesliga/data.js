@@ -10,8 +10,8 @@ export const EARLY = [
   ["WERDER BREMEN", 13, 5, 12, "↑1"],
   ["STUTTGART", 13, 2, 17, "↓1"],
   ["LEVERKUSEN", 13, 1, 17, "↑1"],
-  ["RB LEIPZIG", 12, 3, 14, "↓1"],
-  ["HOFFENHEIM", 12, 3, 16, "="],
+  ["HOFFENHEIM", 12, 3, 16, "↓1"],
+  ["RB LEIPZIG", 12, 3, 14, "="],
   ["UNION BERLIN", 12, 2, 15, "="],
   ["AUGSBURG", 11, 1, 15, "="],
   ["MAINZ", 11, -1, 12, "↑1"],
@@ -47,10 +47,10 @@ export const END = [
 export const GAMES = [
   ["2ND HALF", ["6", "7"], "DORTMUND", 2, "BAYERN MUNICH", 0, 3, 0],
   ["HALF TIME", ["", ""], "FRANKFURT", 1, "STUTTGART", 2, 1, 2],
-  ["2ND HALF", ["7", "1"], "FREIBURG", 2, "HOFFENHEIM", 1, 2, 1],
+  ["2ND HALF", ["7", "1"], "FREIBURG", 2, "RB LEIPZIG", 1, 2, 1],
   ["1ST HALF", ["3", "8"], "WERDER BREMEN", 2, "UNION BERLIN", 1, 2, 1],
   ["2ND HALF", ["9", "3"], "LEVERKUSEN", 2, "MAINZ", 0, 3, 0],
-  ["KICK OFF", "t17:30", "RB LEIPZIG", null, "M'GLADBACH", null, 1, 2],
+  ["KICK OFF", "t17:30", "HOFFENHEIM", null, "M'GLADBACH", null, 1, 2],
   ["FULL TIME", ["", ""], "AUGSBURG", 2, "HAMBURG", 1, 2, 1],
   ["2ND HALF", ["5", "2"], "KÖLN", 0, "ST. PAULI", 1, 1, 1],
   ["GOAL!", ["6", "3"], "WOLFSBURG", 3, "HEIDENHEIM", 0, 3, 0]
@@ -60,11 +60,11 @@ export const FIXTURES = [
   ["SATURDAY"],
   ["BAYERN MUNICH", "DORTMUND", "t15:30"],
   ["STUTTGART", "FRANKFURT", "t18:30"],
-  ["HOFFENHEIM", "FREIBURG", "t20:30"],
+  ["RB LEIPZIG", "FREIBURG", "t20:30"],
   ["UNION BERLIN", "WERDER BREMEN", "t17:30"],
   ["SUNDAY"],
   ["MAINZ", "LEVERKUSEN", "t15:30"],
-  ["M'GLADBACH", "RB LEIPZIG", "t18:30"],
+  ["M'GLADBACH", "HOFFENHEIM", "t18:30"],
   ["HAMBURG", "AUGSBURG", "t20:30"],
   ["ST. PAULI", "KÖLN", "t17:30"]
 ];
