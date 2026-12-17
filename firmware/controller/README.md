@@ -17,9 +17,9 @@ builds on the same library.
 
 | Env | Board | Bus UART | Console |
 |---|---|---|---|
-| `controller` | Controller carrier with ESP32-S3-DevKitC-1-N16R8 | UART1: RX GPIO5, TX GPIO6 | native USB (port marked USB) |
+| `controller` | controller-rail board with ESP32-S3-DevKitC-1-N16R8 | UART1: RX GPIO5, TX GPIO6 | native USB (port marked USB) |
 
-The controller board's ESP32-S3 is the only supported target. DE+RE is GPIO4. The controller carrier has its own RS-485 transceiver. With a bench
+The controller-rail board's ESP32-S3 is the only supported target so far (the controller-direct profile is not written yet; boards: [`pcb/CONTROLLER-LINEUP.md`](../../pcb/CONTROLLER-LINEUP.md)). DE+RE is GPIO4. The controller-rail board has its own RS-485 transceiver. With a bench
 board, use a MAX3485 adapter or the bridge board (a spare module board flashed with the module's
 `bridge-stm32` env, wired to its J6 pads 5-7). The bridge board handles DE+RE itself. Wiring pages:
 [`wiring/bench-max3485.html`](wiring/bench-max3485.html) (MAX3485 adapter) and
@@ -31,14 +31,14 @@ board, use a MAX3485 adapter or the bridge board (a spare module board flashed w
 The serial port is autodetected; add `upload_port` / `monitor_port` to an env to pin one. At boot it places
 the modules (below) and selects the first one.
 
-### S3 controller carrier
+### controller-rail board
 
 Use the DevKitC-1 port marked **USB** for the native USB console. The same console is mirrored on the
 port marked **UART** (UART0, GPIO43/44, 115200 8N1, also where ESP-IDF prints its boot log): output goes to
 both, and commands are accepted from either. The UART port doesn't reset the controller when a terminal
 opens it. With 12 V on and neither USB
 port connected, check isolation and verify 0 V on VBUS at both ports before connecting a computer.
-See [the board design and bring-up checks](../../pcb/controller/design/DESIGN-1.md#13-open-questions).
+See [the board design and bring-up checks](../../pcb/controller-rail/design/DESIGN-1.md#13-open-questions).
 At reset, and on the `info` command, the console reports the firmware version, uptime, flash size,
 free heap and total/free PSRAM. Expect 16 MiB of flash (16,777,216 bytes) and about 8 MiB of usable
 PSRAM. The reset banner is usually gone before the USB port reopens, so use `info`.
@@ -226,7 +226,7 @@ on port 80 for the controller web UI. `runtime.networkUp()` reports Wi-Fi connec
 first SNTP sync. The default time zone is UK time, with POSIX rules
 `GMT0BST,M3.5.0/1,M10.5.0`.
 
-The controller carrier LED uses GPIO15. A bench sketch can
+The controller-rail status LED uses GPIO15. A bench sketch can
 override `Pins.statusLed` and `Pins.statusLedActiveLow`. The indicator uses these patterns in order
 of priority.
 
@@ -404,9 +404,9 @@ Use the `controller-ota` environment on a trusted bench network. Set `SFCTL_DEV_
 
 The release build uses the release tag version and has no ArduinoOTA server. Local builds report `dev-<sha>`.
 
-## Controller carrier services
+## controller-rail board services
 
-The S3 carrier shares its 100 kHz I²C bus on GPIO8/9 with the INA226 and the optional J7 panel. The local status page and Home Assistant expose supply voltage, current and power. An unconfigured shunt leaves current and power unavailable. In **Controller board settings**, enter the shunt resistance in micro-ohms. For example, 75 mV at 30 A is 2,500 µΩ. Enter zero with J6 open. Use Kelvin sense wiring and verify the readings against a meter before relying on them.
+The controller-rail board shares its 100 kHz I²C bus on GPIO8/9 with the INA226 and the optional J7 panel. The local status page and Home Assistant expose supply voltage, current and power. An unconfigured shunt leaves current and power unavailable. In **Controller board settings**, enter the shunt resistance in micro-ohms. For example, 75 mV at 50 A is 1,500 µΩ. Enter zero with J6 open. Use Kelvin sense wiring and verify the readings against a meter before relying on them.
 
 The INA226's active-low alert blocks fresh RS-485 transmissions at about 9 V. The controller reports **Display off**, holds ENUM low, and cancels the active display move. After the rail stays at or above 10.5 V for 250 ms, the controller re-enumerates and homes the modules. Losing communication with a previously detected monitor also pauses the bus. A bare S3 DevKit that has never detected the monitor keeps its bench bus available. Verify these transitions with USB connected before using unattended recovery.
 
