@@ -577,8 +577,11 @@ Settled through the design reviews, so they aren't re-opened without new informa
   down (§16 Q5).
 * **Setup/BOOT button and USB** are inside the cap.
 * **RS-485 A/B on B.Cu:** the router runs A and B down the back layer from the terminal row, splitting the back
-  ground plane under the power band into regions joined by ~2 mm necks. Estimated ~10 mV of return drop at 2.4 A:
-  not a heating or safety issue, but the bus and ADC references ride on the module return. Keeping them on the top
+  ground plane under the power band into regions joined by narrow necks. Measured in the copper audit (2026-12-17,
+  copper eroded until the GND pads separate): rows 1 and 2 return to the jack through a **~1.3 mm** neck, mostly a strip
+  along the top edge outside the terminals (rows 3 and 4: 1.6 and 2.6 mm). With both rows at full load (~2.8 A) that is
+  roughly 10 °C of rise and up to ~40 mV of ground offset: not a heating or safety issue, far inside RS-485's
+  common-mode range, and the high-side shunt reading is unaffected; the bus and ADC references ride on the module return. Keeping them on the top
   needs hops around each row's 12 V feed and the bus, which this generator can't do cleanly; check the bus with the
   motors switching at full load on the first article (§11 step 4).
 * **Dev board backwards:** the silk names both ends; plug in with the power off and check before powering.
@@ -599,9 +602,13 @@ Settled through the design reviews, so they aren't re-opened without new informa
 
 ## 17. Before ordering
 
-* **JLC placement preview:** check pin 1, polarity and tab of every part; the rotations for the INA226, both DPAKs,
-  the SOT-23 transistors and the BAT54S are unverified first guesses (`jlc_cpl.py`).
-* **Copper audit** of the power path and the GND pours around the islands (§13).
+* ~~JLC placement preview~~ **done 2026-12-17:** pin 1, polarity and tab checked on every polarised part (U1, U2, U3,
+  Q1–Q5, D1–D4, D6, DZ1) with the current `jlc_cpl.py`; no correction needed. Check again after any re-upload. The U1,
+  C2 and C3 names were moved beside their parts after the preview (silk only).
+* ~~Copper audit~~ **done 2026-12-17:** narrowest copper on each power path (copper eroded until the path's pads
+  separate): jack → F5 2.4 mm, F5 → Q1 → RS1 ~4 mm, RS1 → Q2 2.3 mm, bus 3.5 mm (the fuse pads, 1.12 mm wide, are the
+  narrowest point of each 3 A branch), rows 1.5 mm (row 4: 1.0 mm for ~5 mm at H2). GND: see §15 (rows 1–2, ~1.3 mm).
+  `widths.py` passes.
 * **Fit check:** print `fab/split-flap-controller-direct-v0.1-fitcheck.stl` and dry-fit the jack, plug, terminals and a
   socketed dev board in the end cap (§16 Q5).
 * Re-check every LCSC number, tier and stock at quote time (§12).

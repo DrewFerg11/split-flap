@@ -33,6 +33,8 @@ for _ref in ("R14", "D3"):
     PINNED[_ref] = (PLACE[_ref][0], PLACE[_ref][1] - 1.45, 0)
 for _ref in ("R19", "D4"):
     PINNED[_ref] = (PLACE[_ref][0], PLACE[_ref][1] + 1.45, 0)
+# the buck: U1's name above it (left of C2), C2's above C2, C3's below C3 (2026-12-17, JLC preview)
+PINNED.update({"U1": (38.0, 33.45, 0), "C2": (40.7, 31.05, 0), "C3": (39.1, 40.35, 0)})
 # tried first, still collision-checked
 PREFER = {}
 # holes need no name; test pads carry net names; the row terminals carry their row number (J2-J5 on the back)

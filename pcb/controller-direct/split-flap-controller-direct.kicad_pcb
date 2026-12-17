@@ -2816,7 +2816,7 @@
 		(descr "SOT, 6 Pin (JEDEC MO-178 Var AB https://www.jedec.org/document_search?search_api_views_fulltext=MO-178)")
 		(tags "SOT TO_SOT_SMD")
 		(property "Reference" "U1"
-			(at 0 -4.044999 0)
+			(at 1.1 2.65 0)
 			(layer "F.SilkS")
 			(uuid "aad9d844-034d-44c0-8078-113531d067bb")
 			(effects
@@ -8859,7 +8859,7 @@
 		(descr "Capacitor SMD 0603 (1608 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C3"
-			(at 1.997576 1.325825 0)
+			(at 0 1.55 0)
 			(layer "F.SilkS")
 			(uuid "30379897-bed2-457f-8e36-f67885f0d78a")
 			(effects
@@ -16669,7 +16669,7 @@
 		(descr "Capacitor SMD 0603 (1608 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C2"
-			(at -2.345 0 0)
+			(at 0 -1.65 0)
 			(layer "F.SilkS")
 			(uuid "c3085cff-4257-465f-bff7-b0bd549003d4")
 			(effects
