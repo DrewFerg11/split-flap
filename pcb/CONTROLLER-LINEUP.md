@@ -27,14 +27,14 @@ Names are final: **controller-rail**, **controller-direct**, **controller-mini**
 | ESP | **ESP32-S3-WROOM-1-N16R8** soldered to the board, JLC-placed, own USB-C | ESP32-S3 dev board (DevKitC-1 layout, N16R8, rows 25.4 mm), in sockets | the same dev board, in sockets |
 | Outputs | 2: row 1 a 5-pin female socket that plugs onto module 1, row 2 one connector | 4 rows, 5-pin screw terminals | one trunk to the rail (GND, A, B, ENUM) + a bench port |
 | Size / home | target ~45 × 35 mm, fully JLC-assembled | 60 × 56.5 mm, the display's end cap | 57.5 × 66.2 mm, utility enclosure under the bottom row |
-| State | planned (§7); designed only after direct is bench-proven on a 3 × 15 build | designed and routed, not ordered (now `pcb/controller-mini` v0.1) | ordered, board #1 brought up: `pcb/controller-rail` (v0.1 released as `pcb/controller`; v0.2 = the silk rename) |
+| State | planned (§7); designed only after direct is bench-proven on a 3 × 15 build | designed and routed, not ordered (today's `pcb/controller-mini` v0.1; becomes `pcb/controller-direct` v0.1, see §5) | ordered, board #1 brought up: `pcb/controller-rail` (v0.1 released as `pcb/controller`; v0.2 = the silk rename) |
 
 ### Shared by all three
 
 * GM3085E transceiver at 250 kbps, the same bias / termination scheme (one termination at the controller), the same
   protocol.
 * The shared ENUM wire and the module's 5-pin order: 1 +12V · 2 GND · 3 A · 4 B · 5 ENUM.
-* One firmware image (`esp32s3-n16r8`); the board profile is chosen at boot (§6).
+* One firmware image (the `controller` env); the board profile is chosen at boot (§6).
 
 ### Not shared, and why
 
@@ -92,8 +92,9 @@ is configured:
 | controller-mini | 10 k / 10 k divider from 3V3 | ~1.5 V |
 
 The three levels are far apart, so resistor and pull-down tolerances don't matter. Direct's DESIGN-1 §3a and §10
-change from "read as a digital input" to this ADC read; the rail needs no hardware change. On an ambiguous reading
-the firmware keeps module power off.
+change from "read as a digital input" to this ADC read; the rail needs no hardware change. Decision bands: **below 1.0 V
+reads as rail, 1.2–1.8 V as mini, above 2.2 V as direct**; a reading between the bands is ambiguous, and the
+firmware then keeps module power off.
 
 Per-board profile differences: the module-power switch and latch policy (rail: none; direct: INA226 shunt over-limit,
 TRIP_SENSE, MOD_SENSE; mini: switch and MOD_SENSE only), status LED pin and polarity, the setup button, the ENUM and
@@ -106,8 +107,8 @@ policy, current budget) does not exist yet. It is needed before direct's bring-u
 
 Not designed. Designed only after controller-direct is bench-proven on a 3 × 15 build; then in its own DESIGN-1.
 
-* **ESP:** ESP32-S3-WROOM-1-N16R8 (LCSC `C2913202`) soldered to the board, JLC-placed: the same `esp32s3-n16r8`
-  image. The board adds a USB-C connector with an ESD array, a 3.3 V regulator from 12 V, BOOT and RESET tact
+* **ESP:** ESP32-S3-WROOM-1-N16R8 (LCSC `C2913202`) soldered to the board, JLC-placed: the same firmware
+  image (the `controller` env). The board adds a USB-C connector with an ESD array, a 3.3 V regulator from 12 V, BOOT and RESET tact
   switches (SMT), the EN pull-up with 1 µF, and the antenna keep-out. Native USB for flashing, the console and
   recovery: no UART bridge. USB VBUS is isolated from the 12 V side by design, so USB and 12 V can be connected
   together with no jumper rule. **WROOM-1U** (external antenna) is the fallback if Wi-Fi inside the cap is poor.
