@@ -27,7 +27,7 @@ Names are final: **controller-rail**, **controller-direct**, **controller-mini**
 | ESP | **ESP32-S3-WROOM-1-N16R8** soldered to the board, JLC-placed, own USB-C | ESP32-S3 dev board (DevKitC-1 layout, N16R8, rows 25.4 mm), in sockets | the same dev board, in sockets |
 | Outputs | 2: row 1 a 5-pin female socket that plugs onto module 1, row 2 one connector | 4 rows, 5-pin screw terminals | one trunk to the rail (GND, A, B, ENUM) + a bench port |
 | Size / home | target ~45 × 35 mm, fully JLC-assembled | 60 × 56.5 mm, the display's end cap | 57.5 × 66.2 mm, utility enclosure under the bottom row |
-| State | planned (§7); designed only after direct is bench-proven on a 3 × 15 build | designed and routed, not ordered (today's `pcb/controller-mini` v0.1; becomes `pcb/controller-direct` v0.1, see §5) | ordered, board #1 brought up: `pcb/controller-rail` (v0.1 released as `pcb/controller`; v0.2 = the silk rename) |
+| State | planned (§7); designed only after direct is bench-proven on a 3 × 15 build | designed and routed, not ordered: `pcb/controller-direct` v0.1 (designed as controller-mini, §5) | ordered, board #1 brought up: `pcb/controller-rail` (v0.1 released as `pcb/controller`; v0.2 = the silk rename) |
 
 ### Shared by all three
 
@@ -75,8 +75,8 @@ In public docs and silk: the folder names, or "Controller (rail)" / "(direct)" /
 
 | Today | Becomes | Versions |
 |---|---|---|
-| `pcb/controller` v0.1 (ordered; tag `pcb/controller/v0.1`) | `pcb/controller-rail` | The tag `pcb/controller/v0.1` stays as it is; only the GitHub release's title and notes are edited ("now controller-rail; v0.1 copper identical to v0.2"). **Next release: controller-rail v0.2**, a silk rename only (tag `pcb/controller-rail/v0.2`). **v1.0 is reserved** for after a full display has run on it: the open bring-up items in its BRINGUP-1 (ENUM at the far module's MCU pin with a full row and at 30 rows, fan PWM) closed first |
-| `pcb/controller-mini` v0.1 (designed, never committed or ordered) | `pcb/controller-direct` | Stays **v0.1**. File names (`split-flap-controller-direct-v0.1-*`), scripts, silk ("CONTROLLER DIRECT v0.1") and DESIGN-1 updated. Because the folder was never committed, its rename commit is its first commit |
+| `pcb/controller` v0.1 (ordered; tag `pcb/controller/v0.1`) | `pcb/controller-rail` (done) | The tag `pcb/controller/v0.1` stays as it is; only the GitHub release's title and notes are edited ("now controller-rail; v0.1 copper identical to v0.2"). **Next release: controller-rail v0.2**, a silk rename only (tag `pcb/controller-rail/v0.2`). **v1.0 is reserved** for after a full display has run on it: the open bring-up items in its BRINGUP-1 (ENUM at the far module's MCU pin with a full row and at 30 rows, fan PWM) closed first |
+| `pcb/controller-mini` v0.1 (designed, never committed or ordered) | `pcb/controller-direct` (done) | Stays **v0.1**. File names (`split-flap-controller-direct-v0.1-*`), scripts, silk ("CONTROLLER DIRECT v0.1") and DESIGN-1 updated. The folder was never committed under its old name, so this is its first commit |
 | (new) | `pcb/controller-mini` | Created only after both renames above, each rename in its own commit. v0.1 when designed |
 
 
