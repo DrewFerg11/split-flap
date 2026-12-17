@@ -5,9 +5,10 @@
 # stalls, bus noise, sensor and motor faults, power loss and the self-test.
 #
 # It runs only when the code the emulator builds changes. The emulator is
-# pinned by commit, and the same commit supplies the scenarios, so its results
-# change only when the pin is bumped here. The emulator's own nightly run
-# tests this repository's main branch the same way.
+# pinned to a release tag (only its admins can create or move one), and the same
+# tag supplies the scenarios, so its results change only when the pin is bumped
+# here. The emulator's own nightly run tests this repository's main branch the
+# same way.
 name: CI / Emulator
 
 on:
@@ -28,9 +29,9 @@ concurrency:
 jobs:
   scenarios:
     name: emulator scenarios
-    uses: DrewFerg11/split-flap-emulator/.github/workflows/reusable-native.yml@89821c036d4e3510c1fb1bdf5f5c8166b5529649
+    uses: DrewFerg11/split-flap-emulator/.github/workflows/reusable-native.yml@v1.0.0-rc.1
     with:
       firmware-ref: ${{ github.event.pull_request.head.sha }}
       # The head commit lives in the fork for a pull request from one.
       firmware-repository: ${{ github.event.pull_request.head.repo.full_name }}
-      emulator-ref: 89821c036d4e3510c1fb1bdf5f5c8166b5529649
+      emulator-ref: v1.0.0-rc.1
