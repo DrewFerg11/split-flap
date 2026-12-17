@@ -1,7 +1,7 @@
 # Controller lineup: three boards
 
-**Plan of record, 2026-12-16.** Written to be read on its own. controller-mini design work starts only after
-controller-direct is bench-proven (§7).
+**Plan of record, 2026-12-16; sequencing updated 2026-12-17.** Written to be read on its own. controller-mini is
+designed now, and controller-direct and controller-mini are ordered together (§7).
 
 ## 1. Why three boards
 
@@ -27,7 +27,7 @@ Names are final: **controller-rail**, **controller-direct**, **controller-mini**
 | ESP | **ESP32-S3-WROOM-1-N16R8** soldered to the board, JLC-placed, own USB-C | ESP32-S3 dev board (DevKitC-1 layout, N16R8, rows 25.4 mm), in sockets | the same dev board, in sockets |
 | Outputs | 2: row 1 a 5-pin female socket that plugs onto module 1, row 2 one connector | 4 rows, 5-pin screw terminals | one trunk to the rail (GND, A, B, ENUM) + a bench port |
 | Size / home | target ~45 × 35 mm, fully JLC-assembled | 60 × 56.5 mm, the display's end cap | 57.5 × 66.2 mm, utility enclosure under the bottom row |
-| State | planned (§7); designed only after direct is bench-proven on a 3 × 15 build | designed and routed, not ordered: `pcb/controller-direct` v0.1 (designed as controller-mini, §5) | ordered, board #1 brought up: `pcb/controller-rail` (v0.1 released as `pcb/controller`; v0.2 = the silk rename) |
+| State | planned (§7); designed now, ordered together with direct | designed and routed, not ordered: `pcb/controller-direct` v0.1 (designed as controller-mini, §5) | ordered, board #1 brought up: `pcb/controller-rail` (v0.1 released as `pcb/controller`; v0.2 = the silk rename) |
 
 ### Shared by all three
 
@@ -101,11 +101,15 @@ TRIP_SENSE, MOD_SENSE; mini: switch and MOD_SENSE only), status LED pin and pola
 bus pins (the mini's are set by its own pin map).
 
 **On the critical path:** the direct firmware profile (board-ID read, module switch, TRIP_SENSE / MOD_SENSE, latch
-policy, current budget) does not exist yet. It is needed before direct's bring-up, and before any mini work.
+policy, current budget) does not exist yet. It is needed before direct's and mini's bring-up.
 
 ## 7. controller-mini: brief
 
-Not designed. Designed only after controller-direct is bench-proven on a 3 × 15 build; then in its own DESIGN-1.
+Not designed yet; designed next, in its own DESIGN-1, and ordered together with controller-direct (one shipment; each
+board is still its own JLC assembly order). The trade-off: the mini is designed before direct's power path and module
+switch are bench-proven, so a fault found at direct's bring-up may need fixing on both. The bus, ENUM and the buck are
+already proven on controller-rail. Share parts between the two boards where the design allows: JLC's fee is per
+Extended part type, per order.
 
 * **ESP:** ESP32-S3-WROOM-1-N16R8 (LCSC `C2913202`) soldered to the board, JLC-placed: the same firmware
   image (the `controller` env). The board adds a USB-C connector with an ESD array, a 3.3 V regulator from 12 V, BOOT and RESET tact
@@ -134,4 +138,4 @@ Not designed. Designed only after controller-direct is bench-proven on a 3 × 15
 | 2 | Mini 3.3 V regulator (12 V → 3.3 V, sized for the WROOM's Wi-Fi peaks, ~500 mA) | mini design |
 | 3 | Mini row-2 connector: JST-XH or screw terminal | mini design |
 | 4 | Mini pin map (bus, ENUM, MOD_SENSE, switch, status LED) and whether it can match direct's GPIOs | mini design |
-| 5 | Direct firmware profile (§6): the critical path before direct's bring-up | next firmware work |
+| 5 | Direct firmware profile (§6): the critical path before direct's and mini's bring-up | next firmware work |

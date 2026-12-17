@@ -9,7 +9,7 @@ size of the display and where module power comes from (the plan and the reasons:
   message board) with no rail and no separate PSU. One 12 V adapter, the board in the display's right-hand end cap, up
   to four rows wired straight to it.
 * **controller-mini** (planned, not designed): the cheapest and smallest, for 1–2 row desk pieces up to 12 modules.
-  Designed only after controller-direct is bench-proven; the mini column below is its brief, not a design.
+  Designed next and ordered together with controller-direct; the mini column below is its brief, not a design.
 
 Y = has it, N = doesn't, — = not decided.
 
