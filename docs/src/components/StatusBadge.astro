@@ -1,0 +1,30 @@
+---
+import { STATUSES, type Status } from '../lib/demos';
+
+interface Props { status: Status }
+const status = STATUSES.find((item) => item.id === Astro.props.status)!;
+---
+
+<span class={'sf-status sf-status-' + status.id} title={status.description}>{status.label}</span>
+
+<style>
+  .sf-status {
+    display: inline-block;
+    padding: 0.1rem 0.5rem;
+    border: 1px solid;
+    border-radius: 999px;
+    font-family: var(--sl-font-mono);
+    font-size: 0.7rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    line-height: 1.5;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .sf-status-built { color: #5fd38d; border-color: #2f7d4f; background: #11301f; }
+  .sf-status-in-progress { color: #f2c230; border-color: #8a6d12; background: #33290a; }
+  .sf-status-future { color: #8fb2ff; border-color: #3657a6; background: #15244a; }
+  :global(:root[data-theme='light']) .sf-status-built { color: #17663a; border-color: #7cc79b; background: #e6f6ec; }
+  :global(:root[data-theme='light']) .sf-status-in-progress { color: #7a5800; border-color: #e0bd55; background: #fdf4d8; }
+  :global(:root[data-theme='light']) .sf-status-future { color: #1f4bb8; border-color: #9db6f0; background: #e8efff; }
+</style>

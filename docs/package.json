@@ -13,10 +13,10 @@
     "build": "astro build",
     "preview": "astro preview",
     "verify": "node scripts/verify-site.mjs",
-    "predev": "node scripts/prepare-flaps.mjs",
-    "precheck": "node scripts/prepare-flaps.mjs",
+    "predev": "node scripts/prepare-flaps.mjs && node scripts/fetch-votes.mjs",
+    "precheck": "node scripts/prepare-flaps.mjs && node scripts/fetch-votes.mjs",
     "pretest:demo": "node scripts/prepare-flaps.mjs",
-    "prebuild": "node scripts/prepare-flaps.mjs"
+    "prebuild": "node scripts/prepare-flaps.mjs && node scripts/fetch-votes.mjs"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "7.3.6",
