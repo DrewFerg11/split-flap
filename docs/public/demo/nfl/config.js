@@ -4,13 +4,13 @@ import flapSets from './flap-sets.generated.js';
 import { loadDrums } from '../league/flaps.js';
 import { COLOURS, TYPOGRAPHY, DISPLAY_OPTIONS, boardLayout, liveLayoutsNote } from '../league/board.js';
 
-// The Premier League build's board: a header plus 20 rows. One conference's standings fill it.
+// The league board: a header plus 20 rows. One conference's standings fill it.
 export const bodyRows = 20;
 export const drums = loadDrums(flapSets, { colours: COLOURS, icons });
 
 export const app = {
   id: 'nfl',
-  description: 'The Premier League board with NFL flaps: a header plus ' + bodyRows + ' team rows, at the real modules’ proportions. All records and scores are invented samples. Each module can show only its printed flaps and turns forward through its drum.',
+  description: 'A header plus ' + bodyRows + ' team rows, at the real modules’ proportions. All records and scores are invented samples. Each module can show only its printed flaps and turns forward through its drum.',
   drums, layout: boardLayout(bodyRows), colours: COLOURS, icons, stepMs: 35,
   typography: TYPOGRAPHY,
   defaults: { view: 'afc', season: 'mid', zone: 'et', zoom: 'fit', anim: 'on', marks: 'on' },

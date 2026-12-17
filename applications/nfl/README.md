@@ -5,9 +5,9 @@ no flaps printed and no firmware yet. Vote for it on the demo page to move it up
 
 ## What it shows
 
-The Premier League display's hardware with NFL flaps: a header row plus 20 body rows, each a 200 mm
-name module and two 33 mm digit modules. Nothing else changes, so one display can run either league
-with the other set of flaps.
+A header row plus 20 team rows, each a 200 mm name module and two 33 mm digit modules. It's the same
+hardware as the project's other league displays; only the flaps differ, so a display can switch
+leagues by changing flaps.
 
 | Mode | Layout |
 |---|---|

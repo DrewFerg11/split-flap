@@ -3,9 +3,9 @@
 **This file is the one place for what goes on each flap** of the NFL display. Status: **planned**,
 for the [demo](https://drewferg11.github.io/split-flap/demo/nfl/); nothing is printed yet.
 
-The board is the Premier League build's hardware: a header row plus 20 body rows, each a 200 mm name
-module and two 33 mm digit modules. Only the flaps change. Team names are plain text; no team or league
-logos are printed.
+The board is a header row plus 20 body rows, each a 200 mm name module and two 33 mm digit modules: the
+same hardware as the project's other league displays, so only the flaps differ. Team names are plain
+text; no team or league logos are printed.
 
 ## How the sets work
 
@@ -13,7 +13,7 @@ logos are printed.
   the top half of its own item and the bottom half of the next, so changing item *k* reprints flaps
   *k* and *k−1*.
 - **Divider at 45 and colours at 46–51** on the name, header name and digit drums, the same slots as the
-  Premier League sets: from home every module travels the same distance to a colour, so a whole-board
+  other league sets: from home every module travels the same distance to a colour, so a whole-board
   colour change lands together. The header digit drum has no divider.
 - **Main name (44 text flaps, all used):** the 32 team nicknames (`CHIEFS`, `49ERS`), the four division
   words (a standings page is the conference in the header, then `EAST` and its four teams, `NORTH` ...:
