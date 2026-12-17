@@ -10,9 +10,12 @@ the percentage lit on two 33 mm digits (`FIRST QUARTER 50`). The bottom row is a
 `SETS`, and the local time (`↑ RISES 9:15`). Special evenings get `SUPERMOON`, `ECLIPSE TONIGHT` or
 `UP ALL NIGHT`.
 
-**The moon only moves forward, and so do the drums.** The eight pictures repeat six times round the
-picture drum and the eight names four times round the phrase drum, so each new phase is the next flap
-on both: a whole lunar month is eight single steps, and the board changes about twice a week.
+**The moon only moves forward, and so do the drums.** The eight pictures and the eight names each repeat
+six times round their drums, so each new phase is the next flap on both: a lunar month is eight single
+steps, and the board changes about twice a week. Every 48th change (about every six months) the two
+drums turn 5 flaps instead, past their three spare slots and the blank. The bottom row's drum repeats
+`NOT UP TONIGHT`, `SETS`, `RISES` in the order a month brings them, with a 17-flap seam turn once a
+year.
 
 ## Flap sets
 
