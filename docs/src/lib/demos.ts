@@ -72,7 +72,9 @@ export function getDemos(): Demo[] {
 
 /** Top-level demos grouped by category, in CATEGORIES order. */
 export function getCatalogue() {
-  const demos = getDemos().filter((demo) => !demo.parent);
+  // Within a category: built first, then in progress, then future; alphabetical within each.
+  const rank = (demo: Demo) => STATUSES.findIndex((status) => status.id === demo.status);
+  const demos = getDemos().filter((demo) => !demo.parent).sort((a, b) => rank(a) - rank(b));
   return CATEGORIES.map((category) => ({ ...category, demos: demos.filter((demo) => demo.category === category.id) }))
     .filter((group) => group.demos.length > 0);
 }
