@@ -6,11 +6,12 @@ no flaps printed and no firmware yet. Vote for it on the demo page to move it up
 ## What it is
 
 A general-purpose board: three rows of fifteen 33 mm modules, 45 in all, each showing one character.
-Anything that fits in 45 characters: a note on the fridge, a countdown, a quote, the weather, a
-meeting room. Words wrap onto the next row and each line is centred.
+A note on the fridge, a countdown, a quote, the weather, a meeting room: anything that fits three
+rows of fifteen. Words wrap onto the next row and are kept whole, and each line is centred, so most
+messages fill fewer than all 45 modules.
 
 The demo lets you **type your own message** and watch it settle, flags characters the drum doesn't
-have, and shows:
+have (those modules stay on their last flap), and shows:
 
 - **a travel heat map**: each module turns to a colour for how far it went from home, so you can see
   which letters hold the board up;

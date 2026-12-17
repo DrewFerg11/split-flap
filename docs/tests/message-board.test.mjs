@@ -23,9 +23,19 @@ test('message board: wrapping keeps words whole, centres lines and flags overflo
 test('message board: a typed message with characters not on the drum is shown and flagged', () => {
   const drums = { char: createDrum('char', app.drums.char) };
   const view = app.createViews({ ...app.defaults, message: 'HI @ YOU #1' }).type.build();
-  assert.match(view.caption, /Not on the drum: @ #/);
+  assert.match(view.caption, /Not on the drum: @ #; those modules stay on their last flap/);
   const issues = prepareFrame(view.frames[0], app.layout, drums).issues.map((issue) => issue.item);
   assert.deepEqual([...new Set(issues)].sort(), ['#', '@']);
+});
+
+test('message board: the colour wave steps one flap at a time, plus one turn back to the start', () => {
+  const flaps = app.drums.char.flaps;
+  const frames = app.createViews(app.defaults).wave.build().frames;
+  const steps = frames.map((frame, f) => frame.flat().map((cell, i) => {
+    const from = frames[(f + frames.length - 1) % frames.length].flat()[i];
+    return (flaps.indexOf(cell) - flaps.indexOf(from) + flaps.length) % flaps.length;
+  }));
+  for (const step of steps) assert.deepEqual([...new Set(step)].sort((a, b) => a - b), [1, flaps.length - 5]);
 });
 
 test('message board: drum order matters from home, hardly between messages', () => {

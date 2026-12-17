@@ -95,7 +95,7 @@ function createViews(state) {
         const t = turns(FLAPS, BLANK, grid);
         return { frames: [grid], caption: (cells.length ? cells.length + ' characters. ' : 'Type a message in the box above. ') +
           (overflow ? 'Only the first three rows fit. ' : '') +
-          (missing.length ? 'Not on the drum: ' + missing.join(' ') + ' (outlined; those modules stay on their last flap). ' : '') +
+          (missing.length ? 'Not on the drum: ' + missing.join(' ') + '; those modules stay on their last flap (listed under Flaps this view needs). ' : '') +
           (cells.length ? 'From home, the longest module turns ' + Math.max(...t) + ' flaps and the board ' + t.reduce((a, b) => a + b, 0) + ' in all.' : '') };
       } },
     heat: { g: 'type', label: 'Travel heat map', title: 'Your message: how far each module turns',
@@ -118,9 +118,9 @@ function createViews(state) {
     ...Object.fromEntries(Object.entries(SAMPLES).map(([id, sample]) => [id, sampleView(sample)])),
 
     wave: view('pat', 'Colour wave', 'Pattern: colour wave', () => {
-      const P = ['c:red', 'c:orange', 'c:yellow', 'c:green', 'c:blue', 'c:white'];
-      return P.map((_, f) => BLANK.map((row) => row.map((_, c) => P[(c + f) % 6])));
-    }, 'Every module turns to a colour, shifted one step per column, and the band moves across the board.', { ms: 900 }),
+      const P = FLAPS.filter((flap) => flap.startsWith('c:')); // drum order, so each step is one flap
+      return P.map((_, f) => BLANK.map((row) => row.map((_, c) => P[(c + f) % P.length])));
+    }, 'Every module turns to a colour, shifted one step per column, and the band moves across the board. The colours run in drum order, so each step is a single flap (and one full turn back to the start).', { ms: 900 }),
     sunrise: view('pat', 'Sunrise', 'Pattern: sunrise', () => [
       BLANK,
       [Array(COLS).fill(''), Array(COLS).fill(''), Array(COLS).fill('c:red')],
