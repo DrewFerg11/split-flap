@@ -23,6 +23,9 @@ gets built next.
 | [`nhl/`](nhl/) | Future | NHL: conference standings with points, live games, playoff series |
 | [`mlb/`](mlb/) | Future | MLB: league standings with wins and games back, live games, postseason |
 | [`nba/`](nba/) | Future | NBA: conference standings with wins and games back, live games with scores past 100, playoffs |
+| [`indycar/`](indycar/) | Future | IndyCar: running order with car numbers, pit stops and flags; the 33-car Indy 500 in three pages |
+| [`nascar/`](nascar/) | Future | NASCAR: top-ten running order with car numbers, stage points, pit road and flags |
+| [`golf/`](golf/) | Future | Golf: leaderboard with ties and scores to par, surnames spelled on character modules |
 
 ### Home & utility
 
