@@ -587,10 +587,6 @@ export default {
       },
       {
         "kind": "symbol",
-        "symbol": "ball"
-      },
-      {
-        "kind": "symbol",
         "symbol": "pl-lion"
       },
       {
@@ -599,15 +595,19 @@ export default {
       },
       {
         "kind": "symbol",
-        "symbol": "wildcard"
+        "symbol": "boot"
       },
       {
         "kind": "symbol",
-        "symbol": "wildcard"
+        "symbol": "ball"
       },
       {
         "kind": "symbol",
-        "symbol": "wildcard"
+        "symbol": "net"
+      },
+      {
+        "kind": "symbol",
+        "symbol": "star"
       },
       {
         "kind": "divider"
