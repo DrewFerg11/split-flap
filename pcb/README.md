@@ -10,8 +10,10 @@ One folder per board. A folder holds the newest version; every released version 
 | | v0.3 | ordered 2026-11-30 | 10 built, 3 bench-tested 2026-12-10; ISEN and reverse polarity pending | PY32F003 in place of the STM32G031 (new pin map, R16/R17), Preferred D1/DZ1, R5 100 k, shunt moved beside the driver | [`pcb/module-board/v0.3`](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board/v0.3) |
 | [`controller-rail`](controller-rail/) | v0.1 | ordered 2026-12-01 | board #1 brought up 2026-12-10; trunk, reverse polarity, panel pending | first board, released as `controller`: ESP32-S3 dev-board carrier, RS-485 trunk end, ENUM driver, INA226 12 V monitor | [`pcb/controller/v0.1`](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/controller/v0.1) |
 | | v0.2 | 2026-12-16 | not released | renamed controller-rail: silkscreen only, same copper (a v0.1 board is a v0.2 board) | — |
+| [`controller-direct`](controller-direct/) | v0.1 | designed 2026-12-14 | not ordered | first board: up to 48 × 33 mm modules (a 3 × 15 message board), the same ESP32-S3 dev board as controller-rail, 12 V barrel jack, four fused row outputs, module power switch with over-current shutdown | — |
 
-Which controller board to use: [`CONTROLLER-LINEUP.md`](CONTROLLER-LINEUP.md) (rail, direct, mini).
+Which controller board to use: [`CONTROLLER-LINEUP.md`](CONTROLLER-LINEUP.md) (rail, direct, mini); side by side:
+[`controllers.md`](controllers.md).
 
 The full list of changes for each version is in the board's own README, under **Revisions**
 (`module-board`) or in its release notes (`RELEASE-NOTES.md`).

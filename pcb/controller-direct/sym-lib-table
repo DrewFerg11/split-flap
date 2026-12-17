@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "sfcm")(type "KiCad")(uri "${KIPRJMOD}/split-flap-controller-direct.kicad_sym")(options "")(descr "Split-flap controller-direct symbols (power rails, GM3085E, AOD4185)"))
+)

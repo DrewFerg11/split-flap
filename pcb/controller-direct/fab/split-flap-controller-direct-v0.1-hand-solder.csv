@@ -1,0 +1,8 @@
+Designator,Value,LCSC,Per board,Note
+J1,12V IN  5.5x2.1 5A,C381116,1,"DC jack 5.5 x 2.1, 5 A"
+J2,ROW 1  2.54 screw,C918123,1,row terminal 2.54 mm 5-way
+J3,ROW 2  2.54 screw,C918123,1,row terminal 2.54 mm 5-way
+J4,ROW 3  2.54 screw,C918123,1,row terminal 2.54 mm 5-way
+J5,ROW 4  2.54 screw,C918123,1,row terminal 2.54 mm 5-way
+J8,DEV BOARD LEFT  1x22 socket,C7499337,1,"1x22 female socket C7499337 for the ESP32-S3 dev board's left row (DevKitC-1 layout, N16R8, rows 25.4 mm: controller-rail's board)"
+J9,DEV BOARD RIGHT  1x22 socket,C7499337,1,1x22 female socket C7499337 for the dev board's right row
