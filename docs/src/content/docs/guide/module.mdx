@@ -1,0 +1,54 @@
+---
+title: Inside a module
+description: A 3D model of one 33 mm split-flap module, pulled apart, turning its flaps and homing on its hall sensor.
+---
+
+import ModuleExplained from '../../../components/ModuleExplained.astro';
+
+Every display is built from the same kind of module: one drum of 52 printed flaps, turned by a small
+geared motor, with its own board on the bus. This is the 33 mm module, the one that shows a digit or
+a letter. Drag the model to turn it, pull it apart with the slider, and step the drum.
+
+<ModuleExplained />
+
+The model is simplified: plain boxes and cylinders at the module's real sizes, in roughly the right
+places, not the printed parts. The flaps carry the [message board](../../demo/message-board/)'s character drum.
+
+## The parts
+
+| Part | What it does | Size |
+|---|---|---|
+| Enclosure | One printed part: the motor wall, top, bottom, back and the bezels round the window. The far side is open; the next module's motor wall, or an end cap at the end of a row, closes it. | about 49 wide, 74 tall, 73 deep |
+| Drum | Carries the 52 flaps on a ring of hinges and turns on the motor shaft. | Ø37 discs |
+| Flaps | Each flap has the top half of one character on its front and the bottom half of the next on its back. Letters are 38 mm tall. | 33 wide, 21 from the hinge to the edge, 0.48 thick |
+| Flange and magnet | Glued to the drum's motor end; carries one Ø3 × 1 mm magnet, so the drum has one marked point per turn. | |
+| Hall sensor | An A3144 on the inside of the motor wall. It switches when the magnet passes. | TO-92 |
+| N20 motor and encoder | A 12 V gear motor on the drum axis, driving the drum directly. Its magnetic encoder counts the shaft's turns, so the board knows how far the drum has moved between magnet passes. | 12 × 10 gearbox, 24 mm motor and encoder |
+| Module board | Drives the motor, reads the encoder and hall sensor, and talks to the controller over the RS-485 bus. | 32 × 54 |
+| Wall plate | Screwed to the wall; two lugs on the enclosure's back slide onto it. | |
+
+Part sources and the board: [parts shortlist](https://github.com/DrewFerg11/split-flap/blob/main/hardware/parts-shortlist.md),
+[module board](https://github.com/DrewFerg11/split-flap/tree/main/pcb/module-board),
+[screws](https://github.com/DrewFerg11/split-flap/blob/main/hardware/screws-33mm.svg).
+
+## How a flap falls
+
+The drum only turns one way. The flap at the top of the window stands up against a stop, showing the
+top half of its character. As the drum turns by one flap (1/52 of a turn), that flap's hinge passes
+the front, the stop lets go, and the flap falls forward and hangs down. Its back now shows the bottom
+half of the next character, and the flap behind it stands up with the top half. Use **Slow motion**
+and **Next flap** to watch one fall.
+
+Because the drum never turns back, going from E to D means turning 51 flaps forward. **Play** spells
+HELLO to show it: H to E goes nearly all the way round.
+
+## Homing
+
+When a module starts, it doesn't know where its drum is. **Home** shows what it does:
+
+1. Turn slowly until the magnet passes the hall sensor. That edge is the same point on every drum.
+2. From the edge, count on 39 flaps with the encoder: 8142 counts at 10856 counts per turn.
+3. Stop. The blank flap is showing, and every later move is counted from here.
+
+After that the module goes to any flap by counting encoder steps forward. The numbers are the module
+firmware's defaults; see the [module firmware](https://github.com/DrewFerg11/split-flap/tree/main/firmware/module).
