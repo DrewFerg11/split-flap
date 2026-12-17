@@ -14,8 +14,11 @@ scaled to 66 mm. The 33 mm modules exist.
 
 **Time only moves forward, and so do the drums.** Every drum repeats its cycle so the next value is one
 flap ahead: minute units five times round, minute tens eight times, hours twice, weekdays seven times,
-months four times. Each minute turns one drum one flap (three at the top of the hour). The date drum
-prints `1`–`31` once, so the end of a shorter month is its one long move, at midnight.
+months four times. Most minutes turn one drum one flap, and the top of the hour turns three. Once per
+round each drum turns further, past its open slots and the blank: the minute units 3 flaps every 50
+minutes, the tens 5 flaps every 8 hours, the hour 5 flaps every 2 days, the weekday 4 flaps every 49
+days, the month 5 flaps every 4 years. The date drum prints `1`–`31` once, so the end of a month turns
+it 22–25 flaps, at midnight. The flap plan has the table.
 
 ## Flap sets
 

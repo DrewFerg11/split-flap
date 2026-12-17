@@ -11,11 +11,22 @@ exist.
 ## How the sets work
 
 - **52 positions per drum, flap 0 = blank = home.**
-- **Time only moves forward, and so do the drums.** Every drum repeats its cycle so the next value is
-  one flap ahead: minute units `0`–`9` five times, minute tens `0`–`5` eight times, hours `00`–`23`
-  twice, weekdays seven times, months four times. A clock never turns more than one flap per step.
-- **The date** is the exception: `1`–`31` once, so the wrap at the end of a 28-, 29- or 30-day month
-  turns further (up to 21 flaps). It happens at midnight, once a month.
+- **Time only moves forward, and so do the drums.** Every drum repeats its cycle from flap 1 so the next
+  value is one flap ahead: minute units `0`–`9` five times, minute tens `0`–`5` eight times, hours
+  `00`–`23` twice, weekdays seven times, months four times.
+- **The seams.** After its last repeat each drum turns past its open slots and the blank to the first
+  repeat, so one step in each round is longer:
+
+  | Drum | Seam turn | How often |
+  |---|---|---|
+  | Minute units | 3 flaps | every 50 minutes |
+  | Minute tens | 5 flaps | every 8 hours |
+  | Hour | 5 flaps | every 2 days |
+  | Weekday | 4 flaps | every 49 days |
+  | Month | 5 flaps | every 4 years |
+
+- **The date** prints `1`–`31` once, so its wrap to `1` turns 22–25 flaps (from `31` … `28`), at
+  midnight once a month.
 - **24-hour clock.** A 12-hour build would print `1`–`12` four times on the hour drum and add an AM/PM
   module.
 

@@ -10,7 +10,8 @@ turns to the next scene: a seed sprouts, grows roots and a stem with stairs, bec
 a tree house, a roof garden, towers on the branches and a whole tree city; then the city sheds its
 leaves and a new seed falls. The drum only turns forward, and so does the story.
 
-- **Twelve scenes**, printed four times round the drum, so the next scene is always one flap away.
+- **Twelve scenes**, printed four times round the drum, so the next scene is one flap away; every 48th
+  press turns 5 flaps instead, past the three open slots and the blank, back to the first cycle.
 - **Slow mode:** left alone, it could grow one scene a day, so the city rises and falls over twelve days.
 - **Packs:** an underwater city or a migrating island would be new drums for the same module.
 

@@ -10,14 +10,16 @@ and 66 mm are proposed module widths**, not yet built; the 200 mm module exists.
 ## How the sets work
 
 - **52 positions per drum, flap 0 = blank = home.**
-- **Aircraft:** 25 cards, grouped by shape so neighbouring types share a silhouette: narrowbody,
-  widebody, four-engine, regional jet, turboprop, business jet, light aircraft, helicopter, plus
-  `UNKNOWN` and `CLEAR SKY`. Each entry is a drawing named by shape and type; the silhouettes are drawn
-  for this project.
-- **Operator:** plain text names of the airlines and operators common overhead, plus `PRIVATE`,
-  `MILITARY`, `MEDICAL` and `UNKNOWN`. No logos. A regional pack swaps the list.
-- **Direction:** the eight compass points, six times round, so a passing aircraft steps one flap at a
-  time (`NE` → `E` → `SE`).
+- **Aircraft:** 25 cards: 23 aircraft types grouped by shape so neighbouring types share a silhouette
+  (narrowbody, widebody, four-engine, regional jet, turboprop, business jet, light aircraft,
+  helicopter), plus `UNKNOWN` and `CLEAR SKY`. Each entry is a drawing named by shape and type; the
+  silhouettes are drawn for this project. 26 slots open.
+- **Operator:** 28 entries: 21 airlines and cargo carriers common overhead, as plain text, plus
+  `PRIVATE`, `MILITARY`, `MEDICAL`, `POLICE`, `NEWS`, `FLIGHT SCHOOL` and `UNKNOWN`. No logos. A regional
+  pack swaps the list; 23 slots open.
+- **Direction:** the eight compass points, six times round (flaps 1–48), so a passing aircraft steps one
+  flap at a time (`NE` → `E` → `SE`). The step from the last repeat back to the first turns 5 flaps, past
+  the three open slots and the blank, once every 48 steps.
 
 ## All sets side by side — by flap number (firmware numbering, 0–51)
 

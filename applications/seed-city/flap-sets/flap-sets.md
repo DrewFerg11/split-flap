@@ -9,9 +9,10 @@ for this project.
 
 ## How the set works
 
-- **52 positions, flap 0 = blank = home.** The twelve-scene cycle is printed four times (48 flaps), with
-  three open slots, so the story is always one flap from its next scene. The cycle ends where it starts,
-  so the drum's one-way turning *is* the story: growth, fall and growth again.
+- **52 positions, flap 0 = blank = home.** The twelve-scene cycle is printed four times (flaps 1–48),
+  then three open slots. A GROW press is one flap to the next scene, except every 48th press: after the
+  fourth cycle the drum turns **5 flaps**, past the open slots and the blank, to the first cycle. The
+  cycle ends where it starts, so the drum's one-way turning *is* the story: growth, fall and growth again.
 - **Each scene spans the face.** A flap carries the top half of its scene and the bottom half of the
   next, so the drawings are made at flap size and split along the hinge line; nothing important sits on
   the split.
