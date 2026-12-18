@@ -135,7 +135,7 @@ function assignTools(m) {
   const assign = button("Assign", async () => {
     if (!picker.value) throw new Error("Choose a cell first");
     const [row, column] = picker.value.split(",").map(Number);
-    await job(`/api/modules/${m.address}/map`, "POST", { row, column });
+    await job(`/api/modules/${m.address}/map`, "POST", { row, column, uid: m.uid });
     await readLayoutCells();
     element("restart-note").hidden = false;
     notice(`Module ${m.address} assigned to row ${row}, column ${column}. Restart to apply it.`);

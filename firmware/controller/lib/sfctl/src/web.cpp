@@ -63,6 +63,7 @@ struct Job {
   uint32_t id = 0;
   uint8_t address = 0, flap = 0;
   uint16_t row = 0, column = 0;  // Kind::map: the cell to bind the module's UID to
+  String uid;                     // Kind::map: the module the caller saw at address (empty = whoever is there)
   Action action = Action::invalid;
   String content;
   String path;
@@ -672,9 +673,11 @@ esp_err_t writeRoute(httpd_req_t *request) {
     } else if (!isPut && !strcmp(part, "map")) {
       if (!doc["row"].is<uint16_t>() || !doc["column"].is<uint16_t>() || !doc["row"] || !doc["column"])
         return error(request, "Expected row and column (from 1)");
+      if (!doc["uid"].isUnbound() && !doc["uid"].is<const char *>()) return error(request, "Expected uid as a string");
       work->kind = Kind::map;
       work->row = doc["row"];
       work->column = doc["column"];
+      work->uid = doc["uid"] | "";
     } else if (!isPut) {
       work->action = parseAction(part);
       if (work->action == Action::scan || work->action == Action::homeAll || work->action == Action::place)
@@ -958,7 +961,13 @@ bool execute(Job &work) {
       if (!sfctl::forget(work.address)) failure = "Could not forget saved settings";
       break;
     case Kind::map:
-      failure = mapModule(work.address, work.row, work.column);
+      if (work.uid.length()) {   // find that module where it is now; addresses may have changed since the page showed it
+        const uint8_t current = resolveUid(work.uid.c_str());
+        failure = current ? mapModule(current, work.row, work.column, work.uid.c_str())
+                          : "That module is not on the bus now; refresh the module list";
+      } else {
+        failure = mapModule(work.address, work.row, work.column);
+      }
       if (!failure) out["restartRequired"] = true;
       break;
     case Kind::board:
@@ -1028,11 +1037,12 @@ bool begin(App *application) {
   return false;
 }
 
-const char *mapModule(uint8_t address, uint16_t row, uint16_t column) {
+const char *mapModule(uint8_t address, uint16_t row, uint16_t column, const char *expectedUid) {
   Ping identity{};
   if (!sfctl::ping(address, identity)) return "No module reply";
   char uid[27];
   uidToText(identity, uid);
+  if (expectedUid && strcasecmp(uid, expectedUid)) return "A different module answers at that address now; refresh the module list";
   JsonDocument board;
   const auto cached = std::atomic_load(&boardText);
   if (!cached || deserializeJson(board, *cached)) return "Create board.json first";
