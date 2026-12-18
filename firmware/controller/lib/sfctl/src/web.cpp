@@ -482,6 +482,11 @@ esp_err_t readRoute(httpd_req_t *request) {
     return json(request, doc);
   }
   if (!strcmp(path, "/api/backup")) return backupPage(request, *current, *board);
+  if (!strcmp(path, "/api/controls")) {
+    JsonDocument doc;
+    ha::controls(doc.to<JsonObject>());
+    return json(request, doc);
+  }
   if (!strncmp(path, "/api/jobs/", 10)) return jobPage(request, path + 10);
   if (!strcmp(path, "/api/settings/board")) {
     JsonDocument doc;
@@ -587,6 +592,17 @@ esp_err_t writeRoute(httpd_req_t *request) {
   if (isPut && !strcmp(path, "/api/settings/board")) {
     if (!carrier::configure(doc.as<JsonObjectConst>())) return error(request, "Invalid board settings or carrier unavailable");
     return json(request, String("{\"ok\":true}"));
+  }
+  if (!isPut && !strncmp(path, "/api/controls/", 14)) {
+    const JsonVariantConst value = doc["value"];
+    if (!value.isUnbound() && !value.is<const char *>()) return error(request, "Expected value as a string");
+    if (const char *why = ha::command(path + 14, value | "PRESS")) {
+      const char *status = !strcmp(why, "No such control") ? "404 Not Found"
+                           : !strcmp(why, "Display off") || !strncmp(why, "Controller busy", 15) ? "503 Service Unavailable"
+                           : "400 Bad Request";
+      return error(request, why, status);
+    }
+    return json(request, String("{\"accepted\":true}"), "202 Accepted");
   }
   if (isPut && !strcmp(path, "/api/update")) {
     if (!ota::configure(doc.as<JsonObjectConst>())) return error(request, "Invalid update settings or updater busy");

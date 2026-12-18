@@ -124,11 +124,17 @@
       </form>
     </section>
     <section id="app" hidden>
-      <h2 id="app-title">App settings</h2>
-      <form id="app-form" class="panel">
-        <label>Settings JSON<textarea id="app-json" spellcheck="false" rows="9"></textarea></label>
-        <button type="submit">Save app settings</button>
-      </form>
+      <h2 id="app-title">App</h2>
+      <div id="app-controls" class="panel fields"></div>
+      <h3>Display</h3>
+      <div id="display-controls" class="panel fields"></div>
+      <details id="app-advanced" class="panel" hidden>
+        <summary>Settings JSON</summary>
+        <form id="app-form">
+          <label>Settings JSON<textarea id="app-json" spellcheck="false" rows="9"></textarea></label>
+          <button type="submit">Save app settings</button>
+        </form>
+      </details>
     </section>
     <section id="update" hidden>
       <h2>Firmware update</h2>
