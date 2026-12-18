@@ -3,6 +3,7 @@
 #include <cstdlib>
 #include <fstream>
 #include "league.h"
+#include "starter_board.h"
 
 using namespace epl;
 
@@ -389,6 +390,28 @@ static void test_digits() {
   }
 }
 
+// The embedded starter layout: 21 rows of name, digit, digit, the first on the header drums.
+static void test_starter_board() {
+  JsonDocument board;
+  TEST_ASSERT_FALSE(bool(deserializeJson(board, STARTER_BOARD)));
+  TEST_ASSERT_EQUAL(63, board["cells"].size());
+  TEST_ASSERT_EQUAL(4, board["drums"].size());
+  for (JsonObjectConst cell : board["cells"].as<JsonArrayConst>()) {
+    const int row = cell["row"], column = cell["column"];
+    TEST_ASSERT_EQUAL((row - 1) * 3 + column, cell["address"].as<int>());
+    TEST_ASSERT_EQUAL(52, board["drums"][cell["drum"].as<const char *>()].size());
+    TEST_ASSERT_EQUAL(row == 1, strncmp(cell["drum"] | "", "header_", 7) == 0);
+  }
+  for (unsigned column = 1; column <= 3; ++column) {
+    for (bool header : {false, true}) {
+      const char *drum = header ? (column == 1 ? "header_name" : "header_digit") : (column == 1 ? "name" : "digit");
+      const JsonArrayConst items = board["drums"][drum];
+      for (JsonVariantConst item : items)
+        TEST_ASSERT_TRUE(onDrum(item.as<std::string>(), header, column));
+    }
+  }
+}
+
 static void test_season_for() {
   TEST_ASSERT_EQUAL(2026, seasonFor(SAT_1230));
   TEST_ASSERT_EQUAL(2026, seasonFor(1808000000));  // April 2027
@@ -415,5 +438,6 @@ int main() {
   RUN_TEST(test_fixtures_and_results_views);
   RUN_TEST(test_digits);
   RUN_TEST(test_season_for);
+  RUN_TEST(test_starter_board);
   return UNITY_END();
 }
