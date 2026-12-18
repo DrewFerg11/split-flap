@@ -121,6 +121,20 @@ test('assembly guide: after every step its fitted parts sit where the finished m
   assert(near(end.parts.retainerScrews.turn, 8 * TAU), 'the screws turned all the way in');
 });
 
+test('assembly guide: the finished drum is put aside after step 3 and not shown in steps 4–7', () => {
+  const drumSteps = STEPS.findIndex((s) => s.id === 'cap');
+  assert(drumSteps > 0, 'the cap step follows the drum steps');
+  // Played in order, as Play all does, sampling each step from start to end.
+  STEPS.forEach((step, i) => {
+    for (const f of [0, 0.25, 0.5, 0.75, 1]) {
+      const p = evaluate(i, step.duration * f).parts;
+      const rotor = p.drum.visible || p.flaps.visible; // the player shows the rotor group on this
+      if (i < drumSteps) assert(p.drum.visible && p.nearFlange.visible, `${step.id}: drum shown`);
+      else assert(!rotor && !p.nearFlange.visible && !p.magnet.visible, `${step.id} at ${f}: no drum`);
+    }
+  });
+});
+
 test('assembly guide: every wire ends on its pin, the plugs seated, and starts at its lead', () => {
   const wire = STEPS.findIndex((s) => s.id === 'wire');
   for (const [i, t] of [[wire, STEPS[wire].duration], [wire + 1, STEPS[wire + 1].duration / 2], [STEPS.length - 1, STEPS.at(-1).duration]]) {

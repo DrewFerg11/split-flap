@@ -278,7 +278,7 @@ export async function mountAssembly(root) {
       lit(highlightMats[id], s.highlight);
       if (id === 'retainerScrews') setTurn(object, s.turn);
     }
-    parts.rotor.visible = state.parts.drum.visible || state.parts.flaps.visible || state.parts.rotor.visible;
+    parts.rotor.visible = state.parts.drum.visible || state.parts.flaps.visible; // the group holding both
     spin.position.set(...state.parts.drum.offset);
     spin.rotation.z = -alpha;
     flangeSpin.rotation.z = -alpha;
@@ -343,7 +343,7 @@ export async function mountAssembly(root) {
     shownView = cameraAt(index, pb.t);
     const to = pose(shownView);
     if (animateCamera) fly = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: to.position, toTarget: to.target };
-    else { camera.position.copy(to.position); controls.target.copy(to.target); controls.update(); }
+    else { fly = null; camera.position.copy(to.position); controls.target.copy(to.target); controls.update(); }
   }
   function updatePlayButton() {
     playButton.setAttribute('aria-pressed', String(pb.running()));
