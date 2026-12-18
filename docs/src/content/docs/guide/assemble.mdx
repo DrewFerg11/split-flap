@@ -1,0 +1,30 @@
+---
+title: Assemble a module
+description: An animated, step-by-step guide to putting a 33 mm split-flap module together, starting with the drum and its flaps.
+---
+
+import AssemblyGuide from '../../../components/AssemblyGuide.astro';
+
+How to put one 33 mm module together, a step at a time. Each step plays on the
+[3D model](../module/): the parts already fitted stay in place, the part being added is
+highlighted, and arrows show which way it goes. Drag to turn the model at any point; use
+**Next** and **Back** to move through the steps, or **Play all**.
+
+<AssemblyGuide />
+
+This first part builds the drum: the drum and near-flange glued together, the magnet, and the
+52 flaps. The enclosure, motor, hall sensor and board follow in later steps.
+
+## Notes
+
+- **The marks.** The drum and the near-flange each have a small mark on the same pin hole: a slot in
+  the near-flange's faces and the drum's far face, and a ridge on the drum's tube. That hole takes the
+  blank flap. The key on the drum's near end only fits the near-flange one way, so if the marks don't
+  line up, the near-flange is upside down.
+- **Magnet polarity.** Per the A3144 datasheet, the sensor switches when a south pole faces its branded
+  face, so the magnet goes in with its south pole out, toward the hall sensor on the motor wall. A
+  simple jig that holds a magnet with its south face marked makes the orientation quick to check.
+- **Flap order.** Flaps go in drum order, blank first: the firmware homes on the magnet and counts
+  flaps from the blank, so one flap out of place shifts every character after it. The order is the
+  application's flap list; the guide uses the
+  [message board](../../demo/message-board/)'s.

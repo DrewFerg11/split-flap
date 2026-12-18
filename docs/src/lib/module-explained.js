@@ -20,7 +20,7 @@ const LABELS = [
   ['enclosure', 'Enclosure', [8, 34, 30], 'One printed part: the motor wall, the body round the flaps and the board, and three lugs that plug into the next module.'],
   ['rotor', 'Drum', [0, -21, 40.7], 'Turns on the motor boss, driven by the motor shaft in its far hub; carries the flaps on 52 pins.'],
   ['flaps', '52 flaps', [21.5, 12, 30],'Each 0.48 mm flap shows the top half of one character on its front and the bottom half of the next on its back.'],
-  ['flange', 'Flange and magnet', [0, 22, 8], 'The drum’s motor-side end: the other 52 pin holes, and a Ø3 × 1 mm magnet that marks one point per turn.'],
+  ['nearFlange', 'Near-flange and magnet', [0, 22, 8], 'Glued to the drum’s motor-side end (a key fits it one way only): the other 52 pin holes, a mark lined up with the drum’s, and a Ø3 × 1 mm magnet that marks one point per turn.'],
   ['cap', 'Socket cap', [0, 9.3, 32], 'Closes the end of the motor boss inside the drum; two M1.6 × 4 screws hold it to the gearbox.'],
   ['hall', 'Hall sensor', [-1.4, -14.9, 5.4], 'A3144 in a pocket in the motor wall. It switches as the magnet passes; its leads run back in a channel.'],
   ['motor', 'N20 motor and encoder', [0, 6, 14], '12 V gear motor on the drum axis, driving it directly. The magnetic encoder on its back shaft counts its turns.'],

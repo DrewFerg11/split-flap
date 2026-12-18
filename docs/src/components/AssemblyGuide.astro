@@ -1,0 +1,118 @@
+---
+import { STEPS } from '../lib/assembly-steps.js';
+---
+
+<div class="ag not-content" data-assembly>
+  <ol class="ag-steps" aria-label="Steps">
+    {STEPS.map((step, i) => (
+      <li><button type="button" data-go={i} aria-current={i === 0 ? 'step' : 'false'}><span class="ag-n">{i + 1}</span> {step.title}</button></li>
+    ))}
+  </ol>
+  <div class="ag-stage" data-stage>
+    <canvas aria-label="An animated 3D model of the assembly step. Drag to turn it."></canvas>
+    <svg class="ag-leaders" data-leaders aria-hidden="true"></svg>
+    <div class="ag-labels" data-labels aria-hidden="true"></div>
+    <p class="ag-loading" data-loading>Loading the 3D model…</p>
+    <p class="ag-fallback" data-fallback hidden>This browser can't show the 3D model (WebGL is off or unavailable). The steps are written out below.</p>
+  </div>
+  <div class="ag-bar"><span data-progress></span></div>
+  <div class="ag-controls">
+    <button type="button" data-act="back" disabled>Back</button>
+    <button type="button" data-act="replay">Replay step</button>
+    <button type="button" data-act="next">Next</button>
+    <button type="button" data-act="play" aria-pressed="false">Play all</button>
+  </div>
+  {STEPS.map((step, i) => (
+    <section class="ag-panel" data-step-panel={i} hidden={i !== 0}>
+      <h3>Step {i + 1}: {step.title}</h3>
+      <p>{step.text}</p>
+      <dl>
+        {step.parts.length > 0 && (<><dt>Parts</dt><dd>{step.parts.join(' · ')}</dd></>)}
+        {step.tools.length > 0 && (<><dt>Tools</dt><dd>{step.tools.join(' · ')}</dd></>)}
+        {step.consumables.length > 0 && (<><dt>Consumables</dt><dd>{step.consumables.join(' · ')}</dd></>)}
+      </dl>
+    </section>
+  ))}
+</div>
+
+<script>
+  // Load three.js and the model only when the guide is about to scroll into view.
+  for (const root of document.querySelectorAll<HTMLElement>('[data-assembly]')) {
+    const start = () => {
+      import('../lib/assembly-player.js')
+        .then(({ mountAssembly }) => mountAssembly(root))
+        .catch((error) => {
+          const fallback = root.querySelector<HTMLElement>('[data-fallback]');
+          if (fallback) fallback.hidden = false;
+          console.error(error);
+        })
+        .finally(() => root.querySelector<HTMLElement>('[data-loading]')?.remove());
+    };
+    const near = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) { near.disconnect(); start(); }
+    }, { rootMargin: '300px' });
+    near.observe(root);
+  }
+</script>
+
+<style>
+  .ag {
+    margin-block: 1.5rem;
+    border: 1px solid var(--sl-color-hairline-light);
+    border-radius: 0.25rem;
+    background:
+      radial-gradient(120% 90% at 50% 35%, color-mix(in srgb, var(--sl-color-gray-5) 55%, transparent), transparent 70%),
+      var(--sl-color-bg-sidebar);
+  }
+  .ag-steps { display: flex; flex-wrap: wrap; gap: 0.35rem; list-style: none; margin: 0; padding: 0.7rem 0.8rem; border-bottom: 1px solid var(--sl-color-hairline-light); }
+  .ag-steps li { margin: 0; }
+  .ag-n { display: inline-grid; place-items: center; width: 1.3rem; height: 1.3rem; border-radius: 50%; background: var(--sl-color-gray-5); font-size: 0.72rem; margin-inline-end: 0.2rem; }
+  .ag button {
+    font: 500 0.78rem var(--sl-font);
+    color: inherit;
+    background: var(--sl-color-bg);
+    border: 1px solid var(--sl-color-hairline-light);
+    border-radius: 0.2rem;
+    padding: 0.35rem 0.6rem;
+    cursor: pointer;
+  }
+  .ag button:disabled { opacity: 0.45; cursor: default; }
+  .ag button[aria-current='step'], .ag button[aria-pressed='true'] { background: var(--sl-color-accent-low); border-color: var(--sl-color-accent); }
+  .ag button[aria-current='step'] .ag-n { background: var(--sl-color-accent); color: var(--sl-color-black); }
+  .ag-stage { position: relative; aspect-ratio: 4 / 3; max-height: 75vh; width: 100%; overflow: hidden; cursor: grab; }
+  .ag-stage:active { cursor: grabbing; }
+  .ag-stage canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+  .ag-leaders { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .ag-leaders :global(line) { stroke: var(--sl-color-gray-2); stroke-width: 1; opacity: 0; }
+  .ag-leaders :global(circle) { fill: var(--sl-color-accent-high); opacity: 0; }
+  .ag-labels { position: absolute; inset: 0; pointer-events: none; }
+  .ag-labels :global(.ag-label) {
+    position: absolute;
+    left: 0;
+    top: 0;
+    max-width: 16rem;
+    padding: 0.14rem 0.5rem;
+    border-radius: 999px;
+    font: 500 0.72rem var(--sl-font-mono);
+    color: var(--sl-color-white);
+    background: color-mix(in srgb, var(--sl-color-bg) 86%, transparent);
+    border: 1px solid var(--sl-color-hairline-shade);
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .ag-loading, .ag-fallback { position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; text-align: center; margin: 0; color: var(--sl-color-gray-2); }
+  .ag-fallback[hidden] { display: none; }
+  .ag-bar { height: 3px; background: var(--sl-color-gray-5); }
+  .ag-bar span { display: block; height: 100%; width: 0; background: var(--sl-color-accent); }
+  .ag-controls { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.7rem 1rem 0; }
+  .ag-panel { padding: 0.6rem 1rem 1rem; }
+  .ag-panel h3 { margin: 0 0 0.4rem; font-size: 1rem; }
+  .ag-panel p { margin: 0 0 0.6rem; font-size: 0.9rem; }
+  .ag-panel dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 0.8rem; margin: 0; font-size: 0.85rem; }
+  .ag-panel dt { color: var(--sl-color-gray-2); }
+  .ag-panel dd { margin: 0; }
+  @media (max-width: 40rem) {
+    .ag-stage { aspect-ratio: 1 / 1; }
+    .ag-steps, .ag-controls, .ag-panel { padding-inline: 0.7rem; }
+  }
+</style>

@@ -2,7 +2,7 @@
 // module-data.js for the coordinates). Each part is its own group so it can be pulled apart and picked.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FLAP, FLAPS, PIN_R, REST, STEP, BOARD, FOOTPRINTS, HALL, MAGNET_AT_REST, SLOT } from './module-data.js';
+import { FLAP, FLAPS, PIN_R, REST, STEP, BOARD, FOOTPRINTS, HALL, MAGNET_AT_REST, MARK_AT, SLOT } from './module-data.js';
 import ART from './module-board-art.js';
 
 const tau = 2 * Math.PI;
@@ -316,9 +316,18 @@ function buildDrum(m) {
   g.add(mesh(zCyl(10.3, 8.85, 38.95, 9.5, 56), d)); // inner tube, turning on the motor boss
   g.add(mesh(zCyl(15.5, 33.13, 38.95, 10.3, 56), d)); // web joining them at the far end
   g.add(mesh(prism(KEY, 7.1, 8.85, [circle(0, 0, 9.5, 40)]), d)); // key into the flange
-  // A small index mark on the far disc, to see it turn.
-  g.add(mesh(boxGeo(-0.3, 13, 40.7, 0.3, 17, 40.85), m.cap, false));
+  // The marks: a slot in the far disc's outer face, and a small ridge on the tube at each end.
+  g.add(mark(m.hole, 17, 19.5, 40.69, 40.72));
+  g.add(mark(d, 16.5, 17.96, 8.85, 10.65), mark(d, 16.5, 17.96, 37.15, 39.35));
   return g;
+}
+
+/**
+ * A mark: a short radial slot cut into a face (or a ridge on the tube), at the blank flap's pin hole, so
+ * the drum and the near-flange line up and the blank flap goes in the right place.
+ */
+function mark(material, r0, r1, z0, z1, width = 0.6) {
+  return mesh(boxGeo(r0, -width / 2, z0, r1, width / 2, z1).rotateZ(MARK_AT), material, false);
 }
 
 function buildFlange(m) {
@@ -326,8 +335,14 @@ function buildFlange(m) {
   const a = MAGNET_AT_REST;
   const mx = HALL.r * Math.cos(a), my = HALL.r * Math.sin(a);
   g.add(mesh(prism(circle(0, 0, 22.05, 96), 7.1, 8.85, [...pinHoles(), KEY, circle(mx, my, 1.55, 16)], 0.15), m.flange));
-  // The Ø3 × 1 magnet, set into the flange's motor side.
-  const magnet = mesh(zCyl(1.5, 7.39, 8.41, 0, 24), m.magnet);
+  g.add(mark(m.hole, 17, 19.5, 7.09, 7.12), mark(m.hole, 17, 19.5, 8.83, 8.86));
+  // The Ø3 × 1 magnet in its pocket on the motor side. Its two halves are the poles: the guide colours
+  // them; south faces out, toward the hall sensor.
+  const magnet = new THREE.Group();
+  magnet.name = 'magnet';
+  const south = mesh(zCyl(1.5, 7.39, 7.9, 0, 24), m.magnet), north = mesh(zCyl(1.5, 7.9, 8.41, 0, 24), m.magnet);
+  south.name = 'south'; north.name = 'north';
+  magnet.add(south, north);
   magnet.position.set(mx, my, 0);
   g.add(magnet);
   return g;
@@ -781,7 +796,7 @@ export async function buildModule() {
     hall: part('hall', buildHall(m)),
     board: part('board', buildBoard(m)),
     cap: part('cap', buildCap(m)),
-    flange: part('flange', buildFlange(m)),
+    nearFlange: part('nearFlange', buildFlange(m)),
     rotor: part('rotor', new THREE.Group()),
     wires: part('wires', buildWires(m)),
   };
@@ -791,6 +806,7 @@ export async function buildModule() {
   const spin = buildDrum(m);
   const flaps = await buildFlaps(m);
   parts.rotor.add(spin, flaps);
-  const flangeSpin = parts.flange.children[0];
-  return { root, parts, spin, flaps, flangeSpin, materials: m };
+  const flangeSpin = parts.nearFlange.children[0];
+  const magnet = flangeSpin.getObjectByName('magnet');
+  return { root, parts, spin, flaps, flangeSpin, magnet, materials: m };
 }

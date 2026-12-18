@@ -59,17 +59,22 @@ export function flapDirection(theta) {
 
 // The hall sensor sits on the motor wall just below the axis, on the 13 mm circle the magnet runs on.
 export const HALL = { theta: deg(-96), r: 13.0 };
-// With the blank showing, the magnet is 39 flaps past the sensor (the drum turns the hinges downward at
-// the front, so "past" is a smaller angle): 39 steps back is 13 steps forward.
-export const MAGNET_AT_REST = HALL.theta + (FLAPS - AFTER_HALL) * STEP;
+// The marks on the drum and the near-flange line up on one pin hole: the blank flap's (flap 0). The
+// magnet's pocket in the near-flange is 2.5° behind them. Angles are on the drum, at rest (blank showing).
+export const MARK_AT = REST;
+export const MAGNET_AT_REST = MARK_AT - deg(2.5);
 
 /** The magnet's angle when the drum has turned `alpha` from rest. */
 export const magnetAngle = (alpha) => MAGNET_AT_REST - alpha;
 
-/** True when the magnet is over the hall sensor (within ±6°). */
+/**
+ * True while the hall sensor is switched. The magnet (Ø3 on a 13 mm circle) spans about 13°; the sensor
+ * switches as the magnet arrives, about one flap before it is centred, and releases as it leaves.
+ */
 export function hallActive(alpha) {
   const d = magnetAngle(alpha) - HALL.theta;
-  return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < deg(6);
+  const a = Math.atan2(Math.sin(d), Math.cos(d));
+  return a > -deg(6) && a < deg(7.5);
 }
 
 /** Drum angle at which the magnet reaches the sensor (mod one turn): the hall edge. */
@@ -122,7 +127,7 @@ export const EXPLODE = {
   board: [[[0, 0, 50], [0.34, 0.58]], [[-2, 44, 0], [0.56, 0.74]]],
   rotor: [[[0, 0, 92], [0.44, 0.82]]],
   cap: [[[0, 0, 34], [0.64, 0.84]]],
-  flange: [[[0, 0, 48], [0.6, 0.84]]],
+  nearFlange: [[[0, 0, 48], [0.6, 0.84]]],
 };
 
 /** How far a part has moved (0–1) at slider value e, eased in and out over its own stretch. */
