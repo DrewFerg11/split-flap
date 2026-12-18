@@ -109,7 +109,7 @@ export const STEPS = [
       { type: 'callout', text: 'In order: the firmware counts from the blank', anchor: [0, -24, 24], start: FLAP_TIMES[4].start, dur: 5 },
       // When every flap is in, turn the drum on to rest: the blank shows at the front.
       { type: 'turn', from: START_STEPS + FLAPS, to: 2 * FLAPS, start: FLAPS_END + 0.2, dur: 2.2 },
-      { type: 'callout', text: 'Done: the blank shows at the front', anchor: [21, 10, 24], start: FLAPS_END + 2.2, dur: 1.0 },
+      { type: 'callout', text: 'Done: the blank’s two black halves meet at the marks', anchor: polar(18.25, MARK_AT, 40.7), on: 'drum', start: FLAPS_END + 2.2, dur: 1.0 },
     ],
   },
 ];

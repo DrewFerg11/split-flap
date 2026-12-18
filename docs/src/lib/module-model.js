@@ -2,7 +2,7 @@
 // module-data.js for the coordinates). Each part is its own group so it can be pulled apart and picked.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FLAP, FLAPS, PIN_R, REST, STEP, BOARD, FOOTPRINTS, HALL, MAGNET_AT_REST, MARK_AT, SLOT } from './module-data.js';
+import { FLAP, FACE, FLAPS, PIN_R, REST, STEP, BOARD, FOOTPRINTS, HALL, MAGNET_AT_REST, MARK_AT, SLOT, faceLayout } from './module-data.js';
 import ART from './module-board-art.js';
 
 const tau = 2 * Math.PI;
@@ -391,25 +391,29 @@ async function flapAtlas() {
   ctx.font = '100px "League Gothic", "Arial Narrow", sans-serif';
   const cap = ctx.measureText('H').actualBoundingBoxAscent || 72;
   const pxPerMm = CELL_H / FLAP.length;
-  const capPx = 38 * pxPerMm; // characters 38 mm tall, centred on the split
+  const capPx = FACE.letter * pxPerMm; // characters centred on the split
   const size = (100 * capPx) / cap;
-  const split = FLAP.tail / FLAP.length; // the hinge, from the tail end
   const draw = (i, item, back) => {
     const x = (i % COLS) * CELL_W, y = Math.floor(i / COLS) * CELL_H;
+    const layout = faceLayout(back);
+    const rowY = (v) => y + (1 - v) * CELL_H; // cell fraction from the bottom → canvas y
     ctx.save();
     ctx.beginPath();
     ctx.rect(x, y, CELL_W, CELL_H);
     ctx.clip();
-    ctx.fillStyle = item.startsWith('c:') ? COLOURS[item.slice(2)] : '#141416';
+    ctx.fillStyle = '#141416';
     ctx.fillRect(x, y, CELL_W, CELL_H);
-    if (item && !item.startsWith('c:')) {
+    if (item.startsWith('c:')) {
+      // Colour from the split to the black band at the tip.
+      const [v0, v1] = layout.colour;
+      ctx.fillStyle = COLOURS[item.slice(2)];
+      ctx.fillRect(x, rowY(v1), CELL_W, rowY(v0) - rowY(v1));
+    } else if (item) {
       ctx.fillStyle = '#f1eee6';
       ctx.font = size + 'px "League Gothic", "Arial Narrow", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'alphabetic';
-      // The front's hinge is near the bottom of its cell (the tip is up); the back is the other way up.
-      const splitY = back ? y + split * CELL_H : y + (1 - split) * CELL_H;
-      ctx.fillText(item, x + CELL_W / 2, splitY + capPx / 2);
+      ctx.fillText(item, x + CELL_W / 2, rowY(layout.split) + capPx / 2);
     }
     ctx.restore();
   };

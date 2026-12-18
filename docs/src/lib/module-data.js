@@ -20,6 +20,22 @@ export const REST = 0.5 * STEP;
 // hinge is 29 wide so it turns between the drum discs; the outer 11.5 mm is the full 32.8 face.
 export const FLAP = { t: 0.48, tail: 1.12, length: 22.12, neck: 10.62, z0: 7.5, z1: 40.3, neckZ0: 9.4, neckZ1: 38.4 };
 
+// What is printed on a face. The split between the two halves of a character is at the flaps' tail ends,
+// where a standing flap meets the one hanging below it. Characters are 38 mm tall, centred on the split.
+// Colour runs from the split to 3.25 mm short of the free edge (the tip), full width: the black band at the
+// tip keeps a fallen flap's colour from showing past the next one.
+export const FACE = { letter: 38, band: 3.25 };
+
+/**
+ * A face in its atlas cell, as fractions of the cell from the bottom (0) to the top (1): the split line and
+ * the coloured stretch. The front is drawn with the tip at the top; the back (seen once the flap hangs)
+ * with the tip at the bottom.
+ */
+export function faceLayout(back) {
+  const band = FACE.band / FLAP.length;
+  return back ? { split: 1, colour: [band, 1] } : { split: 0, colour: [0, 1 - band] };
+}
+
 // How the flaps lie round the drum at rest: [hinge angle, direction from hinge to tip], degrees, the
 // hinge angle running 0–360 from the front upward. Above the front the flaps stand and lean back on
 // each other; past the top they hang behind the drum and swing round underneath.
