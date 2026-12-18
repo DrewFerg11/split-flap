@@ -1,9 +1,9 @@
 +++
 # Notes for this release. The release tag's version must match.
-version = "0.1.0-rc.1"
+version = "0.1.0-rc.2"
 status = "Release candidate"
-status_details = ["first release of the app", "the controller board (ESP32-S3) is the only supported target"]
-prerelease_note = "the first release candidate, published so the controller's Update page can list and install it. Checked against live data on a bench board; not yet run on a full display."
+status_details = ["second release candidate", "the controller board (ESP32-S3) is the only supported target"]
+prerelease_note = "a release candidate with the controller's rc.5 features (App page, Check now, Find modules, web UI in the firmware). Checked against live data on a bench board; not yet run on a full display."
 
 [tested_with]
 "Module firmware" = "fw/module/v0.1.0-rc.1"
@@ -34,6 +34,17 @@ about half an hour after the last whistle and the table otherwise.
 Install over USB from the web installer, or from a controller already on Wi-Fi: **Update** → **Find apps**
 → **Install app**, then **Layout** → **Use the app's starter layout**. Setup, modes, settings and polling
 are in the [app firmware README](https://github.com/DrewFerg11/split-flap/blob/main/applications/premier-league/firmware/README.md).
+
+## Changes in this candidate
+
+The app picks up everything in controller firmware v0.1.0-rc.5:
+
+- An **App page** with the app's settings as controls: mode, table stat and highlight team as
+  drop-downs, and the data source, games live and last update as readings. **Pause updates** on the same
+  page stops the app moving modules while you work on them.
+- **Check now** on the Update page, **Find modules** and **Assign to cell** on the Modules page, and
+  hot-plug placement.
+- The web UI is compiled into the firmware, so it updates with every install over Wi-Fi.
 
 ## Known issues
 
