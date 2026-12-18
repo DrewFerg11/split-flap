@@ -490,8 +490,10 @@ bool install() {
 
 bool checkNow() {
   std::lock_guard<std::mutex> guard(stateLock);
-  if (!started || pendingBoot.load() || !checkingEnabled || !network::up() || busy(phase.load())) return false;
-  checkRequested = true;   // the worker runs it once the clock is synchronized
+  const auto clock = network::clock();   // the worker needs the time for TLS and the check record
+  if (!started || pendingBoot.load() || !checkingEnabled || !network::up() || !clock.synced || !clock.epoch ||
+      busy(phase.load())) return false;
+  checkRequested = true;
   failure = nullptr;
   return true;
 }

@@ -400,7 +400,7 @@ The API supports sensors, binary sensors, selects, switches, buttons, numbers an
 
 ## Update controller firmware
 
-On the **Update** page, enable daily checks to look for this project's firmware on GitHub Pages. Checks use the controller's synchronized clock. Stable releases are selected by default. Enable **Include pre-releases** to see v0.x and release candidates. Changes to the release channel apply at the next scheduled check. **Check now** runs a check straight away (daily checks must be enabled) and restarts the 24-hour interval from that moment; the page shows when the last check ran.
+On the **Update** page, enable daily checks to look for this project's firmware on GitHub Pages. Checks use the controller's synchronized clock. Stable releases are selected by default. Enable **Include pre-releases** to see v0.x and release candidates. Changes to the release channel apply at the next scheduled check. **Check now** runs a check straight away (daily checks must be enabled and the clock synchronized) and restarts the 24-hour interval from that moment; the page shows when the last check ran.
 
 Select **Install available update** to install a matching newer release, or use the **Firmware update** entity in Home Assistant. Automatic installation is off until enabled. Keep the controller powered while the image is transferred. The updater uses the embedded CA bundle for HTTPS and verifies the catalog's size and SHA-256 against the download. It also verifies the embedded project, board, chip and release version before switching boot slots.
 
