@@ -707,8 +707,10 @@ bindForm("admin-form", async (form) => {
   notice("Write access updated");
 });
 bindForm("app-form", async () => {
-  await job("/api/settings/app", "PUT", JSON.parse(element("app-json").value));
-  delete element("app-json").dataset.edited;
+  const editor = element("app-json");
+  const sent = editor.value;   // the editor stays editable during the save; only this text is saved
+  await job("/api/settings/app", "PUT", JSON.parse(sent));
+  if (editor.value === sent) delete editor.dataset.edited;
   notice("App settings saved");
 });
 bindForm("restore-form", async () => {
