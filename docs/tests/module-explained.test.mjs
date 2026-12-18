@@ -64,6 +64,33 @@ test('module model: the board art matches its KiCad file', () => {
   assert(art.F.text.some((t) => t.s.includes('v0.3')) && art.B.text.length > 0, 'silkscreen on both sides');
 });
 
+test('module model: every lug stays inside its outline, with its pilot hole open', async () => {
+  const { LUGS, lugWithHole } = await import('../src/lib/module-model.js');
+  // Inside, or on an edge of, the polygon.
+  const inside = (poly, [x, y]) => {
+    let hit = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i], [xj, yj] = poly[j];
+      const t = ((x - xi) * (xj - xi) + (y - yi) * (yj - yi)) / ((xj - xi) ** 2 + (yj - yi) ** 2);
+      const cx = xi + Math.max(0, Math.min(1, t)) * (xj - xi), cy = yi + Math.max(0, Math.min(1, t)) * (yj - yi);
+      if (Math.hypot(x - cx, y - cy) < 1e-4) return true; // on an edge (vertices are float32)
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+    }
+    return hit;
+  };
+  for (const [outline, hx] of LUGS) {
+    for (const geometry of lugWithHole(outline, hx)) {
+      const p = geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+        assert(z >= 42 - 1e-6 && z <= 49 + 1e-6, `lug at ${hx}: z ${z}`);
+        assert(inside(outline, [x, y]), `lug at ${hx}: (${x.toFixed(3)}, ${y.toFixed(3)}) is outside its outline`);
+        if (Math.abs(z - 45.5) < 1.2) assert(Math.hypot(x - hx, z - 45.5) > 1.0, `lug at ${hx}: material in the hole at ${x.toFixed(2)}, ${z.toFixed(2)}`);
+      }
+    }
+  }
+});
+
 test('module model: board parts lie on the 32 × 54 board', () => {
   for (const [ref, , x, y] of FOOTPRINTS) {
     assert(x >= 0 && x <= BOARD.w && y >= 0 && y <= BOARD.h, ref);

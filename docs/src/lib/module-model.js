@@ -192,6 +192,13 @@ const TAB_SCREWS = [[17, 34.05, -1, 6], [-41.95, 34.05, -1, 8], [-22, -40.4, 1, 
 const HALL_POCKET = rect(-3.1, -15.1, 0.3, -10.7);
 const MOTOR_POCKET = [[5.15, 5.85], [4.85, 6.15], [-4.85, 6.15], [-5.15, 5.85], [-5.15, -5.85], [-4.85, -6.15], [4.85, -6.15], [5.15, -5.85]];
 
+// The three corner blocks on the far rim and the lugs that carry on from them: [outline, pilot hole x].
+export const LUGS = [
+  [[[19.2, 25.6], [20.1, 26.1], [20.1, 31.6], [19.7, 32], [11.4, 32], [11, 31.6], [11, 29.8], [15.2, 27.9]], 17],
+  [[[-45.6, 24.1], [-37.8, 24.1], [-37.4, 24.5], [-37.4, 31.6], [-37.8, 32], [-45.6, 32], [-46, 31.6], [-46, 24.5]], -41.95],
+  [[[-28, -38.4], [-11.2, -38.4], [-11.2, -36.8], [-12.9, -35.6], [-14.4, -34.1], [-16.8, -31.4], [-24.5, -31.4]], -22],
+];
+
 function bodyWithSlot() {
   // BODY's back edge runs down x = -47.9; detour in through the slot, round the bay the other way (so the
   // bay is outside the outline here) and back out.
@@ -220,16 +227,19 @@ function clipX(points, at, side) {
   return out;
 }
 
-/** A lug: the block's outline from z 42 to 49, with a round vertical hole at x = hx, z = 45.5, r 1.25. */
-function lugWithHole(outline, hx, y0, y1) {
-  const r = 1.25, hz = 45.5;
+/**
+ * A lug: the block's outline from z 42 to 49, with a round vertical hole (r 1.25) at x = hx, z = 45.5,
+ * straight through from top to bottom. Across the hole's height the lug is built in thin slices of its
+ * own outline, each cut back either side of the hole's width at that height, so nothing leaves the outline.
+ */
+export function lugWithHole(outline, hx) {
+  const r = 1.25, hz = 45.5, slices = 16;
   const out = [prism(outline, 42, hz - r), prism(outline, hz + r, 49)];
-  // Around the hole's height, the lug either side of it...
-  out.push(prism(clipX(outline, hx - r, -1), hz - r, hz + r), prism(clipX(outline, hx + r, 1), hz - r, hz + r));
-  // ...and the corners of that square band that are outside the round hole, running the hole's length.
-  const filler = new THREE.ExtrudeGeometry(shape(rect(hx - r, hz - r, hx + r, hz + r), [circle(hx, hz, r * 0.995, 24)]), { depth: y1 - y0, bevelEnabled: false, curveSegments: 24 });
-  filler.rotateX(Math.PI / 2).translate(0, y1, 0); // (x, z) outline, extruded down from y1 to y0
-  out.push(filler);
+  for (let i = 0; i < slices; i++) {
+    const z0 = hz - r + (2 * r * i) / slices, z1 = z0 + (2 * r) / slices;
+    const half = Math.sqrt(Math.max(0, r * r - ((z0 + z1) / 2 - hz) ** 2));
+    out.push(prism(clipX(outline, hx - half, -1), z0, z1), prism(clipX(outline, hx + half, 1), z0, z1));
+  }
   return out;
 }
 
@@ -259,16 +269,10 @@ function buildEnclosure(m) {
   add(prism(circle(0, 0, 9.25, 48), 6.8, 30.9, [MOTOR_POCKET]));
   // Far rim, open across the window, and the corner blocks the lugs grow from.
   add(prism([[22, 34], [-47.9, 34], [-47.9, -40.4], [22, -40.4], [22, -35.6], [21.6, -35.6], [21.1, -36.1], [21.1, -39.4], [-46.9, -39.4], [-46.9, 33], [21.1, 33], [21.1, 21.5], [22, 21.5]], 41, 42, [], 0.15));
-  const blocks = [
-    [[19.2, 25.6], [20.1, 26.1], [20.1, 31.6], [19.7, 32], [11.4, 32], [11, 31.6], [11, 29.8], [15.2, 27.9]],
-    [[-45.6, 24.1], [-37.8, 24.1], [-37.4, 24.5], [-37.4, 31.6], [-37.8, 32], [-45.6, 32], [-46, 31.6], [-46, 24.5]],
-    [[-28, -38.4], [-11.2, -38.4], [-11.2, -36.8], [-12.9, -35.6], [-14.4, -34.1], [-16.8, -31.4], [-24.5, -31.4]],
-  ];
-  for (const b of blocks) add(prism(b, 41, 42));
+  for (const [b] of LUGS) add(prism(b, 41, 42));
   // Lugs: each corner block carries on as a solid lug (z 42–49) that slides into the next module's pocket,
   // with a Ø2.5 pilot hole straight through it, top to bottom, for the tab screw.
-  const pilots = [[17, 26.23, 32.05], [-41.95, 24.05, 32.05], [-22, -38.4, -31.4]];
-  blocks.forEach((b, i) => { for (const geometry of lugWithHole(b, ...pilots[i])) add(geometry); });
+  for (const [outline, hx] of LUGS) add(mergeGeometries(lugWithHole(outline, hx)));
   // Dovetail rails on the back for the wall plate.
   const lower = [[-47.9, -22.8], [-50.1, -20.6], [-51, -21], [-51, -36.6], [-50.1, -36.9], [-47.9, -34.8]];
   const upper = [[-47.9, 28.4], [-50.1, 30.6], [-51, 30.2], [-51, 14.6], [-50.1, 14.3], [-47.9, 16.4]];
