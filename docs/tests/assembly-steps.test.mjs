@@ -199,7 +199,7 @@ test('assembly guide: a part’s moves in a step run one after another, each fro
   for (const step of STEPS) {
     const byPart = Map.groupBy(step.timeline.filter((a) => a.type === 'move'), (a) => a.part);
     for (const [part, moves] of byPart) {
-      moves.sort((a, b) => a.start - b.start);
+      // Listed in the order they run: evaluate() walks the timeline as written.
       for (let k = 1; k < moves.length; k++) {
         const prev = moves[k - 1], next = moves[k];
         assert(prev.start + prev.dur <= next.start, `${step.id}: ${part}'s moves don't overlap`);
