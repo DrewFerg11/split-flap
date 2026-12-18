@@ -680,17 +680,18 @@ function flapGeometry(F = FLAP) {
 }
 
 /**
- * A wide flap bends while it goes in (see wideFlapPose). Per flap: aLiftDir, the way off the drum in the
- * flap's own axes; aLift, how far it is raised by tilting the whole flap from the near end (x), by
+ * A wide flap bends while it goes in (see wideFlapPose). Per flap: aLiftDir (xy), the way off the drum in
+ * the flap's own axes; aLift, how far it is raised by tilting the whole flap from the near end (x), by
  * bending its far half up from the drum-ring (y), and by bowing its far half (z): an arch whose far end
- * comes in toward the middle as it rises, by about (pi h)^2 / 4L.
+ * comes in toward the middle as it rises, by about (pi h)^2 / 4L. Its declarations go in before main(),
+ * so they don't depend on what else is put after #include <common>.
  */
 function bendFlaps(shader, flap) {
   if (!flap.knuckle) return;
   const mid = (flap.knuckle.z0 + flap.knuckle.z1) / 2;
   shader.uniforms.uFlapZ = { value: new THREE.Vector3(flap.z0, mid, flap.z1) };
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\nattribute vec2 aLiftDir;\nattribute vec3 aLift;\nuniform vec3 uFlapZ;')
+    .replace('void main() {', 'attribute vec2 aLiftDir;\nattribute vec3 aLift;\nuniform vec3 uFlapZ;\nvoid main() {')
     .replace('#include <begin_vertex>', `#include <begin_vertex>
   float farLen = uFlapZ.z - uFlapZ.y;
   float u = clamp((position.z - uFlapZ.y) / farLen, 0.0, 1.0);

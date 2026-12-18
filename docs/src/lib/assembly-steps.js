@@ -616,20 +616,37 @@ export function flapPose(k, drumSteps, progress) {
 //           wall and in line with the hole;
 //   slot    the bow lets out and the tab slides into drum-far's hole;
 //   flip    the flap rotates 180° to the front, out of the way of the next.
-// Loaded flaps lie forward over the front (or hang, lower down) until the whole drum is done; then a
-// settle action lets them fall to how they rest (flapDirection).
+// Loaded flaps lie forward over the front until the whole drum is done (loadedOffset); then a settle
+// action lets them fall to how they rest (flapDirection).
 // `lift` raises the flap off the drum (mm, outward): `tilt` along the whole flap from the near end, `bend`
 // along its far half from the drum-ring, `bow` an arch over its far half (its far end coming in as it
 // rises); the player bends the flap's mesh by it.
 export const WIDE_LIFT = { tilt: 14, bend: 2.5, bow: 9.5 }; // bend: the far tab on drum-far's rim; bow: ~2.2 mm in
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-/** Which way a loaded wide flap lies while the drum is being filled: forward over the front, else hanging. */
-export function loadedDirection(theta) {
-  const a = ((theta % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-  return a <= deg(120) ? theta - deg(90) : flapDirection(theta);
+const smoothstep = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+// Where loaded flaps lie forward: fully between these hinge angles (degrees from the front, upward), fading
+// to resting over a band either side, so a flap the drum carries across an edge turns smoothly. The bands
+// keep clear of the front (where flapDirection falls) and of where the two ways a flap could lie are
+// opposite, so the offset never has to choose a side.
+export const LOADED_ZONE = { from: [3.46, 30], to: [110, 150] };
+/**
+ * How far a loaded wide flap lies from its resting way (radians) while the drum is being filled: forward
+ * over the front (hinge angle − 90°) in LOADED_ZONE, nothing outside it, smoothly between.
+ */
+export function loadedOffset(theta) {
+  const a = ((((theta * 180) / Math.PI) % 360) + 360) % 360;
+  const { from: [f0, f1], to: [t0, t1] } = LOADED_ZONE;
+  const w = smoothstep((a - f0) / (f1 - f0)) * smoothstep((t1 - a) / (t1 - t0));
+  return w ? wrap(theta - deg(90) - flapDirection(theta)) * w : 0;
 }
-/** Where a wide flap lies while it goes in (see WIDE_STAGES); `settle` 0–1 from lying forward to resting. */
-export function wideFlapPose(k, drumSteps, progress, settle = 1) {
+/** Which way a loaded wide flap lies while the drum is being filled. */
+export const loadedDirection = (theta) => flapDirection(theta) + loadedOffset(theta);
+/**
+ * Where a wide flap lies while it goes in (see WIDE_STAGES). `settle` (0–1) is how far loaded flaps have
+ * fallen from lying forward to resting: 0 while the drum is being filled, 1 once it is done (evaluate()
+ * gives it as state.flapSettle).
+ */
+export function wideFlapPose(k, drumSteps, progress, settle) {
   const theta = REST + k * STEP - drumSteps * STEP;
   const { middle, turn, bow, slot, flip } = WIDE_STAGES;
   const p = progress;
@@ -642,8 +659,7 @@ export function wideFlapPose(k, drumSteps, progress, settle = 1) {
     // Straight out, 90° backwards, then 180° to the front.
     direction = p < flip ? theta + deg(90) * c : theta + deg(90) - deg(180) * e;
   } else {
-    const loaded = loadedDirection(theta), rest = flapDirection(theta);
-    direction = loaded + wrap(rest - loaded) * settle;
+    direction = flapDirection(theta) + loadedOffset(theta) * (1 - settle);
   }
   return {
     theta, out, tilt: 0, direction, z,

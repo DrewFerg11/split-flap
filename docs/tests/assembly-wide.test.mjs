@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { STEPS, STEPS_BY_SIZE, WIDE_STEPS, WIDE_STAGES, SLOW_FLAPS, FULL_SPEED_AT, loadedDirection, PART_IDS, PROP_IDS, CLAMP_FACES, evaluate, wideFlapPose, clampJaws, createPlayback, cameraAt } from '../src/lib/assembly-steps.js';
+import { STEPS, STEPS_BY_SIZE, WIDE_STEPS, WIDE_STAGES, SLOW_FLAPS, FULL_SPEED_AT, loadedDirection, loadedOffset, LOADED_ZONE, PART_IDS, PROP_IDS, CLAMP_FACES, evaluate, wideFlapPose, clampJaws, createPlayback, cameraAt } from '../src/lib/assembly-steps.js';
 import { FLAPS, STEP, REST, MARK_AT, SIZES, WIDE, WIDE_FLAP, WIDE_ITEMS, CONNECTORS, flapDirection, plugEnd, wirePaths, WIRES } from '../src/lib/module-data.js';
 
 const TAU = 2 * Math.PI;
@@ -100,7 +100,9 @@ test('200 mm flaps: the name drum’s order, blank first at the marks', () => {
 
 test('200 mm flaps: each goes in in its stages and ends where it rests, the drum turning a step between', () => {
   const i = at('flaps'), step = WIDE_STEPS[i];
-  const pose = (p, settle = 0) => wideFlapPose(0, 0, p, settle);
+  // Flap 0 at the station, where the flaps go in (the drum 13 steps back from rest).
+  const station = WIDE_STEPS[i].drum;
+  const pose = (p, settle = 0) => wideFlapPose(0, station, p, settle);
   const { middle, turn, bow, slot, flip } = WIDE_STAGES;
   assert(0 < middle && middle < turn && turn < bow && bow < slot && slot < flip && flip < 1, 'six stages, in order');
   // Tilted, straight out, coming in: the far end up, the near tab not yet in.
@@ -137,6 +139,30 @@ test('200 mm flaps: each goes in in its stages and ends where it rests, the drum
   // Mid-step, the loaded flaps still lie forward; in later steps they rest.
   assert.equal(evaluate(i, step.duration / 2, '200').flapSettle, 0);
   assert.equal(evaluate(at('drumIn'), 0, '200').flapSettle, 1);
+});
+
+test('200 mm flaps: a loaded flap never jumps as the drum carries it round, filling or settling', () => {
+  // Sweep every flap's hinge through the whole fill (and the turn to rest) at a twentieth of a step, at
+  // several points of the settle, and check its way turns smoothly. The front, where a resting flap
+  // falls (flapDirection's own steep fall, the same on the 33), is left out.
+  const falling = (theta) => { const a = ((theta * 180 / Math.PI) % 360 + 360) % 360; return a > 350 || a < 4.5; };
+  let worst = 0;
+  for (const settle of [0, 0.25, 0.5, 0.75, 1]) {
+    for (let k = 0; k < FLAPS; k++) {
+      let prev = null;
+      for (let d = -13; d <= 40; d += 0.05) {
+        const p = wideFlapPose(k, d, 1, settle);
+        if (prev && !falling(p.theta) && !falling(prev.theta)) worst = Math.max(worst, Math.abs(Math.atan2(Math.sin(p.direction - prev.direction), Math.cos(p.direction - prev.direction))));
+        prev = p;
+      }
+    }
+  }
+  assert(worst < (5 * Math.PI) / 180, `turns at most 5° per twentieth of a step (worst ${(worst * 180 / Math.PI).toFixed(1)}°)`);
+  // Lying forward at the station, resting where the offset has faded out.
+  const station = REST + 13 * STEP;
+  assert(sameAngle(loadedDirection(station), station - Math.PI / 2), 'forward over the front at the station');
+  assert.equal(loadedOffset((LOADED_ZONE.to[1] + 10) * Math.PI / 180), 0);
+  assert.equal(loadedOffset((LOADED_ZONE.from[0] - 1) * Math.PI / 180), 0);
 });
 
 test('both sizes: two flaps slowly, speeding up to full speed by the fifth, all the same way', () => {
