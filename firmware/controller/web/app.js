@@ -502,11 +502,15 @@ function controlElement(control) {
   } else {
     input.maxLength = control.max ?? 255;
   }
+  input.addEventListener("input", () => { input.dataset.edited = "1"; });   // keep typed text until it is sent
   const send = node("button", type === "text" ? "Send" : "Set");
   send.type = "submit";
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    action(send, () => sendControl(control, String(input.value), `${name} sent`));
+    action(send, async () => {
+      await sendControl(control, String(input.value), `${name} sent`);
+      delete input.dataset.edited;
+    });
   });
   label.append(input);
   form.append(label, send);
@@ -526,10 +530,15 @@ async function readControls() {
   }
   for (const control of [...app, ...display]) {
     const target = document.querySelector(`[data-control="${control.id}"]`);
-    if (!target || target === document.activeElement || control.value === undefined) continue;
+    // Leave a control alone while it is being used: focused, waiting on its own request (disabled), or
+    // holding typed input that hasn't been sent.
+    if (!target || target === document.activeElement || target.disabled || target.dataset.edited ||
+        control.value === undefined) continue;
     if (target.tagName === "STRONG") target.textContent = controlValue(control);
     else if (target.type === "checkbox") target.checked = control.value === "ON";
-    else target.value = control.value;
+    else if (target.tagName === "SELECT") {
+      if ([...target.options].some((option) => option.value === control.value)) target.value = control.value;
+    } else target.value = control.value;
   }
 }
 
