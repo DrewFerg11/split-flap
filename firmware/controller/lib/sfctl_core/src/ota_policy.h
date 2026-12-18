@@ -130,7 +130,7 @@ inline std::vector<AppOffer> selectApps(JsonObjectConst index, const char *board
       if (release["version"] == offer.image.version.c_str()) offer.prerelease = release["prerelease"] | true;
     const char *name = component.value()["name"] | project;
     offer.project = project;
-    offer.name = strlen(name) <= 64 ? name : project;
+    offer.name = strlen(name) <= 64 ? name : project;  // 64: room on the Update page, nothing in the image
     apps.push_back(std::move(offer));
   }
   std::sort(apps.begin(), apps.end(), [](const AppOffer &a, const AppOffer &b) { return a.name < b.name; });

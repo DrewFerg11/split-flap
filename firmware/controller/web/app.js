@@ -500,6 +500,7 @@ bindForm("board-form", async () => {
   notice("Layout saved. Restart the controller to load it in the app.");
 });
 element("starter-board").addEventListener("click", (event) => action(event.currentTarget, async () => {
+  if (!confirm("Load the app's starter layout into the editor? Unsaved changes to the board JSON are discarded.")) return;
   const board = await api("/api/board/starter");
   element("board-json").value = JSON.stringify(board, null, 2);
   renderLayout(board);

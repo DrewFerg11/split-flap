@@ -419,6 +419,7 @@ bool begin(bool initialized) {
 
 void status(JsonObject output) {
   std::lock_guard<std::mutex> guard(stateLock);
+  const auto current = phase.load();  // one reading, so busy, listing and the app list agree
   output["enabled"] = checkingEnabled;
   output["prereleases"] = prereleases;
   output["automatic"] = automatic;
@@ -426,12 +427,12 @@ void status(JsonObject output) {
   output["project"] = SFCTL_PROJECT;
   output["board"] = SFCTL_BOARD;
   output["available"] = available.version;
-  output["busy"] = busy(phase.load());
+  output["busy"] = busy(current);
   output["received"] = done.load();
   output["total"] = total.load();
   if (failure) output["error"] = failure;
   if (moduleCatalog.length()) output["moduleImages"] = moduleCatalog;
-  output["listing"] = phase.load() == Phase::list;
+  output["listing"] = current == Phase::list;
   if (appsListed) {
     auto list = output["apps"].to<JsonArray>();
     for (const auto &offer : apps) {
@@ -487,6 +488,8 @@ bool listApps(bool includePrereleases) {
   if (!started || pendingBoot.load() || !network::up() || !phase.compare_exchange_strong(expected, Phase::list))
     return false;
   listPrereleases = includePrereleases;
+  apps.clear();  // a listing that fails publishes nothing, not the previous list
+  appsListed = false;
   failure = nullptr;
   done.store(0);
   total.store(0);
