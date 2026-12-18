@@ -5,7 +5,7 @@ returned 2026/27 data: spot checks on [2026-12-08](#tests-run-2026-12-08), then 
 [live test during two Champions League games](#live-test-ucl-matchday-6-2026-12-09). Prices were
 read from each provider's own pricing page on 2026-12-08, except API-Football's (its site refused
 automated reads; the figure is from its RapidAPI listing). Recheck prices before paying for
-anything. No firmware uses these sources yet.
+anything. The app firmware ([`firmware/`](firmware/)) uses premierleague.com with ESPN as its fallback.
 
 ## Decision (Drew, 2026-12-09)
 

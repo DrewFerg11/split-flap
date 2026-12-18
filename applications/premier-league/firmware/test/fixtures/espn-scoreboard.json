@@ -1,0 +1,441 @@
+{
+ "leagues": [
+  {
+   "abbreviation": "ENG.1"
+  }
+ ],
+ "events": [
+  {
+   "id": "1",
+   "date": "2026-12-19T12:30Z",
+   "name": "Newcastle United at Brentford",
+   "shortName": "NEW @ BRE",
+   "status": {
+    "displayClock": "90'+1'",
+    "period": 2,
+    "type": {
+     "id": "1",
+     "name": "STATUS_SECOND_HALF",
+     "state": "in",
+     "completed": false,
+     "description": "",
+     "detail": "",
+     "shortDetail": ""
+    }
+   },
+   "competitions": [
+    {
+     "id": "1",
+     "competitors": [
+      {
+       "homeAway": "home",
+       "score": "1",
+       "team": {
+        "id": "337",
+        "abbreviation": "BRE",
+        "displayName": "Brentford",
+        "links": [
+         {
+          "rel": [
+           "clubhouse"
+          ],
+          "meta": {
+           "site": {
+            "page": {
+             "section": {
+              "layout": "deep"
+             }
+            }
+           }
+          }
+         }
+        ]
+       }
+      },
+      {
+       "homeAway": "away",
+       "score": "1",
+       "team": {
+        "id": "361",
+        "abbreviation": "NEW",
+        "displayName": "Newcastle United"
+       }
+      }
+     ],
+     "details": [
+      {
+       "type": {
+        "id": "0",
+        "text": "Goal"
+       },
+       "clock": {
+        "value": 0,
+        "displayValue": "12'"
+       },
+       "team": {
+        "id": "337"
+       },
+       "scoringPlay": true,
+       "redCard": false,
+       "yellowCard": false
+      },
+      {
+       "type": {
+        "id": "0",
+        "text": "Red Card"
+       },
+       "clock": {
+        "value": 0,
+        "displayValue": "40'"
+       },
+       "team": {
+        "id": "361"
+       },
+       "scoringPlay": false,
+       "redCard": true,
+       "yellowCard": false
+      },
+      {
+       "type": {
+        "id": "0",
+        "text": "Goal - Header"
+       },
+       "clock": {
+        "value": 0,
+        "displayValue": "77'"
+       },
+       "team": {
+        "id": "361"
+       },
+       "scoringPlay": true,
+       "redCard": false,
+       "yellowCard": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "2",
+   "date": "2026-12-19T15:00Z",
+   "name": "Coventry City at Bournemouth",
+   "shortName": "COV @ BOU",
+   "status": {
+    "displayClock": "45'+2'",
+    "period": 1,
+    "type": {
+     "id": "1",
+     "name": "STATUS_HALFTIME",
+     "state": "in",
+     "completed": false,
+     "description": "",
+     "detail": "",
+     "shortDetail": ""
+    }
+   },
+   "competitions": [
+    {
+     "id": "2",
+     "competitors": [
+      {
+       "homeAway": "home",
+       "score": "0",
+       "team": {
+        "id": "349",
+        "abbreviation": "BOU",
+        "displayName": "Bournemouth",
+        "links": [
+         {
+          "rel": [
+           "clubhouse"
+          ],
+          "meta": {
+           "site": {
+            "page": {
+             "section": {
+              "layout": "deep"
+             }
+            }
+           }
+          }
+         }
+        ]
+       }
+      },
+      {
+       "homeAway": "away",
+       "score": "0",
+       "team": {
+        "id": "388",
+        "abbreviation": "COV",
+        "displayName": "Coventry City"
+       }
+      }
+     ],
+     "details": [
+      {
+       "type": {
+        "id": "0",
+        "text": "Yellow Card"
+       },
+       "clock": {
+        "value": 0,
+        "displayValue": "30'"
+       },
+       "team": {
+        "id": "388"
+       },
+       "scoringPlay": false,
+       "redCard": false,
+       "yellowCard": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "3",
+   "date": "2026-12-19T15:00Z",
+   "name": "Fulham at Leeds United",
+   "shortName": "FUL @ LEE",
+   "status": {
+    "displayClock": "23'",
+    "period": 1,
+    "type": {
+     "id": "1",
+     "name": "STATUS_IN_PROGRESS",
+     "state": "in",
+     "completed": false,
+     "description": "",
+     "detail": "",
+     "shortDetail": ""
+    }
+   },
+   "competitions": [
+    {
+     "id": "3",
+     "competitors": [
+      {
+       "homeAway": "home",
+       "score": "0",
+       "team": {
+        "id": "357",
+        "abbreviation": "LEE",
+        "displayName": "Leeds United",
+        "links": [
+         {
+          "rel": [
+           "clubhouse"
+          ],
+          "meta": {
+           "site": {
+            "page": {
+             "section": {
+              "layout": "deep"
+             }
+            }
+           }
+          }
+         }
+        ]
+       }
+      },
+      {
+       "homeAway": "away",
+       "score": "1",
+       "team": {
+        "id": "370",
+        "abbreviation": "FUL",
+        "displayName": "Fulham"
+       }
+      }
+     ],
+     "details": []
+    }
+   ]
+  },
+  {
+   "id": "4",
+   "date": "2026-12-19T17:30Z",
+   "name": "Tottenham Hotspur at Liverpool",
+   "shortName": "TOT @ LIV",
+   "status": {
+    "displayClock": "0'",
+    "period": 0,
+    "type": {
+     "id": "1",
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "description": "",
+     "detail": "",
+     "shortDetail": ""
+    }
+   },
+   "competitions": [
+    {
+     "id": "4",
+     "competitors": [
+      {
+       "homeAway": "home",
+       "score": "0",
+       "team": {
+        "id": "364",
+        "abbreviation": "LIV",
+        "displayName": "Liverpool",
+        "links": [
+         {
+          "rel": [
+           "clubhouse"
+          ],
+          "meta": {
+           "site": {
+            "page": {
+             "section": {
+              "layout": "deep"
+             }
+            }
+           }
+          }
+         }
+        ]
+       }
+      },
+      {
+       "homeAway": "away",
+       "score": "0",
+       "team": {
+        "id": "367",
+        "abbreviation": "TOT",
+        "displayName": "Tottenham Hotspur"
+       }
+      }
+     ],
+     "details": []
+    }
+   ]
+  },
+  {
+   "id": "5",
+   "date": "2026-12-19T15:00Z",
+   "name": "Hull City at Manchester City",
+   "shortName": "HUL @ MCI",
+   "status": {
+    "displayClock": "90'+4'",
+    "period": 2,
+    "type": {
+     "id": "1",
+     "name": "STATUS_FULL_TIME",
+     "state": "post",
+     "completed": true,
+     "description": "",
+     "detail": "",
+     "shortDetail": ""
+    }
+   },
+   "competitions": [
+    {
+     "id": "5",
+     "competitors": [
+      {
+       "homeAway": "home",
+       "score": "3",
+       "team": {
+        "id": "382",
+        "abbreviation": "MCI",
+        "displayName": "Manchester City",
+        "links": [
+         {
+          "rel": [
+           "clubhouse"
+          ],
+          "meta": {
+           "site": {
+            "page": {
+             "section": {
+              "layout": "deep"
+             }
+            }
+           }
+          }
+         }
+        ]
+       }
+      },
+      {
+       "homeAway": "away",
+       "score": "0",
+       "team": {
+        "id": "306",
+        "abbreviation": "HUL",
+        "displayName": "Hull City"
+       }
+      }
+     ],
+     "details": []
+    }
+   ]
+  },
+  {
+   "id": "6",
+   "date": "2026-12-19T15:00Z",
+   "name": "Sunderland at Unknown Town",
+   "shortName": "SUN @ XYZ",
+   "status": {
+    "displayClock": "10'",
+    "period": 1,
+    "type": {
+     "id": "1",
+     "name": "STATUS_FIRST_HALF",
+     "state": "in",
+     "completed": false,
+     "description": "",
+     "detail": "",
+     "shortDetail": ""
+    }
+   },
+   "competitions": [
+    {
+     "id": "6",
+     "competitors": [
+      {
+       "homeAway": "home",
+       "score": "0",
+       "team": {
+        "id": "999",
+        "abbreviation": "XYZ",
+        "displayName": "Unknown Town",
+        "links": [
+         {
+          "rel": [
+           "clubhouse"
+          ],
+          "meta": {
+           "site": {
+            "page": {
+             "section": {
+              "layout": "deep"
+             }
+            }
+           }
+          }
+         }
+        ]
+       }
+      },
+      {
+       "homeAway": "away",
+       "score": "0",
+       "team": {
+        "id": "366",
+        "abbreviation": "SUN",
+        "displayName": "Sunderland"
+       }
+      }
+     ],
+     "details": []
+    }
+   ]
+  }
+ ]
+}

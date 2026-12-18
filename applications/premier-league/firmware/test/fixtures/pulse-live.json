@@ -1,0 +1,130 @@
+{
+ "pagination": {
+  "_limit": 50,
+  "_prev": null,
+  "_next": null
+ },
+ "data": [
+  {
+   "competition": "Premier League",
+   "competitionId": "8",
+   "ground": "Stadium",
+   "kickoff": "2026-09-05 12:30:00",
+   "kickoffTimezone": "BST",
+   "kickoffTimezoneString": "Europe/London",
+   "matchId": "700",
+   "matchWeek": 3,
+   "period": "SecondHalf",
+   "phase": "1",
+   "season": "2026",
+   "homeTeam": {
+    "abbr": "LIV",
+    "id": "14",
+    "name": "Liverpool",
+    "shortName": "Liverpool",
+    "score": 2,
+    "halfTimeScore": 0,
+    "redCards": 0
+   },
+   "awayTeam": {
+    "abbr": "ARS",
+    "id": "3",
+    "name": "Arsenal",
+    "shortName": "Arsenal",
+    "score": 1,
+    "halfTimeScore": 0,
+    "redCards": 1
+   },
+   "clock": "67"
+  },
+  {
+   "competition": "Premier League",
+   "competitionId": "8",
+   "ground": "Stadium",
+   "kickoff": "2026-09-05 15:00:00",
+   "kickoffTimezone": "BST",
+   "kickoffTimezoneString": "Europe/London",
+   "matchId": "701",
+   "matchWeek": 3,
+   "period": "FirstHalf",
+   "phase": "1",
+   "season": "2026",
+   "homeTeam": {
+    "abbr": "BRE",
+    "id": "94",
+    "name": "Brentford",
+    "shortName": "Brentford",
+    "score": 0,
+    "halfTimeScore": 0,
+    "redCards": 0
+   },
+   "awayTeam": {
+    "abbr": "FUL",
+    "id": "54",
+    "name": "Fulham",
+    "shortName": "Fulham",
+    "score": 1,
+    "halfTimeScore": 0,
+    "redCards": 0
+   },
+   "clock": "23"
+  },
+  {
+   "competition": "Premier League",
+   "competitionId": "8",
+   "ground": "Stadium",
+   "kickoff": "2026-09-05 15:00:00",
+   "kickoffTimezone": "BST",
+   "kickoffTimezoneString": "Europe/London",
+   "matchId": "702",
+   "matchWeek": 3,
+   "period": "Live",
+   "phase": "1",
+   "season": "2026",
+   "homeTeam": {
+    "abbr": "EVE",
+    "id": "11",
+    "name": "Everton",
+    "shortName": "Everton",
+    "score": 0,
+    "halfTimeScore": 0,
+    "redCards": 0
+   },
+   "awayTeam": {
+    "abbr": "SUN",
+    "id": "56",
+    "name": "Sunderland",
+    "shortName": "Sunderland",
+    "score": 0,
+    "halfTimeScore": 0,
+    "redCards": 0
+   },
+   "clock": "45"
+  },
+  {
+   "competition": "Premier League",
+   "competitionId": "8",
+   "ground": "Stadium",
+   "kickoff": "2026-09-05 17:30:00",
+   "kickoffTimezone": "BST",
+   "kickoffTimezoneString": "Europe/London",
+   "matchId": "703",
+   "matchWeek": 3,
+   "period": "PreMatch",
+   "phase": "1",
+   "season": "2026",
+   "homeTeam": {
+    "abbr": "MCI",
+    "id": "43",
+    "name": "Manchester City",
+    "shortName": "Manchester City"
+   },
+   "awayTeam": {
+    "abbr": "CHE",
+    "id": "8",
+    "name": "Chelsea",
+    "shortName": "Chelsea"
+   }
+  }
+ ]
+}

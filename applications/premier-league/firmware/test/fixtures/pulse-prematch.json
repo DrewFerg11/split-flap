@@ -1,0 +1,309 @@
+{
+ "pagination": {
+  "_limit": 12,
+  "_prev": null,
+  "_next": "opaque"
+ },
+ "data": [
+  {
+   "competition": "Premier League",
+   "competitionId": "8",
+   "ground": "Stadium",
+   "kickoff": "2026-12-19 12:30:00",
+   "kickoffTimezone": "GMT",
+   "kickoffTimezoneString": "Europe/London",
+   "matchId": "900",
+   "matchWeek": 16,
+   "period": "PreMatch",
+   "phase": "1",
+   "season": "2026",
+   "homeTeam": {
+    "abbr": "BRE",
+    "id": "94",
+    "name": "Brentford",
+    "shortName": "Brentford"
+   },
+   "awayTeam": {
+    "abbr": "NEW",
+    "id": "4",
+    "name": "Newcastle United",
+    "shortName": "Newcastle United"
+   }
+  },
+  {
+   "competition": "Premier League",
+   "competitionId": "8",
+   "ground": "Stadium",
+   "kickoff": "2026-12-19 15:00:00",
+   "kickoffTimezone": "GMT",
+   "kickoffTimezoneString": "Europe/London",
+   "matchId": "901",
+   "matchWeek": 16,
+   "period": "PreMatch",
+   "phase": "1",
+   "season": "2026",
+   "homeTeam": {
+    "abbr": "BOU",
+    "id": "91",
+    "name": "Bournemouth",
+    "shortName": "Bournemouth"
+   },
+   "awayTeam": {
+    "abbr": "COV",
+    "id": "9",
+    "name": "Coventry City",
+    "shortName": "Coventry City"
+   }
+  },
+  {
+   "competition": "Premier League",
+   "competitionId": "8",
+   "ground": "Stadium",
+   "kickoff": "2026-12-19 15:00:00",
+   "kickoffTimezone": "GMT",
+   "kickoffTimezoneString": "Europe/London",
+   "matchId": "902",
+   "matchWeek": 16,
+   "period": "PreMatch",
+   "phase": "1",
+   "season": "2026",
+   "homeTeam": {
+    "abbr": "LEE",
+    "id": "2",
+    "name": "Leeds United",
+    "shortName": "Leeds United"
+   },
+   "awayTeam": {
+    "abbr": "FUL",
+    "id": "54",
+    "name": "Fulham",
+    "shortName": "Fulham"
+   }
+  },
+  {
+   "competition": "Premier League",
+   "competitionId": "8",
+   "ground": "Stadium",
+   "kickoff": "2026-12-19 15:00:00",
+   "kickoffTimezone": "GMT",
+   "kickoffTimezoneString": "Europe/London",
+   "matchId": "903",
+   "matchWeek": 16,
+   "period": "PreMatch",
+   "phase": "1",
+   "season": "2026",
+   "homeTeam": {
+    "abbr": "MCI",
+    "id": "43",
+    "name": "Manchester City",
+    "shortName": "Manchester City"
+   },
+   "awayTeam": {
+    "abbr": "HUL",
+    "id": "88",
+    "name": "Hull City",
+    "shortName": "Hull City"
+   }
+  },
+  {
+   "competition": "Premier League",
+   "competitionId": "8",
+   "ground": "Stadium",
+   "kickoff": "2026-12-19 17:30:00",
+   "kickoffTimezone": "GMT",
+   "kickoffTimezoneString": "Europe/London",
+   "matchId": "904",
+   "matchWeek": 16,
+   "period": "PreMatch",
+   "phase": "1",
+   "season": "2026",
+   "homeTeam": {
+    "abbr": "LIV",
+    "id": "14",
+    "name": "Liverpool",
+    "shortName": "Liverpool"
+   },
+   "awayTeam": {
+    "abbr": "TOT",
+    "id": "6",
+    "name": "Tottenham Hotspur",
+    "shortName": "Tottenham Hotspur"
+   }
+  },
+  {
+   "competition": "Premier League",
+   "competitionId": "8",
+   "ground": "Stadium",
+   "kickoff": "2026-12-20 14:00:00",
+   "kickoffTimezone": "GMT",
+   "kickoffTimezoneString": "Europe/London",
+   "matchId": "905",
+   "matchWeek": 16,
+   "period": "PreMatch",
+   "phase": "1",
+   "season": "2026",
+   "homeTeam": {
+    "abbr": "BHA",
+    "id": "36",
+    "name": "Brighton and Hove Albion",
+    "shortName": "Brighton and Hove Albion"
+   },
+   "awayTeam": {
+    "abbr": "IPS",
+    "id": "40",
+    "name": "Ipswich Town",
+    "shortName": "Ipswich Town"
+   }
+  },
+  {
+   "competition": "Premier League",
+   "competitionId": "8",
+   "ground": "Stadium",
+   "kickoff": "2026-12-20 14:00:00",
+   "kickoffTimezone": "GMT",
+   "kickoffTimezoneString": "Europe/London",
+   "matchId": "906",
+   "matchWeek": 16,
+   "period": "PreMatch",
+   "phase": "1",
+   "season": "2026",
+   "homeTeam": {
+    "abbr": "NFO",
+    "id": "17",
+    "name": "Nottingham Forest",
+    "shortName": "Nottingham Forest"
+   },
+   "awayTeam": {
+    "abbr": "EVE",
+    "id": "11",
+    "name": "Everton",
+    "shortName": "Everton"
+   }
+  },
+  {
+   "competition": "Premier League",
+   "competitionId": "8",
+   "ground": "Stadium",
+   "kickoff": "2026-12-20 14:00:00",
+   "kickoffTimezone": "GMT",
+   "kickoffTimezoneString": "Europe/London",
+   "matchId": "907",
+   "matchWeek": 16,
+   "period": "PreMatch",
+   "phase": "1",
+   "season": "2026",
+   "homeTeam": {
+    "abbr": "SUN",
+    "id": "56",
+    "name": "Sunderland",
+    "shortName": "Sunderland"
+   },
+   "awayTeam": {
+    "abbr": "CRY",
+    "id": "31",
+    "name": "Crystal Palace",
+    "shortName": "Crystal Palace"
+   }
+  },
+  {
+   "competition": "Premier League",
+   "competitionId": "8",
+   "ground": "Stadium",
+   "kickoff": "2026-12-20 16:30:00",
+   "kickoffTimezone": "GMT",
+   "kickoffTimezoneString": "Europe/London",
+   "matchId": "908",
+   "matchWeek": 16,
+   "period": "PreMatch",
+   "phase": "1",
+   "season": "2026",
+   "homeTeam": {
+    "abbr": "ARS",
+    "id": "3",
+    "name": "Arsenal",
+    "shortName": "Arsenal"
+   },
+   "awayTeam": {
+    "abbr": "MUN",
+    "id": "1",
+    "name": "Manchester United",
+    "shortName": "Manchester United"
+   }
+  },
+  {
+   "competition": "Premier League",
+   "competitionId": "8",
+   "ground": "Stadium",
+   "kickoff": "2026-12-21 20:00:00",
+   "kickoffTimezone": "GMT",
+   "kickoffTimezoneString": "Europe/London",
+   "matchId": "909",
+   "matchWeek": 16,
+   "period": "PreMatch",
+   "phase": "1",
+   "season": "2026",
+   "homeTeam": {
+    "abbr": "CHE",
+    "id": "8",
+    "name": "Chelsea",
+    "shortName": "Chelsea"
+   },
+   "awayTeam": {
+    "abbr": "AVL",
+    "id": "7",
+    "name": "Aston Villa",
+    "shortName": "Aston Villa"
+   }
+  },
+  {
+   "competition": "Premier League",
+   "competitionId": "8",
+   "ground": "Stadium",
+   "kickoff": "2026-12-26 12:30:00",
+   "kickoffTimezone": "GMT",
+   "kickoffTimezoneString": "Europe/London",
+   "matchId": "910",
+   "matchWeek": 17,
+   "period": "PreMatch",
+   "phase": "1",
+   "season": "2026",
+   "homeTeam": {
+    "abbr": "COV",
+    "id": "9",
+    "name": "Coventry City",
+    "shortName": "Coventry City"
+   },
+   "awayTeam": {
+    "abbr": "LIV",
+    "id": "14",
+    "name": "Liverpool",
+    "shortName": "Liverpool"
+   }
+  },
+  {
+   "competition": "Premier League",
+   "competitionId": "8",
+   "ground": "Stadium",
+   "kickoff": "2026-12-26 15:10:00",
+   "kickoffTimezone": "GMT",
+   "kickoffTimezoneString": "Europe/London",
+   "matchId": "911",
+   "matchWeek": 17,
+   "period": "PreMatch",
+   "phase": "1",
+   "season": "2026",
+   "homeTeam": {
+    "abbr": "EVE",
+    "id": "11",
+    "name": "Everton",
+    "shortName": "Everton"
+   },
+   "awayTeam": {
+    "abbr": "BHA",
+    "id": "36",
+    "name": "Brighton and Hove Albion",
+    "shortName": "Brighton and Hove Albion"
+   }
+  }
+ ]
+}

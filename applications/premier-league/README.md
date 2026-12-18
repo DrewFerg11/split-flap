@@ -12,7 +12,8 @@ fixed at 20: the EPL build is likely 21 (a header row), and the display is desig
 |---|---|---|
 | Module board | v0.1 ordered and brought up (power, SWD, motor, encoder, hall, RS-485) | [`pcb/module-board`](../../pcb/module-board/) |
 | Module firmware | auto-addressing over the ENUM chain, homing, flap moves, calibration | [`firmware/module`](../../firmware/module/) |
-| Controller | ESP32 serial bench console; Wi-Fi, web UI, Home Assistant and this app's firmware are planned (issues #10-#15) | [`firmware/controller`](../../firmware/controller/) |
+| Controller | ESP32-S3 controller: bus, web UI, Home Assistant, updates over Wi-Fi | [`firmware/controller`](../../firmware/controller/) |
+| App firmware | the controller with this app: table, live scores, results and fixtures from premierleague.com, ESPN as the fallback | [`firmware/`](firmware/) |
 | Mechanics | 52-flap digit module built and printed; name module designed, not yet printed. The flap print files still use the old numbering (home = slot 51) and need regenerating for the planned sets | `hardware/modules/`, kept local (git-ignored) until 3D-model distribution is decided |
 | Flap sets | the planned 52-flap name, digit and header drums | [`flap-sets/`](flap-sets/) |
 | Rail (trunk up the side) | research, leaning to idea A | [`hardware/rail`](../../hardware/rail/) |
@@ -24,6 +25,7 @@ fixed at 20: the EPL build is likely 21 (a header row), and the display is desig
 | [flap-sets/flap-sets.md](flap-sets/flap-sets.md) | what goes on every flap of every drum (the single list) |
 | [other-leagues.md](other-leagues.md) | which other leagues the same hardware can show, and where each breaks |
 | [data-sources.md](data-sources.md) | where the table and live-score data comes from: free and paid sources, terms, architecture |
+| [firmware/](firmware/) | the app firmware: install, modes, settings, polling |
 | [`hardware/rail`](../../hardware/rail/) | the main rail / trunk on the right: options, current, leaning |
 | [`firmware/controller/wiring`](../../firmware/controller/wiring/) | bench wiring: controller + modules on one RS-485 bus |
 
