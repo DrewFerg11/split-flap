@@ -313,7 +313,7 @@ export const STEPS = [
 // (the disc with the magnet) and drum is drum-far; drumRing and the end cap are its own.
 const W = WIDE;
 // The stages a wide flap goes in by, as fractions of its time (see wideFlapPose).
-export const WIDE_STAGES = { tab: 0, middle: 0.16, turn: 0.32, bow: 0.48, slot: 0.62, flip: 0.74 };
+export const WIDE_STAGES = { tab: 0, middle: 0.16, turn: 0.32, bow: 0.46, lower: 0.56, slot: 0.64, flip: 0.74 };
 const WIDE_START = START_STEPS;
 const wideName = (k) => (k === 0 ? 'blank' : WIDE_ITEMS[k].startsWith('c:') ? WIDE_ITEMS[k].slice(2) + ' (colour)' : WIDE_ITEMS[k] === '—' ? 'divider' : WIDE_ITEMS[k] || 'blank');
 export const WIDE_NAMES = WIDE_ITEMS.map((item) => (item.startsWith('c:') ? item.slice(2) : item));
@@ -410,6 +410,7 @@ export const WIDE_STEPS = [
           { from: WIDE_STAGES.middle, text: 'Then the middle: the knuckle into the drum-ring', z: W.ring.z0 },
           { from: WIDE_STAGES.turn, text: 'Turn it 90° backwards: the far end rests on drum-far’s wall', z: W.farDisc[0] - 6 },
           { from: WIDE_STAGES.bow, text: 'Bow the far half up: the tab stays level and comes in, clear of the wall', z: 160 },
+          { from: WIDE_STAGES.lower, text: 'Lower the tab into line with drum-far’s hole', z: W.farDisc[0] - 6 },
           { from: WIDE_STAGES.slot, text: 'Let the bow out: the tab slides into drum-far’s hole', z: W.farDisc[0] - 6 },
           { from: WIDE_STAGES.flip, text: 'Rotate it 180° to the front, out of the way of the next', z: 108 },
         ] },
@@ -612,8 +613,9 @@ export function flapPose(k, drumSteps, progress) {
 //   tab     held straight out from the drum, tilted so its far end is up, the near tab goes in first;
 //   middle  the middle comes down and the knuckle seats in the drum-ring;
 //   turn    the flap turns 90° backwards; its far end rests on drum-far's wall (a little up);
-//   bow     the far half bows up while the far tab stays level: the bow pulls the tab in, clear of the
-//           wall and in line with the hole;
+//   bow     the far half bows up while the far tab stays level, above the rim: the bow pulls the tab
+//           in, clear of drum-far's wall;
+//   lower   with the bow held, the tab comes down into line with the hole;
 //   slot    the bow lets out and the tab slides into drum-far's hole;
 //   flip    the flap rotates 180° to the front, out of the way of the next.
 // Loaded flaps lie forward over the front until the whole drum is done (loadedOffset); then a settle
@@ -651,7 +653,9 @@ export function wideFlapPose(k, drumSteps, progress, settle) {
   const { middle, turn, bow, slot, flip } = WIDE_STAGES;
   const p = progress;
   const span = (s0, s1) => ease(clamp01((p - s0) / (s1 - s0)));
-  const a = span(0, middle), b = span(middle, turn), c = span(turn, bow), d = span(bow, slot), f = span(slot, flip), e = span(flip, 1);
+  const { lower } = WIDE_STAGES;
+  const a = span(0, middle), b = span(middle, turn), c = span(turn, bow), d = span(bow, lower), g = span(lower, slot);
+  const f = span(slot, flip), e = span(flip, 1);
   const out = (1 - a) * 18;
   const z = (1 - a) * 2.5; // the near tab slides in toward the motor side
   let direction;
@@ -663,7 +667,7 @@ export function wideFlapPose(k, drumSteps, progress, settle) {
   }
   return {
     theta, out, tilt: 0, direction, z,
-    lift: { tilt: WIDE_LIFT.tilt * (1 - b), bend: WIDE_LIFT.bend * b * (1 - d), bow: WIDE_LIFT.bow * d * (1 - f) },
+    lift: { tilt: WIDE_LIFT.tilt * (1 - b), bend: WIDE_LIFT.bend * b * (1 - g), bow: WIDE_LIFT.bow * d * (1 - f) },
   };
 }
 

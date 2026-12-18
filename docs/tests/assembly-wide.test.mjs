@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { STEPS, STEPS_BY_SIZE, WIDE_STEPS, WIDE_STAGES, SLOW_FLAPS, FULL_SPEED_AT, loadedDirection, loadedOffset, LOADED_ZONE, PART_IDS, PROP_IDS, CLAMP_FACES, evaluate, wideFlapPose, clampJaws, createPlayback, cameraAt } from '../src/lib/assembly-steps.js';
-import { FLAPS, STEP, REST, MARK_AT, SIZES, WIDE, WIDE_FLAP, WIDE_ITEMS, CONNECTORS, flapDirection, plugEnd, wirePaths, WIRES } from '../src/lib/module-data.js';
+import { FLAPS, STEP, REST, PIN_R, MARK_AT, SIZES, WIDE, WIDE_FLAP, WIDE_ITEMS, CONNECTORS, flapDirection, plugEnd, wirePaths, WIRES } from '../src/lib/module-data.js';
 
 const TAU = 2 * Math.PI;
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
@@ -103,8 +103,8 @@ test('200 mm flaps: each goes in in its stages and ends where it rests, the drum
   // Flap 0 at the station, where the flaps go in (the drum 13 steps back from rest).
   const station = WIDE_STEPS[i].drum;
   const pose = (p, settle = 0) => wideFlapPose(0, station, p, settle);
-  const { middle, turn, bow, slot, flip } = WIDE_STAGES;
-  assert(0 < middle && middle < turn && turn < bow && bow < slot && slot < flip && flip < 1, 'six stages, in order');
+  const { middle, turn, bow, lower, slot, flip } = WIDE_STAGES;
+  assert(0 < middle && middle < turn && turn < bow && bow < lower && lower < slot && slot < flip && flip < 1, 'seven stages, in order');
   // Tilted, straight out, coming in: the far end up, the near tab not yet in.
   const s0 = pose(0);
   assert(sameAngle(s0.direction, s0.theta) && s0.out > 10 && s0.z > 0 && s0.lift.tilt > 10, 'tilted, straight out, coming in');
@@ -114,9 +114,11 @@ test('200 mm flaps: each goes in in its stages and ends where it rests, the drum
   // Turned 90° backwards (away from the front), its far end on drum-far's wall.
   const s2 = pose(bow);
   assert(sameAngle(s2.direction, s2.theta + Math.PI / 2) && s2.lift.bend > 0 && s2.lift.bow === 0, 'turned 90° backwards');
-  // Bowed: the far tab level (no bend), the arch up, which pulls the tab in clear of the wall.
+  // Bowed, the far tab still up on the rim; then lowered into line with the hole, the bow held.
+  const sb = pose(lower);
+  assert(sameAngle(sb.direction, sb.theta + Math.PI / 2) && sb.lift.bend > 0 && sb.lift.bow > 0, 'bowed, tab still up');
   const s3 = pose(slot);
-  assert(sameAngle(s3.direction, s3.theta + Math.PI / 2) && s3.lift.bend === 0 && s3.lift.bow > 0, 'bowed, tab level');
+  assert(sameAngle(s3.direction, s3.theta + Math.PI / 2) && s3.lift.bend === 0 && s3.lift.bow > 0, 'bowed, tab lowered');
   const pulledIn = (Math.PI * s3.lift.bow) ** 2 / (4 * ((WIDE_FLAP.z1 - WIDE_FLAP.z0) / 2));
   assert(pulledIn > WIDE_FLAP.z1 - WIDE_FLAP.neckZ1, 'the bow pulls the far tab in past its length');
   // The bow let out: the tab in.
@@ -139,6 +141,21 @@ test('200 mm flaps: each goes in in its stages and ends where it rests, the drum
   // Mid-step, the loaded flaps still lie forward; in later steps they rest.
   assert.equal(evaluate(i, step.duration / 2, '200').flapSettle, 0);
   assert.equal(evaluate(at('drumIn'), 0, '200').flapSettle, 1);
+});
+
+test('200 mm flaps: the far tab never passes through drum-far’s rim on its way into the hole', () => {
+  // The tab's tip along the axis (the bow pulls it in by about (pi h)^2 / 4L) and how far its underside
+  // is from the axis (the hinge's radius, raised by the tilt and the bend; the bow's arch ends at the tab).
+  const farHalf = (WIDE_FLAP.z1 - WIDE_FLAP.z0) / 2, t = WIDE_FLAP.t;
+  for (let p = 0; p < WIDE_STAGES.slot; p += 0.001) {
+    const pose = wideFlapPose(0, -13, p, 0);
+    const tip = WIDE_FLAP.z1 + pose.z - (Math.PI * pose.lift.bow) ** 2 / (4 * farHalf);
+    const under = PIN_R + pose.out + pose.lift.tilt + pose.lift.bend - t / 2;
+    if (tip > WIDE.farDisc[0]) assert(under >= 22.05, `p ${p.toFixed(3)}: tab tip at z ${tip.toFixed(2)} is over the disc, so it must be above the rim (${under.toFixed(2)})`);
+  }
+  // At the slot stage it is pulled in clear of the wall and level with the hole; let out, it is in.
+  const s = wideFlapPose(0, -13, WIDE_STAGES.slot, 0);
+  assert(WIDE_FLAP.z1 - (Math.PI * s.lift.bow) ** 2 / (4 * farHalf) < WIDE.farDisc[0] && s.lift.bend === 0);
 });
 
 test('200 mm flaps: a loaded flap never jumps as the drum carries it round, filling or settling', () => {
