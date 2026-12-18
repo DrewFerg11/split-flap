@@ -20,6 +20,22 @@ export const REST = 0.5 * STEP;
 // hinge is 29 wide so it turns between the drum discs; the outer 11.5 mm is the full 32.8 face.
 export const FLAP = { t: 0.48, tail: 1.12, length: 22.12, neck: 10.62, z0: 7.5, z1: 40.3, neckZ0: 9.4, neckZ1: 38.4 };
 
+// What is printed on a face. The split between the two halves of a character is at the flaps' tail ends,
+// where a standing flap meets the one hanging below it. Characters are 38 mm tall, centred on the split.
+// Colour runs from the split to 3.25 mm short of the free edge (the tip), full width: the black band at the
+// tip keeps a fallen flap's colour from showing past the next one.
+export const FACE = { letter: 38, band: 3.25 };
+
+/**
+ * A face in its atlas cell, as fractions of the cell from the bottom (0) to the top (1): the split line and
+ * the coloured stretch. The front is drawn with the tip at the top; the back (seen once the flap hangs)
+ * with the tip at the bottom.
+ */
+export function faceLayout(back) {
+  const band = FACE.band / FLAP.length;
+  return back ? { split: 1, colour: [band, 1] } : { split: 0, colour: [0, 1 - band] };
+}
+
 // How the flaps lie round the drum at rest: [hinge angle, direction from hinge to tip], degrees, the
 // hinge angle running 0–360 from the front upward. Above the front the flaps stand and lean back on
 // each other; past the top they hang behind the drum and swing round underneath.
@@ -59,17 +75,22 @@ export function flapDirection(theta) {
 
 // The hall sensor sits on the motor wall just below the axis, on the 13 mm circle the magnet runs on.
 export const HALL = { theta: deg(-96), r: 13.0 };
-// With the blank showing, the magnet is 39 flaps past the sensor (the drum turns the hinges downward at
-// the front, so "past" is a smaller angle): 39 steps back is 13 steps forward.
-export const MAGNET_AT_REST = HALL.theta + (FLAPS - AFTER_HALL) * STEP;
+// The marks on the drum and the near-flange line up on one pin hole: the blank flap's (flap 0). The
+// magnet's pocket in the near-flange is 2.5° behind them. Angles are on the drum, at rest (blank showing).
+export const MARK_AT = REST;
+export const MAGNET_AT_REST = MARK_AT - deg(2.5);
 
 /** The magnet's angle when the drum has turned `alpha` from rest. */
 export const magnetAngle = (alpha) => MAGNET_AT_REST - alpha;
 
-/** True when the magnet is over the hall sensor (within ±6°). */
+/**
+ * True while the hall sensor is switched. The magnet (Ø3 on a 13 mm circle) spans about 13°; the sensor
+ * switches as the magnet arrives, about one flap before it is centred, and releases as it leaves.
+ */
 export function hallActive(alpha) {
   const d = magnetAngle(alpha) - HALL.theta;
-  return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < deg(6);
+  const a = Math.atan2(Math.sin(d), Math.cos(d));
+  return a > -deg(6) && a < deg(7.5);
 }
 
 /** Drum angle at which the magnet reaches the sensor (mod one turn): the hall edge. */
@@ -85,6 +106,77 @@ export const shownIndex = (alpha) => ((Math.floor((alpha - REST + 1e-6) / STEP) 
 export const BOARD = { w: 32, h: 54, t: 1.6, x: -42.05, top: 18.56, zMotor: 33.5 };
 /** Board mm (KiCad x right, y down) to module (y, z), on the board's plane. */
 export const boardYZ = (bx, by) => [BOARD.top - by, BOARD.zMotor - bx];
+
+// ---- wires ---------------------------------------------------------------------------------------
+// The board's connectors (pcb/module-board): J3, JST ZH 6 at 1.5 mm, for the motor and its encoder; J5,
+// JST PH 3 at 2 mm, for the hall sensor. Both stand on the parts face (toward the flaps); a plug goes in
+// from the flap side. Pin 1 first: [board x, board y] of each pin and its signal.
+export const CONNECTORS = {
+  J3: { height: 4.5, plug: 4.2, pins: [[21.5, 'MOT_OUT1'], [23, 'GND'], [24.5, 'ENC_A'], [26, 'ENC_B'], [27.5, '+3V3'], [29, 'MOT_OUT2']].map(([bx, net]) => ({ bx, by: 49.5, net })) },
+  J5: { height: 6, plug: 5, pins: [[12, 'HALL_OUT'], [14, 'GND'], [16, '+12V']].map(([bx, net]) => ({ bx, by: 49.1, net })) },
+};
+/** Where a wire leaves a seated plug in J3 or J5, pin `i` (module coordinates). */
+export function plugEnd(ref, i) {
+  const c = CONNECTORS[ref], p = c.pins[i];
+  const [y, z] = boardYZ(p.bx, p.by);
+  return [BOARD.x + c.height + c.plug - 2, y, z]; // the plug sits 2 mm into the housing
+}
+
+const hallX = HALL.r * Math.cos(HALL.theta) - 1.5 - 3.5, hallY = HALL.r * Math.sin(HALL.theta);
+/**
+ * The two cables. Each wire starts at its lead (moving with `from`), runs along the cable's route and ends
+ * at its pin's plug (moving with the board and the plug). `route` is the cable's centre line; each wire
+ * is offset from it by its start offset at the start, blending to its end offset at the end.
+ */
+export const WIRES = [
+  {
+    id: 'motor', from: 'motor', connector: 'J3', radius: 0.33,
+    // The motor's six-pin lead (on its encoder board) to J3, pin for pin.
+    colours: ['#d63a32', '#1d1d1f', '#f0c419', '#2e9e4f', '#2f6fd6', '#f2f2ee'],
+    start: (i) => [-13.8, -3.75 + 1.5 * i, 3.8],
+    route: [[-24, 0, 3.6], [-30, -3, 5], [-33, -14, 6.5], [-31, -27, 8]],
+  },
+  {
+    id: 'hall', from: 'hall', connector: 'J5', radius: 0.38,
+    // The A3144's three leads: output, ground, supply, to J5 pins 1–3. Over the retainer's block, then along
+    // the leads' channel (z 4.9 clears the block's top at z 4).
+    colours: ['#f2f2ee', '#1d1d1f', '#d63a32'],
+    start: (i) => [hallX, hallY + 1.27 * (1 - i), 5.45],
+    route: [[-9, -13, 4.9], [-15, -12.9, 3.2], [-26, -12.9, 3], [-31, -16, 8], [-30, -27, 16]],
+  },
+];
+
+/**
+ * The wires' centre lines (module coordinates) for given part offsets: `offsets.motor`, `.hall`, `.board`,
+ * and `plugOut[connector]` (how far each plug is pulled out of its housing, mm, toward the flaps). `sag`
+ * (mm) droops the loose middle of the cable.
+ */
+export function wirePaths({ offsets = {}, plugOut = {}, sag = 0 } = {}) {
+  const zero = [0, 0, 0];
+  const add = (a, b) => a.map((v, k) => v + b[k]);
+  const lerp3 = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
+  return WIRES.flatMap((w) => {
+    const c = CONNECTORS[w.connector];
+    const from = offsets[w.from] || zero, board = offsets.board || zero;
+    const out = plugOut[w.connector] || 0;
+    const mid = w.route.map((p, j) => [p, (j + 1) / (w.route.length + 1)]);
+    return c.pins.map((pin, i) => {
+      const start = w.start(i), end = plugEnd(w.connector, i);
+      const centreStart = w.start((c.pins.length - 1) / 2);
+      const centreEnd = [end[0], end[1], boardYZ((c.pins[0].bx + c.pins.at(-1).bx) / 2, pin.by)[1]];
+      const so = start.map((v, k) => v - centreStart[k]), eo = end.map((v, k) => v - centreEnd[k]);
+      const plugged = add(add(end, board), [out, 0, 0]);
+      const points = [add(start, from)];
+      for (const [p, s] of mid) {
+        const q = add(add(p, lerp3(so, eo, s)), lerp3(from, board, s));
+        q[1] -= sag * 4 * s * (1 - s);
+        points.push(q);
+      }
+      points.push(add(plugged, [3, 0, 0]), plugged);
+      return { wire: w.id, pin: i, net: pin.net, colour: w.colours[i], radius: w.radius, points };
+    });
+  });
+}
 
 // The access slot through the back wall (x -47.9 to -45.9), behind the board's programming pads (J6), so the
 // board can be flashed in place.
@@ -122,7 +214,8 @@ export const EXPLODE = {
   board: [[[0, 0, 50], [0.34, 0.58]], [[-2, 44, 0], [0.56, 0.74]]],
   rotor: [[[0, 0, 92], [0.44, 0.82]]],
   cap: [[[0, 0, 34], [0.64, 0.84]]],
-  flange: [[[0, 0, 48], [0.6, 0.84]]],
+  capScrews: [[[0, 0, 44], [0.6, 0.82]]],
+  nearFlange: [[[0, 0, 48], [0.6, 0.84]]],
 };
 
 /** How far a part has moved (0–1) at slider value e, eased in and out over its own stretch. */

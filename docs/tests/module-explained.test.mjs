@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  FLAPS, STEP, CPR, AFTER_HALL, REST, HALL_EDGE, EXPLODE, BOARD, FOOTPRINTS, SLOT,
-  flapDirection, hallActive, shownIndex, explodeOffset, boardYZ,
+  FLAPS, STEP, CPR, AFTER_HALL, REST, HALL_EDGE, EXPLODE, BOARD, FOOTPRINTS, SLOT, FLAP, FACE,
+  flapDirection, hallActive, shownIndex, explodeOffset, boardYZ, faceLayout,
 } from '../src/lib/module-data.js';
 import art from '../src/lib/module-board-art.js';
 import { boardArt } from '../scripts/board-art.mjs';
@@ -89,6 +89,18 @@ test('module model: every lug stays inside its outline, with its pilot hole open
       }
     }
   }
+});
+
+test('module model: colour stops at the black band by the free edge; characters fit', () => {
+  const band = FACE.band / FLAP.length;
+  const front = faceLayout(false), back = faceLayout(true);
+  // Front: tip at the top of the cell; back (seen once the flap hangs): tip at the bottom.
+  assert.deepEqual(front.colour, [0, 1 - band], 'front: colour from the split up to the band');
+  assert.deepEqual(back.colour, [band, 1], 'back: colour from the band up to the split');
+  assert(Math.abs(band * FLAP.length - 3.25) < 1e-9, 'a 3.25 mm black band');
+  assert.equal(front.split, 0);
+  assert.equal(back.split, 1);
+  assert(FACE.letter / 2 <= FLAP.length - FACE.band + 0.2, 'half a character fits between the split and the band');
 });
 
 test('module model: board parts lie on the 32 × 54 board', () => {
