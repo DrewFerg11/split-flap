@@ -82,8 +82,8 @@ async function readStatus() {
   const s = statusInfo;
   element("connection").textContent = s.wifi ? `${s.hostname}.local · ${s.ip}` : "Wi-Fi offline";
   element("unlock").hidden = !s.adminEnabled;
-  element("app-link").hidden = !s.appSettings;
-  element("app-title").textContent = s.app ? `${s.app} settings` : "App settings";
+  element("app-link").hidden = !s.app;
+  element("app-title").textContent = s.app ? `App: ${s.app}` : "App";
   const uptime = Math.floor(s.uptimeMs / 1000);
   const facts = [
     ["Firmware", `${s.firmware} · ${s.build}`],
@@ -474,8 +474,116 @@ async function showPage() {
     element("admin-mode").textContent = statusInfo.adminEnabled ? "Writes require the admin password." : "Writes are open to the local network.";
   }
   if (activePage() === "app") {
-    const settings = await job("/api/settings/app");
-    element("app-json").value = JSON.stringify(settings.data, null, 2);
+    element("app-advanced").hidden = !statusInfo.appSettings;
+    await readControls();
+  }
+}
+
+// The App page: the entities the app and the controller register for Home Assistant, as form controls.
+const DISPLAY_CONTROLS = ["pause", "home", "stop", "text"];
+let controlsShown = "";
+
+function controlValue(control) {
+  if (control.value === undefined || control.value === "None") return "—";
+  if (control.device_class === "timestamp") {
+    const time = new Date(control.value);
+    return Number.isNaN(time.getTime()) ? control.value : time.toLocaleString();
+  }
+  return control.unit_of_measurement ? `${control.value} ${control.unit_of_measurement}` : control.value;
+}
+
+// After a command is accepted, the controller re-reads the values on its next pass. Until then a refresh
+// would show the old value, so the control keeps what the user chose for a moment.
+const CONTROL_HOLD_MS = 2500;
+
+async function sendControl(control, value, message) {
+  await api(`/api/controls/${control.id}`, "POST", { value });
+  const target = document.querySelector(`[data-control="${control.id}"]`);
+  if (target) target.dataset.hold = String(Date.now() + CONTROL_HOLD_MS);
+  notice(message);
+  await readControls();
+}
+
+function controlElement(control) {
+  const { id, name, type } = control;
+  if (!control.writable) {
+    const reading = node("div");
+    const value = node("strong", controlValue(control));
+    value.dataset.control = id;
+    reading.append(node("small", name), value);
+    return reading;
+  }
+  if (type === "button") return button(name, () => sendControl(control, "PRESS", `${name} sent`));
+  if (type === "switch") {
+    const label = node("label");
+    label.className = "check";
+    const input = node("input");
+    input.type = "checkbox";
+    input.dataset.control = id;
+    input.addEventListener("change", () => action(input, () =>
+      sendControl(control, input.checked ? "ON" : "OFF", `${name} ${input.checked ? "on" : "off"}`)));
+    label.append(input, ` ${name}`);
+    return label;
+  }
+  if (type === "select") {
+    const label = node("label", name);
+    const select = node("select");
+    select.dataset.control = id;
+    select.append(...(control.options || []).map((option) => new Option(option, option)));
+    select.addEventListener("change", () => action(select, () => sendControl(control, select.value, `${name}: ${select.value}`)));
+    label.append(select);
+    return label;
+  }
+  const form = node("form");
+  form.className = "control-form";
+  const label = node("label", name);
+  const input = node("input");
+  input.dataset.control = id;
+  if (type === "number") {
+    input.type = "number";
+    for (const key of ["min", "max", "step"]) if (control[key] !== undefined) input[key] = control[key];
+  } else {
+    input.maxLength = control.max ?? 255;
+  }
+  input.addEventListener("input", () => { input.dataset.edited = "1"; });   // keep typed text until it is sent
+  const send = node("button", type === "text" ? "Send" : "Set");
+  send.type = "submit";
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    action(send, async () => {
+      const sent = String(input.value);   // the input stays editable while the request runs
+      await sendControl(control, sent, `${name} sent`);
+      if (String(input.value) === sent) delete input.dataset.edited;
+    });
+  });
+  label.append(input);
+  form.append(label, send);
+  return form;
+}
+
+async function readControls() {
+  const { controls } = await api("/api/controls");
+  const app = controls.filter((control) => control.group === "app");
+  const display = DISPLAY_CONTROLS.map((id) => controls.find((control) => control.id === id)).filter(Boolean);
+  const layout = JSON.stringify([...app, ...display].map(({ value, ...definition }) => definition));
+  if (layout !== controlsShown) {
+    controlsShown = layout;
+    element("app-controls").replaceChildren(...app.map(controlElement));
+    element("app-controls").hidden = !app.length;
+    element("display-controls").replaceChildren(...display.map(controlElement));
+  }
+  for (const control of [...app, ...display]) {
+    const target = document.querySelector(`[data-control="${control.id}"]`);
+    // Leave a control alone while it is being used: focused, waiting on its own request (disabled), or
+    // holding typed input that hasn't been sent.
+    if (!target || target === document.activeElement || target.disabled || target.dataset.edited ||
+        Date.now() < Number(target.dataset.hold || 0) ||
+        control.value === undefined) continue;
+    if (target.tagName === "STRONG") target.textContent = controlValue(control);
+    else if (target.type === "checkbox") target.checked = control.value === "ON";
+    else if (target.tagName === "SELECT") {
+      if ([...target.options].some((option) => option.value === control.value)) target.value = control.value;
+    } else target.value = control.value;
   }
 }
 
@@ -578,7 +686,18 @@ bindForm("carrier-form", async (form) => {
 });
 setInterval(() => {
   if (activePage() === "status" && statusInfo.carrier?.supported) readStatus().catch(() => {});
+  if (activePage() === "app") readControls().catch(() => {});
 }, 2000);
+// Settings JSON loads when opened, unless it holds unsaved edits; a load that finishes after the user started
+// typing is dropped.
+element("app-json").addEventListener("input", () => { element("app-json").dataset.edited = "1"; });
+element("app-advanced").addEventListener("toggle", () => {
+  const editor = element("app-json");
+  if (!element("app-advanced").open || editor.dataset.edited) return;
+  job("/api/settings/app").then((settings) => {
+    if (!editor.dataset.edited) editor.value = JSON.stringify(settings.data, null, 2);
+  }).catch((error) => notice(error.message, true));
+});
 bindForm("update-policy", async () => {
   const fields = element("update-policy").elements;
   const options = Object.fromEntries(["enabled", "prereleases", "automatic"].map((key) => [key, fields[key].checked]));
@@ -638,7 +757,10 @@ bindForm("admin-form", async (form) => {
   notice("Write access updated");
 });
 bindForm("app-form", async () => {
-  await job("/api/settings/app", "PUT", JSON.parse(element("app-json").value));
+  const editor = element("app-json");
+  const sent = editor.value;   // the editor stays editable during the save; only this text is saved
+  await job("/api/settings/app", "PUT", JSON.parse(sent));
+  if (editor.value === sent) delete editor.dataset.edited;
   notice("App settings saved");
 });
 bindForm("restore-form", async () => {

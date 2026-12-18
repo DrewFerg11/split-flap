@@ -325,6 +325,8 @@ write-only.
 | GET or PUT `/api/settings/network` | SSID, hostname and POSIX time zone. Omit `password` to keep it when the SSID stays the same. Use `""` for an open network. |
 | GET or PUT `/api/settings/mqtt` | Broker host, port, username, name and TLS. Omit `password` to keep it or send `""` to clear it. An empty host disables MQTT. |
 | GET or PUT `/api/settings/admin` | GET reports whether protection is enabled. PUT accepts `{"password":"…"}`. Use an empty string to disable protection. |
+| GET `/api/controls` | The App page's controls: every Home Assistant entity except the firmware update, with `id`, `name`, `type` (`sensor`, `binary_sensor`, `select`, `switch`, `button`, `number`, `text`), `group` (`app` or `controller`), `writable`, the latest `value` when it has one, and `options`, `min`, `max`, `step`, `unit_of_measurement` or `device_class` when registered |
+| POST `/api/controls/{id}` | `{"value":"…"}` sends a command as Home Assistant would: `PRESS` for a button (the default when `value` is left out), `ON`/`OFF` for a switch, one of the options for a select. Returns 202 once queued. |
 | GET or PUT `/api/settings/app` | Optional app-provided settings object |
 | GET, POST or PUT `/api/app/{route}` | Optional routes selected by the app |
 | GET or PUT `/api/backup` | Board layout, observed UID-to-cell mappings and stored module settings. Scan connected modules before export and restore. |
@@ -348,7 +350,13 @@ On restore, a matching observed UID takes precedence over its old address. Missi
 restore before writes begin. Entries for modules without a recorded UID use their stored address.
 Power-cycle the modules to apply restored settings through the normal push-after-reset flow.
 
-An app can opt in to the settings page with `App::hasWebSettings()` and implement
+The **App** page appears when an app is running. It is built from the entities the app registers for
+Home Assistant (see [Home Assistant MQTT](#home-assistant-mqtt)): a select becomes a drop-down, a switch a
+checkbox, a button a button, a number or text an input, and sensors show their latest value. Below them, the
+controller's Pause updates, Home all, Stop all and Display text. An app needs no web code for this page, and
+the page and Home Assistant always offer the same controls. The values refresh every 2 seconds.
+
+An app can also offer its raw settings under **Settings JSON** with `App::hasWebSettings()` and implement
 `App::webRequest(route, write, input, output)`. The `settings` route supplies the app's JSON settings
 section. The callback runs on the console task, so synchronize application data shared with
 `App::loop()` and keep the callback short.
@@ -406,11 +414,11 @@ runtime.ha().add(sfctl::ha::Type::select, "league_mode", "League mode",
                  options.as<JsonObjectConst>());
 ```
 
-The API supports sensors, binary sensors, selects, switches, buttons, numbers and text. Entity IDs are stable lowercase identifiers with digits and underscores. Getters return the MQTT state as text and setters receive the command payload. Callbacks run on the console task. Keep them short and synchronize app state shared with the runtime loop.
+The API supports sensors, binary sensors, selects, switches, buttons, numbers and text. Entity IDs are stable lowercase identifiers with digits and underscores. Getters return the MQTT state as text and setters receive the command payload. The same entities make up the web UI's **App** page, so register a control here rather than writing a page for it. Callbacks run on the console task. Keep them short and synchronize app state shared with the runtime loop.
 
 ## Update controller firmware
 
-On the **Update** page, enable daily checks to look for this project's firmware on GitHub Pages. Checks use the controller's synchronized clock. Stable releases are selected by default. Enable **Include pre-releases** to see v0.x and release candidates. Changes to the release channel apply at the next scheduled check. **Check now** runs a check straight away (daily checks must be enabled) and restarts the 24-hour interval from that moment; the page shows when the last check ran.
+On the **Update** page, enable daily checks to look for this project's firmware on GitHub Pages. Checks use the controller's synchronized clock. Stable releases are selected by default. Enable **Include pre-releases** to see v0.x and release candidates. Changes to the release channel apply at the next scheduled check. **Check now** runs a check straight away (daily checks must be enabled and the clock synchronized) and restarts the 24-hour interval from that moment; the page shows when the last check ran.
 
 Select **Install available update** to install a matching newer release, or use the **Firmware update** entity in Home Assistant. Automatic installation is off until enabled. Keep the controller powered while the image is transferred. The updater uses the embedded CA bundle for HTTPS and verifies the catalog's size and SHA-256 against the download. It also verifies the embedded project, board, chip and release version before switching boot slots.
 

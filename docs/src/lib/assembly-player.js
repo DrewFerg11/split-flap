@@ -293,15 +293,16 @@ export async function mountAssembly(root) {
     if (ringSpin) ringSpin.rotation.z = -alpha;
     flapEdge.emissive.set(state.parts.flaps.highlight ? '#3a6bd6' : '#000000');
     flapEdge.emissiveIntensity = state.parts.flaps.highlight ? 0.5 : 0;
-    const lift = flaps.geometry.getAttribute('aLift');
+    const lift = flaps.geometry.getAttribute('aLift'), liftDir = flaps.geometry.getAttribute('aLiftDir');
     state.flaps.forEach((f, k) => {
-      if (lift) lift.setXYZW(k, 0, 0, 0, 0);
+      if (lift) lift.setXYZ(k, 0, 0, 0);
       if (f.state === 'out') { flaps.setMatrixAt(k, m4.compose(zero, q.identity(), zero)); return; }
-      const p = (state.flapMode === 'wide' ? wideFlapPose : flapPose)(k, state.drum, f.progress);
+      const p = state.flapMode === 'wide' ? wideFlapPose(k, state.drum, f.progress, state.flapSettle) : flapPose(k, state.drum, f.progress);
       // A wide flap going in bends off the drum: outward, in the flap's own axes.
       if (lift && p.lift) {
         const off = p.theta - (p.direction + p.tilt);
-        lift.setXYZW(k, Math.cos(off), Math.sin(off), p.lift.tilt, p.lift.bend);
+        liftDir.setXY(k, Math.cos(off), Math.sin(off));
+        lift.setXYZ(k, p.lift.tilt, p.lift.bend, p.lift.bow);
       }
       const r = PIN_R + p.out;
       v.set(r * Math.cos(p.theta), r * Math.sin(p.theta), p.z || 0);
@@ -309,7 +310,7 @@ export async function mountAssembly(root) {
       flaps.setMatrixAt(k, m4.compose(v, q, one));
     });
     flaps.instanceMatrix.needsUpdate = true;
-    if (lift) lift.needsUpdate = true;
+    if (lift) { lift.needsUpdate = true; liftDir.needsUpdate = true; }
     setGlue('glueDrum', state.props.glueDrum);
     setGlue('glueMagnet', state.props.glueMagnet);
     setClamp(state.props.clamp);
