@@ -137,6 +137,26 @@ static int place() {
   return n;
 }
 
+namespace sfctl {
+
+// Places every module, then homes each one that reports not homed: a module plugged in (or reset) since the
+// last placement can't take a move until it has homed. Modules that were already homed stay where they are.
+int placeModules() {
+  const int count = place();
+  for (int a = 1; a <= MAX_ADDR; ++a) if (known(a)) { cur = a; break; }   // addresses may have moved
+  for (int a = 1; a <= MAX_ADDR; ++a) {
+    Status status{};
+    if (!known(a) || !getStatus(a, status) || (status.flags & F_HOMED)) continue;
+    Frame reply;
+    if (!restoreIfReset(a) || !request(a, C_HOME, reply)) continue;
+    Console.printf("[%d] homing (new or reset since the last placement)\n", a);
+    follow(a);
+  }
+  return count;
+}
+
+}  // namespace sfctl
+
 static void printInfo() {
   Console.printf("firmware %s (%s), uptime %lu s\n", SFCTL_VERSION, SFCTL_IDENTITY,
                 (unsigned long)(millis() / 1000));
@@ -570,6 +590,9 @@ void runConsole(void *context) {
   auto &runtime = *static_cast<Runtime *>(context);
   bool placePending = true, homePending = false;
   uint32_t placedPower = busPowerGeneration(), homedLosses = 0, retryHomeAt = 0;
+  // Hot-plug check: while nothing moves, a discover round every PROBE_MS finds a module waiting for an address.
+  constexpr uint32_t PROBE_MS = 10000, PROBE_MAX_MS = 600000;
+  uint32_t probeAt = millis() + PROBE_MS, probeGap = PROBE_MS;
 
   for (;;) {
     networkConsole.service();
@@ -614,6 +637,25 @@ void runConsole(void *context) {
         homePending = false;
         runtime.powerRecovery.store(false);
       }
+    }
+    if (!placePending && !homePending && busPowered() && int32_t(millis() - probeAt) >= 0) {
+      bool idle = !runtime.busy() && cycleLeft == 0 && !modulefw::busy() && !sfctl::calibrating();
+      for (int a = 1; a <= MAX_ADDR && idle; a++) {
+        const auto *item = module(a);
+        idle = !following[a] && !(item && item->moving);
+      }
+      if (idle) {
+        bool stuck = false;
+        if (probeUnplaced() > 0) {
+          Console.println("a module is waiting for an address");
+          runtime.cancelCommit();
+          placeModules();
+          stuck = probeUnplaced() > 0;   // still answering after a placement: it can't be placed (check its ENUM wiring)
+        }
+        // Back off from a module that can't be placed instead of re-placing every module every 10 s.
+        probeGap = stuck ? (probeGap * 2 < PROBE_MAX_MS ? probeGap * 2 : PROBE_MAX_MS) : PROBE_MS;
+      }
+      probeAt = millis() + probeGap;
     }
     publishPanel(runtime);
     if (!sfctl::calibrating()) {

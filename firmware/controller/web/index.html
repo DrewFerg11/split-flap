@@ -44,8 +44,9 @@
     <section id="modules" hidden>
       <div class="section-head">
         <h2>Modules</h2>
-        <div class="actions"><button id="update-outdated" hidden>Update outdated</button><button id="scan">Scan</button><button id="home-all">Home all</button></div>
+        <div class="actions"><button id="update-outdated" hidden>Update outdated</button><button id="place" title="Give every module on the ENUM chain an address, including ones plugged in since the last time, and home the new ones">Find modules</button><button id="scan" class="secondary" title="Ping the modules that already have an address">Refresh</button><button id="home-all">Home all</button></div>
       </div>
+      <p id="restart-note" class="panel" hidden>Cell assignment saved. <button id="restart" type="button">Restart controller</button> to apply it to the display.</p>
       <div class="table-wrap">
         <table>
           <thead><tr><th>Address</th><th>Position</th><th>Firmware</th><th>Board</th><th>State</th><th>Flap</th><th>Current</th><th>Last stop</th><th>Last seen</th><th>Actions</th></tr></thead>

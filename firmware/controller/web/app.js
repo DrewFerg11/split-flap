@@ -6,7 +6,9 @@ let selectedModule = null;
 let scanActive = false;
 let statusInfo = {};
 let firmwareModule = null;
+let firmwareUid = null;   // the module the Firmware panel was opened for
 let moduleList = [];
+let layoutCells = [];   // board.json cells, for Assign to cell
 let imageList = [];
 
 function notice(message, failure = false) {
@@ -30,10 +32,10 @@ async function api(path, method = "GET", input) {
   return data;
 }
 
-async function job(path, method, input) {
+async function job(path, method, input, attempts = 80) {
   const reply = await api(path, method, input);
   if (!reply.job) return reply;
-  for (let attempt = 0; attempt < 80; attempt++) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, 180));
     const result = await api(`/api/jobs/${reply.job}`);
     if (result.pending) continue;
@@ -116,6 +118,32 @@ async function readModules() {
   renderModules(await api("/api/modules"));
 }
 
+async function readLayoutCells() {
+  const board = await api("/api/board");
+  layoutCells = Array.isArray(board.cells) ? board.cells : [];
+}
+
+// A picker of the layout's cells and a button that binds this module's UID to the chosen one.
+function assignTools(m) {
+  const picker = node("select");
+  picker.setAttribute("aria-label", `Cell for module ${m.address}`);
+  picker.append(new Option("Assign to cell…", ""));
+  for (const cell of layoutCells) {
+    const owner = cell.uid && cell.uid !== m.uid ? " (another module)" : "";
+    picker.append(new Option(`Row ${cell.row}, column ${cell.column} · ${cell.drum}${owner}`, `${cell.row},${cell.column}`));
+  }
+  if (m.row) picker.value = `${m.row},${m.column}`;
+  const assign = button("Assign", async () => {
+    if (!picker.value) throw new Error("Choose a cell first");
+    const [row, column] = picker.value.split(",").map(Number);
+    await job(`/api/modules/${m.address}/map`, "POST", { row, column, uid: m.uid });
+    await readLayoutCells();
+    element("restart-note").hidden = false;
+    notice(`Module ${m.address} assigned to row ${row}, column ${column}. Restart to apply it.`);
+  });
+  return [picker, assign];
+}
+
 // Module firmware versions are numeric: major, minor, patch and release candidate in one byte each (255 = final).
 function versionText(version) {
   const release = `${version >>> 24}.${(version >>> 16) & 255}.${(version >>> 8) & 255}`;
@@ -183,6 +211,7 @@ function renderModules(modules) {
         if (!target.validity.valid || target.value === "") throw new Error("Enter a valid flap number");
         return moduleAction(m.address, "flap", { flap: Number(target.value) });
       }));
+      if (m.uid && layoutCells.length) tools.append(...assignTools(m));
     }
     if (m.known && m.bootloaderVersion) {
       if (m.outdated) tools.append(button("Update", () => installImage([m.address], m.latestImage, false)));
@@ -200,14 +229,20 @@ function renderModules(modules) {
     return row;
   });
   moduleList = modules;
+  // Placement can give the panel's address to another module: close the panel rather than act on the wrong one.
+  const shown = modules.find((m) => m.address === firmwareModule);
+  if (!element("module-firmware").hidden && firmwareUid && shown?.uid !== firmwareUid) {
+    closePanel("module-firmware");
+    notice(`Module ${firmwareModule} changed address; open its Firmware panel again`, true);
+  }
   const outdated = modules.filter((m) => m.known && m.outdated).length;
   element("update-outdated").hidden = !outdated;
   element("update-outdated").textContent = `Update outdated (${outdated})`;
   const table = element("module-rows");
-  if (table.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
+  if (table.contains(document.activeElement) && ["INPUT", "SELECT"].includes(document.activeElement.tagName)) return;
   if (rows.length === 0) {
     const row = node("tr");
-    const cell = node("td", "No modules detected. Run a scan to refresh the list.");
+    const cell = node("td", "No modules detected. Select Find modules to place them.");
     cell.colSpan = 10;
     row.append(cell);
     rows.push(row);
@@ -275,6 +310,10 @@ function openFirmware(address) {
   const module = moduleList.find((m) => m.address === address);
   if (!module) return;
   firmwareModule = address;
+  firmwareUid = module.uid || null;
+  // Erase checks the UID on the controller; without one it can't, so it waits for Find modules to report it.
+  element("firmware-erase").disabled = !firmwareUid;
+  element("firmware-erase").title = firmwareUid ? "" : "Select Find modules first, so the controller knows this module's UID";
   element("firmware-title").textContent = `Module ${address} firmware`;
   element("firmware-facts").textContent = `${boardText(module.chipId, module.boardRevision)} · installed ${
     module.applicationVersion ? versionText(module.applicationVersion) : "none"} · bootloader ${module.bootloaderVersion}`;
@@ -418,6 +457,7 @@ async function showPage() {
   if (activePage() === "update") await readUpdate(true);
   if (activePage() === "modules") {
     await readImages();
+    await readLayoutCells();
     await readModules();
   }
   if (activePage() === "layout") {
@@ -550,10 +590,22 @@ async function readControls() {
   }
 }
 
+element("place").addEventListener("click", () => action(element("place"), async () => {
+  notice("Finding modules…");
+  const result = await job("/api/modules/place", "POST", {}, 400);   // a long chain with clashes can take a while
+  notice(`${result.found} module${result.found === 1 ? "" : "s"} placed`);
+  await readModules();
+}));
 element("scan").addEventListener("click", () => action(element("scan"), async () => {
   const result = await job("/api/modules/scan", "POST", {});
-  notice(`Scan found ${result.found} modules`);
+  notice(`${result.found} module${result.found === 1 ? "" : "s"} answered`);
   await readModules();
+}));
+element("restart").addEventListener("click", () => action(element("restart"), async () => {
+  if (!confirm("Restart the controller now?")) return;
+  await api("/api/restart", "POST", {});
+  element("restart-note").hidden = true;
+  notice("Restarting. The page reconnects when the controller is back.");
 }));
 element("home-all").addEventListener("click", () => action(element("home-all"), async () => {
   await job("/api/modules/home-all", "POST", {});
@@ -582,7 +634,7 @@ element("firmware-revert").addEventListener("click", () => action(element("firmw
 element("firmware-erase").addEventListener("click", () => action(element("firmware-erase"), async () => {
   const typed = element("erase-confirm").value;
   if (typed.trim() !== `erase ${firmwareModule}`) throw new Error(`Type "erase ${firmwareModule}" to confirm`);
-  await job(`/api/modules/${firmwareModule}/erase`, "POST", { confirm: typed });
+  await job(`/api/modules/${firmwareModule}/erase`, "POST", { confirm: typed, uid: firmwareUid ?? undefined });
   element("erase-confirm").value = "";
   notice(`Module ${firmwareModule} erased: it waits in its bootloader for an image`);
 }));

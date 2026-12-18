@@ -56,12 +56,14 @@ struct Admin {
 };
 
 enum class Kind : uint8_t { action, readSettings, saveSettings, forget, board, restore, app, moduleUpdate,
-                            moduleUpdateOutdated, moduleErase };
+                            moduleUpdateOutdated, moduleErase, map };
 
 struct Job {
   Kind kind;
   uint32_t id = 0;
   uint8_t address = 0, flap = 0;
+  uint16_t row = 0, column = 0;  // Kind::map: the cell to bind the module's UID to
+  String uid;                     // Kind::map / moduleErase: the module the caller saw at address (empty = whoever is there)
   Action action = Action::invalid;
   String content;
   String path;
@@ -80,6 +82,7 @@ httpd_handle_t server = nullptr;
 std::atomic<bool> serving{false};
 std::atomic<bool> portBusy{false};
 std::atomic<uint32_t> revision{0};
+std::atomic<uint32_t> restartAt{0};   // POST /api/restart: millis() + 1 (0 = none), so the reply goes out first
 std::shared_ptr<const Snapshot> sharedState;
 std::shared_ptr<const String> boardText;
 std::mutex jobsLock, eventLock;
@@ -589,6 +592,11 @@ esp_err_t writeRoute(httpd_req_t *request) {
       (!readBody(request, body) || deserializeJson(doc, body) || !doc.is<JsonObject>()))
     return error(request, "Expected a JSON object");
 
+  if (!isPut && !strcmp(path, "/api/restart")) {
+    if (modulefw::busy()) return error(request, "A module update is running", "409 Conflict");
+    restartAt.store((millis() + 500) | 1);
+    return json(request, String("{\"accepted\":true}"), "202 Accepted");
+  }
   if (isPut && !strcmp(path, "/api/settings/board")) {
     if (!carrier::configure(doc.as<JsonObjectConst>())) return error(request, "Invalid board settings or carrier unavailable");
     return json(request, String("{\"ok\":true}"));
@@ -669,8 +677,10 @@ esp_err_t writeRoute(httpd_req_t *request) {
   } else if (moduleRoute(path, MAX_ADDR, address, part) && !isPut && !strcmp(part, "erase")) {
     if (!catalog::confirmsErase(doc["confirm"].as<const char *>(), address))
       return error(request, "Type the confirmation exactly, for example \"erase 3\"");
+    if (!doc["uid"].isUnbound() && !doc["uid"].is<const char *>()) return error(request, "Expected uid as a string");
     work->kind = Kind::moduleErase;
     work->address = address;
+    work->uid = doc["uid"] | "";
   } else if (moduleRoute(path, MAX_ADDR, address, part)) {
     work->address = address;
     if (isPut && !strcmp(part, "settings")) {
@@ -680,9 +690,18 @@ esp_err_t writeRoute(httpd_req_t *request) {
       work->kind = Kind::saveSettings;
     } else if (!isPut && !strcmp(part, "forget")) {
       work->kind = Kind::forget;
+    } else if (!isPut && !strcmp(part, "map")) {
+      if (!doc["row"].is<uint16_t>() || !doc["column"].is<uint16_t>() || !doc["row"] || !doc["column"])
+        return error(request, "Expected row and column (from 1)");
+      if (!doc["uid"].isUnbound() && !doc["uid"].is<const char *>()) return error(request, "Expected uid as a string");
+      work->kind = Kind::map;
+      work->row = doc["row"];
+      work->column = doc["column"];
+      work->uid = doc["uid"] | "";
     } else if (!isPut) {
       work->action = parseAction(part);
-      if (work->action == Action::scan || work->action == Action::homeAll) work->action = Action::invalid;
+      if (work->action == Action::scan || work->action == Action::homeAll || work->action == Action::place)
+        work->action = Action::invalid;
       if (work->action == Action::flap) {
         if (!doc["flap"].is<uint8_t>() || doc["flap"].as<uint8_t>() >= 64) return error(request, "Invalid flap");
         work->flap = doc["flap"];
@@ -690,6 +709,8 @@ esp_err_t writeRoute(httpd_req_t *request) {
     }
   } else if (!isPut && !strcmp(path, "/api/modules/scan")) {
     work->action = Action::scan;
+  } else if (!isPut && !strcmp(path, "/api/modules/place")) {
+    work->action = Action::place;
   } else if (!isPut && !strcmp(path, "/api/modules/home-all")) {
     work->action = Action::homeAll;
   } else if (isPut && !strcmp(path, "/api/board")) {
@@ -797,6 +818,17 @@ const char *writeBoard(JsonVariantConst input) {
   return nullptr;
 }
 
+// nullptr when no UID was given or that module answers at address now.
+const char *sameModule(uint8_t address, const String &uid) {
+  if (!uid.length()) return nullptr;
+  Ping identity{};
+  if (!sfctl::ping(address, identity)) return "No module answers at that address now; refresh the module list";
+  char current[27];
+  uidToText(identity, current);
+  return strcasecmp(current, uid.c_str()) ? "A different module answers at that address now; refresh the module list"
+                                          : nullptr;
+}
+
 uint8_t resolveUid(const char *uid) {
   ModuleUid parsed{};
   return parseUid(uid, parsed) ? addressForUid(parsed) : 0;
@@ -866,6 +898,10 @@ const char *restore(JsonDocument &doc, size_t &restored, bool &boardChanged) {
 const char *takeAction(const Job &work, JsonObject result) {
   if (work.action == Action::scan) {
     result["found"] = sfctl::scan(MAX_ADDR);
+    return nullptr;
+  }
+  if (work.action == Action::place) {
+    result["found"] = sfctl::placeModules();
     return nullptr;
   }
   if (work.action == Action::homeAll) {
@@ -955,6 +991,16 @@ bool execute(Job &work) {
     case Kind::forget:
       if (!sfctl::forget(work.address)) failure = "Could not forget saved settings";
       break;
+    case Kind::map:
+      if (work.uid.length()) {   // find that module where it is now; addresses may have changed since the page showed it
+        const uint8_t current = resolveUid(work.uid.c_str());
+        failure = current ? mapModule(current, work.row, work.column, work.uid.c_str())
+                          : "That module is not on the bus now; refresh the module list";
+      } else {
+        failure = mapModule(work.address, work.row, work.column);
+      }
+      if (!failure) out["restartRequired"] = true;
+      break;
     case Kind::board:
       deserializeJson(input, work.content);
       failure = writeBoard(input.as<JsonVariantConst>());
@@ -994,7 +1040,12 @@ bool execute(Job &work) {
       break;
     }
     case Kind::moduleErase:
-      failure = modulefw::erase(work.address);
+      if (const auto *target = sfctl::module(work.address); target && target->moving) {
+        failure = "The module is moving; stop it before erasing";
+        break;
+      }
+      failure = sameModule(work.address, work.uid);   // placement may have given the address to another module
+      if (!failure) failure = modulefw::erase(work.address);
       break;
     case Kind::app:
       if (work.content.length()) deserializeJson(input, work.content);
@@ -1022,11 +1073,12 @@ bool begin(App *application) {
   return false;
 }
 
-const char *mapModule(uint8_t address, uint16_t row, uint16_t column) {
+const char *mapModule(uint8_t address, uint16_t row, uint16_t column, const char *expectedUid) {
   Ping identity{};
-  if (!sfctl::ping(address, identity)) return "No module reply";
+  if (!sfctl::ping(address, identity)) return "No module answers at that address now; refresh the module list";
   char uid[27];
   uidToText(identity, uid);
+  if (expectedUid && strcasecmp(uid, expectedUid)) return "A different module answers at that address now; refresh the module list";
   JsonDocument board;
   const auto cached = std::atomic_load(&boardText);
   if (!cached || deserializeJson(board, *cached)) return "Create board.json first";
@@ -1059,6 +1111,9 @@ bool serviceConsole() {
     last = now;
     publish();
   }
+  const uint32_t restart = restartAt.load();
+  // A module update queued after the request would be cut short (its application slot already erased): wait for it.
+  if (restart && int32_t(now - restart) >= 0 && !modulefw::busy()) ESP.restart();
   return changed;
 }
 
