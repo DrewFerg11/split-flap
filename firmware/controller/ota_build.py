@@ -4,6 +4,7 @@ import hashlib
 import os
 import struct
 import subprocess
+import sys
 
 Import("env")
 
@@ -13,6 +14,14 @@ revision = subprocess.run(
     capture_output=True, text=True, check=False,
 ).stdout.strip() or "unknown"
 env.Append(CPPDEFINES=[("SFCTL_BOARD_TOKEN", board), ("SFCTL_DEV_REV", revision)])
+# The controller release this build's controller code comes from ("0.1.0-rc.5", "+" when newer), shown by
+# app builds. tools/release/controller_base.py computes it the same way for the release catalog.
+root = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=env.subst("$PROJECT_DIR"),
+                      capture_output=True, text=True, check=False).stdout.strip()
+if root:
+    sys.path.insert(0, os.path.join(root, "tools", "release"))
+    from controller_base import controller_base
+    env.Append(CPPDEFINES=[("SFCTL_CONTROLLER_BASE_TOKEN", controller_base(env.subst("$PROJECT_DIR")))])
 if env.subst("$PIOENV") == "controller-ota":
     password = os.environ.get("SFCTL_DEV_OTA_PASSWORD")
     if password:

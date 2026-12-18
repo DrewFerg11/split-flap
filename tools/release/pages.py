@@ -12,6 +12,7 @@ from pathlib import Path
 
 from release import Fail, REPO, ROOT, parse_tag, sha256, pages_targets
 from module_image import package as package_module_image, version_number
+from controller_base import controller_base
 
 ROOT = Path(ROOT)
 ESP_CHIPS = {
@@ -70,7 +71,7 @@ def esp_parts(chip, directory):
     return [{"path": filename, "offset": offset} for filename, offset in sorted(parts, key=lambda part: part[1])]
 
 
-def publish(tag, pages, assets, released):
+def publish(tag, pages, assets, released, controller=None):
     if tag["type"] not in ("app", "fw"):
         raise Fail("Pages publishing requires a firmware or application tag")
     project = ROOT / tag["dir"]
@@ -92,6 +93,8 @@ def publish(tag, pages, assets, released):
         "released": released.isoformat(),
         "release_url": f"https://github.com/{REPO}/releases/tag/{tag['tag']}",
     }
+    if tag["type"] == "app":   # the controller release its controller code comes from, for the Update page
+        entry["controller"] = controller or controller_base(ROOT)
     module = tag["type"] == "fw" and component == "module"
     images = entry.setdefault("images" if module else "envs", {})
     for env in release["build"]["envs"]:

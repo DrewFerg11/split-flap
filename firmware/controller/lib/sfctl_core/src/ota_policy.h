@@ -107,6 +107,7 @@ inline Image select(JsonObjectConst index, const char *project, const char *boar
 struct AppOffer {
   std::string project;
   std::string name;  // the release's display name
+  std::string controller;  // the controller release its controller code comes from, when the catalog says
   bool prerelease = false;
   Image image;
 };
@@ -126,8 +127,15 @@ inline std::vector<AppOffer> selectApps(JsonObjectConst index, const char *board
     AppOffer offer;
     offer.image = select(index, project, board, chip, "", includePrereleases, maxSize);
     if (offer.image.version.empty()) continue;
-    for (JsonObjectConst release : component.value()["versions"].as<JsonArrayConst>())
-      if (release["version"] == offer.image.version.c_str()) offer.prerelease = release["prerelease"] | true;
+    for (JsonObjectConst release : component.value()["versions"].as<JsonArrayConst>()) {
+      if (release["version"] != offer.image.version.c_str()) continue;
+      offer.prerelease = release["prerelease"] | true;
+      const char *base = release["controller"] | "";
+      Version parsed;   // a version, optionally with "+" (newer controller code than that release)
+      std::string plain(base);
+      if (!plain.empty() && plain.back() == '+') plain.pop_back();
+      if (parseVersion(plain.c_str(), parsed)) offer.controller = base;
+    }
     const char *name = component.value()["name"] | project;
     offer.project = project;
     offer.name = strlen(name) <= 64 ? name : project;  // 64: room on the Update page, nothing in the image

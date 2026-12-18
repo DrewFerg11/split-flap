@@ -251,6 +251,7 @@ esp_err_t statusPage(httpd_req_t *request, const Snapshot &current) {
   doc["firmware"] = "controller";
   doc["build"] = SFCTL_VERSION;
   doc["project"] = SFCTL_PROJECT;
+  doc["controllerVersion"] = SFCTL_CONTROLLER_BASE;
   doc["board"] = SFCTL_BOARD;
   carrier::status(doc["carrier"].to<JsonObject>());
   doc["uptimeMs"] = millis();

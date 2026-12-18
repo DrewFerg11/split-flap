@@ -239,6 +239,7 @@ void fetchApps() {
   auto release = component["versions"][0].to<JsonObject>();
   release["version"] = true;
   release["prerelease"] = true;
+  release["controller"] = true;
   release["envs"][SFCTL_BOARD] = true;
   if (deserializeJson(document, bytes, DeserializationOption::Filter(filter)) || document["schema"] != 1) {
     fail("Firmware catalog format is invalid");
@@ -428,6 +429,7 @@ void status(JsonObject output) {
   output["automatic"] = automatic;
   output["version"] = SFCTL_VERSION;
   output["project"] = SFCTL_PROJECT;
+  output["controllerVersion"] = SFCTL_CONTROLLER_BASE;
   output["board"] = SFCTL_BOARD;
   output["available"] = available.version;
   output["busy"] = busy(current);
@@ -446,6 +448,7 @@ void status(JsonObject output) {
       item["name"] = offer.name;
       item["version"] = offer.image.version;
       item["prerelease"] = offer.prerelease;
+      if (!offer.controller.empty()) item["controllerVersion"] = offer.controller;
       item["running"] = offer.project == SFCTL_PROJECT;
     }
   }
