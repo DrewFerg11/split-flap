@@ -6,6 +6,7 @@ let selectedModule = null;
 let scanActive = false;
 let statusInfo = {};
 let firmwareModule = null;
+let firmwareUid = null;   // the module the Firmware panel was opened for
 let moduleList = [];
 let layoutCells = [];   // board.json cells, for Assign to cell
 let imageList = [];
@@ -228,6 +229,12 @@ function renderModules(modules) {
     return row;
   });
   moduleList = modules;
+  // Placement can give the panel's address to another module: close the panel rather than act on the wrong one.
+  const shown = modules.find((m) => m.address === firmwareModule);
+  if (!element("module-firmware").hidden && firmwareUid && shown?.uid !== firmwareUid) {
+    closePanel("module-firmware");
+    notice(`Module ${firmwareModule} changed address; open its Firmware panel again`, true);
+  }
   const outdated = modules.filter((m) => m.known && m.outdated).length;
   element("update-outdated").hidden = !outdated;
   element("update-outdated").textContent = `Update outdated (${outdated})`;
@@ -303,6 +310,7 @@ function openFirmware(address) {
   const module = moduleList.find((m) => m.address === address);
   if (!module) return;
   firmwareModule = address;
+  firmwareUid = module.uid || null;
   element("firmware-title").textContent = `Module ${address} firmware`;
   element("firmware-facts").textContent = `${boardText(module.chipId, module.boardRevision)} · installed ${
     module.applicationVersion ? versionText(module.applicationVersion) : "none"} · bootloader ${module.bootloaderVersion}`;
@@ -515,7 +523,7 @@ element("firmware-revert").addEventListener("click", () => action(element("firmw
 element("firmware-erase").addEventListener("click", () => action(element("firmware-erase"), async () => {
   const typed = element("erase-confirm").value;
   if (typed.trim() !== `erase ${firmwareModule}`) throw new Error(`Type "erase ${firmwareModule}" to confirm`);
-  await job(`/api/modules/${firmwareModule}/erase`, "POST", { confirm: typed });
+  await job(`/api/modules/${firmwareModule}/erase`, "POST", { confirm: typed, uid: firmwareUid ?? undefined });
   element("erase-confirm").value = "";
   notice(`Module ${firmwareModule} erased: it waits in its bootloader for an image`);
 }));

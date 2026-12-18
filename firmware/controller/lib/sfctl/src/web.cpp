@@ -63,7 +63,7 @@ struct Job {
   uint32_t id = 0;
   uint8_t address = 0, flap = 0;
   uint16_t row = 0, column = 0;  // Kind::map: the cell to bind the module's UID to
-  String uid;                     // Kind::map: the module the caller saw at address (empty = whoever is there)
+  String uid;                     // Kind::map / moduleErase: the module the caller saw at address (empty = whoever is there)
   Action action = Action::invalid;
   String content;
   String path;
@@ -659,8 +659,10 @@ esp_err_t writeRoute(httpd_req_t *request) {
   } else if (moduleRoute(path, MAX_ADDR, address, part) && !isPut && !strcmp(part, "erase")) {
     if (!catalog::confirmsErase(doc["confirm"].as<const char *>(), address))
       return error(request, "Type the confirmation exactly, for example \"erase 3\"");
+    if (!doc["uid"].isUnbound() && !doc["uid"].is<const char *>()) return error(request, "Expected uid as a string");
     work->kind = Kind::moduleErase;
     work->address = address;
+    work->uid = doc["uid"] | "";
   } else if (moduleRoute(path, MAX_ADDR, address, part)) {
     work->address = address;
     if (isPut && !strcmp(part, "settings")) {
@@ -796,6 +798,17 @@ const char *writeBoard(JsonVariantConst input) {
   }
   refreshBoard();
   return nullptr;
+}
+
+// nullptr when no UID was given or that module answers at address now.
+const char *sameModule(uint8_t address, const String &uid) {
+  if (!uid.length()) return nullptr;
+  Ping identity{};
+  if (!sfctl::ping(address, identity)) return "No module reply";
+  char current[27];
+  uidToText(identity, current);
+  return strcasecmp(current, uid.c_str()) ? "A different module answers at that address now; refresh the module list"
+                                          : nullptr;
 }
 
 uint8_t resolveUid(const char *uid) {
@@ -1009,7 +1022,8 @@ bool execute(Job &work) {
       break;
     }
     case Kind::moduleErase:
-      failure = modulefw::erase(work.address);
+      failure = sameModule(work.address, work.uid);   // placement may have given the address to another module
+      if (!failure) failure = modulefw::erase(work.address);
       break;
     case Kind::app:
       if (work.content.length()) deserializeJson(input, work.content);

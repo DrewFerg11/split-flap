@@ -333,7 +333,7 @@ write-only.
 | POST `/api/module-images/{name}/delete` | Delete a stored image. Send `{}`. |
 | POST `/api/modules/update` | `{"image":"name.sfp","addresses":[2,3],"revert":false}` queues an update. Omit `addresses` for every placed module the image fits. `revert` allows an older version. |
 | POST `/api/modules/update-outdated` | `{}` installs the newest held image on every out-of-date module, one run per chip and board revision. The result gives the number of modules. |
-| POST `/api/modules/{address}/erase` | `{"confirm":"erase 3"}`, typed exactly, erases the module's application; it stays in its bootloader. |
+| POST `/api/modules/{address}/erase` | `{"confirm":"erase 3","uid":"…"}`: the confirmation typed exactly; erases the module's application and it stays in its bootloader. With `uid`, the erase is refused unless that module answers at the address when the job runs (placement can reorder addresses). |
 | GET `/api/events` | Server-Sent Events. Each `modules` event carries the current module list. |
 | GET `/api/jobs/{id}` | Read the result of a queued request |
 
