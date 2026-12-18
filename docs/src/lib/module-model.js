@@ -327,7 +327,7 @@ function buildDrum(m) {
 
 /**
  * A mark: a short radial slot cut into a face (or a ridge on the tube), at the blank flap's pin hole, so
- * the drum and the near-flange line up and the blank flap goes in the right place.
+ * the drum and the drum-flange line up and the blank flap goes in the right place.
  */
 function mark(material, r0, r1, z0, z1, width = 0.6) {
   return mesh(boxGeo(r0, -width / 2, z0, r1, width / 2, z1).rotateZ(MARK_AT), material, false);
@@ -823,7 +823,7 @@ export async function buildModule() {
     board: part('board', buildBoard(m)),
     cap: part('cap', buildCap(m)),
     capScrews: part('capScrews', buildCapScrews(m)),
-    nearFlange: part('nearFlange', buildFlange(m)),
+    drumFlange: part('drumFlange', buildFlange(m)),
     rotor: part('rotor', new THREE.Group()),
     wires: part('wires', buildWires(m)),
   };
@@ -833,7 +833,7 @@ export async function buildModule() {
   const spin = buildDrum(m);
   const flaps = await buildFlaps(m);
   parts.rotor.add(spin, flaps);
-  const flangeSpin = parts.nearFlange.children[0];
+  const flangeSpin = parts.drumFlange.children[0];
   const magnet = flangeSpin.getObjectByName('magnet');
   return { root, parts, spin, flaps, flangeSpin, magnet, materials: m };
 }

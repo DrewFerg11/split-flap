@@ -72,7 +72,7 @@ export async function mountAssembly(root) {
   // Each id gets its own copies of its materials, so highlighting one part leaves the rest alone.
   const highlightMats = {};
   const magnetMeshes = new Set();
-  magnet.traverse((o) => magnetMeshes.add(o)); // inside the near-flange, but highlighted on its own
+  magnet.traverse((o) => magnetMeshes.add(o)); // inside the drum-flange, but highlighted on its own
   for (const id of PART_IDS) {
     const object = objects[id];
     highlightMats[id] = [];
@@ -150,7 +150,7 @@ export async function mountAssembly(root) {
     prop.points.forEach((p, i) => { g.children[i].position.set(...p); g.children[i].scale.set(prop.size, prop.size, 0.45 * prop.size); });
   }
 
-  // Two spring clamps, either side of the drum, pressing the near-flange onto it.
+  // Two spring clamps, either side of the drum, pressing the drum-flange onto it.
   const clampMat = new THREE.MeshStandardMaterial({ color: '#f08a24', roughness: 0.55 });
   const jawMat = new THREE.MeshStandardMaterial({ color: '#2b2d31', roughness: 0.7 });
   const clamps = [];
