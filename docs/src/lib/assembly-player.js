@@ -5,7 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildModule } from './module-model.js';
 import { STEP, PIN_R } from './module-data.js';
-import { STEPS, PART_IDS, evaluate, flapPose } from './assembly-steps.js';
+import { STEPS, PART_IDS, CLAMP, evaluate, flapPose, clampJaws, createPlayback } from './assembly-steps.js';
 
 const FLY = 0.8; // seconds for the camera to move to a step's view
 
@@ -117,7 +117,7 @@ export async function mountAssembly(root) {
       const bar = new THREE.Mesh(new THREE.BoxGeometry(15, 4, 3), clampMat);
       bar.position.set(23.5, 0, 0);
       const pad = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 1.6, 20).rotateX(Math.PI / 2), jawMat);
-      pad.position.set(18, 0, -sign * 2.1);
+      pad.position.set(CLAMP.padRadius, 0, -sign * CLAMP.padInset);
       arm.add(bar, pad);
     }
     body.add(spine, near, far);
@@ -131,9 +131,9 @@ export async function mountAssembly(root) {
       c.holder.visible = !!prop;
       if (!prop) continue;
       c.body.position.x = (1 - prop.approach) * 40;
-      const gap = 6 * (1 - prop.closed);
-      c.near.position.z = 7.1 - 2.9 - gap;
-      c.far.position.z = 40.7 + 2.9 + gap;
+      const jaws = clampJaws(prop.closed); // closed, the pads sit on the two faces
+      c.near.position.z = jaws.nearArm;
+      c.far.position.z = jaws.farArm;
     }
   }
 
@@ -214,7 +214,8 @@ export async function mountAssembly(root) {
   let fly = null;
 
   // ---- state ----------------------------------------------------------------------------------------
-  let index = 0, t = 0, playing = false, playAll = false, hold = 0, dirty = true, visible = true;
+  const pb = createPlayback({ reduced: () => reduced.matches });
+  let dirty = true, visible = true;
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), qt = new THREE.Quaternion(), v = new THREE.Vector3();
   const one = new THREE.Vector3(1, 1, 1), zero = new THREE.Vector3(0, 0, 0), zAxis = new THREE.Vector3(0, 0, 1);
@@ -278,11 +279,14 @@ export async function mountAssembly(root) {
   }
 
   // ---- controls -------------------------------------------------------------------------------------
-  function show(i, { play = true, animateCamera = !reduced.matches } = {}) {
-    index = Math.max(0, Math.min(STEPS.length - 1, i));
-    t = reduced.matches ? STEPS[index].duration : 0; // reduced motion: straight to the step's end
-    playing = play && !reduced.matches;
-    hold = 0;
+  // Which step, how far in, and Play all live in the playback (assembly-steps.js); this draws it.
+  let shown = -1;
+  function sync({ animateCamera = !reduced.matches } = {}) {
+    updatePlayButton();
+    dirty = true;
+    if (pb.index === shown) return;
+    shown = pb.index;
+    const index = pb.index;
     root.querySelectorAll('[data-go]').forEach((b) => b.setAttribute('aria-current', String(Number(b.dataset.go) === index ? 'step' : 'false')));
     root.querySelectorAll('[data-step-panel]').forEach((p) => { p.hidden = Number(p.dataset.stepPanel) !== index; });
     root.querySelector('[data-act="back"]').disabled = index === 0;
@@ -290,29 +294,22 @@ export async function mountAssembly(root) {
     const to = pose(index);
     if (animateCamera) fly = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: to.position, toTarget: to.target };
     else { camera.position.copy(to.position); controls.target.copy(to.target); controls.update(); }
-    updatePlayButton();
-    dirty = true;
   }
   function updatePlayButton() {
-    playButton.setAttribute('aria-pressed', String(playAll && playing));
-    playButton.textContent = playAll && playing ? 'Pause' : 'Play all';
+    playButton.setAttribute('aria-pressed', String(pb.running()));
+    playButton.textContent = pb.running() ? 'Pause' : 'Play all';
   }
   const actions = {
-    back: () => { playAll = false; show(index - 1); },
-    next: () => { playAll = false; show(index + 1); },
-    replay: () => { playAll = false; show(index, { animateCamera: false }); },
-    play: () => {
-      if (playAll && playing) { playing = false; playAll = false; updatePlayButton(); return; }
-      playAll = true;
-      if (index === STEPS.length - 1 && t >= STEPS[index].duration) show(0); else { playing = !reduced.matches; if (reduced.matches) show(index + 1); }
-      updatePlayButton();
-    },
+    back: () => { pb.stopAll().show(pb.index - 1); sync(); },
+    next: () => { pb.stopAll().show(pb.index + 1); sync(); },
+    replay: () => { pb.stopAll().show(pb.index); shown = -1; sync({ animateCamera: false }); },
+    play: () => { pb.togglePlayAll(); sync(); },
   };
   const onClick = (event) => {
     const button = event.target.closest('button');
     if (!button || !root.contains(button)) return;
     if (button.dataset.act) actions[button.dataset.act]();
-    if (button.dataset.go) { playAll = false; show(Number(button.dataset.go)); }
+    if (button.dataset.go) { pb.stopAll().show(Number(button.dataset.go)); sync(); }
   };
   root.addEventListener('click', onClick);
 
@@ -345,18 +342,17 @@ export async function mountAssembly(root) {
       dirty = true;
     }
     if (controls.update()) dirty = true;
-    const duration = STEPS[index].duration;
-    if (playing) {
-      if (t < duration) t = Math.min(duration, t + dt);
-      else if (playAll && index < STEPS.length - 1) { hold += dt; if (hold > 1.2) show(index + 1); }
-      else { playing = false; playAll = false; updatePlayButton(); }
+    if (pb.playing) {
+      const was = pb.index, running = pb.running();
+      pb.tick(dt);
+      if (pb.index !== was || pb.running() !== running) sync();
       dirty = true;
     }
     if (dirty) {
-      const state = apply(evaluate(index, t));
+      const state = apply(evaluate(pb.index, pb.t));
       renderer.render(scene, camera);
       placeCallouts(state);
-      progressEl.style.width = `${(100 * t) / duration}%`;
+      progressEl.style.width = `${(100 * pb.t) / STEPS[pb.index].duration}%`;
       dirty = false;
     }
   }
@@ -368,7 +364,8 @@ export async function mountAssembly(root) {
 
   theme();
   resize();
-  show(0, { play: false, animateCamera: false });
+  pb.show(0, { play: false });
+  sync({ animateCamera: false });
   frame = requestAnimationFrame(tick);
 
   return () => {

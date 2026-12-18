@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STEPS, PART_IDS, PROP_IDS, ITEMS, evaluate, flapPose, STATION } from '../src/lib/assembly-steps.js';
+import { readFileSync } from 'node:fs';
+import { STEPS, PART_IDS, PROP_IDS, ITEMS, CLAMP, evaluate, flapPose, clampJaws, createPlayback, STATION } from '../src/lib/assembly-steps.js';
 import { FLAPS, STEP, REST, MARK_AT, flapDirection } from '../src/lib/module-data.js';
 
 const TAU = 2 * Math.PI;
@@ -44,9 +45,58 @@ test('assembly guide: flaps go in 0, 1, 2 … 51, each at the station, the drum 
     assert(s.drum > lastDrum, 'the drum only turns forward');
     lastDrum = s.drum;
   }
-  // The guide's flap names are the model's drum, in order.
+  // The guide's flap names are the model's drum, in order, and that is the message board's drum, which
+  // the page says the guide uses.
   const { ITEMS: drum } = await import('../src/lib/module-model.js');
   assert.deepEqual(ITEMS, drum.map((item) => item.replace(/^c:/, '')));
+  const board = JSON.parse(readFileSync(new URL('../../applications/message-board/flap-sets/flap-sets.json', import.meta.url), 'utf8'));
+  assert.deepEqual(ITEMS, board.drums.character.map((f) => (f.kind === 'blank' ? '' : f.kind === 'colour' ? f.colour : f.text)));
+});
+
+for (const reduced of [false, true]) {
+  test(`assembly guide: Play all plays every step to the end${reduced ? ' (reduced motion)' : ''}`, () => {
+    const pb = createPlayback({ reduced }).show(0, { play: false });
+    pb.togglePlayAll();
+    assert(pb.running(), 'Play all is on');
+    const seen = [pb.index];
+    for (let n = 0; n < 100000 && pb.playing; n++) {
+      pb.tick(0.05);
+      if (pb.index !== seen.at(-1)) seen.push(pb.index);
+      if (pb.playing) assert(pb.running(), 'the button stays on Pause while it plays');
+    }
+    assert.deepEqual(seen, STEPS.map((_, i) => i), 'every step, in order');
+    assert.equal(pb.index, STEPS.length - 1);
+    assert.equal(pb.t, STEPS.at(-1).duration, 'the last step ends at its end pose');
+    assert(!pb.playing && !pb.playAll && !pb.running(), 'stopped, and the button back to Play all');
+    // Play all again from the end starts over.
+    pb.togglePlayAll();
+    assert.equal(pb.index, 0);
+    assert(pb.running());
+  });
+}
+
+test('assembly guide: Pause stops Play all; with reduced motion a step opens on its end pose', () => {
+  const pb = createPlayback({ reduced: false }).show(1, { play: false });
+  pb.togglePlayAll().tick(0.5);
+  pb.togglePlayAll();
+  assert(!pb.playing && !pb.running());
+  const r = createPlayback({ reduced: true }).show(2);
+  assert.equal(r.t, STEPS[2].duration);
+});
+
+test('assembly guide: closed clamps press on the near-flange and the far disc', () => {
+  const closed = clampJaws(1), open = clampJaws(0);
+  assert(near(closed.nearPad[1], CLAMP.faces[0], 1e-9), 'near pad on the near-flange face');
+  assert(near(closed.farPad[0], CLAMP.faces[1], 1e-9), 'far pad on the far disc face');
+  assert(open.nearPad[1] < CLAMP.faces[0] - 5 && open.farPad[0] > CLAMP.faces[1] + 5, 'open, both clear');
+});
+
+test('assembly guide: a step’s highlight goes once it is done', () => {
+  STEPS.forEach((step, i) => {
+    const playing = evaluate(i, step.duration / 2), done = evaluate(i, step.duration);
+    for (const id of step.adds) assert(playing.parts[id].highlight, `${step.id}: ${id} highlighted while it goes in`);
+    assert(Object.values(done.parts).every((p) => !p.highlight), `${step.id}: nothing highlighted at the end`);
+  });
 });
 
 test('assembly guide: after the last step the drum is the finished module’s drum', () => {

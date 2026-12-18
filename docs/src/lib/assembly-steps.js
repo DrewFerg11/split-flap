@@ -135,7 +135,8 @@ export function evaluate(i, t) {
   const state = { drum: step.drum, parts: {}, flaps: [], props: {}, arrows: [], callouts: [] };
   for (const id of PART_IDS) state.parts[id] = { visible: false, offset: [0, 0, 0], highlight: false };
   for (const id of [...step.placed, ...step.adds]) state.parts[id].visible = true;
-  for (const id of step.adds) state.parts[id].highlight = true;
+  // The part being added is highlighted while the step plays; once it is done, it is just fitted.
+  if (t < step.duration) for (const id of step.adds) state.parts[id].highlight = true;
   // Flaps already fitted in earlier steps sit in place; in this step they follow the flaps action.
   const before = STEPS.slice(0, i).some((s) => s.adds.includes('flaps'));
   state.flaps = Array.from({ length: FLAPS }, () => ({ state: before ? 'in' : 'out', progress: before ? 1 : 0 }));
@@ -189,6 +190,58 @@ export function flapPose(k, drumSteps, progress) {
   const theta = REST + k * STEP - drumSteps * STEP; // its pin hole, round the axis
   const out = (1 - progress) * 20;
   return { theta, out, tilt: (1 - progress) * deg(25), direction: flapDirection(theta) };
+}
+
+// The spring clamps of step 1: each jaw is an arm with a pad on its inner side; closed, the pads sit on the
+// near-flange's outer face (z 7.1) and the drum's far face (z 40.7).
+export const CLAMP = { padRadius: 18, padThickness: 1.6, padInset: 2.1, faces: [7.1, 40.7], openGap: 6 };
+/** Where the two jaws (their arms) are, and the faces of their pads, at `closed` (0 open – 1 closed). */
+export function clampJaws(closed) {
+  const { padThickness, padInset, faces: [near, far], openGap } = CLAMP;
+  const gap = openGap * (1 - closed);
+  const reach = padInset + padThickness / 2; // from the arm to the pad's working face
+  const nearArm = near - reach - gap, farArm = far + reach + gap;
+  return {
+    nearArm, farArm,
+    nearPad: [nearArm + padInset - padThickness / 2, nearArm + padInset + padThickness / 2],
+    farPad: [farArm - padInset - padThickness / 2, farArm - padInset + padThickness / 2],
+  };
+}
+
+/**
+ * Playback: which step, how far into it, playing or not, and Play all. tick(dt) moves it on. With reduced
+ * motion each step shows its end pose at once and Play all holds there a moment before the next step.
+ */
+export function createPlayback({ reduced = false } = {}) {
+  const isReduced = typeof reduced === 'function' ? reduced : () => reduced; // a live media query works too
+  const pb = { index: 0, t: 0, playing: false, playAll: false, held: 0 };
+  const last = STEPS.length - 1;
+  pb.show = (i, { play = true } = {}) => {
+    pb.index = Math.max(0, Math.min(last, i));
+    pb.t = isReduced() ? STEPS[pb.index].duration : 0;
+    pb.playing = play;
+    pb.held = 0;
+    return pb;
+  };
+  pb.togglePlayAll = () => {
+    if (pb.playAll && pb.playing) { pb.playing = false; pb.playAll = false; return pb; }
+    pb.playAll = true;
+    if (pb.index === last && pb.t >= STEPS[last].duration) pb.show(0);
+    else pb.playing = true;
+    return pb;
+  };
+  pb.stopAll = () => { pb.playAll = false; return pb; };
+  pb.tick = (dt) => {
+    if (!pb.playing) return pb;
+    const duration = STEPS[pb.index].duration;
+    if (pb.t < duration) pb.t = isReduced() ? duration : Math.min(duration, pb.t + dt);
+    else if (pb.playAll && pb.index < last) { pb.held += dt; if (pb.held >= (isReduced() ? 2.5 : 1.2)) pb.show(pb.index + 1); }
+    else { pb.playing = false; pb.playAll = false; }
+    return pb;
+  };
+  /** Play all is on and running (the button shows Pause). */
+  pb.running = () => pb.playAll && pb.playing;
+  return pb;
 }
 
 export const STEP_COUNT = STEPS.length;
