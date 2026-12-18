@@ -6,7 +6,8 @@
 // Adding a step: give it a title, the instruction text, what it needs, a camera (or `cameras`, a list of
 // { at, ...camera } the view moves through), the parts already in place (`placed`), the parts it adds
 // (`adds`, highlighted while it plays), parts lying beside the module (`aside`: id → offset), the wires
-// (`wires`: plugs' starting distance out of their housings and how much the cable sags), how long it runs
+// (`wires`: plugs' starting distance out of their housings, how much the cable sags, and `loop`, the slack
+// looped through the board bay), how long it runs
 // and a timeline of actions:
 //   move     a part (or the magnet) from an offset to another, along a straight line or `path` of points
 //   turn     the drum forward to an angle (drum angles in flap steps from rest)
@@ -15,6 +16,7 @@
 //   clamp    clamps coming in, closing, holding, opening and going away
 //   screw    screws turning as they drive in along their axis
 //   plug     a cable's plug pushed into its connector on the board
+//   slack    the cables' slack looped through the board bay, growing or tucked away (mm)
 //   arrow    an arrow showing which way something goes
 //   callout  a label with a leader line
 import { FLAPS, STEP, REST, PIN_R, HALL, MAGNET_AT_REST, MARK_AT, BOARD, CONNECTORS, flapDirection, boardYZ } from './module-data.js';
@@ -43,6 +45,8 @@ const MAGNET = polar(HALL.r, MAGNET_AT_REST, 7.39);
 
 // The board, motor and hall sensor lie in front of the module while they are wired up (steps 5–7).
 const ASIDE = [64, -6, 10];
+// In step 8 the board starts behind the motor wall, in line with the bay it slides into.
+const BOARD_BEHIND = [0, 0, -50];
 const add3 = (a, b) => a.map((v, i) => v + b[i]);
 /** The middle of a seated plug in J3 or J5, with the board aside (module coordinates). */
 function plugAt(ref) {
@@ -217,6 +221,38 @@ export const STEPS = [
       { type: 'callout', text: 'PH1 screwdriver: M3 × 6 into the nuts', anchor: [-9.52, -23.73, 0.2], start: 7.0, dur: 5.0 },
     ],
   },
+  {
+    id: 'board',
+    title: 'Slide the board in',
+    text: 'Hold the board behind the motor wall, in line with the board bay, its parts toward the flaps, with the motor and the hall sensor still plugged in. Push the wires’ slack through the bay so it sticks out of the far side. Slide the board into its slots from the motor side, laying the wires into their channels in the motor wall as it goes in. Then turn the module round and, from the far side, push the slack into the open space above or below the board in the bay. Each wire behaves a little differently, so take it slowly.',
+    parts: ['Module board, wired to the motor and the hall sensor'],
+    tools: [],
+    consumables: [],
+    cameras: [
+      { at: 0, dir: [-0.82, 0.34, -0.46], target: [-30, -14, 40], distance: 190 },
+      { at: 4.2, dir: [0.7, 0.36, -0.62], target: [-36, -10, -14], distance: 200 },
+      { at: 9.4, dir: [-0.82, 0.34, -0.46], target: [-30, -14, 40], distance: 170 },
+    ],
+    drum: 0,
+    placed: ['enclosure', 'cap', 'wires', 'motor', 'hall', 'nuts', 'retainer', 'retainerScrews'],
+    adds: ['board'],
+    aside: { board: BOARD_BEHIND },
+    wires: { loop: 1 },
+    duration: 14,
+    timeline: [
+      { type: 'slack', from: 1, to: 44, start: 0.8, dur: 2.8 },
+      { type: 'arrow', from: [-31.5, -35, 34], to: [-31.5, -35, 54], start: 0.8, dur: 2.8 },
+      { type: 'callout', text: 'Slack through the bay, out of the far side', anchor: [-30, -32, 50], start: 1.6, dur: 2.6 },
+      { type: 'move', part: 'board', from: BOARD_BEHIND, to: [0, 0, 0], start: 5.0, dur: 3.8 },
+      { type: 'slack', from: 44, to: 58, start: 5.0, dur: 3.8 },
+      { type: 'arrow', from: [-43, 24, -40], to: [-43, 24, -12], start: 5.0, dur: 3.8 },
+      { type: 'callout', text: 'Board edges in the slots, from the motor side', anchor: [-42.8, 18, -2], start: 5.4, dur: 3.6 },
+      { type: 'callout', text: 'Wires in their channels', anchor: [-31, -20, 0], start: 6.8, dur: 2.4 },
+      { type: 'slack', from: 58, to: 0, start: 10.0, dur: 3.2 },
+      { type: 'arrow', from: [-31.5, -35, 66], to: [-31.5, -35, 46], start: 10.0, dur: 3.2 },
+      { type: 'callout', text: 'Tuck the slack above or below the board', anchor: [-30, -32, 41], start: 10.2, dur: 3.8 },
+    ],
+  },
 ];
 
 export const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
@@ -242,6 +278,7 @@ export function evaluate(i, t) {
   for (const id of [...step.placed, ...step.adds]) state.parts[id].visible = true;
   for (const [id, offset] of Object.entries(step.aside || {})) Object.assign(state.parts[id], { visible: true, offset: [...offset] });
   const plugOut = { J3: step.wires?.plugOut?.J3 ?? 0, J5: step.wires?.plugOut?.J5 ?? 0 };
+  let loop = step.wires?.loop;
   // The part being added is highlighted while the step plays; once it is done, it is just fitted.
   if (t < step.duration) for (const id of step.adds) state.parts[id].highlight = true;
   // Flaps already fitted in earlier steps sit in place; in this step they follow the flaps action.
@@ -265,6 +302,8 @@ export function evaluate(i, t) {
         const closed = u < 0.15 ? 0 : u < 0.3 ? ease((u - 0.15) / 0.15) : u < 0.7 ? 1 : u < 0.85 ? ease((0.85 - u) / 0.15) : 0;
         state.props[a.id] = { approach, closed };
       }
+    } else if (a.type === 'slack') {
+      if (t >= a.start) loop = lerp(a.from, a.to, ease(p));
     } else if (a.type === 'plug') {
       if (t >= a.start) plugOut[a.connector] = lerp(a.from, a.to, ease(p));
     } else if (a.type === 'screw') {
@@ -296,6 +335,7 @@ export function evaluate(i, t) {
     offsets: { motor: state.parts.motor.offset, hall: state.parts.hall.offset, board: state.parts.board.offset },
     plugOut,
     sag: step.wires.sag || 0,
+    ...(step.wires.loop === undefined ? {} : { loop }),
   } : null;
   return state;
 }
