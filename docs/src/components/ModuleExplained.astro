@@ -1,13 +1,24 @@
 <div class="mx not-content" data-module-explained>
   <div class="mx-stage" data-stage>
     <canvas aria-label="A 3D model of one 33 mm split-flap module. Drag to turn it."></canvas>
+    <svg class="mx-leaders" data-leaders aria-hidden="true"></svg>
     <div class="mx-labels" data-labels aria-hidden="true"></div>
+    <p class="mx-loading" data-loading>Loading the 3D model…</p>
     <p class="mx-fallback" data-fallback hidden>This browser can't show the 3D model (WebGL is off or unavailable). The parts are listed below.</p>
   </div>
   <div class="mx-controls">
+    <div class="mx-row">
+      <span class="mx-group" role="group" aria-label="View">
+        <button type="button" data-view="threequarter" aria-pressed="true">Three-quarter</button>
+        <button type="button" data-view="front" aria-pressed="false">Front</button>
+        <button type="button" data-view="side" aria-pressed="false">Motor side</button>
+        <button type="button" data-view="far" aria-pressed="false">Far side</button>
+        <button type="button" data-view="exploded" aria-pressed="false">Exploded</button>
+      </span>
+    </div>
     <label class="mx-slider">
       <span>Assembled</span>
-      <input type="range" min="0" max="1" step="0.01" value="0" data-explode aria-label="Pull the module apart" />
+      <input type="range" min="0" max="1" step="0.005" value="0" data-explode aria-label="Pull the module apart" />
       <span>Exploded</span>
     </label>
     <div class="mx-row">
@@ -18,22 +29,35 @@
         <button type="button" data-speed="slow" aria-pressed="true">Slow motion</button>
         <button type="button" data-speed="quick" aria-pressed="false">Quick</button>
       </span>
-      <label class="mx-check"><input type="checkbox" data-enclosure checked /> Enclosure</label>
+      <span class="mx-group" role="group" aria-label="Enclosure">
+        <button type="button" data-enclosure="solid" aria-pressed="true">Enclosure</button>
+        <button type="button" data-enclosure="glass" aria-pressed="false">See-through</button>
+        <button type="button" data-enclosure="hidden" aria-pressed="false">Hidden</button>
+      </span>
     </div>
+    <p class="mx-info" data-info></p>
     <p class="mx-readout" data-readout></p>
     <p class="mx-status" data-status aria-live="polite"></p>
   </div>
 </div>
 
 <script>
-  import { mountModule } from '../lib/module-explained.js';
-
+  // Load three.js and build the model only when the viewer is about to scroll into view.
   for (const root of document.querySelectorAll<HTMLElement>('[data-module-explained]')) {
-    mountModule(root).catch((error) => {
-      const fallback = root.querySelector<HTMLElement>('[data-fallback]');
-      if (fallback) fallback.hidden = false;
-      console.error(error);
-    });
+    const start = () => {
+      import('../lib/module-explained.js')
+        .then(({ mountModule }) => mountModule(root))
+        .catch((error) => {
+          const fallback = root.querySelector<HTMLElement>('[data-fallback]');
+          if (fallback) fallback.hidden = false;
+          console.error(error);
+        })
+        .finally(() => root.querySelector<HTMLElement>('[data-loading]')?.remove());
+    };
+    const near = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) { near.disconnect(); start(); }
+    }, { rootMargin: '300px' });
+    near.observe(root);
   }
 </script>
 
@@ -42,40 +66,49 @@
     margin-block: 1.5rem;
     border: 1px solid var(--sl-color-hairline-light);
     border-radius: 0.25rem;
-    background: var(--sl-color-bg-sidebar);
+    background:
+      radial-gradient(120% 90% at 50% 35%, color-mix(in srgb, var(--sl-color-gray-5) 55%, transparent), transparent 70%),
+      var(--sl-color-bg-sidebar);
   }
   .mx-stage {
     position: relative;
     aspect-ratio: 4 / 3;
-    max-height: 70vh;
+    max-height: 75vh;
     width: 100%;
     overflow: hidden;
     cursor: grab;
   }
   .mx-stage:active { cursor: grabbing; }
   .mx-stage canvas { display: block; width: 100%; height: 100%; touch-action: pan-y; }
+  .mx-leaders { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .mx-leaders :global(line) { stroke: var(--sl-color-gray-2); stroke-width: 1; opacity: 0; transition: opacity 0.2s; }
+  .mx-leaders :global(circle) { fill: var(--sl-color-accent-high); opacity: 0; transition: opacity 0.2s; }
   .mx-labels { position: absolute; inset: 0; pointer-events: none; }
   .mx-labels :global(.mx-label) {
     position: absolute;
     left: 0;
     top: 0;
-    padding: 0.1rem 0.4rem;
-    border-radius: 0.2rem;
+    padding: 0.12rem 0.45rem;
+    border-radius: 999px;
     font: 500 0.7rem var(--sl-font-mono);
     white-space: nowrap;
     color: var(--sl-color-white);
-    background: color-mix(in srgb, var(--sl-color-bg) 82%, transparent);
-    border: 1px solid var(--sl-color-hairline-light);
-    transition: opacity 0.2s;
+    background: color-mix(in srgb, var(--sl-color-bg) 86%, transparent);
+    border: 1px solid var(--sl-color-hairline-shade);
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.2s, background 0.2s;
   }
-  .mx-fallback { position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; text-align: center; margin: 0; }
+  .mx-labels :global(.mx-label.mx-focus) { background: var(--sl-color-accent-low); border-color: var(--sl-color-accent); }
+  .mx-loading, .mx-fallback { position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; text-align: center; margin: 0; color: var(--sl-color-gray-2); }
   .mx-fallback[hidden] { display: none; }
   .mx-controls { display: grid; gap: 0.6rem; padding: 0.8rem 1rem 1rem; border-top: 1px solid var(--sl-color-hairline-light); }
   .mx-controls p { margin: 0; }
   .mx-slider { display: flex; align-items: center; gap: 0.6rem; font-size: 0.8rem; color: var(--sl-color-gray-2); }
-  .mx-slider input { flex: 1; accent-color: var(--sl-color-accent); }
+  .mx-slider input { flex: 1; min-width: 0; accent-color: var(--sl-color-accent); }
   .mx-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
-  .mx-group { display: inline-flex; gap: 0.25rem; margin-inline-start: 0.4rem; }
+  .mx-group { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; }
+  .mx-row > .mx-group:not(:first-child) { margin-inline-start: 0.4rem; }
   .mx button {
     font: 500 0.78rem var(--sl-font);
     color: inherit;
@@ -86,7 +119,12 @@
     cursor: pointer;
   }
   .mx button[aria-pressed='true'] { background: var(--sl-color-accent-low); border-color: var(--sl-color-accent); }
-  .mx-check { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.8rem; margin-inline-start: 0.4rem; }
+  .mx-info { font-size: 0.85rem; min-height: 2.6em; color: var(--sl-color-gray-1); }
   .mx-readout { font: 0.72rem var(--sl-font-mono); color: var(--sl-color-gray-2); overflow-wrap: anywhere; }
   .mx-status { font-size: 0.85rem; min-height: 1.4em; }
+  @media (max-width: 40rem) {
+    .mx-stage { aspect-ratio: 1 / 1; }
+    .mx-controls { padding: 0.7rem; }
+    .mx-row > .mx-group:not(:first-child) { margin-inline-start: 0; }
+  }
 </style>

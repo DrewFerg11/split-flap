@@ -1,0 +1,796 @@
+// The parts of one 33 mm module, built from simple shapes at the design's dimensions (see
+// module-data.js for the coordinates). Each part is its own group so it can be pulled apart and picked.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { FLAP, FLAPS, PIN_R, REST, STEP, BOARD, FOOTPRINTS, HALL, MAGNET_AT_REST, SLOT } from './module-data.js';
+import ART from './module-board-art.js';
+
+const tau = 2 * Math.PI;
+const deg = (d) => (d * Math.PI) / 180;
+
+// ---- materials -------------------------------------------------------------------------------------
+export function makeMaterials() {
+  const pla = (color, roughness = 0.78) => new THREE.MeshStandardMaterial({ color, roughness, metalness: 0 });
+  const metal = (color, roughness = 0.32) => new THREE.MeshStandardMaterial({ color, roughness, metalness: 1 });
+  return {
+    enclosure: pla('#3b3f46'),
+    drum: pla('#d8d4cb'),
+    flange: pla('#d8d4cb'),
+    retainer: pla('#2c2f35'),
+    cap: pla('#2c2f35'),
+    plate: pla('#7b8089'),
+    steel: metal('#c4c8ce', 0.28),
+    darkSteel: metal('#3d4046', 0.4),
+    brass: metal('#c9a55a', 0.35),
+    copper: metal('#b87333', 0.35),
+    gold: metal('#d7b45a', 0.25),
+    magnet: metal('#b9bcc2', 0.2),
+    pcbEdge: new THREE.MeshStandardMaterial({ color: '#16452c', roughness: 0.6 }),
+    encoderPcb: new THREE.MeshStandardMaterial({ color: '#1d6b40', roughness: 0.45 }),
+    chip: new THREE.MeshStandardMaterial({ color: '#1b1c1f', roughness: 0.55 }),
+    capTan: new THREE.MeshStandardMaterial({ color: '#b99a6b', roughness: 0.6 }),
+    jst: new THREE.MeshStandardMaterial({ color: '#ece6d6', roughness: 0.6 }),
+    header: new THREE.MeshStandardMaterial({ color: '#141417', roughness: 0.5 }),
+    alu: metal('#d9dde2', 0.3),
+    sleeve: new THREE.MeshStandardMaterial({ color: '#1c1f2a', roughness: 0.45 }),
+    led: new THREE.MeshStandardMaterial({ color: '#ff5a4a', roughness: 0.2, emissive: '#5a0e08' }),
+    hall: new THREE.MeshStandardMaterial({ color: '#202124', roughness: 0.5, emissive: '#000000' }),
+    flapEdge: new THREE.MeshStandardMaterial({ color: '#161618', roughness: 0.6, side: THREE.DoubleSide }),
+    hole: new THREE.MeshBasicMaterial({ color: '#0b0b0d' }),
+  };
+}
+
+// ---- small geometry helpers (design coordinates: extrusions run along z) ----------------------------
+const v2 = ([x, y]) => new THREE.Vector2(x, y);
+/** Points on an arc round (cx, cy) from a0 to a1 (degrees), inclusive. */
+function arc(cx, cy, r, a0, a1, n = 12) {
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const a = deg(a0 + ((a1 - a0) * i) / n);
+    return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+  });
+}
+const circle = (cx, cy, r, n = 24) => arc(cx, cy, r, 0, 360, n).slice(0, -1);
+const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+
+function shape(outline, holes = []) {
+  const s = new THREE.Shape(outline.map(v2));
+  for (const h of holes) s.holes.push(new THREE.Path(h.map(v2)));
+  return s;
+}
+/** An outline (with holes) extruded from z0 to z1, optionally with a small rounded edge. */
+function prism(outline, z0, z1, holes = [], bevel = 0) {
+  const geometry = new THREE.ExtrudeGeometry(shape(outline, holes), bevel
+    ? { depth: z1 - z0 - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 2, curveSegments: 24 }
+    : { depth: z1 - z0, bevelEnabled: false, curveSegments: 24 });
+  geometry.translate(0, 0, z0 + bevel);
+  return geometry;
+}
+/** A cylinder (or tube, with inner radius) along z. */
+function zCyl(r, z0, z1, inner = 0, segments = 40) {
+  if (inner) return prism(circle(0, 0, r, segments), z0, z1, [circle(0, 0, inner, segments)]);
+  const g = new THREE.CylinderGeometry(r, r, z1 - z0, segments);
+  g.rotateX(Math.PI / 2);
+  g.translate(0, 0, (z0 + z1) / 2);
+  return g;
+}
+const boxGeo = (x0, y0, z0, x1, y1, z1) => new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+const mesh = (geometry, material, shadows = true) => {
+  const m = new THREE.Mesh(geometry, material);
+  m.castShadow = shadows;
+  m.receiveShadow = shadows;
+  return m;
+};
+/** Merge geometries that share a material into one mesh per material. */
+function merged(byMaterial) {
+  const group = new THREE.Group();
+  for (const [material, geometries] of byMaterial) {
+    if (!geometries.length) continue;
+    const flat = geometries.map((g) => {
+      const n = g.index ? g.toNonIndexed() : g;
+      for (const name of Object.keys(n.attributes)) if (!['position', 'normal', 'uv'].includes(name)) n.deleteAttribute(name);
+      n.clearGroups();
+      return n;
+    });
+    group.add(mesh(mergeGeometries(flat, false), material));
+  }
+  return group;
+}
+class Bin {
+  constructor() { this.map = new Map(); }
+  add(material, geometry) { if (!this.map.has(material)) this.map.set(material, []); this.map.get(material).push(geometry); }
+  build() { return merged(this.map); }
+}
+
+// A countersunk M3 screw along +axis from its head at the origin, `length` long.
+function screwGeometries(bin, m, length, { wood = false } = {}) {
+  bin.add(m.steel, new THREE.CylinderGeometry(1.5, 3.0, 1.7, 28).translate(0, 0.85, 0));
+  const shank = new THREE.CylinderGeometry(1.45, 1.45, length - 1.7 - (wood ? 2 : 0), 20).translate(0, 1.7 + (length - 1.7 - (wood ? 2 : 0)) / 2, 0);
+  bin.add(m.steel, shank);
+  if (wood) bin.add(m.steel, new THREE.ConeGeometry(1.45, 2, 20).rotateX(Math.PI).translate(0, length - 1, 0));
+  // thread crests
+  for (let y = 2.4; y < length - (wood ? 2.2 : 0.6); y += 0.5) {
+    bin.add(m.steel, new THREE.TorusGeometry(1.48, 0.12, 4, 20).rotateX(Math.PI / 2).translate(0, y, 0));
+  }
+  const socket = new THREE.CylinderGeometry(1.15, 1.15, 0.12, 6).translate(0, -0.05, 0);
+  bin.add(m.hole, socket);
+}
+/** Screws as a group: each [position, axis] with the head at position, pointing along axis. */
+function screws(m, list, length, opts) {
+  const group = new THREE.Group();
+  for (const [p, axis] of list) {
+    const bin = new Bin();
+    screwGeometries(bin, m, length, opts);
+    const s = bin.build();
+    s.position.set(...p);
+    s.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...axis).normalize());
+    group.add(s);
+  }
+  return group;
+}
+
+function tabScrewGroup(m, list) {
+  const group = new THREE.Group();
+  for (const [x, y, dir, length] of list) group.add(screws(m, [[[x, y, 4.5], [0, dir, 0]]], length));
+  return group;
+}
+
+// ---- enclosure -----------------------------------------------------------------------------------
+// One printed part: the motor wall (z 0–6.8), the body round the flaps and the board (z 6.8–41), the far
+// rim (z 41–42) and three lugs (z 42–49) that plug into the next module's motor wall.
+const BODY = [
+  [22, 34], [-47.9, 34], [-47.9, -40.4], [22, -40.4], [22, -35.6], [21.6, -35.6], [21.1, -36.1], [19.3, -38.4], [-2, -38.4],
+  ...arc(-2, -22.9, 15.5, -90, -137.9, 8).slice(1), [-24, -21.6],
+  ...arc(0, 0, 32.3, 222, 99.6, 36).slice(1), [-4.1, 31.9], [2.6, 31.1], [9.1, 29.3], [15.3, 26.6], [21, 23.1], [21.1, 23.1], [21.1, 21.5], [22, 21.5],
+];
+// The board bay behind the curved partition, with the two slots the board's edges ride in.
+const BAY = [
+  [-40.7, 19.6], [-40.4, 20.5], [-39.7, 21.3], [-38.7, 21.6], [-36.8, 22.1], [-35.4, 23.5], [-34.9, 25.4], [-34.9, 30.5],
+  [-34.6, 31.5], [-33.9, 32.2], [-32.9, 32.5], [-20.4, 32.5], [-19.9, 32.4], [-19.6, 32.1], [-19.4, 31.7], [-19.5, 30.9], [-26.8, 20.2],
+  ...arc(0, 0, 33.51, 143, 222, 28).slice(1), [-22.9, -24.7], [-22.4, -25.6], [-22.5, -26.6], [-23, -27.5], [-25.5, -29.6],
+  [-26.1, -30.3], [-26.6, -31.1], [-29.4, -36.8], [-30.1, -37.6], [-31, -38.2], [-32.1, -38.4], [-37.7, -38.4], [-39.2, -38], [-40.3, -36.9],
+  [-40.7, -35.4], [-40.7, -34.6], [-41.1, -34.2], [-41.5, -34.2], [-41.9, -34.6], [-41.9, -35.8], [-43.8, -35.8], [-43.8, -34.6],
+  [-44.2, -34.2], [-44.9, -34.2], [-45.5, -34.1], [-45.8, -33.7], [-45.9, -33.2], [-45.9, 16.4], [-45.8, 16.9], [-45.5, 17.2], [-45, 17.4],
+  [-44.2, 17.4], [-43.8, 17.8], [-43.8, 18.9], [-41.9, 18.9], [-41.9, 17.8], [-41.5, 17.4], [-41.1, 17.4], [-40.7, 17.8],
+];
+// The opening through the outer layers of the motor wall: the motor slot, open back into the board bay,
+// and the channel the hall sensor's leads run in.
+// From the motor slot's top edge, round the board bay, to the bottom of the hall channel.
+const WALL_BAY = [
+  [-32.9, 6.2], ...arc(0, 0, 33.51, 169.3, 143, 10).slice(1, -1), [-26.8, 20.2],
+  [-19.5, 30.9], [-19.4, 31.7], [-19.6, 32.1], [-19.9, 32.4], [-20.4, 32.5], [-32.9, 32.5], [-33.9, 32.2], [-34.6, 31.5], [-34.9, 30.5],
+  [-34.9, 25.4], [-35.4, 23.5], [-36.8, 22.1], [-38.7, 21.6], [-39.7, 21.3], [-40.4, 20.5], [-40.7, 19.6], [-40.7, 17.8], [-41.1, 17.4],
+  [-41.5, 17.4], [-41.9, 17.8], [-41.9, 18.9], [-43.8, 18.9], [-43.8, 17.8], [-44.2, 17.4], [-45, 17.4], [-45.5, 17.2], [-45.8, 16.9],
+  [-45.9, 16.4], [-45.9, -33.2], [-45.8, -33.7], [-45.5, -34.1], [-44.9, -34.2], [-44.2, -34.2], [-43.8, -34.6], [-43.8, -35.8],
+  [-41.9, -35.8], [-41.9, -34.6], [-41.5, -34.2], [-41.1, -34.2], [-40.7, -34.6], [-40.7, -35.4], [-40.3, -36.9], [-39.2, -38],
+  [-37.7, -38.4], [-32.1, -38.4], [-31, -38.2], [-30.1, -37.6], [-29.4, -36.8], [-26.6, -31.1], [-26.1, -30.3], [-25.5, -29.6], [-23, -27.5],
+  [-22.5, -26.6], [-22.4, -25.6], [-22.9, -24.7], [-24.9, -22.4], [-26.8, -20.2], [-28.4, -17.7],
+];
+const HALL_POCKET_EDGE = [[-3.1, -14.6], [-3.1, -15.1], [0.3, -15.1], [0.3, -10.7], [-3.1, -10.7], [-3.1, -11.2]];
+// The motor slot, open back into the board bay, and the channel the hall sensor's leads run in; a rib
+// between slot and channel runs back from the solid wall beside the hall pocket.
+const WALL_OPENING = [
+  [5.2, 5.9], [4.9, 6.2], ...WALL_BAY, [-12, -17.7], ...HALL_POCKET_EDGE, [-12, -8.1], [-32.5, -8.1], [-32.85, -6.2], [4.9, -6.2], [5.2, -5.9],
+];
+// The outer 2 mm also has the recess the retainer bar sits in, straddling the slot and the channel.
+const WALL_OPENING_OUTER = [
+  [5.2, 5.9], [4.9, 6.2], [-5.52, 6.2], [-5.52, 16.3], [-13.52, 16.3], [-13.52, 6.2], ...WALL_BAY, [-13.52, -17.7], [-13.52, -27.73],
+  [-5.52, -27.73], [-5.52, -15.44], ...HALL_POCKET_EDGE, [-5.52, -10.36], [-5.52, -6.2], [4.9, -6.2], [5.2, -5.9],
+];
+const POCKETS = [
+  [[10.8, 32.4], [20.3, 32.4], [20.3, 24.6], [15.7, 27.3], [10.8, 29.5]],
+  rect(-46.2, 23.9, -37.2, 32.4),
+  [[-28.4, -38.7], [-11, -38.7], [-11, -36.7], [-12.5, -35.6], [-14.2, -34], [-16.7, -31.2], [-24.6, -31.2]],
+];
+const OUTER = rect(-47.9, -40.4, 22, 34);
+// The retainer bar's two screws, and the hex traps for their nuts on the wall's inside face: 5.7 across
+// the flats (flats level, corners toward front and back), from z 3.5 to the inside face at z 6.8.
+const SCREW_AT = [[-9.52, 12.3], [-9.52, -23.73]];
+const trap = ([x, y]) => Array.from({ length: 6 }, (_, i) => [x + 3.29 * Math.cos(deg(60 * i)), y + 3.29 * Math.sin(deg(60 * i))]);
+// Tab screws lock the next module's lugs into this module's motor-wall pockets, 4.5 in from the motor
+// face: [x, y of the outer face, pointing in, length].
+const TAB_SCREWS = [[17, 34.05, -1, 6], [-41.95, 34.05, -1, 8], [-22, -40.4, 1, 8]];
+const HALL_POCKET = rect(-3.1, -15.1, 0.3, -10.7);
+const MOTOR_POCKET = [[5.15, 5.85], [4.85, 6.15], [-4.85, 6.15], [-5.15, 5.85], [-5.15, -5.85], [-4.85, -6.15], [4.85, -6.15], [5.15, -5.85]];
+
+// The three corner blocks on the far rim and the lugs that carry on from them: [outline, pilot hole x].
+export const LUGS = [
+  [[[19.2, 25.6], [20.1, 26.1], [20.1, 31.6], [19.7, 32], [11.4, 32], [11, 31.6], [11, 29.8], [15.2, 27.9]], 17],
+  [[[-45.6, 24.1], [-37.8, 24.1], [-37.4, 24.5], [-37.4, 31.6], [-37.8, 32], [-45.6, 32], [-46, 31.6], [-46, 24.5]], -41.95],
+  [[[-28, -38.4], [-11.2, -38.4], [-11.2, -36.8], [-12.9, -35.6], [-14.4, -34.1], [-16.8, -31.4], [-24.5, -31.4]], -22],
+];
+
+function bodyWithSlot() {
+  // BODY's back edge runs down x = -47.9; detour in through the slot, round the bay the other way (so the
+  // bay is outside the outline here) and back out.
+  const k = BAY.findIndex(([x, y]) => x === -45.9 && y === 16.4);
+  const bay = [...BAY.slice(k), ...BAY.slice(0, k)];
+  const back = BODY.findIndex(([x, y]) => x === -47.9 && y === 34);
+  return [
+    ...BODY.slice(0, back + 1),
+    [-47.9, SLOT.y1], [-45.9, SLOT.y1], ...bay, [-45.9, SLOT.y0], [-47.9, SLOT.y0],
+    ...BODY.slice(back + 1),
+  ];
+}
+
+/** Keep the part of a polygon on one side of the line x = at (side +1: x >= at, -1: x <= at). */
+function clipX(points, at, side) {
+  const inside = ([x]) => side * (x - at) >= 0;
+  const out = [];
+  points.forEach((p, i) => {
+    const q = points[(i + 1) % points.length];
+    if (inside(p)) out.push(p);
+    if (inside(p) !== inside(q)) {
+      const t = (at - p[0]) / (q[0] - p[0]);
+      out.push([at, p[1] + t * (q[1] - p[1])]);
+    }
+  });
+  return out;
+}
+
+/**
+ * A lug: the block's outline from z 42 to 49, with a round vertical hole (r 1.25) at x = hx, z = 45.5,
+ * straight through from top to bottom. Across the hole's height the lug is built in thin slices of its
+ * own outline, each cut back either side of the hole's width at that height, so nothing leaves the outline.
+ */
+export function lugWithHole(outline, hx) {
+  const r = 1.25, hz = 45.5, slices = 16;
+  const out = [prism(outline, 42, hz - r), prism(outline, hz + r, 49)];
+  for (let i = 0; i < slices; i++) {
+    const z0 = hz - r + (2 * r * i) / slices, z1 = z0 + (2 * r) / slices;
+    const half = Math.sqrt(Math.max(0, r * r - ((z0 + z1) / 2 - hz) ** 2));
+    out.push(prism(clipX(outline, hx - half, -1), z0, z1), prism(clipX(outline, hx + half, 1), z0, z1));
+  }
+  return out;
+}
+
+function buildEnclosure(m) {
+  const g = new THREE.Group();
+  const screwHoles = SCREW_AT.map(([x, y]) => circle(x, y, 1.7, 20));
+  const add = (geometry) => g.add(mesh(geometry, m.enclosure));
+  // Motor wall, outside in: a recess for the retainer bar, the solid wall, then a 1 mm skin that closes the
+  // motor slot behind the motor but leaves its pocket, the hall pocket and the board bay open.
+  // The outer 1.1 mm steps in all round, so the next module's far rim slides over it.
+  add(prism(rect(-46.8, -39.25, 20.9, 32.9), 0, 1.1, [WALL_OPENING_OUTER, ...POCKETS], 0.15));
+  add(prism(OUTER, 1.1, 2, [WALL_OPENING_OUTER, ...POCKETS]));
+  add(prism([[-32.5, -8.1], [-13.52, -8.1], [-13.52, -6.2], [-32.85, -6.2]], 0, 2)); // the rib, cut off by the recess
+  add(prism(OUTER, 2, 3.5, [WALL_OPENING, ...POCKETS, ...screwHoles]));
+  add(prism(OUTER, 3.5, 5.8, [WALL_OPENING, ...POCKETS, ...SCREW_AT.map(trap)]));
+  add(prism(OUTER, 5.8, 6.8, [BAY, MOTOR_POCKET, HALL_POCKET, ...POCKETS, ...SCREW_AT.map(trap)]));
+  // Two ribs keep the hall sensor's three leads apart in their channel.
+  add(prism(rect(-22, -15.2, -13.7, -14.2), 0, 5.8));
+  add(prism(rect(-22, -11.6, -13.7, -10.6), 0, 5.8));
+  // Body: top, floor, back wall, the curved partition between flaps and board, the bezels. Between z 28.77
+  // and 33.97 the access slot opens the board bay through the back wall, so that stretch of the body is
+  // one outline that runs in through the slot and round the bay.
+  add(prism(BODY, 6.8, SLOT.z0, [BAY]));
+  add(prism(bodyWithSlot(), SLOT.z0, SLOT.z1));
+  add(prism(BODY, SLOT.z1, 41, [BAY]));
+  // Motor boss: the motor sits in its pocket; the drum's inner tube turns on the outside.
+  add(prism(circle(0, 0, 9.25, 48), 6.8, 30.9, [MOTOR_POCKET]));
+  // Far rim, open across the window, and the corner blocks the lugs grow from.
+  add(prism([[22, 34], [-47.9, 34], [-47.9, -40.4], [22, -40.4], [22, -35.6], [21.6, -35.6], [21.1, -36.1], [21.1, -39.4], [-46.9, -39.4], [-46.9, 33], [21.1, 33], [21.1, 21.5], [22, 21.5]], 41, 42, [], 0.15));
+  for (const [b] of LUGS) add(prism(b, 41, 42));
+  // Lugs: each corner block carries on as a solid lug (z 42–49) that slides into the next module's pocket,
+  // with a Ø2.5 pilot hole straight through it, top to bottom, for the tab screw.
+  for (const [outline, hx] of LUGS) add(mergeGeometries(lugWithHole(outline, hx)));
+  // Dovetail rails on the back for the wall plate.
+  const lower = [[-47.9, -22.8], [-50.1, -20.6], [-51, -21], [-51, -36.6], [-50.1, -36.9], [-47.9, -34.8]];
+  const upper = [[-47.9, 28.4], [-50.1, 30.6], [-51, 30.2], [-51, 14.6], [-50.1, 14.3], [-47.9, 16.4]];
+  add(prism(lower, 1.1, 21, [], 0.15));
+  add(prism(upper, 22, 42, [], 0.15));
+  // "v1.0" engraved in the bottom face near the back.
+  const canvas = document.createElement('canvas');
+  canvas.width = 256; canvas.height = 96;
+  const c = canvas.getContext('2d');
+  c.fillStyle = 'rgba(20,22,26,0.85)';
+  c.font = '700 84px "Archivo", sans-serif';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText('v1.0', 128, 52);
+  const engraving = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(canvas), alphaTest: 0.5, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 });
+  engraving.map.colorSpace = THREE.SRGBColorSpace;
+  const label = new THREE.Mesh(new THREE.PlaneGeometry(11, 4.1), engraving);
+  label.rotation.set(Math.PI / 2, 0, Math.PI / 2); // face down, reading along the module's width
+  label.position.set(-42.5, -40.42, 20.5);
+  g.add(label);
+  return g;
+}
+// ---- drum, flange, socket cap -------------------------------------------------------------------
+function pinHoles(r = 0.8) {
+  return Array.from({ length: FLAPS }, (_, k) => {
+    const a = REST + k * STEP;
+    return circle(PIN_R * Math.cos(a), PIN_R * Math.sin(a), r, 10);
+  });
+}
+const KEY = [[-5.5, 11.3], [7.7, 9.9], ...arc(0, 0, 12.5, 52, 26, 4).slice(1, -1), [11.3, 5.5], [9.9, -7.7],
+  ...arc(0, 0, 12.5, -38, -64, 4).slice(1, -1), [5.5, -11.3], [-6.6, -10], [-11.2, -4.3], [-9.9, 7.7], ...arc(0, 0, 12.5, 142, 116, 4).slice(1, -1)];
+
+function buildDrum(m) {
+  const g = new THREE.Group();
+  const d = m.drum;
+  // Far disc with the 52 pin holes and a D bore for the motor shaft.
+  const bore = arc(0, 0, 1.675, -44.5, 224.5, 18); // the chord closing the arc is the flat
+  g.add(mesh(prism(circle(0, 0, 22.05, 96), 38.95, 40.7, [...pinHoles(), bore], 0.15), d));
+  g.add(mesh(prism(circle(0, 0, 3.5, 32), 36.87, 38.95, [bore]), d));
+  g.add(mesh(zCyl(16.7, 8.85, 38.95, 15.5, 72), d)); // outer tube
+  g.add(mesh(zCyl(10.3, 8.85, 38.95, 9.5, 56), d)); // inner tube, turning on the motor boss
+  g.add(mesh(zCyl(15.5, 33.13, 38.95, 10.3, 56), d)); // web joining them at the far end
+  g.add(mesh(prism(KEY, 7.1, 8.85, [circle(0, 0, 9.5, 40)]), d)); // key into the flange
+  // A small index mark on the far disc, to see it turn.
+  g.add(mesh(boxGeo(-0.3, 13, 40.7, 0.3, 17, 40.85), m.cap, false));
+  return g;
+}
+
+function buildFlange(m) {
+  const g = new THREE.Group();
+  const a = MAGNET_AT_REST;
+  const mx = HALL.r * Math.cos(a), my = HALL.r * Math.sin(a);
+  g.add(mesh(prism(circle(0, 0, 22.05, 96), 7.1, 8.85, [...pinHoles(), KEY, circle(mx, my, 1.55, 16)], 0.15), m.flange));
+  // The Ø3 × 1 magnet, set into the flange's motor side.
+  const magnet = mesh(zCyl(1.5, 7.39, 8.41, 0, 24), m.magnet);
+  magnet.position.set(mx, my, 0);
+  g.add(magnet);
+  return g;
+}
+
+// Two M1.6 screws hold the socket cap to the gearbox, through counterbored holes over the gearbox posts.
+const CAP_SCREWS = [[-2.8, 3.8], [2.8, -3.8]];
+function buildCap(m) {
+  const g = new THREE.Group();
+  g.add(mesh(prism(circle(0, 0, 9.25, 48), 30.93, 31.53, [circle(0, 0, 2.3, 20), ...CAP_SCREWS.map(([x, y]) => circle(x, y, 0.95, 14))]), m.cap));
+  g.add(mesh(prism(circle(0, 0, 9.25, 48), 31.53, 32.53, [circle(0, 0, 2.3, 20), ...CAP_SCREWS.map(([x, y]) => circle(x, y, 1.7, 16))], 0.12), m.cap));
+  const bin = new Bin();
+  for (const [x, y] of CAP_SCREWS) {
+    bin.add(m.darkSteel, zCyl(1.45, 31.53, 32.43, 0, 20).translate(x, y, 0)); // head, Ø2.9 × 0.9
+    bin.add(m.hole, new THREE.CircleGeometry(0.45, 4).translate(x, y, 32.44)); // cross recess
+    bin.add(m.darkSteel, zCyl(0.8, 27.53, 31.53, 0, 12).translate(x, y, 0));
+  }
+  g.add(bin.build());
+  return g;
+}
+
+/** Two M3 hex nuts (5.5 across the flats, 2.4 thick), seated on the floors of their traps. */
+function buildNuts(m) {
+  const bin = new Bin();
+  for (const [x, y] of SCREW_AT) {
+    const hex = Array.from({ length: 6 }, (_, i) => [x + 3.175 * Math.cos(deg(60 * i)), y + 3.175 * Math.sin(deg(60 * i))]);
+    bin.add(m.steel, prism(hex, 3.5, 5.9, [circle(x, y, 1.5, 20)], 0.12));
+  }
+  return bin.build();
+}
+
+// ---- flaps (one instanced mesh, faces from one texture atlas) --------------------------------------
+export const COLOURS = { yellow: '#f2c230', blue: '#1f5fbf', orange: '#ee7a1f', green: '#23a05a', red: '#c8231f', white: '#eeeeea' };
+export const ITEMS = ['', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?\'-:/&', ...Object.keys(COLOURS).map((c) => 'c:' + c)];
+
+const COLS = 8, ROWS = 13, CELL_W = 256, CELL_H = 172;
+/** Atlas cell for flap k's front (top half of character k) or back (bottom half of character k + 1). */
+const cellOf = (k, back) => { const i = back ? FLAPS + k : k; return [(i % COLS) / COLS, 1 - (Math.floor(i / COLS) + 1) / ROWS]; };
+
+async function flapAtlas() {
+  try { await document.fonts.load('100px "League Gothic"'); } catch { /* fall back to the system font */ }
+  const canvas = document.createElement('canvas');
+  canvas.width = COLS * CELL_W;
+  canvas.height = ROWS * CELL_H;
+  const ctx = canvas.getContext('2d');
+  ctx.font = '100px "League Gothic", "Arial Narrow", sans-serif';
+  const cap = ctx.measureText('H').actualBoundingBoxAscent || 72;
+  const pxPerMm = CELL_H / FLAP.length;
+  const capPx = 38 * pxPerMm; // characters 38 mm tall, centred on the split
+  const size = (100 * capPx) / cap;
+  const split = FLAP.tail / FLAP.length; // the hinge, from the tail end
+  const draw = (i, item, back) => {
+    const x = (i % COLS) * CELL_W, y = Math.floor(i / COLS) * CELL_H;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, CELL_W, CELL_H);
+    ctx.clip();
+    ctx.fillStyle = item.startsWith('c:') ? COLOURS[item.slice(2)] : '#141416';
+    ctx.fillRect(x, y, CELL_W, CELL_H);
+    if (item && !item.startsWith('c:')) {
+      ctx.fillStyle = '#f1eee6';
+      ctx.font = size + 'px "League Gothic", "Arial Narrow", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      // The front's hinge is near the bottom of its cell (the tip is up); the back is the other way up.
+      const splitY = back ? y + split * CELL_H : y + (1 - split) * CELL_H;
+      ctx.fillText(item, x + CELL_W / 2, splitY + capPx / 2);
+    }
+    ctx.restore();
+  };
+  ITEMS.forEach((item, k) => { draw(k, item, false); draw(FLAPS + k, ITEMS[(k + 1) % FLAPS], true); });
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+/** One flap: hinge at the origin, its length along +x, its width along z, 0.48 thick along y. */
+function flapGeometry() {
+  const { t, tail, length, neck, z0, z1, neckZ0, neckZ1 } = FLAP;
+  const tip = length - tail;
+  // Outline in (x = along the flap, z = across): tabs at the hinge, a narrow neck, the full face.
+  const outline = [
+    [-tail, neckZ0 + 0.5], [-0.4, neckZ0], [-0.4, 7.9], [0.4, 7.9], [0.4, neckZ0], [neck - tail, neckZ0],
+    [neck - tail, z0 + 0.5], [neck - tail + 0.5, z0], [tip - 0.5, z0], [tip, z0 + 0.5], [tip, z1 - 0.5], [tip - 0.5, z1],
+    [neck - tail + 0.5, z1], [neck - tail, z1 - 0.5], [neck - tail, neckZ1], [0.4, neckZ1], [0.4, 39.9], [-0.4, 39.9], [-0.4, neckZ1],
+    [-tail, neckZ1 - 0.5],
+  ];
+  const pts = outline.map(([x, z]) => new THREE.Vector2(x, z));
+  const tris = THREE.ShapeUtils.triangulateShape(pts, []);
+  const pos = [], nrm = [], uv = [];
+  const groups = [];
+  const inset = (s) => 0.012 + 0.976 * s; // keep clear of the neighbouring atlas cells
+  const u = (z) => inset((z1 - z) / (z1 - z0));
+  // One triangle, wound so it faces along n.
+  const tri = (ps, n, qs) => {
+    const [a, b, c] = ps.map((p) => new THREE.Vector3(...p));
+    const facing = new THREE.Vector3().crossVectors(b.clone().sub(a), c.clone().sub(a)).dot(new THREE.Vector3(...n));
+    const order = facing >= 0 ? [0, 1, 2] : [0, 2, 1];
+    for (const i of order) { pos.push(...ps[i]); nrm.push(...n); uv.push(...qs[i]); }
+  };
+  // Front (y = -t/2, facing the viewer while the flap stands): up the cell is toward the tip.
+  let start = 0;
+  for (const ids of tris) {
+    tri(ids.map((i) => [outline[i][0], -t / 2, outline[i][1]]), [0, -1, 0], ids.map((i) => [u(outline[i][1]), inset((outline[i][0] + tail) / length)]));
+  }
+  groups.push([start, pos.length / 3 - start, 0]); start = pos.length / 3;
+  // Back (y = +t/2, facing the viewer once the flap hangs): up the cell is toward the hinge.
+  for (const ids of tris) {
+    tri(ids.map((i) => [outline[i][0], t / 2, outline[i][1]]), [0, 1, 0], ids.map((i) => [u(outline[i][1]), inset((tip - outline[i][0]) / length)]));
+  }
+  groups.push([start, pos.length / 3 - start, 1]); start = pos.length / 3;
+  // Edges, facing outward from the outline's centre line.
+  const mid = new THREE.Vector2((tip - tail) / 2, (z0 + z1) / 2);
+  for (let i = 0; i < outline.length; i++) {
+    const [xa, za] = outline[i], [xb, zb] = outline[(i + 1) % outline.length];
+    let n = new THREE.Vector3(zb - za, 0, -(xb - xa)).normalize();
+    if (n.x * ((xa + xb) / 2 - mid.x) + n.z * ((za + zb) / 2 - mid.y) < 0) n = n.negate();
+    const nn = [n.x, n.y, n.z], q = [[0, 0], [0, 0], [0, 0]];
+    tri([[xa, -t / 2, za], [xb, -t / 2, zb], [xb, t / 2, zb]], nn, q);
+    tri([[xa, -t / 2, za], [xb, t / 2, zb], [xa, t / 2, za]], nn, q);
+  }
+  groups.push([start, pos.length / 3 - start, 2]);
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  for (const [s, c, mi] of groups) geometry.addGroup(s, c, mi);
+  return geometry;
+}
+
+/** A face material that reads its atlas cell from a per-flap attribute. */
+function atlasMaterial(map, attribute) {
+  const material = new THREE.MeshStandardMaterial({ map, roughness: 0.5, metalness: 0 });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uCell = { value: new THREE.Vector2(1 / COLS, 1 / ROWS) };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nattribute vec2 ${attribute};\nuniform vec2 uCell;`)
+      .replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv = uv * uCell + ${attribute};`);
+  };
+  material.customProgramCacheKey = () => 'flap-' + attribute;
+  return material;
+}
+
+async function buildFlaps(m) {
+  const geometry = flapGeometry();
+  const front = new Float32Array(FLAPS * 2), back = new Float32Array(FLAPS * 2);
+  for (let k = 0; k < FLAPS; k++) {
+    front.set(cellOf(k, false), k * 2);
+    back.set(cellOf(k, true), k * 2);
+  }
+  geometry.setAttribute('aFront', new THREE.InstancedBufferAttribute(front, 2));
+  geometry.setAttribute('aBack', new THREE.InstancedBufferAttribute(back, 2));
+  const atlas = await flapAtlas();
+  const flaps = new THREE.InstancedMesh(geometry, [atlasMaterial(atlas, 'aFront'), atlasMaterial(atlas, 'aBack'), m.flapEdge], FLAPS);
+  flaps.castShadow = true;
+  flaps.receiveShadow = true;
+  flaps.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  flaps.frustumCulled = false;
+  return flaps;
+}
+
+// ---- N20 gear motor with its encoder ---------------------------------------------------------------
+function buildMotor(m) {
+  const bin = new Bin();
+  // Encoder: a Ø9.2 magnet disc on the motor's back shaft, a small board with two hall chips, and its
+  // six-pin connector pointing back toward the module board.
+  bin.add(m.chip, zCyl(4.6, 0.8, 2.6, 0, 40));
+  bin.add(m.steel, zCyl(0.5, 0.6, 0.8, 0, 12));
+  bin.add(m.encoderPcb, boxGeo(-13.5, -6, 5.6, 5, 6, 6.6));
+  bin.add(m.chip, boxGeo(-4.2, 3.6, 4.7, -1.8, 5.2, 5.6));
+  bin.add(m.chip, boxGeo(-4.2, -5.2, 4.7, -1.8, -3.6, 5.6));
+  bin.add(m.jst, boxGeo(-13.5, -5.25, 2.1, -8.5, 5.25, 5.6));
+  for (let i = 0; i < 6; i++) bin.add(m.gold, boxGeo(-13.6, -3.75 + i * 1.5 - 0.25, 3.5, -12.8, -3.75 + i * 1.5 + 0.25, 4.0));
+  // Motor can: Ø12 with two flats 10 apart.
+  const can = arc(0, 0, 6, 33.6, 146.4, 16).concat(arc(0, 0, 6, 213.6, 326.4, 16));
+  bin.add(m.steel, prism(can, 6.8, 21.9, [], 0.3));
+  bin.add(m.brass, zCyl(2.5, 5.7, 6.8, 0, 24)); // rear bearing
+  bin.add(m.copper, boxGeo(-0.75, 3.5, 5, 0.75, 4, 6.8));
+  bin.add(m.copper, boxGeo(-0.75, -4, 5, 0.75, -3.5, 6.8));
+  // Gearbox: three plates on four posts with the gear train between them.
+  for (const [z0, z1] of [[21.9, 22.7], [25.15, 25.95], [30.13, 30.93]]) bin.add(m.steel, boxGeo(-5, -6, z0, 5, 6, z1));
+  for (const [x, y] of [[2.8, -3.8], [-2.8, 3.8], [2.8, 3.8], [-2.8, -3.8]]) bin.add(m.steel, zCyl(0.6, 22.7, 30.13, 0, 12).translate(x, y, 0));
+  const gear = (r, teeth, z0, z1, x = 0, y = 0) => {
+    const pts = [];
+    for (let i = 0; i < teeth * 2; i++) { const a = (i / (teeth * 2)) * 360; pts.push([x + (i % 2 ? r : r * 0.86) * Math.cos(deg(a)), y + (i % 2 ? r : r * 0.86) * Math.sin(deg(a))]); }
+    return prism(pts, z0, z1);
+  };
+  bin.add(m.brass, gear(2.9, 18, 26.2, 27.0));
+  bin.add(m.brass, gear(1.9, 12, 23.2, 24.0, 2.0, -0.5));
+  bin.add(m.brass, gear(2.6, 16, 23.8, 24.6, -1.4, 2.6));
+  bin.add(m.brass, gear(1.4, 10, 27.4, 28.2, -1.0, -3.0));
+  bin.add(m.brass, gear(2.97, 20, 28.5, 30.0));
+  bin.add(m.brass, zCyl(2, 30.93, 31.73, 0, 24)); // output bearing
+  // Ø3 output shaft with its D flat, into the drum's far hub.
+  bin.add(m.steel, prism(arc(0, 0, 1.5, -41.8, 221.8, 20), 30, 41.1));
+  return bin.build();
+}
+
+// ---- hall sensor, retainer bar -----------------------------------------------------------------
+function buildHall(m) {
+  const g = new THREE.Group();
+  const x = HALL.r * Math.cos(HALL.theta), y = HALL.r * Math.sin(HALL.theta);
+  // A3144 in its TO-92S body: 4 × 3 × 1.5, flat face toward the magnet, leads running back in the channel.
+  const body = mesh(prism([[0, -2], [2.4, -2], [3, -1.4], [3, 1.4], [2.4, 2], [0, 2]], 4.67, 6.21), m.hall);
+  body.position.set(x - 1.5, y, 0);
+  g.add(body);
+  const bin = new Bin();
+  for (const dy of [-1.27, 0, 1.27]) bin.add(m.steel, boxGeo(x - 1.5 - 3.5, y + dy - 0.2, 5.25, x - 1.5, y + dy + 0.2, 5.65));
+  g.add(bin.build());
+  g.userData.body = body;
+  return g;
+}
+
+function buildRetainer(m) {
+  const g = new THREE.Group();
+  const holes = SCREW_AT.map(([x, y]) => circle(x, y, 1.7, 20));
+  g.add(mesh(prism(rect(-13.4, -27.6, -5.7, 16.2), 0.24, 2.0, holes, 0.15), m.retainer));
+  g.add(mesh(prism([[-13.4, 16.2], [-5.7, 16.2], [-5.7, -10.5], [-11.9, -8.3], [-13.4, -8.3], [-13.4, -6], [-8.2, -6], [-8.2, 6], [-13.4, 6]], 2.0, 4.01, holes), m.retainer));
+  g.add(mesh(prism([[-13.4, -17.7], [-12, -17.7], [-5.7, -15.5], [-5.7, -27.6], [-13.4, -27.6]], 2.0, 4.01, holes), m.retainer));
+  return g;
+}
+
+// ---- module board ---------------------------------------------------------------------------------
+// Parts by footprint: [length along x, width, height, body material, leads per long side, pitch].
+const PARTS = {
+  c0603: [1.6, 0.8, 0.45, 'capTan'], r0603: [1.6, 0.8, 0.45, 'chip'], led0603: [1.6, 0.8, 0.5, 'led'], r1206: [3.2, 1.6, 0.55, 'chip'],
+  sot23: [2.9, 1.3, 1.0, 'chip'], sot89: [4.5, 2.5, 1.5, 'chip'], sod123: [2.7, 1.6, 1.1, 'chip'], sma: [4.3, 2.6, 2.1, 'chip'],
+  f1812: [4.5, 3.2, 1.0, 'capTan'], soic8: [4.9, 3.9, 1.5, 'chip', 4, 1.27], tssop20: [6.5, 4.4, 1.1, 'chip', 10, 0.65], htsop8: [4.9, 3.9, 1.2, 'chip', 4, 1.27],
+};
+
+// The board's two faces, drawn from its KiCad layout (module-board-art.js): solder mask over copper tracks
+// and pours, gold pads, vias and silkscreen. The back is drawn as seen from behind.
+const ART_PX = 14; // pixels per mm
+function artBounds() {
+  const xs = ART.outline.map((p) => p[0]), ys = ART.outline.map((p) => p[1]);
+  return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+}
+function boardFace(sideName) {
+  const b = artBounds(), back = sideName === 'B', side = ART[sideName];
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil((b.x1 - b.x0) * ART_PX);
+  canvas.height = Math.ceil((b.y1 - b.y0) * ART_PX);
+  const c = canvas.getContext('2d');
+  c.fillStyle = '#17603a';
+  c.fillRect(0, 0, canvas.width, canvas.height);
+  // KiCad mm → canvas pixels (mirrored for the back).
+  c.setTransform(back ? -ART_PX : ART_PX, 0, 0, ART_PX, back ? b.x1 * ART_PX : -b.x0 * ART_PX, -b.y0 * ART_PX);
+  const poly = (pts) => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); };
+  c.fillStyle = '#21774a'; // copper under the mask
+  for (const p of side.pours) { poly(p); c.fill(); }
+  c.strokeStyle = '#2a8754';
+  c.lineCap = 'round';
+  for (const [x0, y0, x1, y1, w] of side.tracks) { c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); }
+  for (const [x, y, size, drill] of ART.vias) {
+    c.fillStyle = '#2a8754'; c.beginPath(); c.arc(x, y, size / 2, 0, tau); c.fill();
+    c.fillStyle = '#0e2a1a'; c.beginPath(); c.arc(x, y, drill / 2, 0, tau); c.fill();
+  }
+  for (const [x, y, w, h, a, kind, drill] of side.pads) {
+    c.save();
+    c.translate(x, y);
+    c.rotate((-a * Math.PI) / 180);
+    c.fillStyle = '#d6b25a';
+    c.beginPath();
+    if (kind === 'c') c.arc(0, 0, w / 2, 0, tau);
+    else if (kind === 'r') c.rect(-w / 2, -h / 2, w, h);
+    else c.roundRect(-w / 2, -h / 2, w, h, kind === 'o' ? Math.min(w, h) / 2 : Math.min(w, h) * 0.25);
+    c.fill();
+    if (drill) { c.fillStyle = '#1a1a1a'; c.beginPath(); c.arc(0, 0, drill / 2, 0, tau); c.fill(); }
+    c.restore();
+  }
+  c.strokeStyle = c.fillStyle = '#eef1ea';
+  c.lineCap = 'round';
+  for (const g of side.silk) {
+    c.lineWidth = g.w;
+    if (g.circle) { const [x, y, r] = g.circle; c.beginPath(); c.arc(x, y, r, 0, tau); if (g.fill) c.fill(); else c.stroke(); continue; }
+    c.beginPath();
+    g.pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    if (g.fill) { c.closePath(); c.fill(); } else c.stroke();
+  }
+  // Text reads normally on both faces, so it is drawn without the mirror.
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  for (const t of side.text) {
+    const px = back ? (b.x1 - t.x) * ART_PX : (t.x - b.x0) * ART_PX, py = (t.y - b.y0) * ART_PX;
+    c.setTransform(1, 0, 0, 1, px, py);
+    c.rotate(((back ? 1 : -1) * t.a * Math.PI) / 180);
+    c.font = `500 ${(t.h * ART_PX) / 0.72}px "IBM Plex Mono", monospace`;
+    c.fillText(t.s, 0, 0);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+/** One face of the board as a flat outline, its texture mapped from KiCad mm (mirrored for the back). */
+function boardFaceGeometry(back) {
+  const b = artBounds();
+  const geometry = new THREE.ShapeGeometry(new THREE.Shape(ART.outline.map(([x, y]) => new THREE.Vector2(x, -y))));
+  const pos = geometry.attributes.position, uv = geometry.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const u = pos.getX(i), v = pos.getY(i);
+    uv.setXY(i, back ? (b.x1 - u) / (b.x1 - b.x0) : (u - b.x0) / (b.x1 - b.x0), 1 - (-v - b.y0) / (b.y1 - b.y0));
+    pos.setZ(i, back ? -BOARD.t - 0.01 : 0.01);
+  }
+  if (back) {
+    const index = geometry.index.array;
+    for (let i = 0; i < index.length; i += 3) [index[i + 1], index[i + 2]] = [index[i + 2], index[i + 1]];
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function buildBoard(m) {
+  // Board-local: u right, v up (KiCad y negated), w out of the parts face, mapped into the module so the
+  // parts face the flaps and the J1 header sticks out through the motor wall's side.
+  const g = new THREE.Group();
+  g.matrixAutoUpdate = false;
+  const inner = new THREE.Group();
+  inner.matrix.set(0, 0, 1, BOARD.x, 0, 1, 0, BOARD.top, -1, 0, 0, BOARD.zMotor, 0, 0, 0, 1);
+  inner.matrixAutoUpdate = false;
+  g.add(inner);
+  // The board's real outline: 32 wide, with the chain connectors' ears at the top (39.6 across) and the
+  // notch the board screw passes through.
+  const outline = new THREE.Shape(ART.outline.map(([x, y]) => new THREE.Vector2(x, -y)));
+  inner.add(mesh(new THREE.ExtrudeGeometry(outline, { depth: BOARD.t, bevelEnabled: false, curveSegments: 12 }).translate(0, 0, -BOARD.t), m.pcbEdge));
+  for (const back of [false, true]) {
+    const face = new THREE.MeshStandardMaterial({ map: boardFace(back ? 'B' : 'F'), roughness: 0.42, metalness: 0 });
+    inner.add(mesh(boardFaceGeometry(back), face, false));
+  }
+  const bin = new Bin();
+  const place = (geometry, x, y, rot) => geometry.rotateZ((rot * Math.PI) / 180).translate(x, -y, 0);
+  for (const [, kind, x, y, rot] of FOOTPRINTS) {
+    const p = PARTS[kind];
+    if (p) {
+      const [l, w, h, mat, leads, pitch] = p;
+      bin.add(m[mat], place(new THREE.BoxGeometry(l, w, h).translate(0, 0, h / 2 + (leads ? 0.1 : 0)), x, y, rot));
+      if (!leads && (kind[0] === 'c' || kind[0] === 'r' || kind.startsWith('led') || kind === 'f1812')) {
+        for (const s of [-1, 1]) bin.add(m.steel, place(new THREE.BoxGeometry(0.3, w, h + 0.02).translate(s * (l / 2 - 0.15), 0, h / 2), x, y, rot));
+      }
+      if (leads) {
+        for (let i = 0; i < leads; i++) {
+          const lx = (i - (leads - 1) / 2) * pitch;
+          for (const s of [-1, 1]) bin.add(m.steel, place(new THREE.BoxGeometry(Math.min(0.4, pitch * 0.5), 0.9, 0.18).translate(lx, s * (w / 2 + 0.35), 0.35), x, y, rot));
+        }
+      }
+      if (kind === 'sot23' || kind === 'sot89' || kind === 'sma' || kind === 'sod123') {
+        for (const s of [-1, 1]) bin.add(m.steel, place(new THREE.BoxGeometry(0.5, 0.5, 0.15).translate(s * (l / 2 + 0.2), 0, 0.1), x, y, rot));
+      }
+    } else if (kind === 'elec63') {
+      bin.add(m.chip, place(new THREE.BoxGeometry(6.6, 6.6, 1.0).translate(0, 0, 0.5), x, y, rot));
+      bin.add(m.alu, place(new THREE.CylinderGeometry(3.15, 3.15, 4.4, 36).rotateX(Math.PI / 2).translate(0, 0, 3.2), x, y, rot));
+      bin.add(m.sleeve, place(new THREE.CylinderGeometry(3.2, 3.2, 4.2, 36, 1, true, 0.4, 1.2).rotateX(Math.PI / 2).translate(0, 0, 3.2), x, y, rot));
+    } else if (kind === 'header5' || kind === 'socket5') {
+      const male = kind === 'header5';
+      // 1 × 5 at 2.54, right-angle, lying on the board: J1's pins reach through the motor wall into the
+      // next module's J2 socket.
+      const [b0, b1] = male ? [1.5, 4.0] : [-1.3, -9.8];
+      bin.add(m.header, new THREE.BoxGeometry(Math.abs(b1 - b0), 12.7, 2.54).translate(x + (b0 + b1) / 2, -(y + 5.08), 1.27));
+      for (let i = 0; i < 5; i++) {
+        const py = -(y + i * 2.54);
+        if (male) {
+          bin.add(m.gold, new THREE.BoxGeometry(0.64, 0.64, 1.6).translate(x, py, 0.8));
+          bin.add(m.gold, new THREE.BoxGeometry(10.5, 0.64, 0.64).translate(x + 5.0, py, 1.27));
+        } else {
+          bin.add(m.hole, new THREE.PlaneGeometry(1.0, 1.0).rotateY(-Math.PI / 2).translate(x + b1 - 0.01, py, 1.27));
+          bin.add(m.gold, new THREE.BoxGeometry(0.64, 0.64, 1.6).translate(x, py, 0.8));
+        }
+      }
+    } else if (kind === 'zh6' || kind === 'ph3') {
+      const [l, w, h, n, pitch] = kind === 'zh6' ? [10.5, 3.5, 4.5, 6, 1.5] : [8, 4.5, 6, 3, 2];
+      const cx = x + ((n - 1) * pitch) / 2;
+      bin.add(m.jst, new THREE.BoxGeometry(l, w, h).translate(cx, -y, h / 2));
+      for (let i = 0; i < n; i++) bin.add(m.hole, new THREE.PlaneGeometry(pitch * 0.6, w * 0.45).translate(x + i * pitch, -y - 0.3, h + 0.01));
+    }
+  }
+  inner.add(bin.build());
+  return g;
+}
+
+// ---- wall plate ----------------------------------------------------------------------------------
+function buildPlate(m) {
+  const g = new THREE.Group();
+  // Slab behind the enclosure, with grooves the rails slide down, and keys at both ends.
+  const outline = [[-53.8, -40.4], [-48, -40.4], [-48, -37], [-51.2, -37], [-51.2, -20.4], [-48, -20.4], [-48, 14.1], [-51.2, 14.1],
+    [-51.2, 30.8], [-48, 30.8], [-48, 34], [-53.8, 34]];
+  g.add(mesh(prism(outline, 1.1, 38.9, [], 0.2), m.plate));
+  g.add(mesh(boxGeo(-53.8, -6.5, -1.9, -48, 1.5, 1.1), m.plate));
+  g.add(mesh(boxGeo(-53.8, -6.5, 38.9, -48, 1.5, 42), m.plate));
+  return g;
+}
+
+// ---- wires ---------------------------------------------------------------------------------------
+function cable(points, colours, spread, m, radius = 0.38) {
+  const bin = new Bin();
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
+  const frames = curve.computeFrenetFrames(80, false);
+  colours.forEach((colour, i) => {
+    const off = (i - (colours.length - 1) / 2) * spread;
+    const pts = [];
+    for (let s = 0; s <= 80; s++) {
+      const p = curve.getPointAt(s / 80);
+      pts.push(p.addScaledVector(frames.binormals[s], off));
+    }
+    const material = m['wire' + colour] || (m['wire' + colour] = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.45 }));
+    bin.add(material, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, radius, 8, false));
+  });
+  return bin.build();
+}
+
+function buildWires(m) {
+  const g = new THREE.Group();
+  const hx = HALL.r * Math.cos(HALL.theta) - 1.5 - 3.5, hy = HALL.r * Math.sin(HALL.theta);
+  // Connector openings face the flaps: J5 (hall, 3 pins at 2 mm) and J3 (motor, 6 pins at 1.5 mm).
+  const j5 = [BOARD.x + 6, BOARD.top - 49.1, BOARD.zMotor - 14];
+  const j3 = [BOARD.x + 4.5, BOARD.top - 49.5, BOARD.zMotor - 25.25];
+  // Hall leads back along their channel, across the board bay to J5.
+  g.add(cable([[hx, hy, 5.45], [-12, -13, 3], [-26, -13, 3], [-31, -16, 8], [-30, -27, 16], [j5[0] + 3, j5[1], j5[2]], [j5[0] + 0.2, j5[1], j5[2]]],
+    ['#d63a32', '#1d1d1f', '#f2f2ee'], 1.0, m));
+  // The encoder motor's six wires from its connector to J3.
+  g.add(cable([[-13.8, 0, 3.8], [-24, 0, 3.6], [-30, -3, 5], [-33, -14, 6.5], [-31, -27, 8], [j3[0] + 3, j3[1], j3[2]], [j3[0] + 0.2, j3[1], j3[2]]],
+    ['#1d1d1f', '#d63a32', '#f0c419', '#2e9e4f', '#2f6fd6', '#f2f2ee'], 0.85, m, 0.33));
+  return g;
+}
+
+// ---- assembly ------------------------------------------------------------------------------------
+/**
+ * Build every part. Returns the root group (design coordinates mapped into the scene: x → toward the
+ * viewer, y → up, z → to the left) and the parts by id.
+ */
+export async function buildModule() {
+  const m = makeMaterials();
+  const root = new THREE.Group();
+  // Design (x, y, z) → scene (X, Y, Z) = (21 − z, y + 3, x + 13): the motor wall on the right seen from the
+  // front, the window toward the viewer, the module centred on the origin.
+  root.matrix.set(0, 0, -1, 21, 0, 1, 0, 3, 1, 0, 0, 13, 0, 0, 0, 1);
+  root.matrixAutoUpdate = false;
+
+  const part = (id, object) => { const g = new THREE.Group(); g.name = id; g.add(object); root.add(g); return g; };
+  const parts = {
+    enclosure: part('enclosure', buildEnclosure(m)),
+    plate: part('plate', buildPlate(m)),
+    retainer: part('retainer', buildRetainer(m)),
+    retainerScrews: part('retainerScrews', screws(m, SCREW_AT.map(([x, y]) => [[x, y, 0.24], [0, 0, 1]]), 6)),
+    nuts: part('nuts', buildNuts(m)),
+    tabScrews: part('tabScrews', tabScrewGroup(m, TAB_SCREWS.filter(([, , dir]) => dir < 0))),
+    tabScrewBottom: part('tabScrewBottom', tabScrewGroup(m, TAB_SCREWS.filter(([, , dir]) => dir > 0))),
+    boardScrew: part('boardScrew', screws(m, [[[-47.96, 18.6, 17.6], [1, 0, 0]]], 8)),
+    motor: part('motor', buildMotor(m)),
+    hall: part('hall', buildHall(m)),
+    board: part('board', buildBoard(m)),
+    cap: part('cap', buildCap(m)),
+    flange: part('flange', buildFlange(m)),
+    rotor: part('rotor', new THREE.Group()),
+    wires: part('wires', buildWires(m)),
+  };
+  // Wall plate screws travel with the plate.
+  parts.plate.add(screws(m, [[[-48, 3.5, 30], [-1, 0, 0]], [[-48, -8.5, 10], [-1, 0, 0]]], 18, { wood: true }));
+  // Rotor: the drum turns; the flaps hang from its pins but lie according to gravity, so they sit beside it.
+  const spin = buildDrum(m);
+  const flaps = await buildFlaps(m);
+  parts.rotor.add(spin, flaps);
+  const flangeSpin = parts.flange.children[0];
+  return { root, parts, spin, flaps, flangeSpin, materials: m };
+}
