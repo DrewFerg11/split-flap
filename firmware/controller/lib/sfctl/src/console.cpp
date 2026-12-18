@@ -143,6 +143,7 @@ namespace sfctl {
 // last placement can't take a move until it has homed. Modules that were already homed stay where they are.
 int placeModules() {
   const int count = place();
+  for (int a = 1; a <= MAX_ADDR; ++a) if (known(a)) { cur = a; break; }   // addresses may have moved
   for (int a = 1; a <= MAX_ADDR; ++a) {
     Status status{};
     if (!known(a) || !getStatus(a, status) || (status.flags & F_HOMED)) continue;

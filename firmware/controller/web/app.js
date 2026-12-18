@@ -31,10 +31,10 @@ async function api(path, method = "GET", input) {
   return data;
 }
 
-async function job(path, method, input) {
+async function job(path, method, input, attempts = 80) {
   const reply = await api(path, method, input);
   if (!reply.job) return reply;
-  for (let attempt = 0; attempt < 80; attempt++) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, 180));
     const result = await api(`/api/jobs/${reply.job}`);
     if (result.pending) continue;
@@ -473,7 +473,7 @@ async function showPage() {
 
 element("place").addEventListener("click", () => action(element("place"), async () => {
   notice("Finding modules…");
-  const result = await job("/api/modules/place", "POST", {});
+  const result = await job("/api/modules/place", "POST", {}, 400);   // a long chain with clashes can take a while
   notice(`${result.found} module${result.found === 1 ? "" : "s"} placed`);
   await readModules();
 }));

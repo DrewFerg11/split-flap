@@ -1066,7 +1066,8 @@ bool serviceConsole() {
     publish();
   }
   const uint32_t restart = restartAt.load();
-  if (restart && int32_t(now - restart) >= 0) ESP.restart();
+  // A module update queued after the request would be cut short (its application slot already erased): wait for it.
+  if (restart && int32_t(now - restart) >= 0 && !modulefw::busy()) ESP.restart();
   return changed;
 }
 
