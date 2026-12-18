@@ -177,7 +177,12 @@ Implement `sfctl::App::name()`, `begin(Runtime &)` and `loop()`. In the app's Ar
 task should use the display API. The runtime starts the same serial console used by the
 standalone build. Use `openAppSettings` during setup to open Preferences in `app-<name>`, with at
 most 11 characters in the app name. Keep `App::loop()` and `onCommitDone()` within the loop time
-budget.
+budget. Override `starterBoard()` to return the app's own `board.json` as static JSON text: after
+the app is installed over another one, the **Layout** page offers it.
+
+Build an app with the env name `controller`, like this project's. The identity check on the
+**Update** page compares the board part of the image's identity, so only a matching env name can
+replace or be replaced by another app.
 
 `setCell(row, column, item)` stages a target, and `setRow` stages values from column one and
 returns a result for each column. A missing cell or unknown item leaves that cell's staged target
@@ -298,6 +303,7 @@ write-only.
 | POST `/api/modules/scan`, `/api/modules/home-all` | Empty JSON object |
 | GET or PUT `/api/modules/{address}/settings` | GET queues a read. PUT accepts an object of key/value edits such as `{"fast":40}`. |
 | GET or PUT `/api/board` | Read or replace `board.json`. Restart after replacing it to load the layout in the app. |
+| GET `/api/board/starter` | The running app's starter layout, when it has one (404 otherwise). The **Layout** page loads it into the editor; nothing is saved until **Save layout**. |
 | GET or PUT `/api/settings/network` | SSID, hostname and POSIX time zone. Omit `password` to keep it when the SSID stays the same. Use `""` for an open network. |
 | GET or PUT `/api/settings/mqtt` | Broker host, port, username, name and TLS. Omit `password` to keep it or send `""` to clear it. An empty host disables MQTT. |
 | GET or PUT `/api/settings/admin` | GET reports whether protection is enabled. PUT accepts `{"password":"…"}`. Use an empty string to disable protection. |
@@ -390,11 +396,13 @@ On the **Update** page, enable daily checks to look for this project's firmware 
 
 Select **Install available update** to install a matching newer release, or use the **Firmware update** entity in Home Assistant. Automatic installation is off until enabled. Keep the controller powered while the image is transferred. The updater uses the embedded CA bundle for HTTPS and verifies the catalog's size and SHA-256 against the download. It also verifies the embedded project, board, chip and release version before switching boot slots.
 
+To change apps, select **Find apps**, choose one and select **Install app**. The list comes from the same catalog: every app with a release for this board and chip, newest version first, including pre-releases (v0.x and release candidates) when that box is ticked. The running app is marked. The download is checked like an update (size, SHA-256, chip, board, version) and must also carry exactly the project chosen. Wi-Fi, MQTT, module settings and the layout stay. If the new app offers a starter layout, the **Layout** page shows **Use the app's starter layout**.
+
 For offline updates, select the raw application `firmware.bin` in **Upload and install**. Use the controller's own binary for the current board. **Replace the current app** allows a different project built for that board. The upload checks the image header, board, chip and inactive slot size. The web server streams it directly into the inactive slot and the upload control shows transfer progress. A bundled USB install image is a different artifact.
 
 A downloaded or manually uploaded image writes only the inactive app partition. Wi-Fi, MQTT, module settings and LittleFS stay in place. The new slot is confirmed after 30 seconds with the bus worker initialized and the configured Wi-Fi connected (not required while the radio is off). If it crashes or resets before confirmation, the rollback-enabled bootloader can return to the previous slot. Firmware that stays up without meeting the health conditions requests rollback after two minutes.
 
-The updater is available through `GET /api/update`, `PUT /api/update` for policy, `POST /api/update/install` with `{}`, and `POST /api/update/image` with an `application/octet-stream` body. Include `X-Admin-Password` as required for other writes. The optional `X-Replace-App: true` header permits an explicit project swap.
+The updater is available through `GET /api/update`, `PUT /api/update` for policy, `POST /api/update/install` with `{}`, and `POST /api/update/image` with an `application/octet-stream` body. `POST /api/update/apps` with `{"prereleases": true}` reads the catalog's apps; `GET /api/update` then lists them under `apps` (`project`, `name`, `version`, `prerelease`, `running`) and reports `listing` while it runs. `POST /api/update/apps/install` with `{"project": "premier-league"}` installs one from that list. Include `X-Admin-Password` as required for other writes. The optional `X-Replace-App: true` header permits an explicit project swap.
 
 ### Development OTA builds
 

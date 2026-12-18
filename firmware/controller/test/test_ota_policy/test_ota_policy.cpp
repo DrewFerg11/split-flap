@@ -49,6 +49,56 @@ static void test_catalog_filters_target_channel_and_path() {
   TEST_ASSERT_TRUE(choose("dev-0123", true).url.empty());
 }
 
+static void addApp(JsonObject components, const char *project, const char *name, const char *version,
+                   bool prerelease, const char *board = "controller", const char *chip = "ESP32-S3") {
+  if (name) components[project]["name"] = name;
+  auto entry = components[project]["versions"].add<JsonObject>();
+  entry["version"] = version;
+  entry["prerelease"] = prerelease;
+  auto env = entry["envs"][board].to<JsonObject>();
+  const auto path = std::string("firmware/") + project + "/" + version + "/" + board + "/firmware.bin";
+  env["size"] = 1000;
+  env["project"] = project;
+  env["chip"] = chip;
+  env["ota"] = path;
+  env["url"] = path;
+  env["sha256"] = "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
+}
+
+static void test_apps_for_this_board() {
+  JsonDocument index;
+  index["schema"] = 1;
+  auto components = index["components"].to<JsonObject>();
+  addApp(components, "controller", "Split-flap controller firmware", "1.0.0", false);
+  addApp(components, "controller", "Split-flap controller firmware", "1.1.0-rc.1", true);
+  addApp(components, "premier-league", "Premier League display", "0.1.0", true);
+  addApp(components, "word-clock", nullptr, "1.0.0", false);
+  addApp(components, "other-board", "Other board", "1.0.0", false, "devkit");
+  addApp(components, "other-chip", "Other chip", "1.0.0", false, "controller", "ESP32-C3");
+  addApp(components, "Bad_Name", "Bad name", "1.0.0", false);
+  components["module"]["versions"].add<JsonObject>()["version"] = "1.0.0";
+
+  auto stable = selectApps(index.as<JsonObjectConst>(), "controller", "ESP32-S3", false, 4096);
+  TEST_ASSERT_EQUAL(2, stable.size());
+  TEST_ASSERT_EQUAL_STRING("Split-flap controller firmware", stable[0].name.c_str());
+  TEST_ASSERT_EQUAL_STRING("1.0.0", stable[0].image.version.c_str());
+  TEST_ASSERT_EQUAL_STRING("controller", stable[0].image.project.c_str());
+  TEST_ASSERT_FALSE(stable[0].prerelease);
+  TEST_ASSERT_EQUAL_STRING("word-clock", stable[1].name.c_str());  // no name: the project
+  TEST_ASSERT_EQUAL_STRING("https://drewferg11.github.io/split-flap/firmware/word-clock/1.0.0/controller/firmware.bin",
+                           stable[1].image.url.c_str());
+
+  auto all = selectApps(index.as<JsonObjectConst>(), "controller", "ESP32-S3", true, 4096);
+  TEST_ASSERT_EQUAL(3, all.size());
+  TEST_ASSERT_EQUAL_STRING("premier-league", all[0].project.c_str());
+  TEST_ASSERT_TRUE(all[0].prerelease);
+  TEST_ASSERT_EQUAL_STRING("1.1.0-rc.1", all[1].image.version.c_str());
+  TEST_ASSERT_TRUE(all[1].prerelease);
+  TEST_ASSERT_TRUE(selectApps(index.as<JsonObjectConst>(), "controller", "ESP32-S3", true, 500).empty());
+  index["schema"] = 2;
+  TEST_ASSERT_TRUE(selectApps(index.as<JsonObjectConst>(), "controller", "ESP32-S3", true, 4096).empty());
+}
+
 static void addModule(JsonArray versions, const char *name, bool prerelease, const char *env, uint16_t chip,
                       uint16_t revision, uint32_t number, uint32_t size = 14000) {
   JsonObject entry;
@@ -129,6 +179,7 @@ int main() {
   RUN_TEST(test_versions);
   RUN_TEST(test_catalog_filters_target_channel_and_path);
   RUN_TEST(test_hash_and_health);
+  RUN_TEST(test_apps_for_this_board);
   RUN_TEST(test_module_images_newest_per_chip_and_revision);
   RUN_TEST(test_module_images_reject_bad_entries);
   return UNITY_END();

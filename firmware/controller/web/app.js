@@ -349,6 +349,25 @@ async function readUpdate(loadFields = false) {
   element("update-state").textContent = update.error || (
     update.busy ? (update.total ? `Updating firmware · ${percent}%` : "Checking firmware catalog…")
       : update.available ? `Version ${update.available} is available.` : `Installed ${update.version}`);
+  if (loadFields) element("app-picker").elements.prereleases.checked = update.prereleases;
+  const choice = element("app-choice");
+  const apps = update.apps || [];
+  const listed = JSON.stringify(apps);
+  if (choice.dataset.listed !== listed) {
+    choice.dataset.listed = listed;
+    choice.replaceChildren(...apps.map((app) => {
+      const option = document.createElement("option");
+      option.value = app.project;
+      option.textContent = `${app.name} ${app.version}${app.prerelease ? " (pre-release)" : ""}${app.running ? " · running" : ""}`;
+      return option;
+    }));
+    const other = apps.find((app) => !app.running);
+    if (other) choice.value = other.project;
+  }
+  if (update.apps && !apps.length) choice.replaceChildren(new Option("No apps for this board"));
+  choice.disabled = update.busy || !apps.length;
+  element("app-picker").querySelector("[type=submit]").disabled = update.busy || !apps.length;
+  element("list-apps").disabled = update.busy;
 }
 
 function sendFirmware(file, replace) {
@@ -402,6 +421,7 @@ async function showPage() {
     const board = await api("/api/board");
     renderLayout(board);
     element("board-json").value = JSON.stringify(board, null, 2);
+    element("starter-board").hidden = !statusInfo.appStarterBoard;
   }
   if (activePage() === "network") {
     const network = await api("/api/settings/network");
@@ -479,6 +499,13 @@ bindForm("board-form", async () => {
   renderLayout(board);
   notice("Layout saved. Restart the controller to load it in the app.");
 });
+element("starter-board").addEventListener("click", (event) => action(event.currentTarget, async () => {
+  if (!confirm("Load the app's starter layout into the editor? Unsaved changes to the board JSON are discarded.")) return;
+  const board = await api("/api/board/starter");
+  element("board-json").value = JSON.stringify(board, null, 2);
+  renderLayout(board);
+  notice("The app's starter layout is loaded below, not saved. It replaces any module IDs mapped here: save it, then restart.");
+}));
 bindForm("network-form", async (form) => {
   const settings = Object.fromEntries(form);
   if (settings.open) settings.password = "";
@@ -512,6 +539,17 @@ element("install-update").addEventListener("click", (event) => action(event.curr
   await api("/api/update/install", "POST", {});
   notice("Firmware update started. Reconnect after the controller restarts.");
 }));
+element("list-apps").addEventListener("click", (event) => action(event.currentTarget, async () => {
+  await api("/api/update/apps", "POST", { prereleases: element("app-picker").elements.prereleases.checked });
+  notice("Reading the firmware catalog…");
+}));
+bindForm("app-picker", async (form) => {
+  const app = JSON.parse(element("app-choice").dataset.listed || "[]").find((item) => item.project === form.get("project"));
+  if (!app) return;
+  if (!confirm(`Install ${app.name} ${app.version} and restart the controller?`)) return;
+  await api("/api/update/apps/install", "POST", { project: app.project });
+  notice(`Installing ${app.name}. Reconnect after the controller restarts${app.running ? "" : ", then check the Layout page"}.`);
+});
 bindForm("upload-update", async () => {
   const fields = element("upload-update").elements;
   if (!confirm("Install this firmware image and restart the controller?")) return;
