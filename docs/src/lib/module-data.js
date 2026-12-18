@@ -107,6 +107,77 @@ export const BOARD = { w: 32, h: 54, t: 1.6, x: -42.05, top: 18.56, zMotor: 33.5
 /** Board mm (KiCad x right, y down) to module (y, z), on the board's plane. */
 export const boardYZ = (bx, by) => [BOARD.top - by, BOARD.zMotor - bx];
 
+// ---- wires ---------------------------------------------------------------------------------------
+// The board's connectors (pcb/module-board): J3, JST ZH 6 at 1.5 mm, for the motor and its encoder; J5,
+// JST PH 3 at 2 mm, for the hall sensor. Both stand on the parts face (toward the flaps); a plug goes in
+// from the flap side. Pin 1 first: [board x, board y] of each pin and its signal.
+export const CONNECTORS = {
+  J3: { height: 4.5, plug: 4.2, pins: [[21.5, 'MOT_OUT1'], [23, 'GND'], [24.5, 'ENC_A'], [26, 'ENC_B'], [27.5, '+3V3'], [29, 'MOT_OUT2']].map(([bx, net]) => ({ bx, by: 49.5, net })) },
+  J5: { height: 6, plug: 5, pins: [[12, 'HALL_OUT'], [14, 'GND'], [16, '+12V']].map(([bx, net]) => ({ bx, by: 49.1, net })) },
+};
+/** Where a wire leaves a seated plug in J3 or J5, pin `i` (module coordinates). */
+export function plugEnd(ref, i) {
+  const c = CONNECTORS[ref], p = c.pins[i];
+  const [y, z] = boardYZ(p.bx, p.by);
+  return [BOARD.x + c.height + c.plug - 2, y, z]; // the plug sits 2 mm into the housing
+}
+
+const hallX = HALL.r * Math.cos(HALL.theta) - 1.5 - 3.5, hallY = HALL.r * Math.sin(HALL.theta);
+/**
+ * The two cables. Each wire starts at its lead (moving with `from`), runs along the cable's route and ends
+ * at its pin's plug (moving with the board and the plug). `route` is the cable's centre line; each wire
+ * is offset from it by its start offset at the start, blending to its end offset at the end.
+ */
+export const WIRES = [
+  {
+    id: 'motor', from: 'motor', connector: 'J3', radius: 0.33,
+    // The motor's six-pin lead (on its encoder board) to J3, pin for pin.
+    colours: ['#d63a32', '#1d1d1f', '#f0c419', '#2e9e4f', '#2f6fd6', '#f2f2ee'],
+    start: (i) => [-13.8, -3.75 + 1.5 * i, 3.8],
+    route: [[-24, 0, 3.6], [-30, -3, 5], [-33, -14, 6.5], [-31, -27, 8]],
+  },
+  {
+    id: 'hall', from: 'hall', connector: 'J5', radius: 0.38,
+    // The A3144's three leads: output, ground, supply, to J5 pins 1–3. Over the retainer's block, then along
+    // the leads' channel (z 4.9 clears the block's top at z 4).
+    colours: ['#f2f2ee', '#1d1d1f', '#d63a32'],
+    start: (i) => [hallX, hallY + 1.27 * (1 - i), 5.45],
+    route: [[-9, -13, 4.9], [-15, -12.9, 3.2], [-26, -12.9, 3], [-31, -16, 8], [-30, -27, 16]],
+  },
+];
+
+/**
+ * The wires' centre lines (module coordinates) for given part offsets: `offsets.motor`, `.hall`, `.board`,
+ * and `plugOut[connector]` (how far each plug is pulled out of its housing, mm, toward the flaps). `sag`
+ * (mm) droops the loose middle of the cable.
+ */
+export function wirePaths({ offsets = {}, plugOut = {}, sag = 0 } = {}) {
+  const zero = [0, 0, 0];
+  const add = (a, b) => a.map((v, k) => v + b[k]);
+  const lerp3 = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
+  return WIRES.flatMap((w) => {
+    const c = CONNECTORS[w.connector];
+    const from = offsets[w.from] || zero, board = offsets.board || zero;
+    const out = plugOut[w.connector] || 0;
+    const mid = w.route.map((p, j) => [p, (j + 1) / (w.route.length + 1)]);
+    return c.pins.map((pin, i) => {
+      const start = w.start(i), end = plugEnd(w.connector, i);
+      const centreStart = w.start((c.pins.length - 1) / 2);
+      const centreEnd = [end[0], end[1], boardYZ((c.pins[0].bx + c.pins.at(-1).bx) / 2, pin.by)[1]];
+      const so = start.map((v, k) => v - centreStart[k]), eo = end.map((v, k) => v - centreEnd[k]);
+      const plugged = add(add(end, board), [out, 0, 0]);
+      const points = [add(start, from)];
+      for (const [p, s] of mid) {
+        const q = add(add(p, lerp3(so, eo, s)), lerp3(from, board, s));
+        q[1] -= sag * 4 * s * (1 - s);
+        points.push(q);
+      }
+      points.push(add(plugged, [3, 0, 0]), plugged);
+      return { wire: w.id, pin: i, net: pin.net, colour: w.colours[i], radius: w.radius, points };
+    });
+  });
+}
+
 // The access slot through the back wall (x -47.9 to -45.9), behind the board's programming pads (J6), so the
 // board can be flashed in place.
 export const SLOT = { y0: -16.37, y1: 2.23, z0: 28.77, z1: 33.97 };
@@ -143,6 +214,7 @@ export const EXPLODE = {
   board: [[[0, 0, 50], [0.34, 0.58]], [[-2, 44, 0], [0.56, 0.74]]],
   rotor: [[[0, 0, 92], [0.44, 0.82]]],
   cap: [[[0, 0, 34], [0.64, 0.84]]],
+  capScrews: [[[0, 0, 44], [0.6, 0.82]]],
   nearFlange: [[[0, 0, 48], [0.6, 0.84]]],
 };
 

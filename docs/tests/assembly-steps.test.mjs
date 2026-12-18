@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { STEPS, PART_IDS, PROP_IDS, ITEMS, CLAMP, evaluate, flapPose, clampJaws, createPlayback, STATION } from '../src/lib/assembly-steps.js';
-import { FLAPS, STEP, REST, MARK_AT, flapDirection } from '../src/lib/module-data.js';
+import { STEPS, PART_IDS, PROP_IDS, ITEMS, CLAMP, evaluate, flapPose, clampJaws, createPlayback, cameraAt, STATION } from '../src/lib/assembly-steps.js';
+import { FLAPS, STEP, REST, MARK_AT, CONNECTORS, WIRES, flapDirection, plugEnd, wirePaths } from '../src/lib/module-data.js';
 
 const TAU = 2 * Math.PI;
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
@@ -11,14 +11,18 @@ const sameAngle = (a, b) => near(Math.atan2(Math.sin(a - b), Math.cos(a - b)), 0
 test('assembly guide: every step names real parts and props, a usable camera and a timeline', () => {
   for (const step of STEPS) {
     assert(step.title && step.text, step.id);
-    for (const id of [...step.placed, ...step.adds]) assert(PART_IDS.includes(id), `${step.id}: unknown part ${id}`);
+    for (const id of [...step.placed, ...step.adds, ...Object.keys(step.aside || {})]) assert(PART_IDS.includes(id), `${step.id}: unknown part ${id}`);
     for (const a of step.timeline) {
       if (a.part) assert(PART_IDS.includes(a.part), `${step.id}: unknown part ${a.part}`);
       if (a.id) assert(PROP_IDS.includes(a.id), `${step.id}: unknown prop ${a.id}`);
+      if (a.connector) assert(CONNECTORS[a.connector], `${step.id}: unknown connector ${a.connector}`);
       if (a.start !== undefined) assert(a.start >= 0 && a.start <= step.duration, `${step.id}: ${a.type} starts outside the step`);
     }
-    const { dir, target, distance } = step.camera;
-    assert(Math.hypot(...dir) > 0.5 && target.every(Number.isFinite) && distance >= 40 && distance <= 600, `${step.id}: camera`);
+    for (const view of step.cameras || [step.camera]) {
+      const { dir, target, distance } = view;
+      assert(Math.hypot(...dir) > 0.5 && target.every(Number.isFinite) && distance >= 40 && distance <= 600, `${step.id}: camera`);
+    }
+    if (step.cameras) assert.equal(step.cameras[0].at, 0, `${step.id}: views start at 0`);
     for (const t of [0, step.duration / 3, step.duration]) evaluate(STEPS.indexOf(step), t); // runs without error
   }
 });
@@ -99,8 +103,56 @@ test('assembly guide: a step’s highlight goes once it is done', () => {
   });
 });
 
+test('assembly guide: after every step its fitted parts sit where the finished module has them', () => {
+  STEPS.forEach((step, i) => {
+    const s = evaluate(i, step.duration);
+    for (const id of [...step.placed, ...step.adds]) {
+      assert(s.parts[id].visible, `${step.id}: ${id} shown`);
+      assert.deepEqual(s.parts[id].offset, [0, 0, 0], `${step.id}: ${id} in place`);
+    }
+  });
+  // Parts fitted in one step stay fitted in the next.
+  for (let i = 1; i < STEPS.length; i++) {
+    const fitted = [...STEPS[i - 1].placed, ...STEPS[i - 1].adds].filter((id) => !['drum', 'nearFlange', 'magnet', 'flaps'].includes(id));
+    for (const id of fitted) assert(STEPS[i].placed.includes(id), `${STEPS[i].id}: keeps ${id}`);
+  }
+  const retainer = STEPS.findIndex((s) => s.id === 'retainer');
+  const end = evaluate(retainer, STEPS[retainer].duration);
+  assert(near(end.parts.retainerScrews.turn, 8 * TAU), 'the screws turned all the way in');
+});
+
+test('assembly guide: every wire ends on its pin, the plugs seated, and starts at its lead', () => {
+  const wire = STEPS.findIndex((s) => s.id === 'wire');
+  for (const [i, t] of [[wire, STEPS[wire].duration], [wire + 1, STEPS[wire + 1].duration / 2], [STEPS.length - 1, STEPS.at(-1).duration]]) {
+    const s = evaluate(i, t);
+    assert.deepEqual(s.wires.plugOut, { J3: 0, J5: 0 }, `${STEPS[i].id}: plugs seated`);
+    for (const path of wirePaths(s.wires)) {
+      const w = WIRES.find((x) => x.id === path.wire), ref = w.connector;
+      assert.equal(path.net, CONNECTORS[ref].pins[path.pin].net);
+      const end = plugEnd(ref, path.pin).map((v, k) => v + s.wires.offsets.board[k]);
+      assert.deepEqual(path.points.at(-1).map((v) => +v.toFixed(9)), end.map((v) => +v.toFixed(9)), `${path.wire} pin ${path.pin + 1} ends on ${ref}`);
+      const start = w.start(path.pin).map((v, k) => v + s.wires.offsets[w.from][k]);
+      assert.deepEqual(path.points[0].map((v) => +v.toFixed(9)), start.map((v) => +v.toFixed(9)), `${path.wire} wire ${path.pin + 1} starts at its lead`);
+    }
+  }
+  // Before the plugs go in, they are out of their housings.
+  const before = evaluate(wire, 0).wires.plugOut;
+  assert(before.J3 > 5 && before.J5 > 5);
+  // J3 pin 1 is the motor's first output, J5 pin 1 the hall sensor's output.
+  assert.equal(CONNECTORS.J3.pins[0].net, 'MOT_OUT1');
+  assert.equal(CONNECTORS.J5.pins[0].net, 'HALL_OUT');
+});
+
+test('assembly guide: a step with several views starts on its first and ends on its last', () => {
+  STEPS.forEach((step, i) => {
+    if (!step.cameras) return;
+    assert.equal(cameraAt(i, 0), step.cameras[0]);
+    assert.equal(cameraAt(i, step.duration), step.cameras.at(-1));
+  });
+});
+
 test('assembly guide: after the last step the drum is the finished module’s drum', () => {
-  const last = STEPS.length - 1;
+  const last = STEPS.findIndex((s) => s.id === 'flaps');
   const s = evaluate(last, STEPS[last].duration);
   assert(near(((s.drum * STEP) % TAU + TAU) % TAU, 0, 1e-9) || near(((s.drum * STEP) % TAU + TAU) % TAU, TAU, 1e-9), 'drum back at rest');
   for (const id of ['drum', 'nearFlange', 'magnet', 'flaps']) {

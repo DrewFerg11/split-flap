@@ -2,7 +2,7 @@
 // module-data.js for the coordinates). Each part is its own group so it can be pulled apart and picked.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FLAP, FACE, FLAPS, PIN_R, REST, STEP, BOARD, FOOTPRINTS, HALL, MAGNET_AT_REST, MARK_AT, SLOT, faceLayout } from './module-data.js';
+import { FLAP, FACE, FLAPS, PIN_R, REST, STEP, BOARD, FOOTPRINTS, HALL, MAGNET_AT_REST, MARK_AT, SLOT, CONNECTORS, faceLayout, boardYZ, wirePaths } from './module-data.js';
 import ART from './module-board-art.js';
 
 const tau = 2 * Math.PI;
@@ -266,7 +266,9 @@ function buildEnclosure(m) {
   add(prism(bodyWithSlot(), SLOT.z0, SLOT.z1));
   add(prism(BODY, SLOT.z1, 41, [BAY]));
   // Motor boss: the motor sits in its pocket; the drum's inner tube turns on the outside.
-  add(prism(circle(0, 0, 9.25, 48), 6.8, 30.9, [MOTOR_POCKET]));
+  add(prism(circle(0, 0, 9.25, 48), 6.8, 29.5, [MOTOR_POCKET]));
+  // Its end has the two slots the socket cap's keys fit (2.4 and 1.4 wide), so the cap goes on one way.
+  add(prism(circle(0, 0, 9.25, 48), 29.5, 30.9, [[[5.15, 0.7], [4.85, 6.15], [-4.85, 6.15], [-5.15, 1.2], [-8.6, 1.2], [-8.6, -1.2], [-5.15, -1.2], [-4.85, -6.15], [4.85, -6.15], [5.15, -0.7], [8.6, -0.7], [8.6, 0.7]]]));
   // Far rim, open across the window, and the corner blocks the lugs grow from.
   add(prism([[22, 34], [-47.9, 34], [-47.9, -40.4], [22, -40.4], [22, -35.6], [21.6, -35.6], [21.1, -36.1], [21.1, -39.4], [-46.9, -39.4], [-46.9, 33], [21.1, 33], [21.1, 21.5], [22, 21.5]], 41, 42, [], 0.15));
   for (const [b] of LUGS) add(prism(b, 41, 42));
@@ -354,6 +356,14 @@ function buildCap(m) {
   const g = new THREE.Group();
   g.add(mesh(prism(circle(0, 0, 9.25, 48), 30.93, 31.53, [circle(0, 0, 2.3, 20), ...CAP_SCREWS.map(([x, y]) => circle(x, y, 0.95, 14))]), m.cap));
   g.add(mesh(prism(circle(0, 0, 9.25, 48), 31.53, 32.53, [circle(0, 0, 2.3, 20), ...CAP_SCREWS.map(([x, y]) => circle(x, y, 1.7, 16))], 0.12), m.cap));
+  // Two keys, 2.2 and 1.2 wide, fit the matching slots in the motor boss's end, so the cap goes on one way.
+  g.add(mesh(prism(rect(-8.5, -1.1, -6.1, 1.1), 29.53, 30.93), m.cap));
+  g.add(mesh(prism(rect(6.1, -0.6, 8.5, 0.6), 29.53, 30.93), m.cap));
+  return g;
+}
+
+function buildCapScrews(m) {
+  const g = new THREE.Group();
   const bin = new Bin();
   for (const [x, y] of CAP_SCREWS) {
     bin.add(m.darkSteel, zCyl(1.45, 31.53, 32.43, 0, 20).translate(x, y, 0)); // head, Ø2.9 × 0.9
@@ -561,12 +571,28 @@ function buildHall(m) {
   return g;
 }
 
+/**
+ * The retainer: a strap over the motor with the two countersunk M3 holes, and two thin arms that close the
+ * motor's wire slot and the hall leads' channel from outside (the wall's rib between them sits in the gap).
+ * The arms' ends follow the board bay's curve (r 33.5). The strap is cut back where the motor's connector
+ * sits, and a block with rounded edges stands into the leads' channel beside the hall sensor's pocket.
+ */
 function buildRetainer(m) {
   const g = new THREE.Group();
-  const holes = SCREW_AT.map(([x, y]) => circle(x, y, 1.7, 20));
-  g.add(mesh(prism(rect(-13.4, -27.6, -5.7, 16.2), 0.24, 2.0, holes, 0.15), m.retainer));
-  g.add(mesh(prism([[-13.4, 16.2], [-5.7, 16.2], [-5.7, -10.5], [-11.9, -8.3], [-13.4, -8.3], [-13.4, -6], [-8.2, -6], [-8.2, 6], [-13.4, 6]], 2.0, 4.01, holes), m.retainer));
-  g.add(mesh(prism([[-13.4, -17.7], [-12, -17.7], [-5.7, -15.5], [-5.7, -27.6], [-13.4, -27.6]], 2.0, 4.01, holes), m.retainer));
+  const add = (geometry) => g.add(mesh(geometry, m.retainer));
+  const upperArm = arc(0, 0, 33.5, 169.68, 190.32, 10), lowerArm = arc(0, 0, 33.5, 194.31, 211.65, 10);
+  const plate = [[-5.67, -27.58], [-5.67, 16.15], [-13.37, 16.15], [-13.37, 6], ...upperArm, [-13.37, -6], [-13.37, -8.28], ...lowerArm, [-13.37, -17.58], [-13.37, -27.58]];
+  // Countersinks: Ø3.4 holes opening to about Ø6.6 at the outer face.
+  add(prism(plate, 0.25, 1.0, SCREW_AT.map(([x, y]) => circle(x, y, 3.1, 24)), 0.12));
+  add(prism([[-13.37, -8.28], ...lowerArm, [-13.37, -17.58]], 1.0, 1.4));
+  add(prism([[-5.67, -27.58], [-5.67, 16.15], [-13.37, 16.15], [-13.37, 6], [-8.2, 6], [-8.2, -6], [-13.37, -6], [-13.37, -27.58]], 1.0, 2.0,
+    SCREW_AT.map(([x, y]) => circle(x, y, 1.7, 20))));
+  add(prism([[-13.37, -8.28], [-13.37, -17.68], [-11.95, -17.68], [-5.67, -15.48], [-5.67, -10.48], [-11.95, -8.28]], 2.0, 4.0, [], 0.6));
+  // The countersinks' cones, between the Ø6.2 opening and the Ø3.4 hole.
+  for (const [x, y] of SCREW_AT) {
+    const cone = new THREE.CylinderGeometry(1.7, 3.1, 1.41, 24, 1, true).rotateX(-Math.PI / 2).translate(x, y, 0.25 + 1.41 / 2);
+    add(cone);
+  }
   return g;
 }
 
@@ -741,35 +767,30 @@ function buildPlate(m) {
 }
 
 // ---- wires ---------------------------------------------------------------------------------------
-function cable(points, colours, spread, m, radius = 0.38) {
-  const bin = new Bin();
-  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
-  const frames = curve.computeFrenetFrames(80, false);
-  colours.forEach((colour, i) => {
-    const off = (i - (colours.length - 1) / 2) * spread;
-    const pts = [];
-    for (let s = 0; s <= 80; s++) {
-      const p = curve.getPointAt(s / 80);
-      pts.push(p.addScaledVector(frames.binormals[s], off));
-    }
-    const material = m['wire' + colour] || (m['wire' + colour] = new THREE.MeshStandardMaterial({ color: colour, roughness: 0.45 }));
-    bin.add(material, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 80, radius, 8, false));
-  });
-  return bin.build();
+/** A wire's tube along its centre line (see wirePaths in module-data.js). */
+export function wireGeometry(path) {
+  const curve = new THREE.CatmullRomCurve3(path.points.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
+  return new THREE.TubeGeometry(curve, 72, path.radius, 8, false);
+}
+const wireMaterials = new Map();
+export const wireMaterial = (colour) => wireMaterials.get(colour)
+  || wireMaterials.set(colour, new THREE.MeshStandardMaterial({ color: colour, roughness: 0.45 })).get(colour);
+
+/** A plug's housing on the end of a cable: JST ZH 6 (J3) or PH 3 (J5), seated on the wires' ends. */
+export function plugGeometry(ref) {
+  const c = CONNECTORS[ref];
+  const zs = c.pins.map((p) => boardYZ(p.bx, p.by)[1]);
+  const [y] = boardYZ(c.pins[0].bx, c.pins[0].by);
+  const z0 = Math.min(...zs) - 1.2, z1 = Math.max(...zs) + 1.2;
+  const x0 = BOARD.x + c.height - 2;
+  return boxGeo(x0, y - (ref === 'J3' ? 1.4 : 2.0), z0, x0 + c.plug, y + (ref === 'J3' ? 1.4 : 2.0), z1);
 }
 
 function buildWires(m) {
   const g = new THREE.Group();
-  const hx = HALL.r * Math.cos(HALL.theta) - 1.5 - 3.5, hy = HALL.r * Math.sin(HALL.theta);
-  // Connector openings face the flaps: J5 (hall, 3 pins at 2 mm) and J3 (motor, 6 pins at 1.5 mm).
-  const j5 = [BOARD.x + 6, BOARD.top - 49.1, BOARD.zMotor - 14];
-  const j3 = [BOARD.x + 4.5, BOARD.top - 49.5, BOARD.zMotor - 25.25];
-  // Hall leads back along their channel, across the board bay to J5.
-  g.add(cable([[hx, hy, 5.45], [-12, -13, 3], [-26, -13, 3], [-31, -16, 8], [-30, -27, 16], [j5[0] + 3, j5[1], j5[2]], [j5[0] + 0.2, j5[1], j5[2]]],
-    ['#d63a32', '#1d1d1f', '#f2f2ee'], 1.0, m));
-  // The encoder motor's six wires from its connector to J3.
-  g.add(cable([[-13.8, 0, 3.8], [-24, 0, 3.6], [-30, -3, 5], [-33, -14, 6.5], [-31, -27, 8], [j3[0] + 3, j3[1], j3[2]], [j3[0] + 0.2, j3[1], j3[2]]],
-    ['#1d1d1f', '#d63a32', '#f0c419', '#2e9e4f', '#2f6fd6', '#f2f2ee'], 0.85, m, 0.33));
+  // Assembled: both plugs seated, everything in place.
+  for (const path of wirePaths()) g.add(mesh(wireGeometry(path), wireMaterial(path.colour)));
+  for (const ref of ['J3', 'J5']) g.add(mesh(plugGeometry(ref), m.jst));
   return g;
 }
 
@@ -800,6 +821,7 @@ export async function buildModule() {
     hall: part('hall', buildHall(m)),
     board: part('board', buildBoard(m)),
     cap: part('cap', buildCap(m)),
+    capScrews: part('capScrews', buildCapScrews(m)),
     nearFlange: part('nearFlange', buildFlange(m)),
     rotor: part('rotor', new THREE.Group()),
     wires: part('wires', buildWires(m)),

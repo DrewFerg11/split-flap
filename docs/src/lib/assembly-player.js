@@ -3,9 +3,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildModule } from './module-model.js';
-import { STEP, PIN_R } from './module-data.js';
-import { STEPS, PART_IDS, CLAMP, evaluate, flapPose, clampJaws, createPlayback } from './assembly-steps.js';
+import { buildModule, wireGeometry, wireMaterial, plugGeometry } from './module-model.js';
+import { STEP, PIN_R, wirePaths } from './module-data.js';
+import { STEPS, PART_IDS, CLAMP, evaluate, flapPose, clampJaws, createPlayback, cameraAt } from './assembly-steps.js';
 
 const FLY = 0.8; // seconds for the camera to move to a step's view
 
@@ -61,7 +61,9 @@ export async function mountAssembly(root) {
   const { root: moduleRoot, parts, spin, flaps, flangeSpin, magnet } = model;
 
   // What each guide id draws.
-  const objects = { ...parts, drum: spin, flaps, magnet };
+  // The guide draws the cables itself (they move with the parts), so the model's fixed ones stay hidden.
+  parts.wires.visible = false;
+  const objects = { ...parts, drum: spin, flaps, magnet, wires: null };
   const magnetBase = magnet.position.clone();
   // The magnet's poles, coloured: north red, south blue.
   magnet.getObjectByName('north').material = new THREE.MeshStandardMaterial({ color: '#d63a32', roughness: 0.35, metalness: 0.3 });
@@ -89,7 +91,51 @@ export async function mountAssembly(root) {
     parent.add(g);
     return g;
   }
-  const glue = { glueDrum: glueGroup(spin), glueMagnet: glueGroup(flangeSpin) };
+  const glue = { glueDrum: glueGroup(spin), glueMagnet: glueGroup(flangeSpin), glueCap: glueGroup(moduleRoot) };
+
+  // Cables and plugs, redrawn whenever the parts they join move.
+  const cables = new THREE.Group();
+  moduleRoot.add(cables);
+  const plugMat = new THREE.MeshStandardMaterial({ color: '#ece6d6', roughness: 0.6 });
+  const plugs = Object.fromEntries(['J3', 'J5'].map((ref) => {
+    const m = new THREE.Mesh(plugGeometry(ref), plugMat);
+    m.castShadow = true;
+    moduleRoot.add(m);
+    return [ref, m];
+  }));
+  let cableKey = '';
+  function setWires(w) {
+    cables.visible = !!w;
+    for (const m of Object.values(plugs)) m.visible = !!w;
+    if (!w) return;
+    const b = w.offsets.board;
+    plugs.J3.position.set(b[0] + w.plugOut.J3, b[1], b[2]);
+    plugs.J5.position.set(b[0] + w.plugOut.J5, b[1], b[2]);
+    const key = JSON.stringify(w);
+    if (key === cableKey) return;
+    cableKey = key;
+    const paths = wirePaths(w);
+    while (cables.children.length < paths.length) {
+      const m = new THREE.Mesh(new THREE.BufferGeometry(), wireMaterial(paths[cables.children.length].colour));
+      m.castShadow = true;
+      cables.add(m);
+    }
+    paths.forEach((path, i) => {
+      const m = cables.children[i];
+      m.geometry.dispose();
+      m.geometry = wireGeometry(path);
+    });
+  }
+
+  // Screws turn about their own axes as they drive in.
+  const screwBases = new Map();
+  function setTurn(object, turn) {
+    const screws = object.children[0]?.children || [];
+    for (const screw of screws) {
+      if (!screwBases.has(screw)) screwBases.set(screw, screw.quaternion.clone());
+      screw.quaternion.copy(screwBases.get(screw)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), turn || 0));
+    }
+  }
   function setGlue(id, prop) {
     const g = glue[id];
     g.visible = !!prop;
@@ -205,13 +251,13 @@ export async function mountAssembly(root) {
   const onWheel = (event) => { if (!event.ctrlKey && !event.metaKey) event.stopPropagation(); };
   stageEl.addEventListener('wheel', onWheel, { capture: true });
   const toScene = (p) => new THREE.Vector3(...p).applyMatrix4(moduleRoot.matrix);
-  function pose(i) {
-    const { dir, target, distance } = STEPS[i].camera;
+  function pose(view) {
+    const { dir, target, distance } = view;
     const fit = Math.max(1, (4 / 3) / (camera.aspect || 4 / 3)); // back off on tall, narrow screens
     const tgt = toScene(target);
     return { target: tgt, position: tgt.clone().addScaledVector(new THREE.Vector3(...dir).normalize(), distance * fit) };
   }
-  let fly = null;
+  let fly = null, shownView = null;
 
   // ---- state ----------------------------------------------------------------------------------------
   const pb = createPlayback({ reduced: () => reduced.matches });
@@ -230,6 +276,7 @@ export async function mountAssembly(root) {
       if (id === 'magnet') object.position.set(magnetBase.x + s.offset[0], magnetBase.y + s.offset[1], magnetBase.z + s.offset[2]);
       else if (id !== 'drum' && id !== 'flaps') object.position.set(...s.offset);
       lit(highlightMats[id], s.highlight);
+      if (id === 'retainerScrews') setTurn(object, s.turn);
     }
     parts.rotor.visible = state.parts.drum.visible || state.parts.flaps.visible || state.parts.rotor.visible;
     spin.position.set(...state.parts.drum.offset);
@@ -249,6 +296,8 @@ export async function mountAssembly(root) {
     setGlue('glueDrum', state.props.glueDrum);
     setGlue('glueMagnet', state.props.glueMagnet);
     setClamp(state.props.clamp);
+    setGlue('glueCap', state.props.glueCap);
+    setWires(state.wires);
     setArrows(state.arrows, alpha);
     return state;
   }
@@ -291,7 +340,8 @@ export async function mountAssembly(root) {
     root.querySelectorAll('[data-step-panel]').forEach((p) => { p.hidden = Number(p.dataset.stepPanel) !== index; });
     root.querySelector('[data-act="back"]').disabled = index === 0;
     root.querySelector('[data-act="next"]').disabled = index === STEPS.length - 1;
-    const to = pose(index);
+    shownView = cameraAt(index, pb.t);
+    const to = pose(shownView);
     if (animateCamera) fly = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: to.position, toTarget: to.target };
     else { camera.position.copy(to.position); controls.target.copy(to.target); controls.update(); }
   }
@@ -346,6 +396,14 @@ export async function mountAssembly(root) {
       const was = pb.index, running = pb.running();
       pb.tick(dt);
       if (pb.index !== was || pb.running() !== running) sync();
+      // A step with several views moves to the next one when its time comes.
+      const view = cameraAt(pb.index, pb.t);
+      if (view !== shownView && pb.index === shown) {
+        shownView = view;
+        const to = pose(view);
+        if (reduced.matches) { camera.position.copy(to.position); controls.target.copy(to.target); controls.update(); }
+        else fly = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: to.position, toTarget: to.target };
+      }
       dirty = true;
     }
     if (dirty) {
