@@ -278,7 +278,7 @@ export async function mountAssembly(root) {
       if (id === 'magnet') object.position.set(magnetBase.x + s.offset[0], magnetBase.y + s.offset[1], magnetBase.z + s.offset[2]);
       else if (id !== 'drum' && id !== 'flaps') object.position.set(...s.offset);
       lit(highlightMats[id], s.highlight);
-      if (id === 'retainerScrews') setTurn(object, s.turn);
+      if (id === 'retainerScrews' || id === 'boardScrew') setTurn(object, s.turn);
     }
     parts.rotor.visible = state.parts.drum.visible || state.parts.flaps.visible; // the group holding both
     spin.position.set(...state.parts.drum.offset);

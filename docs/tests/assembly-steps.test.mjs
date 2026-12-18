@@ -121,7 +121,7 @@ test('assembly guide: after every step its fitted parts sit where the finished m
   assert(near(end.parts.retainerScrews.turn, 8 * TAU), 'the screws turned all the way in');
 });
 
-test('assembly guide: the finished drum is put aside after step 3 and not shown in steps 4–7', () => {
+test('assembly guide: the finished drum is put aside after step 3 and not shown in the enclosure steps', () => {
   const drumSteps = STEPS.findIndex((s) => s.id === 'cap');
   assert(drumSteps > 0, 'the cap step follows the drum steps');
   // Played in order, as Play all does, sampling each step from start to end.
@@ -155,6 +155,20 @@ test('assembly guide: every wire ends on its pin, the plugs seated, and starts a
   // J3 pin 1 is the motor's first output, J5 pin 1 the hall sensor's output.
   assert.equal(CONNECTORS.J3.pins[0].net, 'MOT_OUT1');
   assert.equal(CONNECTORS.J5.pins[0].net, 'HALL_OUT');
+});
+
+test('assembly guide: wired up off the motor side, everything comes straight in; board before retainer', () => {
+  const at = (id) => STEPS.findIndex((s) => s.id === id);
+  assert(at('motor') < at('board') && at('board') < at('retainer'), 'motor, then board, then the retainer over the wires');
+  // While they are wired up, the board, motor and hall sensor lie clear of the motor wall (z 0), on the
+  // axis they go in along, so nothing passes through the enclosure.
+  const wire = STEPS[at('wire')];
+  for (const id of ['board', 'motor', 'hall']) {
+    const [x, y, z] = wire.aside[id];
+    assert(x === 0 && y === 0 && z <= -55, `${id} lies off the motor side, in line`);
+  }
+  for (const a of STEPS[at('motor')].timeline.filter((a) => a.type === 'move')) assert(!a.path, `${a.part} goes straight in`);
+  assert(STEPS[at('board')].adds.includes('boardScrew'), 'the board screw goes in with the board');
 });
 
 test('assembly guide: the board goes in with its wires’ slack through the bay, then tucked away', () => {
