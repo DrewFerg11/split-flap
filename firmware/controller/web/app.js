@@ -638,10 +638,14 @@ setInterval(() => {
   if (activePage() === "status" && statusInfo.carrier?.supported) readStatus().catch(() => {});
   if (activePage() === "app") readControls().catch(() => {});
 }, 2000);
+// Settings JSON loads when opened, unless it holds unsaved edits; a load that finishes after the user started
+// typing is dropped.
+element("app-json").addEventListener("input", () => { element("app-json").dataset.edited = "1"; });
 element("app-advanced").addEventListener("toggle", () => {
-  if (!element("app-advanced").open) return;
+  const editor = element("app-json");
+  if (!element("app-advanced").open || editor.dataset.edited) return;
   job("/api/settings/app").then((settings) => {
-    element("app-json").value = JSON.stringify(settings.data, null, 2);
+    if (!editor.dataset.edited) editor.value = JSON.stringify(settings.data, null, 2);
   }).catch((error) => notice(error.message, true));
 });
 bindForm("update-policy", async () => {
@@ -704,6 +708,7 @@ bindForm("admin-form", async (form) => {
 });
 bindForm("app-form", async () => {
   await job("/api/settings/app", "PUT", JSON.parse(element("app-json").value));
+  delete element("app-json").dataset.edited;
   notice("App settings saved");
 });
 bindForm("restore-form", async () => {

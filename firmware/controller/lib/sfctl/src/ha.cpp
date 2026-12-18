@@ -11,6 +11,7 @@
 #include <freertos/queue.h>
 #include <mqtt_client.h>
 #include <atomic>
+#include <cmath>
 #include <cstring>
 #include <memory>
 #include <mutex>
@@ -584,7 +585,8 @@ const char *command(const std::string &id, const std::string &value) {
     case Type::number: {
       char *end = nullptr;
       const double number = strtod(value.c_str(), &end);
-      if (value.empty() || *end || (!options["min"].isNull() && number < options["min"].as<double>()) ||
+      if (value.empty() || *end || !std::isfinite(number) ||
+          (!options["min"].isNull() && number < options["min"].as<double>()) ||
           (!options["max"].isNull() && number > options["max"].as<double>())) return "Number out of range";
       break;
     }
