@@ -567,6 +567,22 @@ async function flapAtlas(set) {
   return texture;
 }
 
+/** Keep the part of an [x, z] polygon on one side of z = at (side +1: z >= at, -1: z <= at). */
+function clipZ(points, at, side) {
+  return clipX(points.map(([x, z]) => [z, x]), at, side).map(([z, x]) => [x, z]);
+}
+/** The same [x, z] polygon with a point added wherever an edge crosses one of the z values. */
+function densifyZ(points, zs) {
+  const out = [];
+  points.forEach((p, i) => {
+    const q = points[(i + 1) % points.length];
+    out.push(p);
+    const cross = zs.filter((z) => (z - p[1]) * (z - q[1]) < 0).sort((a, b) => (q[1] > p[1] ? a - b : b - a));
+    for (const z of cross) out.push([p[0] + ((z - p[1]) / (q[1] - p[1])) * (q[0] - p[0]), z]);
+  });
+  return out;
+}
+
 /**
  * One flap: hinge at the origin, its length along +x, its width along z, 0.48 thick along y. A wide flap
  * also has its knuckle at the middle: the hinge edge steps back there, and a slot clears the drum-ring.
@@ -587,8 +603,29 @@ function flapGeometry(F = FLAP) {
     outline.push([-tail, k.z1], [-tail + k.edge, k.z1], [-tail + k.edge, k.z0], [-tail, k.z0]);
     holes.push([[k.slot[0], k.z0], [k.slot[0], k.z1], [k.slot[1], k.z1], [k.slot[1], k.z0]]);
   }
-  const all = [...outline, ...holes.flat()];
-  const tris = THREE.ShapeUtils.triangulateShape(outline.map(v2), holes.map((h) => h.map(v2)));
+  // The faces as triangles, each three [x, z] points. A wide flap bends along its length while it goes
+  // in (see bendFlaps), so its outline gets points every few mm along z and its faces are built in bands
+  // across it; the 33's flap stays one piece.
+  let edgeOutline = outline;
+  const faces = [];
+  const triangulate = (poly, hs) => {
+    const pts = [...poly, ...hs.flat()];
+    for (const ids of THREE.ShapeUtils.triangulateShape(poly.map(v2), hs.map((h) => h.map(v2)))) faces.push(ids.map((i) => pts[i]));
+  };
+  if (knuckle) {
+    const cuts = [];
+    for (let z = z0; z < z1; z += 4) if (z <= knuckle.z0 - 0.3 || z >= knuckle.z1 + 0.3) cuts.push(z);
+    cuts.push(knuckle.z0 - 0.3, knuckle.z1 + 0.3, z1);
+    const bands = [...new Set(cuts)].sort((a, b) => a - b);
+    edgeOutline = densifyZ(outline, bands);
+    for (let i = 0; i + 1 < bands.length; i++) {
+      const [za, zb] = [bands[i], bands[i + 1]];
+      const poly = clipZ(clipZ(edgeOutline, za, 1), zb, -1);
+      if (poly.length >= 3) triangulate(poly, holes.filter((h) => h.every(([, z]) => z >= za && z <= zb)));
+    }
+  } else {
+    triangulate(outline, holes);
+  }
   const pos = [], nrm = [], uv = [];
   const groups = [];
   const inset = (s) => 0.012 + 0.976 * s; // keep clear of the neighbouring atlas cells
@@ -602,19 +639,19 @@ function flapGeometry(F = FLAP) {
   };
   // Front (y = -t/2, facing the viewer while the flap stands): up the cell is toward the tip.
   let start = 0;
-  for (const ids of tris) {
-    tri(ids.map((i) => [all[i][0], -t / 2, all[i][1]]), [0, -1, 0], ids.map((i) => [u(all[i][1]), inset((all[i][0] + tail) / length)]));
+  for (const f of faces) {
+    tri(f.map(([x, z]) => [x, -t / 2, z]), [0, -1, 0], f.map(([x, z]) => [u(z), inset((x + tail) / length)]));
   }
   groups.push([start, pos.length / 3 - start, 0]); start = pos.length / 3;
   // Back (y = +t/2, facing the viewer once the flap hangs): up the cell is toward the hinge.
-  for (const ids of tris) {
-    tri(ids.map((i) => [all[i][0], t / 2, all[i][1]]), [0, 1, 0], ids.map((i) => [u(all[i][1]), inset((tip - all[i][0]) / length)]));
+  for (const f of faces) {
+    tri(f.map(([x, z]) => [x, t / 2, z]), [0, 1, 0], f.map(([x, z]) => [u(z), inset((tip - x) / length)]));
   }
   groups.push([start, pos.length / 3 - start, 1]); start = pos.length / 3;
   // Edges, facing outward from the outline's centre line.
   const mid = new THREE.Vector2((tip - tail) / 2, (z0 + z1) / 2);
-  for (let i = 0; i < outline.length; i++) {
-    const [xa, za] = outline[i], [xb, zb] = outline[(i + 1) % outline.length];
+  for (let i = 0; i < edgeOutline.length; i++) {
+    const [xa, za] = edgeOutline[i], [xb, zb] = edgeOutline[(i + 1) % edgeOutline.length];
     let n = new THREE.Vector3(zb - za, 0, -(xb - xa)).normalize();
     if (n.x * ((xa + xb) / 2 - mid.x) + n.z * ((za + zb) / 2 - mid.y) < 0) n = n.negate();
     const nn = [n.x, n.y, n.z], q = [[0, 0], [0, 0], [0, 0]];
@@ -643,20 +680,23 @@ function flapGeometry(F = FLAP) {
 }
 
 /**
- * A wide flap bends while it goes in: aLift (per flap) is the direction off the drum in the flap's own
- * axes (xy) and how far its far end is raised, by tilting the whole flap from the near end (z) and by
- * bending its far half from the drum-ring (w). See wideFlapPose.
+ * A wide flap bends while it goes in (see wideFlapPose). Per flap: aLiftDir, the way off the drum in the
+ * flap's own axes; aLift, how far it is raised by tilting the whole flap from the near end (x), by
+ * bending its far half up from the drum-ring (y), and by bowing its far half (z): an arch whose far end
+ * comes in toward the middle as it rises, by about (pi h)^2 / 4L.
  */
 function bendFlaps(shader, flap) {
   if (!flap.knuckle) return;
   const mid = (flap.knuckle.z0 + flap.knuckle.z1) / 2;
   shader.uniforms.uFlapZ = { value: new THREE.Vector3(flap.z0, mid, flap.z1) };
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\nattribute vec4 aLift;\nuniform vec3 uFlapZ;')
+    .replace('#include <common>', '#include <common>\nattribute vec2 aLiftDir;\nattribute vec3 aLift;\nuniform vec3 uFlapZ;')
     .replace('#include <begin_vertex>', `#include <begin_vertex>
-  float lift = aLift.z * (position.z - uFlapZ.x) / (uFlapZ.z - uFlapZ.x)
-    + aLift.w * max(0.0, position.z - uFlapZ.y) / (uFlapZ.z - uFlapZ.y);
-  transformed.xy += aLift.xy * lift;`);
+  float farLen = uFlapZ.z - uFlapZ.y;
+  float u = clamp((position.z - uFlapZ.y) / farLen, 0.0, 1.0);
+  float lift = aLift.x * (position.z - uFlapZ.x) / (uFlapZ.z - uFlapZ.x) + aLift.y * u + aLift.z * sin(PI * u);
+  transformed.z -= u * PI * PI * aLift.z * aLift.z / (4.0 * farLen);
+  transformed.xy += aLiftDir * lift;`);
 }
 
 /** A face material that reads its atlas cell from a per-flap attribute. */
@@ -684,7 +724,8 @@ async function buildFlaps(m, set = FLAP_SETS[33]) {
   geometry.setAttribute('aBack', new THREE.InstancedBufferAttribute(back, 2));
   let edge = m.flapEdge;
   if (set.flap.knuckle) {
-    geometry.setAttribute('aLift', new THREE.InstancedBufferAttribute(new Float32Array(FLAPS * 4), 4).setUsage(THREE.DynamicDrawUsage));
+    geometry.setAttribute('aLiftDir', new THREE.InstancedBufferAttribute(new Float32Array(FLAPS * 2), 2).setUsage(THREE.DynamicDrawUsage));
+    geometry.setAttribute('aLift', new THREE.InstancedBufferAttribute(new Float32Array(FLAPS * 3), 3).setUsage(THREE.DynamicDrawUsage));
     edge = m.flapEdge.clone();
     edge.onBeforeCompile = (shader) => bendFlaps(shader, set.flap);
     edge.customProgramCacheKey = () => 'flap-edge-bend';
