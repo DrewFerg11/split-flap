@@ -185,6 +185,29 @@
         }
       ],
       "name": "Split-flap module firmware"
+    },
+    "premier-league": {
+      "versions": [
+        {
+          "version": "0.1.0-rc.1",
+          "prerelease": true,
+          "released": "2026-12-18",
+          "release_url": "https://github.com/DrewFerg11/split-flap/releases/tag/app/premier-league/v0.1.0-rc.1",
+          "envs": {
+            "controller": {
+              "name": "Controller board (ESP32-S3 N16R8)",
+              "url": "firmware/premier-league/0.1.0-rc.1/controller/firmware.bin",
+              "size": 1557008,
+              "sha256": "b4465d542f95563f809bffda84228e85d69299702b5efcdf35268e578df7d25d",
+              "chip": "ESP32-S3",
+              "project": "premier-league",
+              "manifest": "firmware/premier-league/0.1.0-rc.1/controller/manifest.json",
+              "ota": "firmware/premier-league/0.1.0-rc.1/controller/firmware.bin"
+            }
+          }
+        }
+      ],
+      "name": "Premier League display"
     }
   }
 }
