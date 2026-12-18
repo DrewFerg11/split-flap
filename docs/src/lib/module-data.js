@@ -75,8 +75,8 @@ export function flapDirection(theta) {
 
 // The hall sensor sits on the motor wall just below the axis, on the 13 mm circle the magnet runs on.
 export const HALL = { theta: deg(-96), r: 13.0 };
-// The marks on the drum and the near-flange line up on one pin hole: the blank flap's (flap 0). The
-// magnet's pocket in the near-flange is 2.5° behind them. Angles are on the drum, at rest (blank showing).
+// The marks on the drum and the drum-flange line up on one pin hole: the blank flap's (flap 0). The
+// magnet's pocket in the drum-flange is 2.5° behind them. Angles are on the drum, at rest (blank showing).
 export const MARK_AT = REST;
 export const MAGNET_AT_REST = MARK_AT - deg(2.5);
 
@@ -226,7 +226,7 @@ export const EXPLODE = {
   rotor: [[[0, 0, 92], [0.44, 0.82]]],
   cap: [[[0, 0, 34], [0.64, 0.84]]],
   capScrews: [[[0, 0, 44], [0.6, 0.82]]],
-  nearFlange: [[[0, 0, 48], [0.6, 0.84]]],
+  drumFlange: [[[0, 0, 48], [0.6, 0.84]]],
 };
 
 /** How far a part has moved (0–1) at slider value e, eased in and out over its own stretch. */

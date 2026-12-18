@@ -24,10 +24,10 @@ import { FLAPS, STEP, REST, PIN_R, HALL, MAGNET_AT_REST, MARK_AT, BOARD, CONNECT
 const deg = (d) => (d * Math.PI) / 180;
 const polar = (r, a, z) => [r * Math.cos(a), r * Math.sin(a), z];
 
-// Parts the guide can show (the module model's part ids, plus the magnet inside the near-flange), and
+// Parts the guide can show (the module model's part ids, plus the magnet inside the drum-flange), and
 // the props it adds.
 export const PART_IDS = ['enclosure', 'plate', 'retainer', 'retainerScrews', 'nuts', 'tabScrews', 'tabScrewBottom', 'boardScrew',
-  'motor', 'hall', 'board', 'cap', 'capScrews', 'nearFlange', 'rotor', 'wires', 'drum', 'flaps', 'magnet'];
+  'motor', 'hall', 'board', 'cap', 'capScrews', 'drumFlange', 'rotor', 'wires', 'drum', 'flaps', 'magnet'];
 export const PROP_IDS = ['glueDrum', 'glueMagnet', 'glueCap', 'clamp'];
 
 export const ITEMS = ['', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?\'-:/&', 'yellow', 'blue', 'orange', 'green', 'red', 'white'];
@@ -70,20 +70,20 @@ const FLAPS_END = FLAP_TIMES.at(-1).start + FLAP_TIMES.at(-1).insert + FLAP_TIME
 export const STEPS = [
   {
     id: 'drum',
-    title: 'Glue the near-flange to the drum',
-    text: 'The drum is printed in two parts: the drum and the near-flange. Put a few small drops of superglue on the drum’s near end, round the key. Press the near-flange on: the key fits it one way only, and the marks on the two parts line up. Clamp it until the glue has set, then take the clamps off.',
-    parts: ['Drum', 'Near-flange'],
+    title: 'Glue the drum-flange to the drum',
+    text: 'The drum is printed in two parts: the drum and the drum-flange. Put a few small drops of superglue on the drum’s near end, round the key. Press the drum-flange on: the key fits it one way only, and the marks on the two parts line up. Clamp it until the glue has set, then take the clamps off.',
+    parts: ['Drum', 'Drum-flange'],
     tools: ['2 small spring clamps'],
     consumables: ['Superglue (cyanoacrylate)'],
     camera: { dir: [0.5, 0.42, 0.76], target: [0, 2, 8], distance: 185 },
     drum: START_STEPS,
     placed: ['drum'],
-    adds: ['nearFlange'],
+    adds: ['drumFlange'],
     duration: 10.5,
     timeline: [
       { type: 'glue', id: 'glueDrum', start: 0.3, dur: 1.4, hideAt: 4.4,
         points: [0, 1, 2, 3, 4].map((i) => polar(14.6, MARK_AT + deg(36 + 72 * i), 8.85)), on: 'drum' },
-      { type: 'move', part: 'nearFlange', from: [0, 0, -34], to: [0, 0, 0], start: 1.8, dur: 2.6 },
+      { type: 'move', part: 'drumFlange', from: [0, 0, -34], to: [0, 0, 0], start: 1.8, dur: 2.6 },
       { type: 'arrow', from: [0, 26, -28], to: [0, 26, -6], start: 1.8, dur: 2.6 },
       { type: 'callout', text: 'Line up the marks', anchor: MARK_FLANGE, on: 'drum', start: 2.2, dur: 3.4 },
       { type: 'clamp', id: 'clamp', start: 5.0, dur: 4.6 },
@@ -92,14 +92,14 @@ export const STEPS = [
   },
   {
     id: 'magnet',
-    title: 'Glue the magnet into the near-flange',
-    text: 'Put a drop of superglue in the round pocket on the near-flange’s outer face and press the Ø3 × 1 mm magnet in, flush or just below the face. Per the A3144 datasheet, the hall sensor switches when a south pole faces it, so the magnet goes in south pole out, toward the motor wall and the hall sensor. Tip: a simple jig that holds a magnet with its south face marked makes the orientation quick to check and repeatable.',
-    parts: ['Drum with near-flange', 'Ø3 × 1 mm magnet'],
+    title: 'Glue the magnet into the drum-flange',
+    text: 'Put a drop of superglue in the round pocket on the drum-flange’s outer face and press the Ø3 × 1 mm magnet in, flush or just below the face. Per the A3144 datasheet, the hall sensor switches when a south pole faces it, so the magnet goes in south pole out, toward the motor wall and the hall sensor. Tip: a simple jig that holds a magnet with its south face marked makes the orientation quick to check and repeatable.',
+    parts: ['Drum with drum-flange', 'Ø3 × 1 mm magnet'],
     tools: [],
     consumables: ['Superglue (cyanoacrylate)'],
     camera: { dir: [0.92, 0.32, 0.22], target: [0, 10, 8], distance: 95 },
     drum: START_STEPS,
-    placed: ['drum', 'nearFlange'],
+    placed: ['drum', 'drumFlange'],
     adds: ['magnet'],
     duration: 7,
     timeline: [
@@ -112,13 +112,13 @@ export const STEPS = [
   {
     id: 'flaps',
     title: 'Add the flaps in order',
-    text: 'Start with the blank flap at the marks on the drum and the near-flange: spring its two pins into the pin holes. Turn the drum forward one hole and add flap 1, then 2, 3 and so on round the drum, in drum order. Keep them in order: the firmware counts flaps from the blank, so one flap out of place shifts every character after it.',
+    text: 'Start with the blank flap at the marks on the drum and the drum-flange: spring its two pins into the pin holes. Turn the drum forward one hole and add flap 1, then 2, 3 and so on round the drum, in drum order. Keep them in order: the firmware counts flaps from the blank, so one flap out of place shifts every character after it.',
     parts: ['Drum assembly', '52 flaps, in drum order'],
     tools: [],
     consumables: [],
     camera: { dir: [-0.42, 0.56, 0.72], target: [0, 6, 24], distance: 175 },
     drum: START_STEPS,
-    placed: ['drum', 'nearFlange', 'magnet'],
+    placed: ['drum', 'drumFlange', 'magnet'],
     adds: ['flaps'],
     duration: FLAPS_END + 3.2,
     timeline: [
@@ -357,7 +357,7 @@ export function flapPose(k, drumSteps, progress) {
 }
 
 // The spring clamps of step 1: each jaw is an arm with a pad on its inner side; closed, the pads sit on the
-// near-flange's outer face (z 7.1) and the drum's far face (z 40.7).
+// drum-flange's outer face (z 7.1) and the drum's far face (z 40.7).
 export const CLAMP = { padRadius: 18, padThickness: 1.6, padInset: 2.1, faces: [7.1, 40.7], openGap: 6 };
 /** Where the two jaws (their arms) are, and the faces of their pads, at `closed` (0 open – 1 closed). */
 export function clampJaws(closed) {

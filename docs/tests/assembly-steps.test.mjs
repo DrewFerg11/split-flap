@@ -27,9 +27,9 @@ test('assembly guide: every step names real parts and props, a usable camera and
   }
 });
 
-test('assembly guide: the near-flange and the magnet end seated, the marks at the flap station', () => {
+test('assembly guide: the drum-flange and the magnet end seated, the marks at the flap station', () => {
   const s1 = evaluate(0, STEPS[0].duration), s2 = evaluate(1, STEPS[1].duration);
-  assert.deepEqual(s1.parts.nearFlange.offset, [0, 0, 0]);
+  assert.deepEqual(s1.parts.drumFlange.offset, [0, 0, 0]);
   assert.deepEqual(s2.parts.magnet.offset, [0, 0, 0]);
   assert.equal(s1.props.clamp, null, 'the clamps are off again');
   // At the start of step 3 the blank's pin hole (the marks) is at the flap station.
@@ -88,9 +88,9 @@ test('assembly guide: Pause stops Play all; with reduced motion a step opens on 
   assert.equal(r.t, STEPS[2].duration);
 });
 
-test('assembly guide: closed clamps press on the near-flange and the far disc', () => {
+test('assembly guide: closed clamps press on the drum-flange and the far disc', () => {
   const closed = clampJaws(1), open = clampJaws(0);
-  assert(near(closed.nearPad[1], CLAMP.faces[0], 1e-9), 'near pad on the near-flange face');
+  assert(near(closed.nearPad[1], CLAMP.faces[0], 1e-9), 'near pad on the drum-flange face');
   assert(near(closed.farPad[0], CLAMP.faces[1], 1e-9), 'far pad on the far disc face');
   assert(open.nearPad[1] < CLAMP.faces[0] - 5 && open.farPad[0] > CLAMP.faces[1] + 5, 'open, both clear');
 });
@@ -113,7 +113,7 @@ test('assembly guide: after every step its fitted parts sit where the finished m
   });
   // Parts fitted in one step stay fitted in the next.
   for (let i = 1; i < STEPS.length; i++) {
-    const fitted = [...STEPS[i - 1].placed, ...STEPS[i - 1].adds].filter((id) => !['drum', 'nearFlange', 'magnet', 'flaps'].includes(id));
+    const fitted = [...STEPS[i - 1].placed, ...STEPS[i - 1].adds].filter((id) => !['drum', 'drumFlange', 'magnet', 'flaps'].includes(id));
     for (const id of fitted) assert(STEPS[i].placed.includes(id), `${STEPS[i].id}: keeps ${id}`);
   }
   const retainer = STEPS.findIndex((s) => s.id === 'retainer');
@@ -129,8 +129,8 @@ test('assembly guide: the finished drum is put aside after step 3 and not shown 
     for (const f of [0, 0.25, 0.5, 0.75, 1]) {
       const p = evaluate(i, step.duration * f).parts;
       const rotor = p.drum.visible || p.flaps.visible; // the player shows the rotor group on this
-      if (i < drumSteps) assert(p.drum.visible && p.nearFlange.visible, `${step.id}: drum shown`);
-      else assert(!rotor && !p.nearFlange.visible && !p.magnet.visible, `${step.id} at ${f}: no drum`);
+      if (i < drumSteps) assert(p.drum.visible && p.drumFlange.visible, `${step.id}: drum shown`);
+      else assert(!rotor && !p.drumFlange.visible && !p.magnet.visible, `${step.id} at ${f}: no drum`);
     }
   });
 });
@@ -207,7 +207,7 @@ test('assembly guide: after the last step the drum is the finished module’s dr
   const last = STEPS.findIndex((s) => s.id === 'flaps');
   const s = evaluate(last, STEPS[last].duration);
   assert(near(((s.drum * STEP) % TAU + TAU) % TAU, 0, 1e-9) || near(((s.drum * STEP) % TAU + TAU) % TAU, TAU, 1e-9), 'drum back at rest');
-  for (const id of ['drum', 'nearFlange', 'magnet', 'flaps']) {
+  for (const id of ['drum', 'drumFlange', 'magnet', 'flaps']) {
     assert(s.parts[id].visible, `${id} shown`);
     assert.deepEqual(s.parts[id].offset, [0, 0, 0], `${id} in place`);
   }
