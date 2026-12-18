@@ -257,7 +257,11 @@ esp_err_t statusPage(httpd_req_t *request, const Snapshot &current) {
   doc["networkSetupFailed"] = info.provision == network::Provision::failed;
   doc["timeSynced"] = now.synced;
   if (now.synced) doc["epoch"] = now.epoch;
-  if (app) { doc["app"] = app->name(); doc["appSettings"] = app->hasWebSettings(); }
+  if (app) {
+    doc["app"] = app->name();
+    doc["appSettings"] = app->hasWebSettings();
+    doc["appStarterBoard"] = app->starterBoard() != nullptr;
+  }
   doc["timeoutAttempts"] = current.timeouts;
   doc["timeoutsPerMinute"] = current.timeoutsPerMinute;
   if (current.appMode.length()) doc["appMode"] = current.appMode;
@@ -457,6 +461,10 @@ esp_err_t readRoute(httpd_req_t *request) {
   if (!strcmp(path, "/api/status")) return statusPage(request, *current);
   if (!strcmp(path, "/api/modules")) return json(request, modulesJson(*current, *board));
   if (!strcmp(path, "/api/board")) return json(request, *board);
+  if (!strcmp(path, "/api/board/starter")) {
+    const char *starter = app ? app->starterBoard() : nullptr;
+    return starter ? json(request, String(starter)) : error(request, "This app has no starter layout", "404 Not Found");
+  }
   if (!strcmp(path, "/api/module-images")) {
     JsonDocument doc;
     auto list = doc["images"].to<JsonArray>();
@@ -586,6 +594,16 @@ esp_err_t writeRoute(httpd_req_t *request) {
   }
   if (!isPut && !strcmp(path, "/api/update/install")) {
     if (!ota::install()) return error(request, "No firmware update available or updater busy", "409 Conflict");
+    return json(request, String("{\"accepted\":true}"), "202 Accepted");
+  }
+  if (!isPut && !strcmp(path, "/api/update/apps")) {
+    if (!doc["prereleases"].isUnbound() && !doc["prereleases"].is<bool>()) return error(request, "Expected prereleases true or false");
+    if (!ota::listApps(doc["prereleases"] | false)) return error(request, "Updater busy or offline", "409 Conflict");
+    return json(request, String("{\"accepted\":true}"), "202 Accepted");
+  }
+  if (!isPut && !strcmp(path, "/api/update/apps/install")) {
+    if (!doc["project"].is<const char *>() || !ota::installApp(doc["project"]))
+      return error(request, "App not in the last list, or updater busy", "409 Conflict");
     return json(request, String("{\"accepted\":true}"), "202 Accepted");
   }
   if (isPut && !strcmp(path, "/api/settings/mqtt")) {

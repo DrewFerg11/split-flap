@@ -7,6 +7,7 @@
 #include <esp_http_client.h>
 #include <esp_ota_ops.h>
 #include <mbedtls/sha256.h>
+#include <algorithm>
 #include <atomic>
 #include <mutex>
 
@@ -37,13 +38,16 @@ constexpr uint16_t CHIP_ID = 0;
 constexpr char CHIP[] = "ESP32";
 #endif
 
-enum class Phase { idle, check, queued, download, upload, reboot };
+enum class Phase { idle, check, list, queued, download, upload, reboot };
 std::atomic<Phase> phase{Phase::idle};
 std::atomic<bool> pendingBoot{false};
 std::atomic<uint32_t> done{0}, total{0}, restartAt{0};
 std::mutex stateLock;
 std::mutex transferLock;
 Image available;
+Image queued;                  // what Phase::queued installs (stateLock)
+std::vector<AppOffer> apps;    // from the last app list (stateLock)
+bool appsListed = false, listPrereleases = false;
 const char *failure = nullptr;
 bool busReady = false;
 std::atomic<bool> started{false};
@@ -109,7 +113,11 @@ bool validIdentity(const uint8_t *bytes, bool replaceApp, const Image *image) {
   memcpy(&description, bytes + 32, sizeof description);
   if (bytes[0] != 0xe9 || (bytes[12] | (uint16_t(bytes[13]) << 8)) != CHIP_ID ||
       description.magic_word != ESP_APP_DESC_MAGIC_WORD) return false;
-  if (image && !matchField(description.version, sizeof description.version, image->version)) return false;
+  if (image) {
+    return matchField(description.version, sizeof description.version, image->version) &&
+           matchField(description.project_name, sizeof description.project_name, image->project + "/" + SFCTL_BOARD) &&
+           (replaceApp || image->project == SFCTL_PROJECT);
+  }
   if (!replaceApp) return matchField(description.project_name, sizeof description.project_name, SFCTL_IDENTITY);
 
   const char *end = static_cast<const char *>(memchr(description.project_name, 0, sizeof description.project_name));
@@ -170,13 +178,12 @@ const char *writeImage(size_t bytes, bool replaceApp, Read read, void *context, 
   return nullptr;
 }
 
-std::vector<ModuleImage> checkIndex() {
+bool downloadIndex(String &bytes) {
   Http http(INDEX);
-  if (!http.open() || http.length > int64_t(MAX_INDEX)) { fail("Firmware catalog unavailable"); return {}; }
-  String bytes;
+  if (!http.open() || http.length > int64_t(MAX_INDEX)) { fail("Firmware catalog unavailable"); return false; }
   if (http.length > 0 && !bytes.reserve(http.length)) {
     fail("Not enough memory for the firmware catalog");
-    return {};
+    return false;
   }
   const uint32_t start = millis();
   uint8_t buffer[1024];
@@ -184,14 +191,20 @@ std::vector<ModuleImage> checkIndex() {
     const int count = http.read(buffer, sizeof buffer);
     if (count < 0 || millis() - start > TRANSFER_MS || bytes.length() + count > MAX_INDEX) {
       fail("Firmware catalog transfer failed");
-      return {};
+      return false;
     }
-    if (!count && !http.complete()) { fail("Firmware catalog transfer ended early"); return {}; }
+    if (!count && !http.complete()) { fail("Firmware catalog transfer ended early"); return false; }
     if (!bytes.concat(reinterpret_cast<const char *>(buffer), count)) {
       fail("Not enough memory for the firmware catalog");
-      return {};
+      return false;
     }
   }
+  return true;
+}
+
+std::vector<ModuleImage> checkIndex() {
+  String bytes;
+  if (!downloadIndex(bytes)) return {};
   JsonDocument document;
   JsonDocument filter;
   filter["schema"] = true;
@@ -212,6 +225,29 @@ std::vector<ModuleImage> checkIndex() {
   available = slot ? select(document.as<JsonObjectConst>(), SFCTL_PROJECT, SFCTL_BOARD, CHIP,
                             SFCTL_VERSION, prereleases, slot->size) : Image{};
   return selectModules(document.as<JsonObjectConst>(), prereleases, modulefw::MAX_PACKAGE);   // as upload() takes
+}
+
+void fetchApps() {
+  String bytes;
+  if (!downloadIndex(bytes)) return;
+  JsonDocument document;
+  JsonDocument filter;
+  filter["schema"] = true;
+  auto component = filter["components"]["*"].to<JsonObject>();
+  component["name"] = true;
+  auto release = component["versions"][0].to<JsonObject>();
+  release["version"] = true;
+  release["prerelease"] = true;
+  release["envs"][SFCTL_BOARD] = true;
+  if (deserializeJson(document, bytes, DeserializationOption::Filter(filter)) || document["schema"] != 1) {
+    fail("Firmware catalog format is invalid");
+    return;
+  }
+  const auto *slot = esp_ota_get_next_update_partition(nullptr);
+  std::lock_guard<std::mutex> guard(stateLock);
+  apps = slot ? selectApps(document.as<JsonObjectConst>(), SFCTL_BOARD, CHIP, listPrereleases, slot->size)
+              : std::vector<AppOffer>{};
+  appsListed = true;
 }
 
 // Reads the HTTP body for the module image store and hashes it on the way.
@@ -267,10 +303,11 @@ void download() {
   Image image;
   {
     std::lock_guard<std::mutex> guard(stateLock);
-    image = available;
+    image = queued;
     failure = nullptr;
   }
   if (!image.size) { fail("Check for a firmware update first"); return; }
+  const bool replace = image.project != SFCTL_PROJECT;
   Http http(image.url.c_str());
   if (!http.open() || (http.length > 0 && uint64_t(http.length) != image.size)) {
     fail("Firmware download unavailable or size did not match");
@@ -279,7 +316,7 @@ void download() {
   done.store(0);
   total.store(image.size);
   phase.store(Phase::download);
-  if (const auto error = writeImage(image.size, false, readHttp, &http, &image, &http)) fail(error);
+  if (const auto error = writeImage(image.size, replace, readHttp, &http, &image, &http)) fail(error);
 }
 
 void worker(void *) {
@@ -311,6 +348,9 @@ void worker(void *) {
     if (!pending && current == Phase::queued) {
       download();
       if (phase.load() != Phase::reboot) phase.store(Phase::idle);
+    } else if (!pending && current == Phase::list) {
+      fetchApps();
+      phase.store(Phase::idle);
     } else if (!pending && current == Phase::idle && network::up()) {
       const auto clock = network::clock();
       const uint64_t epoch = clock.synced && clock.epoch > 0 ? clock.epoch : 0;
@@ -338,6 +378,7 @@ void worker(void *) {
         const auto offered = checkIndex();
         fetchModules(offered);
         std::lock_guard<std::mutex> guard(stateLock);
+        if (checkingEnabled && automatic && available.size) queued = available;
         phase.store(checkingEnabled && automatic && available.size ? Phase::queued : Phase::idle);
       }
     }
@@ -390,6 +431,18 @@ void status(JsonObject output) {
   output["total"] = total.load();
   if (failure) output["error"] = failure;
   if (moduleCatalog.length()) output["moduleImages"] = moduleCatalog;
+  output["listing"] = phase.load() == Phase::list;
+  if (appsListed) {
+    auto list = output["apps"].to<JsonArray>();
+    for (const auto &offer : apps) {
+      auto item = list.add<JsonObject>();
+      item["project"] = offer.project;
+      item["name"] = offer.name;
+      item["version"] = offer.image.version;
+      item["prerelease"] = offer.prerelease;
+      item["running"] = offer.project == SFCTL_PROJECT;
+    }
+  }
 }
 
 void homeAssistantState(JsonObject output) {
@@ -422,8 +475,32 @@ bool configure(JsonObjectConst input) {
 bool install() {
   std::lock_guard<std::mutex> guard(stateLock);
   auto expected = Phase::idle;
-  return started && !pendingBoot.load() && checkingEnabled && available.size && network::up() &&
-         phase.compare_exchange_strong(expected, Phase::queued);
+  if (!started || pendingBoot.load() || !checkingEnabled || !available.size || !network::up() ||
+      !phase.compare_exchange_strong(expected, Phase::queued)) return false;
+  queued = available;
+  return true;
+}
+
+bool listApps(bool includePrereleases) {
+  std::lock_guard<std::mutex> guard(stateLock);
+  auto expected = Phase::idle;
+  if (!started || pendingBoot.load() || !network::up() || !phase.compare_exchange_strong(expected, Phase::list))
+    return false;
+  listPrereleases = includePrereleases;
+  failure = nullptr;
+  done.store(0);
+  total.store(0);
+  return true;
+}
+
+bool installApp(const char *project) {
+  std::lock_guard<std::mutex> guard(stateLock);
+  const auto offer = std::find_if(apps.begin(), apps.end(), [&](const AppOffer &app) { return app.project == project; });
+  auto expected = Phase::idle;
+  if (!project || offer == apps.end() || !started || pendingBoot.load() || !network::up() ||
+      !phase.compare_exchange_strong(expected, Phase::queued)) return false;
+  queued = offer->image;
+  return true;
 }
 
 const char *upload(size_t size, bool replaceApp, Read read, void *context) {

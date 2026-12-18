@@ -1,6 +1,7 @@
 #pragma once
 
 #include <ArduinoJson.h>
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
@@ -63,6 +64,7 @@ inline bool parseHash(const char *text, std::array<uint8_t, 32> &hash) {
 }
 
 struct Image {
+  std::string project;  // the image must carry this project and the running board
   std::string version;
   std::string url;
   uint32_t size = 0;
@@ -90,6 +92,7 @@ inline Image select(JsonObjectConst index, const char *project, const char *boar
     if (env["ota"] != path || env["url"] != path) continue;
     Image candidate;
     if (!parseHash(env["sha256"], candidate.hash)) continue;
+    candidate.project = project;
     candidate.version = name;
     candidate.url = SITE + path;
     candidate.size = size;
@@ -97,6 +100,41 @@ inline Image select(JsonObjectConst index, const char *project, const char *boar
     best = std::move(candidate);
   }
   return best;
+}
+
+// Every app in the catalog built for this board and chip, with its newest image. A different app can be
+// installed over the running one: the controller and every app share the board's partitions and settings.
+struct AppOffer {
+  std::string project;
+  std::string name;  // the release's display name
+  bool prerelease = false;
+  Image image;
+};
+
+inline bool validProject(const char *project) {
+  const size_t length = project ? strlen(project) : 0;
+  return length && length < 24 && strspn(project, "abcdefghijklmnopqrstuvwxyz0123456789-") == length;
+}
+
+inline std::vector<AppOffer> selectApps(JsonObjectConst index, const char *board, const char *chip,
+                                        bool includePrereleases, uint32_t maxSize) {
+  std::vector<AppOffer> apps;
+  if (index["schema"] != 1) return apps;
+  for (JsonPairConst component : index["components"].as<JsonObjectConst>()) {
+    const char *project = component.key().c_str();
+    if (!validProject(project)) continue;
+    AppOffer offer;
+    offer.image = select(index, project, board, chip, "", includePrereleases, maxSize);
+    if (offer.image.version.empty()) continue;
+    for (JsonObjectConst release : component.value()["versions"].as<JsonArrayConst>())
+      if (release["version"] == offer.image.version.c_str()) offer.prerelease = release["prerelease"] | true;
+    const char *name = component.value()["name"] | project;
+    offer.project = project;
+    offer.name = strlen(name) <= 64 ? name : project;
+    apps.push_back(std::move(offer));
+  }
+  std::sort(apps.begin(), apps.end(), [](const AppOffer &a, const AppOffer &b) { return a.name < b.name; });
+  return apps;
 }
 
 // Module update images (SFP1 packages) published with the module releases. For each chip and board revision,

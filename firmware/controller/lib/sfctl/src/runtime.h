@@ -32,6 +32,8 @@ class App {
   virtual void onCommitDone(const CommitResult &) {}
   virtual bool hasWebSettings() const { return false; }
   virtual const char *webMode() const { return ""; }
+  // The app's own board.json (static JSON text), offered on the Layout page after the app is installed.
+  virtual const char *starterBoard() const { return nullptr; }
   // Called on the console task. 'settings' is the app settings section; other routes live under /api/app/.
   virtual bool webRequest(const char *, bool, JsonObjectConst, JsonObject) { return false; }
 };
