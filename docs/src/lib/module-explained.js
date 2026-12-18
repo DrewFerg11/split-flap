@@ -21,11 +21,14 @@ const LABELS = [
   ['rotor', 'Drum', [0, -21, 40.7], 'Turns on the motor boss, driven by the motor shaft in its far hub; carries the flaps on 52 pins.'],
   ['flaps', '52 flaps', [21.5, 12, 30],'Each 0.48 mm flap shows the top half of one character on its front and the bottom half of the next on its back.'],
   ['flange', 'Flange and magnet', [0, 22, 8], 'The drum’s motor-side end: the other 52 pin holes, and a Ø3 × 1 mm magnet that marks one point per turn.'],
-  ['cap', 'Socket cap', [0, 9.3, 32], 'Closes the end of the motor boss inside the drum.'],
+  ['cap', 'Socket cap', [0, 9.3, 32], 'Closes the end of the motor boss inside the drum; two M1.6 × 4 screws hold it to the gearbox.'],
   ['hall', 'Hall sensor', [-1.4, -14.9, 5.4], 'A3144 in a pocket in the motor wall. It switches as the magnet passes; its leads run back in a channel.'],
   ['motor', 'N20 motor and encoder', [0, 6, 14], '12 V gear motor on the drum axis, driving it directly. The magnetic encoder on its back shaft counts its turns.'],
   ['retainer', 'Retainer bar', [-9.5, 16.2, 1], 'Holds the motor in its slot in the motor wall.'],
-  ['retainerScrews', 'M3 screws', [-9.5, -23.7, 0], 'Two M3 × 8 countersunk screws hold the retainer bar.'],
+  ['retainerScrews', 'M3 screws', [-9.52, -23.73, 0.24], 'Two M3 × 6 countersunk screws through the retainer bar and the wall into the nuts on the inside.'],
+  ['nuts', 'M3 nuts', [-9.52, 15.1, 5.9], 'Two M3 hex nuts, captive in hex traps on the inside face of the motor wall, so the retainer bar’s screws pull it tight.'],
+  ['tabScrews', 'Tab screws', [-41.95, 34.05, 4.5], 'Three M3 countersunk screws, two from the top and one from below, go through this module’s motor-wall pockets into the next module’s lugs.'],
+  ['wires', 'Wires', [-30, -27, 12], 'The hall sensor’s three leads run back in their channel to J5; the encoder motor’s six wires run through the motor slot to J3.'],
   ['board', 'Module board', [-42, 12, 17], 'PY32F003 microcontroller, DRV8870 motor driver and RS-485 transceiver on a 32 × 54 mm board. Its 5-pin header plugs into the next module’s board.'],
   ['boardScrew', 'Board screw', [-48, 18.6, 17.6], 'One M3 screw through the back wall holds the board in its rails.'],
   ['plate', 'Wall plate', [-53.8, -30, 20], 'Screwed to the wall; the enclosure’s rails slide down onto it.'],
@@ -35,6 +38,7 @@ const VIEWS = {
   threequarter: { dir: [-0.62, 0.42, 0.66], explode: null },
   front: { dir: [0, 0.08, 1], explode: null },
   side: { dir: [1, 0.12, 0.08], explode: null },
+  far: { dir: [-0.78, 0.32, 0.54], explode: null },
   exploded: { dir: [-0.3, 0.42, 0.86], explode: 1 },
 };
 
@@ -117,7 +121,13 @@ export async function mountModule(root) {
   const camera = new THREE.PerspectiveCamera(28, 4 / 3, 5, 3000);
   const controls = new OrbitControls(camera, canvas);
   controls.enablePan = false;
-  controls.enableZoom = false;
+  // Zoom with ctrl/⌘ + scroll or a pinch; a plain scroll still scrolls the page.
+  controls.enableZoom = true;
+  controls.zoomSpeed = 0.3; // ctrl + wheel counts as a pinch, which three.js speeds up tenfold
+  controls.minDistance = 35;
+  controls.maxDistance = 1200;
+  const onWheel = (event) => { if (!event.ctrlKey && !event.metaKey) event.stopPropagation(); };
+  stageEl.addEventListener('wheel', onWheel, { capture: true });
   controls.enableDamping = true;
   controls.dampingFactor = 0.12;
   controls.rotateSpeed = 0.8;
@@ -146,7 +156,9 @@ export async function mountModule(root) {
   let fly = null; // camera transition
 
   const say = (text) => { status.textContent = text; };
-  const partOf = (id) => (id === 'flaps' ? 'rotor' : id);
+  const partOf = (id) => (id === 'flaps' ? 'rotor' : id); // the flaps travel with the drum
+  const labelOf = (id) => (id === 'tabScrewBottom' ? 'tabScrews' : id); // one label for all three tab screws
+  const lit = (id, other) => other != null && (partOf(id) === partOf(other) || labelOf(id) === labelOf(other));
 
   function fitDistance() {
     const aspect = camera.aspect || 4 / 3;
@@ -199,7 +211,7 @@ export async function mountModule(root) {
     }
     parts.enclosure.traverse((o) => { if (o.isMesh) o.castShadow = !see; });
     for (const [id, mats] of Object.entries(partMaterials)) {
-      const on = id === partOf(hovered) || id === partOf(selected);
+      const on = lit(id, hovered) || lit(id, selected);
       for (const mat of mats) if (mat !== hallMaterial && mat.emissive) { mat.emissive.set(on ? '#3a6bd6' : '#000000'); mat.emissiveIntensity = on ? 0.35 : 0; }
     }
   }
@@ -237,7 +249,7 @@ export async function mountModule(root) {
     for (const it of items) {
       const { el, line, dot } = labelEls[it.i];
       const lx = Math.max(it.bw / 2 + 2, Math.min(w - it.bw / 2 - 2, it.lx)), ly = Math.max(it.bh / 2 + 2, Math.min(h - it.bh / 2 - 2, it.ly));
-      const focus = it.id === hovered || it.id === selected;
+      const focus = it.id === labelOf(hovered) || it.id === labelOf(selected);
       const o = !parts[partOf(it.id)].visible ? 0 : focus ? 1 : narrow ? 0 : show;
       el.style.opacity = String(o);
       el.style.pointerEvents = o > 0.5 ? 'auto' : 'none';
@@ -318,7 +330,7 @@ export async function mountModule(root) {
     return null;
   }
   const describe = (id) => {
-    const entry = LABELS.find(([lid]) => lid === id);
+    const entry = LABELS.find(([lid]) => lid === labelOf(id));
     info.textContent = entry ? `${entry[1]}: ${entry[3]}` : 'Hover over or tap a part to see what it does.';
   };
   let downAt = null;
@@ -450,6 +462,7 @@ export async function mountModule(root) {
     onView.disconnect();
     themeWatch.disconnect();
     controls.dispose();
+    stageEl.removeEventListener('wheel', onWheel, { capture: true });
     root.removeEventListener('click', onClick);
     explodeInput.removeEventListener('input', onExplode);
     canvas.removeEventListener('pointermove', onMove);

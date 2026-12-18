@@ -127,6 +127,12 @@ function screws(m, list, length, opts) {
   return group;
 }
 
+function tabScrewGroup(m, list) {
+  const group = new THREE.Group();
+  for (const [x, y, dir, length] of list) group.add(screws(m, [[[x, y, 4.5], [0, dir, 0]]], length));
+  return group;
+}
+
 // ---- enclosure -----------------------------------------------------------------------------------
 // One printed part: the motor wall (z 0–6.8), the body round the flaps and the board (z 6.8–41), the far
 // rim (z 41–42) and three lugs (z 42–49) that plug into the next module's motor wall.
@@ -166,8 +172,8 @@ const WALL_OPENING = [
 ];
 // The outer 2 mm also has the recess the retainer bar sits in, straddling the slot and the channel.
 const WALL_OPENING_OUTER = [
-  [5.2, 5.9], [4.9, 6.2], [-5.5, 6.2], [-5.5, 16.4], [-13.6, 16.4], [-13.6, 6.2], ...WALL_BAY, [-13.6, -17.7], [-13.6, -27.8],
-  [-5.5, -27.8], [-5.5, -15.44], ...HALL_POCKET_EDGE, [-5.5, -10.36], [-5.5, -6.2], [4.9, -6.2], [5.2, -5.9],
+  [5.2, 5.9], [4.9, 6.2], [-5.52, 6.2], [-5.52, 16.3], [-13.52, 16.3], [-13.52, 6.2], ...WALL_BAY, [-13.52, -17.7], [-13.52, -27.73],
+  [-5.52, -27.73], [-5.52, -15.44], ...HALL_POCKET_EDGE, [-5.52, -10.36], [-5.52, -6.2], [4.9, -6.2], [5.2, -5.9],
 ];
 const POCKETS = [
   [[10.8, 32.4], [20.3, 32.4], [20.3, 24.6], [15.7, 27.3], [10.8, 29.5]],
@@ -175,7 +181,13 @@ const POCKETS = [
   [[-28.4, -38.7], [-11, -38.7], [-11, -36.7], [-12.5, -35.6], [-14.2, -34], [-16.7, -31.2], [-24.6, -31.2]],
 ];
 const OUTER = rect(-47.9, -40.4, 22, 34);
-const SCREW_AT = [[-9.5, 12.3], [-9.5, -23.7]];
+// The retainer bar's two screws, and the hex traps for their nuts on the wall's inside face: 5.7 across
+// the flats (flats level, corners toward front and back), from z 3.5 to the inside face at z 6.8.
+const SCREW_AT = [[-9.52, 12.3], [-9.52, -23.73]];
+const trap = ([x, y]) => Array.from({ length: 6 }, (_, i) => [x + 3.29 * Math.cos(deg(60 * i)), y + 3.29 * Math.sin(deg(60 * i))]);
+// Tab screws lock the next module's lugs into this module's motor-wall pockets, 4.5 in from the motor
+// face: [x, y of the outer face, pointing in, length].
+const TAB_SCREWS = [[17, 34.05, -1, 6], [-41.95, 34.05, -1, 8], [-22, -40.4, 1, 8]];
 const HALL_POCKET = rect(-3.1, -15.1, 0.3, -10.7);
 const MOTOR_POCKET = [[5.15, 5.85], [4.85, 6.15], [-4.85, 6.15], [-5.15, 5.85], [-5.15, -5.85], [-4.85, -6.15], [4.85, -6.15], [5.15, -5.85]];
 
@@ -186,9 +198,10 @@ function buildEnclosure(m) {
   // Motor wall, outside in: a recess for the retainer bar, the solid wall, then a 1 mm skin that closes the
   // motor slot behind the motor but leaves its pocket, the hall pocket and the board bay open.
   add(prism(OUTER, 0, 2, [WALL_OPENING_OUTER, ...POCKETS], 0.2));
-  add(prism([[-32.5, -8.1], [-13.6, -8.1], [-13.6, -6.2], [-32.85, -6.2]], 0, 2)); // the rib, cut off by the recess
-  add(prism(OUTER, 2, 5.8, [WALL_OPENING, ...POCKETS, ...screwHoles]));
-  add(prism(OUTER, 5.8, 6.8, [BAY, MOTOR_POCKET, HALL_POCKET, ...POCKETS]));
+  add(prism([[-32.5, -8.1], [-13.52, -8.1], [-13.52, -6.2], [-32.85, -6.2]], 0, 2)); // the rib, cut off by the recess
+  add(prism(OUTER, 2, 3.5, [WALL_OPENING, ...POCKETS, ...screwHoles]));
+  add(prism(OUTER, 3.5, 5.8, [WALL_OPENING, ...POCKETS, ...SCREW_AT.map(trap)]));
+  add(prism(OUTER, 5.8, 6.8, [BAY, MOTOR_POCKET, HALL_POCKET, ...POCKETS, ...SCREW_AT.map(trap)]));
   // Two ribs keep the hall sensor's three leads apart in their channel.
   add(prism(rect(-22, -15.2, -13.7, -14.2), 0, 5.8));
   add(prism(rect(-22, -11.6, -13.7, -10.6), 0, 5.8));
@@ -219,13 +232,6 @@ function buildEnclosure(m) {
   const upper = [[-47.9, 28.4], [-50.1, 30.6], [-51, 30.2], [-51, 14.6], [-50.1, 14.3], [-47.9, 16.4]];
   add(prism(lower, 1.1, 21, [], 0.15));
   add(prism(upper, 22, 42, [], 0.15));
-  // Pin holes down through the corner blocks (drawn as dark discs on the top and bottom faces).
-  const holeBin = new Bin();
-  for (const [x, z, y] of [[17, 4.5, 34.08], [-42, 4.5, 34.08], [17, 45.5, 34.08], [-42, 45.5, 34.08]]) {
-    holeBin.add(m.hole, new THREE.CircleGeometry(1.25, 20).rotateX(-Math.PI / 2).translate(x, y, z));
-  }
-  for (const [x, z] of [[-22, 4.5], [-22, 45.5]]) holeBin.add(m.hole, new THREE.CircleGeometry(1.25, 20).rotateX(Math.PI / 2).translate(x, -40.43, z));
-  g.add(holeBin.build());
   return g;
 }
 // ---- drum, flange, socket cap -------------------------------------------------------------------
@@ -266,10 +272,30 @@ function buildFlange(m) {
   return g;
 }
 
+// Two M1.6 screws hold the socket cap to the gearbox, through counterbored holes over the gearbox posts.
+const CAP_SCREWS = [[-2.8, 3.8], [2.8, -3.8]];
 function buildCap(m) {
   const g = new THREE.Group();
-  g.add(mesh(prism(circle(0, 0, 9.26, 48), 29.52, 32.54, [circle(0, 0, 2.2, 20)], 0.15), m.cap));
+  g.add(mesh(prism(circle(0, 0, 9.25, 48), 30.93, 31.53, [circle(0, 0, 2.3, 20), ...CAP_SCREWS.map(([x, y]) => circle(x, y, 0.95, 14))]), m.cap));
+  g.add(mesh(prism(circle(0, 0, 9.25, 48), 31.53, 32.53, [circle(0, 0, 2.3, 20), ...CAP_SCREWS.map(([x, y]) => circle(x, y, 1.7, 16))], 0.12), m.cap));
+  const bin = new Bin();
+  for (const [x, y] of CAP_SCREWS) {
+    bin.add(m.darkSteel, zCyl(1.45, 31.53, 32.43, 0, 20).translate(x, y, 0)); // head, Ø2.9 × 0.9
+    bin.add(m.hole, new THREE.CircleGeometry(0.45, 4).translate(x, y, 32.44)); // cross recess
+    bin.add(m.darkSteel, zCyl(0.8, 27.53, 31.53, 0, 12).translate(x, y, 0));
+  }
+  g.add(bin.build());
   return g;
+}
+
+/** Two M3 hex nuts (5.5 across the flats, 2.4 thick), seated on the floors of their traps. */
+function buildNuts(m) {
+  const bin = new Bin();
+  for (const [x, y] of SCREW_AT) {
+    const hex = Array.from({ length: 6 }, (_, i) => [x + 3.175 * Math.cos(deg(60 * i)), y + 3.175 * Math.sin(deg(60 * i))]);
+    bin.add(m.steel, prism(hex, 3.5, 5.9, [circle(x, y, 1.5, 20)], 0.12));
+  }
+  return bin.build();
 }
 
 // ---- flaps (one instanced mesh, faces from one texture atlas) --------------------------------------
@@ -289,7 +315,7 @@ async function flapAtlas() {
   ctx.font = '100px "League Gothic", "Arial Narrow", sans-serif';
   const cap = ctx.measureText('H').actualBoundingBoxAscent || 72;
   const pxPerMm = CELL_H / FLAP.length;
-  const capPx = 34 * pxPerMm; // letters 34 mm tall, split across the two halves
+  const capPx = 38 * pxPerMm; // characters 38 mm tall, centred on the split
   const size = (100 * capPx) / cap;
   const split = FLAP.tail / FLAP.length; // the hinge, from the tail end
   const draw = (i, item, back) => {
@@ -645,7 +671,10 @@ export async function buildModule() {
     enclosure: part('enclosure', buildEnclosure(m)),
     plate: part('plate', buildPlate(m)),
     retainer: part('retainer', buildRetainer(m)),
-    retainerScrews: part('retainerScrews', screws(m, SCREW_AT.map(([x, y]) => [[x, y, 0], [0, 0, 1]]), 8)),
+    retainerScrews: part('retainerScrews', screws(m, SCREW_AT.map(([x, y]) => [[x, y, 0.24], [0, 0, 1]]), 6)),
+    nuts: part('nuts', buildNuts(m)),
+    tabScrews: part('tabScrews', tabScrewGroup(m, TAB_SCREWS.filter(([, , dir]) => dir < 0))),
+    tabScrewBottom: part('tabScrewBottom', tabScrewGroup(m, TAB_SCREWS.filter(([, , dir]) => dir > 0))),
     boardScrew: part('boardScrew', screws(m, [[[-47.96, 18.6, 17.6], [1, 0, 0]]], 8)),
     motor: part('motor', buildMotor(m)),
     hall: part('hall', buildHall(m)),

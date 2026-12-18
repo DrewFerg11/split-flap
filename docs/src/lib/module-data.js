@@ -105,14 +105,18 @@ export const FOOTPRINTS = [
 export const EXPLODE = {
   plate: [[[-26, 0, 0], [0.0, 0.2]], [[0, -84, 0], [0.18, 0.4]]],
   boardScrew: [[[-24, 0, 0], [0.06, 0.3]]],
+  tabScrews: [[[0, 24, 0], [0.04, 0.24]]],
+  tabScrewBottom: [[[0, -24, 0], [0.04, 0.24]]],
   retainerScrews: [[[0, 0, -40], [0.1, 0.34]]],
+  // The nuts come out of their traps toward the drum side once the drum is clear, on the screws' axis.
+  nuts: [[[0, 0, 26], [0.86, 0.98]]],
   retainer: [[[0, 0, -26], [0.16, 0.42]]],
   motor: [[[0, 0, -62], [0.26, 0.58]]],
   hall: [[[0, 0, -30], [0.3, 0.52]], [[0, -12, 0], [0.5, 0.62]]],
   board: [[[0, 0, 50], [0.34, 0.58]], [[-2, 44, 0], [0.56, 0.74]]],
   rotor: [[[0, 0, 92], [0.44, 0.82]]],
-  cap: [[[0, 0, 34], [0.7, 0.92]]],
-  flange: [[[0, 0, 48], [0.66, 0.96]]],
+  cap: [[[0, 0, 34], [0.64, 0.84]]],
+  flange: [[[0, 0, 48], [0.6, 0.84]]],
 };
 
 /** How far a part has moved (0–1) at slider value e, eased in and out over its own stretch. */
