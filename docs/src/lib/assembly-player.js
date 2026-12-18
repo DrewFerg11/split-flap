@@ -71,12 +71,14 @@ export async function mountAssembly(root) {
 
   // Each id gets its own copies of its materials, so highlighting one part leaves the rest alone.
   const highlightMats = {};
+  const magnetMeshes = new Set();
+  magnet.traverse((o) => magnetMeshes.add(o)); // inside the near-flange, but highlighted on its own
   for (const id of PART_IDS) {
     const object = objects[id];
     highlightMats[id] = [];
     if (!object) continue;
     object.traverse((o) => {
-      if (!o.isMesh || o.isInstancedMesh) return;
+      if (!o.isMesh || o.isInstancedMesh || (id !== 'magnet' && magnetMeshes.has(o))) return;
       const swap = (mat) => { const c = mat.clone(); highlightMats[id].push(c); return c; };
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
     });
@@ -276,7 +278,7 @@ export async function mountAssembly(root) {
       if (id === 'magnet') object.position.set(magnetBase.x + s.offset[0], magnetBase.y + s.offset[1], magnetBase.z + s.offset[2]);
       else if (id !== 'drum' && id !== 'flaps') object.position.set(...s.offset);
       lit(highlightMats[id], s.highlight);
-      if (id === 'retainerScrews') setTurn(object, s.turn);
+      if (id === 'retainerScrews' || id === 'boardScrew') setTurn(object, s.turn);
     }
     parts.rotor.visible = state.parts.drum.visible || state.parts.flaps.visible; // the group holding both
     spin.position.set(...state.parts.drum.offset);

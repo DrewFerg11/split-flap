@@ -135,6 +135,7 @@ export const WIRES = [
     colours: ['#d63a32', '#1d1d1f', '#f0c419', '#2e9e4f', '#2f6fd6', '#f2f2ee'],
     start: (i) => [-13.8, -3.75 + 1.5 * i, 3.8],
     route: [[-24, 0, 3.6], [-30, -3, 5], [-33, -14, 6.5], [-31, -27, 8]],
+    slack: [-31.5, -35.2], // where its slack loops through the bay, below the board (x, y)
   },
   {
     id: 'hall', from: 'hall', connector: 'J5', radius: 0.38,
@@ -143,15 +144,18 @@ export const WIRES = [
     colours: ['#f2f2ee', '#1d1d1f', '#d63a32'],
     start: (i) => [hallX, hallY + 1.27 * (1 - i), 5.45],
     route: [[-9, -13, 4.9], [-15, -12.9, 3.2], [-26, -12.9, 3], [-31, -16, 8], [-30, -27, 16]],
+    slack: [-27, -27.5],
   },
 ];
 
 /**
  * The wires' centre lines (module coordinates) for given part offsets: `offsets.motor`, `.hall`, `.board`,
  * and `plugOut[connector]` (how far each plug is pulled out of its housing, mm, toward the flaps). `sag`
- * (mm) droops the loose middle of the cable.
+ * (mm) droops the loose middle of the cable. With `loop` (mm, while the board goes in) the cables lie in
+ * their channels and their slack runs through the bay toward the far side, `loop` mm past the end of the
+ * route, and back to the board; at 0 the path is the plain one.
  */
-export function wirePaths({ offsets = {}, plugOut = {}, sag = 0 } = {}) {
+export function wirePaths({ offsets = {}, plugOut = {}, sag = 0, loop } = {}) {
   const zero = [0, 0, 0];
   const add = (a, b) => a.map((v, k) => v + b[k]);
   const lerp3 = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
@@ -168,9 +172,16 @@ export function wirePaths({ offsets = {}, plugOut = {}, sag = 0 } = {}) {
       const plugged = add(add(end, board), [out, 0, 0]);
       const points = [add(start, from)];
       for (const [p, s] of mid) {
-        const q = add(add(p, lerp3(so, eo, s)), lerp3(from, board, s));
+        const q = add(add(p, lerp3(so, eo, s)), lerp3(from, loop === undefined ? board : zero, s));
         q[1] -= sag * 4 * s * (1 - s);
         points.push(q);
+      }
+      if (loop > 0) {
+        // A hairpin from the end of the route: out along the bay and back, the wires side by side in x.
+        const k = Math.min(1, loop / 6), last = points.at(-1);
+        const x = last[0] + (w.slack[0] + (i - (c.pins.length - 1) / 2) * w.radius * 2.1 - last[0]) * k;
+        const y = last[1] + (w.slack[1] - last[1]) * k, sep = 2 * k, z = last[2];
+        points.push([x, y + sep, z], [x, y + sep, z + loop * 0.85], [x, y, z + loop], [x, y - sep, z + loop * 0.85], [x, y - sep, z]);
       }
       points.push(add(plugged, [3, 0, 0]), plugged);
       return { wire: w.id, pin: i, net: pin.net, colour: w.colours[i], radius: w.radius, points };
