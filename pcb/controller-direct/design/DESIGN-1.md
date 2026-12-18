@@ -403,7 +403,10 @@ Rejected: the XIAO with a J7 jumper rule (Appendix A).
 ## 11. Bring-up acceptance (first article)
 
 1. **Carrier only, current-limited supply, dev board out:** unpowered rail resistances; polarity; reversed jack (Q1
-   blocks, cold); buck 5.18 V (limits 4.96–5.41 V; record the value); rows stay off through plug-in, unplug/replug, a
+   blocks, cold); buck 5.18 V (limits 4.96–5.41 V; record the value); **buck load step:** USB out, an electronic load after D2 stepping
+   50 ↔ 350 mA; scope +5V_BUCK and the dev board's 5V pin: ringing gone within ~2 cycles, deviation < 150 mV, and no
+   20–30 kHz envelope on the switch node (a sign of low phase margin). C4 stays 75 pF (TI's 5 V value, proven on
+   controller-rail; 56 pF was reviewed 2026-12-17 and not taken); rows stay off through plug-in, unplug/replug, a
    partly charged replug (scope +12V_MOD with a load so a narrow pulse shows); with 12 V present and 3V3 absent,
    **|Vgs| of Q2 < 0.3 V in steady state** (after the plug-in transient, which is captured separately: ngspice showed
    ~−0.5 V momentary, ~16 mV steady). **Unplug with charged rows:** the rows feed the input through Q2's body diode
@@ -444,7 +447,7 @@ Rejected: the XIAO with a J7 jumper rule (Appendix A).
 | Function | Part | LCSC | Tier |
 |---|---|---|---|
 | Input fuse F5 | 0451007.MRL 7 A 2410 | `C99548` | Extended |
-| Reverse block Q1 | AOD4185 DPAK, same line as Q2 (+ DZ1 MM1Z10 `C107591`, R1 100 k) | `C400894` | Extended |
+| Reverse block Q1 | AOD4185 DPAK, same line as Q2 (+ DZ1 MMSZ5240B 10 V `C19077425`, Preferred: no Extended fee; R1 100 k) | `C400894` | Extended |
 | TVS D1 | SMAJ15A | `C19077535` | Preferred |
 | Shunt | RLM25FEER002, 2 mΩ 2 W 2512 | `C160926` | Extended |
 | Monitor | INA226AIDGSR | `C49851` | Extended |
