@@ -53,9 +53,12 @@ or Edge).
 
 ## Upgrading
 
-From rc.2 to rc.4 this updates over Wi-Fi (**Update** → **Check now** with pre-releases on → **Install
-available update**). The new pages come with it. From rc.1, install once over USB from the firmware guide
-(rc.1 used a different build name).
+From rc.2 to rc.4 this updates over Wi-Fi. Those releases have no **Check now** button yet: on the
+**Update** page tick **Check for updates daily** and **Include pre-releases** and save. A controller that
+has never checked looks straight away; otherwise the check runs within 24 hours of the last one. Then
+select **Install available update**. To skip the wait, use **Upload and install** with this release's
+raw controller application binary (`firmware.bin`, not the USB installer image). The new pages come with
+it either way. From rc.1, install once over USB from the firmware guide (rc.1 used a different build name).
 
 ## Known issues
 
