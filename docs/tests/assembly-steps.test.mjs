@@ -195,6 +195,20 @@ test('assembly guide: the board goes in with its wires’ slack through the bay,
   assert.deepEqual(wirePaths(done.wires).map((p) => p.points), wirePaths().map((p) => p.points));
 });
 
+test('assembly guide: a part’s moves in a step run one after another, each from where the last ended', () => {
+  for (const step of STEPS) {
+    const byPart = Map.groupBy(step.timeline.filter((a) => a.type === 'move'), (a) => a.part);
+    for (const [part, moves] of byPart) {
+      moves.sort((a, b) => a.start - b.start);
+      for (let k = 1; k < moves.length; k++) {
+        const prev = moves[k - 1], next = moves[k];
+        assert(prev.start + prev.dur <= next.start, `${step.id}: ${part}'s moves don't overlap`);
+        assert.deepEqual(next.from, prev.to, `${step.id}: ${part} moves on from where it stopped`);
+      }
+    }
+  }
+});
+
 test('assembly guide: the drum goes in from the far side, turns until the D-bore meets the shaft, then home', () => {
   const i = STEPS.findIndex((s) => s.id === 'drumIn'), step = STEPS[i];
   assert.equal(i, STEPS.length - 1, 'the last step');

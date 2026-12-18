@@ -10,7 +10,8 @@
 // looped through the board bay), how long it runs
 // and a timeline of actions:
 //   move     a part (or the magnet) from an offset to another, along a straight line or `path` of points;
-//            a part can have several, one after another
+//            a part can have several, one after another: each starts once the last has finished, from
+//            where it ended (the tests check this, so a part never jumps)
 //   turn     the drum forward to an angle (drum angles in flap steps from rest)
 //   flaps    flaps going in one by one at a station, the drum turning a step between them
 //   glue     drops of glue appearing at points
