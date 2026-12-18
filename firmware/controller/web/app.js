@@ -386,13 +386,22 @@ async function readUpdate(loadFields = false) {
   element("install-update").disabled = update.busy || !update.available;
   element("check-update").disabled = update.busy || update.checking || !update.enabled;
   const percent = update.total ? Math.floor(100 * update.received / update.total) : 0;
-  const checked = update.lastCheck ? ` · last checked ${new Date(update.lastCheck * 1000).toLocaleString()}` : "";
+  // Installed and available side by side, so an offered version can be compared with what runs now.
+  const development = update.version.startsWith("dev-");
+  const app = update.project !== "controller";
+  element("version-installed").textContent = development ? `${update.project} · development build`
+    : `${update.project} ${update.version}`;
+  element("version-installed-note").textContent = [development ? update.version : "",
+    app && update.controllerVersion ? `controller ${update.controllerVersion}` : ""].filter(Boolean).join(" · ");
+  element("version-available").textContent = update.available ? `${update.project} ${update.available}`
+    : !update.enabled ? "Checks are off" : update.lastCheck ? "Up to date" : "Not checked yet";
+  element("version-available-note").textContent = [
+    update.available && development ? "a development build counts as older than any release" : "",
+    update.lastCheck ? `last checked ${new Date(update.lastCheck * 1000).toLocaleString()}` : ""].filter(Boolean).join(" · ");
   element("module-catalog").textContent = update.moduleImages || "";
   element("update-state").textContent = update.error || (
     update.busy && update.total ? `Updating firmware · ${percent}%`
-      : update.busy || update.checking ? "Checking firmware catalog…"
-        : update.available ? `Version ${update.available} is available.` : `Installed ${update.version}${
-          update.project !== "controller" && update.controllerVersion ? ` · controller ${update.controllerVersion}` : ""}${checked}`);
+      : update.busy || update.checking ? "Checking firmware catalog…" : "");
   if (loadFields) element("app-picker").elements.prereleases.checked = update.prereleases;
   const choice = element("app-choice");
   const apps = update.apps || [];
