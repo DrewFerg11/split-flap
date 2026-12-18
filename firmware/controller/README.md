@@ -67,7 +67,7 @@ map to `sfctl::begin(sfctl::defaultBus(), pins)` in the sketch. The console conf
 and ENUM pins. The LED, button, I²C, alert and fan assignments are available for board services.
 
 The [16 MiB partition table](partitions-s3.csv) reserves NVS at its existing offset, an OTA selection
-partition, two 4 MiB app slots and 7.94 MiB for LittleFS (web assets, `board.json` and module images).
+partition, two 4 MiB app slots and 7.94 MiB for LittleFS (`board.json`, module images and app data).
 LittleFS uses the `spiffs` partition label and subtype expected by Arduino-ESP32. OTA and rollback
 will use these slots in a later phase. A regular USB upload with this layout writes the boot files
 and app while leaving NVS and LittleFS in place. A full flash erase clears both data partitions,
@@ -288,16 +288,21 @@ It carries its own build name, so it never takes, or is offered as, a controller
 
 ## Local web UI
 
-Once Wi-Fi is up, open the controller's `.local` hostname or its IP address. Serve the bundled
-assets by uploading the `data/` directory as LittleFS with the board's environment.
+Once Wi-Fi is up, open the controller's `.local` hostname or its IP address.
+
+The pages are compiled into the firmware: [`web_assets.py`](web_assets.py) turns `data/*.gz` into a
+generated header at build time, and the web server serves those copies. A firmware update (USB, OTA
+or **Upload and install**) therefore always brings the pages that match it, and a rollback restores
+both together. A page missing from the firmware is looked for on LittleFS, which otherwise holds
+`board.json`, module images and app data.
 
     pio run -e controller -t uploadfs
 
-A filesystem upload replaces the LittleFS contents. Keep a backup of `board.json` and any other
-files before uploading an image.
+A filesystem upload replaces the LittleFS contents (it is how a new board gets its first `board.json`).
+Keep a backup of `board.json` and any other files before uploading an image.
 
 The editable web assets are in `web/`. Regenerate the deterministic gzip copies after editing from
-the controller directory:
+the controller directory, then rebuild the firmware:
 
     for file in index.html style.css app.js; do gzip -9n -c "web/$file" > "data/$file.gz"; done
 
@@ -426,7 +431,7 @@ To change apps, select **Find apps**, choose one and select **Install app**. The
 
 For offline updates, select the raw application `firmware.bin` in **Upload and install**. Use the controller's own binary for the current board. **Replace the current app** allows a different project built for that board. The upload checks the image header, board, chip and inactive slot size. The web server streams it directly into the inactive slot and the upload control shows transfer progress. A bundled USB install image is a different artifact.
 
-A downloaded or manually uploaded image writes only the inactive app partition. Wi-Fi, MQTT, module settings and LittleFS stay in place. The new slot is confirmed after 30 seconds with the bus worker initialized and the configured Wi-Fi connected (not required while the radio is off). If it crashes or resets before confirmation, the rollback-enabled bootloader can return to the previous slot. Firmware that stays up without meeting the health conditions requests rollback after two minutes.
+A downloaded or manually uploaded image writes only the inactive app partition. It carries the web pages, so they update with it. Wi-Fi, MQTT, module settings and LittleFS stay in place. The new slot is confirmed after 30 seconds with the bus worker initialized and the configured Wi-Fi connected (not required while the radio is off). If it crashes or resets before confirmation, the rollback-enabled bootloader can return to the previous slot. Firmware that stays up without meeting the health conditions requests rollback after two minutes.
 
 The updater is available through `GET /api/update`, `PUT /api/update` for policy, `POST /api/update/check` with `{}` (a check now; `GET /api/update` reports `checking` until it ends and `lastCheck`, the Unix time of the last check), `POST /api/update/install` with `{}`, and `POST /api/update/image` with an `application/octet-stream` body. `POST /api/update/apps` with `{"prereleases": true}` reads the catalog's apps; `GET /api/update` then lists them under `apps` (`project`, `name`, `version`, `prerelease`, `running`) and reports `listing` while it runs. `POST /api/update/apps/install` with `{"project": "premier-league"}` installs one from that list. Include `X-Admin-Password` as required for other writes. The optional `X-Replace-App: true` header permits an explicit project swap.
 

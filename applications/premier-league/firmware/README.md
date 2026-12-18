@@ -22,7 +22,7 @@ serial console. See [`firmware/controller`](../../../firmware/controller/).
 * **From source:**
 
       pio run -e controller -t upload      build and flash
-      pio run -e controller -t uploadfs    the starter layout and the web UI
+      pio run -e controller -t uploadfs    the starter layout (the web UI is in the firmware)
       pio test -e native                   feeds, update rules and views, on the PC
 
 After that, the controller's daily update check follows this app's releases.
