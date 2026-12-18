@@ -9,7 +9,8 @@
 // (`wires`: plugs' starting distance out of their housings, how much the cable sags, and `loop`, the slack
 // looped through the board bay), how long it runs
 // and a timeline of actions:
-//   move     a part (or the magnet) from an offset to another, along a straight line or `path` of points
+//   move     a part (or the magnet) from an offset to another, along a straight line or `path` of points;
+//            a part can have several, one after another
 //   turn     the drum forward to an angle (drum angles in flap steps from rest)
 //   flaps    flaps going in one by one at a station, the drum turning a step between them
 //   glue     drops of glue appearing at points
@@ -47,6 +48,10 @@ const MAGNET = polar(HALL.r, MAGNET_AT_REST, 7.39);
 // wired up (step 5): each the same distance out from where it goes, so all three come straight in along
 // the axis, and the board lines up with the bay it slides into (step 7).
 const ASIDE = [0, 0, -60];
+// The drum goes in from the far side. The motor shaft's tip (z 41.1) meets the hub's bore (from z 36.87)
+// with the drum this far out; it turns forward to line the D-bore up with the shaft's flat, then goes home.
+const SHAFT_MEETS_HUB = 41.1 - 36.87 + 0.2;
+const DRUM_IN_TURN = 9; // flap steps, about 62°
 const add3 = (a, b) => a.map((v, i) => v + b[i]);
 /** The middle of a seated plug in J3 or J5, with the board aside (module coordinates). */
 function plugAt(ref) {
@@ -255,6 +260,35 @@ export const STEPS = [
       { type: 'callout', text: 'PH1 screwdriver: M3 × 6 into the nuts', anchor: [-9.52, -23.73, 0.2], start: 7.0, dur: 5.0 },
     ],
   },
+  {
+    id: 'drumIn',
+    title: 'Put the drum in',
+    text: 'From the open far side, slide the finished drum in, drum-flange first, so its inner tube goes over the motor boss. The flaps slot in round it. When the hub at the far end meets the motor shaft, turn the drum forward until its D-shaped bore lines up with the flat on the shaft, then push it home. It is a push fit: the drum stays on by itself.',
+    parts: ['Drum with its flaps'],
+    tools: [],
+    consumables: [],
+    cameras: [
+      { at: 0, dir: [-0.62, 0.42, 0.66], target: [0, 0, 36], distance: 250 },
+      { at: 4.4, dir: [-0.9, 0.3, 0.3], target: [0, 12, 41], distance: 120 }, // above the hub, so labels clear it
+    ],
+    drum: -DRUM_IN_TURN,
+    placed: ['enclosure', 'cap', 'wires', 'motor', 'hall', 'board', 'boardScrew', 'nuts', 'retainer', 'retainerScrews'],
+    adds: ['drum', 'drumFlange', 'magnet', 'flaps'],
+    wires: {},
+    duration: 11,
+    timeline: [
+      { type: 'move', part: 'rotor', from: [0, 0, 80], to: [0, 0, SHAFT_MEETS_HUB], start: 0.5, dur: 3.4 },
+      { type: 'move', part: 'drumFlange', from: [0, 0, 80], to: [0, 0, SHAFT_MEETS_HUB], start: 0.5, dur: 3.4 },
+      { type: 'arrow', from: [0, 0, 112], to: [0, 0, 90], start: 0.5, dur: 3.4 },
+      { type: 'callout', text: 'Drum-flange first, over the motor boss', anchor: [0, -24, 46], start: 1.0, dur: 3.0 },
+      { type: 'turn', from: -DRUM_IN_TURN, to: 0, start: 4.8, dur: 2.8 },
+      { type: 'arrow', from: polar(27, deg(110), 48), to: polar(27, deg(70), 48), start: 4.8, dur: 2.8 },
+      { type: 'callout', text: 'Turn it forward until the D-bore meets the shaft’s flat', anchor: [0, 0, 41.1], start: 5.0, dur: 2.8 },
+      { type: 'move', part: 'rotor', from: [0, 0, SHAFT_MEETS_HUB], to: [0, 0, 0], start: 8.0, dur: 1.4 },
+      { type: 'move', part: 'drumFlange', from: [0, 0, SHAFT_MEETS_HUB], to: [0, 0, 0], start: 8.0, dur: 1.4 },
+      { type: 'callout', text: 'Push it home: a push fit', anchor: [0, 0, 40.7], start: 8.2, dur: 2.8 },
+    ],
+  },
 ];
 
 export const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
@@ -291,7 +325,9 @@ export function evaluate(i, t) {
   for (const a of step.timeline) {
     const p = a.dur ? clamp01((t - a.start) / a.dur) : t >= a.start ? 1 : 0;
     if (a.type === 'move') {
-      state.parts[a.part].offset = along(a, p);
+      // A part's first move sets where it starts; a later one takes over once it starts.
+      const first = !step.timeline.some((b) => b.type === 'move' && b.part === a.part && b.start < a.start);
+      if (first || t >= a.start) state.parts[a.part].offset = along(a, p);
     } else if (a.type === 'turn') {
       if (t >= a.start) state.drum = lerp(a.from, a.to, ease(p));
     } else if (a.type === 'glue') {

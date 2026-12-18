@@ -122,10 +122,10 @@ test('assembly guide: after every step its fitted parts sit where the finished m
 });
 
 test('assembly guide: the finished drum is put aside after step 3 and not shown in the enclosure steps', () => {
-  const drumSteps = STEPS.findIndex((s) => s.id === 'cap');
-  assert(drumSteps > 0, 'the cap step follows the drum steps');
+  const drumSteps = STEPS.findIndex((s) => s.id === 'cap'), drumIn = STEPS.findIndex((s) => s.id === 'drumIn');
+  assert(drumSteps > 0 && drumIn > drumSteps, 'the enclosure steps come between building the drum and putting it in');
   // Played in order, as Play all does, sampling each step from start to end.
-  STEPS.forEach((step, i) => {
+  STEPS.slice(0, drumIn).forEach((step, i) => {
     for (const f of [0, 0.25, 0.5, 0.75, 1]) {
       const p = evaluate(i, step.duration * f).parts;
       const rotor = p.drum.visible || p.flaps.visible; // the player shows the rotor group on this
@@ -193,6 +193,29 @@ test('assembly guide: the board goes in with its wires’ slack through the bay,
   const done = evaluate(i, step.duration);
   assert.equal(done.wires.loop, 0);
   assert.deepEqual(wirePaths(done.wires).map((p) => p.points), wirePaths().map((p) => p.points));
+});
+
+test('assembly guide: the drum goes in from the far side, turns until the D-bore meets the shaft, then home', () => {
+  const i = STEPS.findIndex((s) => s.id === 'drumIn'), step = STEPS[i];
+  assert.equal(i, STEPS.length - 1, 'the last step');
+  const moves = (part) => step.timeline.filter((a) => a.type === 'move' && a.part === part);
+  const [slide, home] = moves('rotor'), turn = step.timeline.find((a) => a.type === 'turn');
+  // The drum and its flange move together, straight along the axis from the far side.
+  assert.deepEqual(moves('drumFlange').map(({ from, to, start, dur }) => [from, to, start, dur]), moves('rotor').map(({ from, to, start, dur }) => [from, to, start, dur]));
+  for (const m of [slide, home]) assert(m.from[0] === 0 && m.from[1] === 0 && m.to[0] === 0 && m.to[1] === 0);
+  assert(slide.from[2] > 42, 'starts outside the far rim');
+  // It stops where the shaft's tip (z 41.1) reaches the hub's bore (z 36.87), and only goes home once the
+  // turn has lined the bore's flat up with the shaft's: both flats face -y at rest (drum angle 0).
+  assert(near(slide.to[2], 41.1 - 36.87, 0.5) && slide.to[2] > 41.1 - 36.87);
+  assert(slide.start + slide.dur <= turn.start && turn.start + turn.dur <= home.start);
+  const turning = evaluate(i, turn.start + turn.dur / 2);
+  assert(turning.parts.rotor.offset.every((v, k) => near(v, slide.to[k], 1e-9)), 'held at the shaft while it turns');
+  assert(turn.from < 0 && turn.to === 0, 'turned forward to rest');
+  const done = evaluate(i, step.duration);
+  assert.equal(done.drum, 0);
+  for (const id of ['rotor', 'drum', 'drumFlange', 'magnet', 'flaps']) assert.deepEqual(done.parts[id].offset, [0, 0, 0], `${id} home`);
+  for (const id of ['drum', 'drumFlange', 'magnet', 'flaps']) assert(done.parts[id].visible, `${id} shown`);
+  assert(done.flaps.every((f) => f.state === 'in'));
 });
 
 test('assembly guide: a step with several views starts on its first and ends on its last', () => {
