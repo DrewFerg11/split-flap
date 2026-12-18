@@ -180,7 +180,7 @@ export const STEPS = [
   {
     id: 'motor',
     title: 'Fit the motor and the hall sensor',
-    text: 'Bring the motor round to the motor side and slide it into its pocket, gearbox first, until its encoder board sits in the wall and the shaft comes out through the socket cap. Press the hall sensor into its pocket in the wall, its flat face toward the drum. Leave the board where it is for now.',
+    text: 'Let the socket cap’s glue set first. Then slide the motor into its pocket from the motor side, gearbox first, until its encoder board sits in the wall and the shaft comes out through the socket cap. Press the hall sensor into its pocket in the wall, its flat face toward the drum. Leave the board where it is for now.',
     parts: ['Motor and hall sensor, wired to the board'],
     tools: [],
     consumables: [],
@@ -263,7 +263,7 @@ export const STEPS = [
   {
     id: 'drumIn',
     title: 'Put the drum in',
-    text: 'From the open far side, slide the finished drum in, drum-flange first, so its inner tube goes over the motor boss. The flaps slot in round it. When the hub at the far end meets the motor shaft, turn the drum forward until its D-shaped bore lines up with the flat on the shaft, then push it home. It is a push fit: the drum stays on by itself.',
+    text: 'From the open far side, slide the finished drum in, drum-flange first, so its inner tube goes over the motor boss. The flaps slot in round it. When the hub at the far end meets the motor shaft, turn the drum forward until its D-shaped bore lines up with the flat on the shaft, then push it home. It is a push fit: the drum stays on by itself. The flaps rest against the flap wall and ride it as the drum turns; the wall keeps them lined up. Which flap shows now depends on where the motor shaft stopped, which you can’t set: don’t try to turn the drum or the shaft by hand once it is on.',
     parts: ['Drum with its flaps'],
     tools: [],
     consumables: [],
