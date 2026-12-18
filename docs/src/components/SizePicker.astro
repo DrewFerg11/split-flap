@@ -1,0 +1,52 @@
+---
+// Picks which module size the page shows: everything marked data-for-size="<size>" is shown for that size
+// and hidden for the others. The choice is kept in the URL (?size=200), so a link opens the right build.
+import { SIZES } from '../lib/module-data.js';
+
+const sizes = Object.values(SIZES);
+---
+
+<div class="size-picker not-content" role="group" aria-label="Module size" data-size-picker>
+  <span class="size-picker-label">Module size</span>
+  {sizes.map(({ id, label }, i) => (
+    <button type="button" data-pick={id} aria-pressed={i === 0 ? 'true' : 'false'}>{label}</button>
+  ))}
+</div>
+<noscript><style>[data-for-size][hidden] { display: block !important; }</style></noscript>
+
+<script>
+  const picker = document.querySelector<HTMLElement>('[data-size-picker]');
+  if (picker) {
+    const sizes = [...picker.querySelectorAll<HTMLButtonElement>('[data-pick]')].map((b) => b.dataset.pick || '');
+    const show = (size: string) => {
+      for (const el of document.querySelectorAll<HTMLElement>('[data-for-size]')) el.hidden = el.dataset.forSize !== size;
+      for (const b of picker.querySelectorAll<HTMLButtonElement>('[data-pick]')) b.setAttribute('aria-pressed', String(b.dataset.pick === size));
+    };
+    const fromUrl = new URLSearchParams(location.search).get('size');
+    show(fromUrl && sizes.includes(fromUrl) ? fromUrl : sizes[0]);
+    picker.addEventListener('click', (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-pick]');
+      if (!button?.dataset.pick) return;
+      show(button.dataset.pick);
+      const url = new URL(location.href);
+      if (button.dataset.pick === sizes[0]) url.searchParams.delete('size');
+      else url.searchParams.set('size', button.dataset.pick);
+      history.replaceState(null, '', url);
+    });
+  }
+</script>
+
+<style>
+  .size-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-block: 1rem; }
+  .size-picker-label { font-size: 0.85rem; color: var(--sl-color-gray-2); margin-inline-end: 0.3rem; }
+  .size-picker button {
+    font: 600 0.85rem var(--sl-font);
+    color: inherit;
+    background: var(--sl-color-bg);
+    border: 1px solid var(--sl-color-hairline-light);
+    border-radius: 0.25rem;
+    padding: 0.4rem 0.8rem;
+    cursor: pointer;
+  }
+  .size-picker button[aria-pressed='true'] { background: var(--sl-color-accent-low); border-color: var(--sl-color-accent); }
+</style>

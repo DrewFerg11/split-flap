@@ -5,18 +5,22 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildModule, wireGeometry, wireMaterial, plugGeometry } from './module-model.js';
 import { STEP, PIN_R, wirePaths } from './module-data.js';
-import { STEPS, PART_IDS, CLAMP, evaluate, flapPose, clampJaws, createPlayback, cameraAt } from './assembly-steps.js';
+import { STEPS_BY_SIZE, PART_IDS, CLAMP, CLAMP_FACES, evaluate, flapPose, wideFlapPose, clampJaws, createPlayback, cameraAt } from './assembly-steps.js';
 
 const FLY = 0.8; // seconds for the camera to move to a step's view
 
-/** Mount the guide in `root` (markup in AssemblyGuide.astro). Returns a dispose function. */
+/** Mount the guide in `root` (markup in AssemblyGuide.astro, its size in data-size). Returns a dispose function. */
 export async function mountAssembly(root) {
+  const size = root.dataset.size || '33';
+  const STEPS = STEPS_BY_SIZE[size];
+  const wide = size !== '33';
   const stageEl = root.querySelector('[data-stage]');
   const canvas = stageEl.querySelector('canvas');
   const labelLayer = root.querySelector('[data-labels]');
   const leaders = root.querySelector('[data-leaders]');
   const progressEl = root.querySelector('[data-progress]');
   const playButton = root.querySelector('[data-act="play"]');
+  const pauseButton = root.querySelector('[data-act="pause"]');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
   let renderer;
@@ -41,7 +45,8 @@ export async function mountAssembly(root) {
   key.position.set(-90, 170, 120);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
-  Object.assign(key.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, near: 10, far: 500 });
+  const reach = wide ? 240 : 120; // a wide module is long, and its drum comes in from well past the far end
+  Object.assign(key.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 10, far: 500 + reach });
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.4;
   key.shadow.radius = 5;
@@ -56,9 +61,9 @@ export async function mountAssembly(root) {
   floor.receiveShadow = true;
   scene.add(floor);
 
-  const model = await buildModule();
+  const model = await buildModule({ size });
   scene.add(model.root);
-  const { root: moduleRoot, parts, spin, flaps, flangeSpin, magnet } = model;
+  const { root: moduleRoot, parts, spin, flaps, flangeSpin, ringSpin, magnet } = model;
 
   // What each guide id draws.
   // The guide draws the cables itself (they move with the parts), so the model's fixed ones stay hidden.
@@ -158,8 +163,9 @@ export async function mountAssembly(root) {
     const holder = new THREE.Group();
     holder.rotation.z = angle;
     const body = new THREE.Group();
-    const spine = new THREE.Mesh(new THREE.BoxGeometry(4, 5, 46), clampMat);
-    spine.position.set(31, 0, 24);
+    const [nearFace, farFace] = CLAMP_FACES[size];
+    const spine = new THREE.Mesh(new THREE.BoxGeometry(4, 5, farFace - nearFace + 12.4), clampMat);
+    spine.position.set(31, 0, (nearFace + farFace) / 2);
     const near = new THREE.Group(), far = new THREE.Group();
     for (const [arm, sign] of [[near, -1], [far, 1]]) {
       const bar = new THREE.Mesh(new THREE.BoxGeometry(15, 4, 3), clampMat);
@@ -179,7 +185,7 @@ export async function mountAssembly(root) {
       c.holder.visible = !!prop;
       if (!prop) continue;
       c.body.position.x = (1 - prop.approach) * 40;
-      const jaws = clampJaws(prop.closed); // closed, the pads sit on the two faces
+      const jaws = clampJaws(prop.closed, CLAMP_FACES[size]); // closed, the pads sit on the two faces
       c.near.position.z = jaws.nearArm;
       c.far.position.z = jaws.farArm;
     }
@@ -262,7 +268,7 @@ export async function mountAssembly(root) {
   let fly = null, shownView = null;
 
   // ---- state ----------------------------------------------------------------------------------------
-  const pb = createPlayback({ reduced: () => reduced.matches });
+  const pb = createPlayback({ reduced: () => reduced.matches, size });
   let dirty = true, visible = true;
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), qt = new THREE.Quaternion(), v = new THREE.Vector3();
@@ -278,23 +284,32 @@ export async function mountAssembly(root) {
       if (id === 'magnet') object.position.set(magnetBase.x + s.offset[0], magnetBase.y + s.offset[1], magnetBase.z + s.offset[2]);
       else if (id !== 'drum' && id !== 'flaps') object.position.set(...s.offset);
       lit(highlightMats[id], s.highlight);
-      if (id === 'retainerScrews' || id === 'boardScrew') setTurn(object, s.turn);
+      if (id === 'retainerScrews' || id === 'boardScrew' || id === 'endCapScrews' || id === 'endCapScrewBottom') setTurn(object, s.turn);
     }
     parts.rotor.visible = state.parts.drum.visible || state.parts.flaps.visible; // the group holding both
     spin.position.set(...state.parts.drum.offset);
     spin.rotation.z = -alpha;
     flangeSpin.rotation.z = -alpha;
+    if (ringSpin) ringSpin.rotation.z = -alpha;
     flapEdge.emissive.set(state.parts.flaps.highlight ? '#3a6bd6' : '#000000');
     flapEdge.emissiveIntensity = state.parts.flaps.highlight ? 0.5 : 0;
+    const lift = flaps.geometry.getAttribute('aLift');
     state.flaps.forEach((f, k) => {
+      if (lift) lift.setXYZW(k, 0, 0, 0, 0);
       if (f.state === 'out') { flaps.setMatrixAt(k, m4.compose(zero, q.identity(), zero)); return; }
-      const p = flapPose(k, state.drum, f.progress);
+      const p = (state.flapMode === 'wide' ? wideFlapPose : flapPose)(k, state.drum, f.progress);
+      // A wide flap going in bends off the drum: outward, in the flap's own axes.
+      if (lift && p.lift) {
+        const off = p.theta - (p.direction + p.tilt);
+        lift.setXYZW(k, Math.cos(off), Math.sin(off), p.lift.tilt, p.lift.bend);
+      }
       const r = PIN_R + p.out;
-      v.set(r * Math.cos(p.theta), r * Math.sin(p.theta), 0);
+      v.set(r * Math.cos(p.theta), r * Math.sin(p.theta), p.z || 0);
       q.setFromAxisAngle(zAxis, p.direction + p.tilt);
       flaps.setMatrixAt(k, m4.compose(v, q, one));
     });
     flaps.instanceMatrix.needsUpdate = true;
+    if (lift) lift.needsUpdate = true;
     setGlue('glueDrum', state.props.glueDrum);
     setGlue('glueMagnet', state.props.glueMagnet);
     setClamp(state.props.clamp);
@@ -342,7 +357,7 @@ export async function mountAssembly(root) {
     root.querySelectorAll('[data-step-panel]').forEach((p) => { p.hidden = Number(p.dataset.stepPanel) !== index; });
     root.querySelector('[data-act="back"]').disabled = index === 0;
     root.querySelector('[data-act="next"]').disabled = index === STEPS.length - 1;
-    shownView = cameraAt(index, pb.t);
+    shownView = cameraAt(index, pb.t, size);
     const to = pose(shownView);
     if (animateCamera) fly = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: to.position, toTarget: to.target };
     else { fly = null; camera.position.copy(to.position); controls.target.copy(to.target); controls.update(); }
@@ -350,12 +365,15 @@ export async function mountAssembly(root) {
   function updatePlayButton() {
     playButton.setAttribute('aria-pressed', String(pb.running()));
     playButton.textContent = pb.running() ? 'Pause' : 'Play all';
+    pauseButton.textContent = pb.playing ? 'Pause' : 'Play';
+    pauseButton.setAttribute('aria-label', pb.playing ? 'Pause the animation' : 'Play the animation');
   }
   const actions = {
     back: () => { pb.stopAll().show(pb.index - 1); sync(); },
     next: () => { pb.stopAll().show(pb.index + 1); sync(); },
     replay: () => { pb.stopAll().show(pb.index); shown = -1; sync({ animateCamera: false }); },
     play: () => { pb.togglePlayAll(); sync(); },
+    pause: () => { pb.togglePause(); sync(); },
   };
   const onClick = (event) => {
     const button = event.target.closest('button');
@@ -397,9 +415,9 @@ export async function mountAssembly(root) {
     if (pb.playing) {
       const was = pb.index, running = pb.running();
       pb.tick(dt);
-      if (pb.index !== was || pb.running() !== running) sync();
+      if (pb.index !== was || pb.running() !== running || !pb.playing) sync(); // stopped at a step's end: the button says Play
       // A step with several views moves to the next one when its time comes.
-      const view = cameraAt(pb.index, pb.t);
+      const view = cameraAt(pb.index, pb.t, size);
       if (view !== shownView && pb.index === shown) {
         shownView = view;
         const to = pose(view);
@@ -409,7 +427,7 @@ export async function mountAssembly(root) {
       dirty = true;
     }
     if (dirty) {
-      const state = apply(evaluate(pb.index, pb.t));
+      const state = apply(evaluate(pb.index, pb.t, size));
       renderer.render(scene, camera);
       placeCallouts(state);
       progressEl.style.width = `${(100 * pb.t) / STEPS[pb.index].duration}%`;

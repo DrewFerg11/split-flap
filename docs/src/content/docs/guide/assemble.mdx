@@ -1,16 +1,24 @@
 ---
 title: Assemble a module
-description: An animated, step-by-step guide to putting a 33 mm split-flap module together, starting with the drum and its flaps.
+description: An animated, step-by-step guide to putting a split-flap module together, for the 33 mm and 200 mm modules, from the drum and its flaps to the finished module.
 ---
 
 import AssemblyGuide from '../../../components/AssemblyGuide.astro';
+import SizePicker from '../../../components/SizePicker.astro';
 
-How to put one 33 mm module together, a step at a time. Each step plays on the
+How to put one module together, a step at a time. Each step plays on the
 [3D model](../module/): the parts already fitted stay in place, the part being added is
 highlighted, and arrows show which way it goes. Drag to turn the model at any point; use
 **Next** and **Back** to move through the steps, or **Play all**.
 
+Pick the size you are building. The 200 mm module has the same motor end as the 33 mm one (motor,
+hall sensor, board and retainer); its drum is three parts glued together, and an end cap closes it.
+
+<SizePicker />
+
 ## What you need
+
+<div data-for-size="33">
 
 - **Printed parts:** the enclosure, drum, drum-flange, socket cap and motor retainer bar
   (`enclosure.stl`, `drum.stl`, `drum-flange.stl`, `socket-cap.stl`, `motor-retainer-bar.stl`), and 52
@@ -22,13 +30,47 @@ highlighted, and arrows show which way it goes. Drag to turn the model at any po
   screwdriver.
 - **Before you start:** remove the supports from the tab slots on the bottom of the enclosure.
 
-<AssemblyGuide />
+</div>
+<div data-for-size="200" hidden>
+
+- **Printed parts:** the enclosure, drum-near, drum-ring, drum-far, socket cap, motor retainer bar and
+  end cap (`enclosure.stl`, `drum-near.stl`, `drum-ring.stl`, `drum-far.stl`, `socket-cap.stl`,
+  `motor-retainer-bar.stl`, `end-cap.stl`), and 52 flaps for the application's names.
+- **Electronics:** the module board, an N20 gear motor with its encoder and 6-wire lead (JST ZH 6
+  plug), and an A3144 hall sensor with its 3 wires (JST PH 3 plug).
+- **Hardware:** a Ø3 × 1 mm magnet, 2 × M3 hex nuts, 2 × M3 × 6 and 1 × M3 × 8 countersunk screws for
+  the retainer and the board, and 1 × M3 × 6 and 2 × M3 × 8 countersunk screws for the end cap.
+- **Glue and tools:** superglue (cyanoacrylate), 2 clamps that reach along the 200 mm drum, and a size
+  1 Phillips (PH1) screwdriver.
+- **Before you start:** remove the supports from the tab slots on the bottom of the enclosure.
+
+</div>
+
+<div data-for-size="33">
+  <AssemblyGuide size="33" />
+</div>
+<div data-for-size="200" hidden>
+  <AssemblyGuide size="200" />
+</div>
+
+<div data-for-size="33">
 
 Steps 1–3 build the drum: the drum and drum-flange glued together, the magnet, and the 52 flaps.
 Steps 4–8 build up the enclosure: the socket cap; the motor and hall sensor wired to the board, then
 fitted in the motor wall; the board slid into its bay, the wires laid in their channels and the slack
 tucked in beside it; and last the retainer, which holds the motor and clamps the wires where they lie.
 Step 9 puts the drum in from the far side, a push fit onto the motor shaft, and the module is done.
+
+</div>
+<div data-for-size="200" hidden>
+
+Steps 1–3 build the drum: drum-near, the drum-ring and drum-far glued together, the magnet, and the 52
+flaps, each put in in stages. Steps 4–8 build up the enclosure as on the 33 mm module; on the 200 the
+wires' slack goes on into the hollow middle, which a window in the back wall opens onto. Step 9 puts
+the drum in from the far end, a push fit onto the motor shaft, and step 10 closes the far end with the
+end cap.
+
+</div>
 
 ## Notes
 
@@ -44,13 +86,17 @@ Step 9 puts the drum in from the far side, a push fit onto the motor shaft, and 
   line up, the drum-flange is upside down. With every flap in and the blank showing, the blank's two
   black halves meet at the marks: the top half stands from the marked hole, and the bottom half (the
   back of the last flap) hangs from the hole just below it.
+- **The 200 mm drum.** Drum-far's square spigot goes through the drum-ring into drum-near's square
+  socket. One corner of the square is cut off, so the three parts go together one way only, and the
+  marks on drum-near, the drum-ring and drum-far line up on the blank flap's hole. The drum-ring's
+  keyholes each take the knuckles of two neighbouring flaps.
 - **Magnet polarity.** Per the A3144 datasheet, the sensor switches when a south pole faces its branded
   face, so the magnet goes in with its south pole out, toward the hall sensor on the motor wall. A
   simple jig that holds a magnet with its south face marked makes the orientation quick to check.
 - **Flap order.** Flaps go in drum order, blank first: the firmware homes on the magnet and counts
   flaps from the blank, so one flap out of place shifts every character after it. The order is the
-  application's flap list; the guide uses the
-  [message board](../../demo/message-board/)'s.
+  application's flap list; the 33 mm guide uses the [message board](../../demo/message-board/)'s, and
+  the 200 mm guide the [Premier League](../../demo/premier-league/) name drum's.
 - **The flap wall.** The flaps rest against the flap wall and ride it as the drum turns; that is by
   design, and the wall is what keeps them lined up. Which flap shows once the drum is on depends on
   where the motor shaft stopped. Don't turn the drum or the motor shaft by hand to change it.

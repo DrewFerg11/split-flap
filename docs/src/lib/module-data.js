@@ -244,3 +244,60 @@ export function explodeOffset(id, e) {
   }
   return out;
 }
+
+// ---- module sizes --------------------------------------------------------------------------------
+// The 33 mm module and the wide ones (200 mm, with 100 and 150 to come) share the motor end: motor wall,
+// motor, hall sensor, board bay and board, retainer. A wide enclosure is the 33's motor end (z 0–41), a
+// hollow middle, and the 33's far end moved out by `extra`: body round the bay, rails, far rim and lugs.
+// Its drum is three printed parts glued together (drum-near, the drum-ring, drum-far) and an end cap
+// closes the far end. Numbers from the CAD (sf-200x52-parts).
+export const SIZES = {
+  33: { id: '33', label: '33 mm', extra: 0 },
+  200: { id: '200', label: '200 mm', extra: 167 },
+};
+
+/** The wide drum (z along the axis, r from it), at the 200's length. */
+export const WIDE = {
+  // drum-near: the disc with the pin holes and the magnet (as on the 33's drum-flange), then a tube.
+  nearDisc: [7.3, 9.1],
+  tube: { r: 10.7, inner: 9.5 },
+  // The D-bore for the motor shaft, in a conical web inside drum-near's tube.
+  hub: { z0: 33.6, z1: 41.6, bore: 1.68, cone: [34.85, 40.85], coneR: [9.45, 3.5] },
+  // Collars the flaps rest on, one in each half: [rise starts, full, falls, back to the tube], r 19.28.
+  collarR: 19.28,
+  collars: [[44.6, 53.1, 63.1, 71.6], [143.85, 152.35, 162.35, 170.85]],
+  // The joint: drum-far's keyed square spigot through the drum-ring into drum-near's square socket.
+  socket: { z0: 94.35, z1: 106.8, half: 6.55 },
+  spigot: { z0: 94.8, z1: 108.4, half: 6.5, hollow: 4.5, chamfer: 2 },
+  ring: { z0: 106.8, z1: 108.4, r: 22.3, keyR: 20.66 },
+  // drum-far: the far disc, with a hole for the end cap's peg, and the hub round it.
+  farDisc: [206.1, 207.9],
+  farHub: { z0: 194.1, r: 3.25, outer: 4.75, hole: 3.51 },
+  // The end cap: a plate over the far end with pockets for the lugs, and a peg into drum-far's hub.
+  endCap: { z0: 208.4, z1: 218, pocketsTo: 216.9, peg: { r: 3, z0: 195.15 } },
+  shaftTip: 41.1,
+};
+// In the CAD the drum sits with the magnet at the hall sensor; turning it back to rest (the marks at the
+// front) turns the square joint's chamfered corner from 45° to here.
+export const WIDE_KEY_AT = deg(45) + REST - deg(266.54);
+
+/** A wide flap: the 33's profile, 200 long, with a knuckle at the middle that snaps into the drum-ring. */
+export const WIDE_FLAP = {
+  ...FLAP, z0: 7.6, z1: 207.6, neckZ0: 9.3, neckZ1: 205.9, tabZ0: 7.6, tabZ1: 207.6,
+  // At the ring the hinge edge steps back to the knuckle (0.6 from the tail), and a slot clears the ring.
+  knuckle: { z0: 106.3, z1: 108.9, edge: 0.47, slot: [0.65, 8.5] },
+};
+// Name faces: League Gothic, 32 mm cap height, up to 187.7 mm wide (longer names are squeezed sideways).
+export const WIDE_FACE = { letter: 32, band: 3.25, maxWidth: 187.7 };
+
+/**
+ * The 200's flaps in drum order (flap 0, the blank, at the marks): the premier-league name drum. '' is
+ * a blank face, 'c:<colour>' a colour flap, '—' the divider.
+ */
+export const WIDE_ITEMS = ['', 'ARSENAL', 'ASTON VILLA', 'BOURNEMOUTH', 'BRENTFORD', 'BRIGHTON', 'CHELSEA',
+  'COVENTRY CITY', 'CRYSTAL PALACE', 'EVERTON', 'FULHAM', 'HULL CITY', 'IPSWICH TOWN', 'LEEDS UNITED',
+  'LIVERPOOL', 'MAN CITY', 'MAN UNITED', 'NEWCASTLE', "NOTT'M FOREST", 'SUNDERLAND', 'TOTTENHAM', 'OPPONENT',
+  'KICK OFF', '1ST HALF', 'HALF TIME', '2ND HALF', 'EXTRA TIME', 'PENALTIES', 'FULL TIME', 'AGGREGATE',
+  'POSTPONED', 'GOAL!', 'VAR CHECK', 'NO GOAL', 'RED CARD', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY',
+  'FRIDAY', 'SATURDAY', 'SUNDAY', 'EUROPA LEAGUE', 'CONFERENCE LEAGUE', '', '—',
+  'c:yellow', 'c:blue', 'c:orange', 'c:green', 'c:red', 'c:white'];
