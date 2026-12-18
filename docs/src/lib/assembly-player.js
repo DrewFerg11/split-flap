@@ -23,7 +23,7 @@ export async function mountAssembly(root) {
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   } catch {
-    root.querySelector('[data-fallback]').hidden = false;
+    root.dataset.no3d = ''; // the component then writes every step out
     return () => {};
   }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
