@@ -526,7 +526,8 @@ bool serviceConsole(Runtime &runtime, bool &stopCycle) {
     lastCurrent = power.currentValid;
   if (!detailsPublished || errorDetails != oldErrors || versions != oldVersions) {
     const auto first = publish(base + "modules_error/attributes", "{\"errors\":" + errorDetails + "}");
-    const auto second = publish(base + "firmware/attributes", "{\"modules\":" + versions + "}");
+    const auto second = publish(base + "firmware/attributes",
+                                std::string("{\"controller\":\"") + SFCTL_CONTROLLER_BASE + "\",\"modules\":" + versions + "}");
     detailsPublished = first && second;
     if (detailsPublished) { oldErrors = errorDetails; oldVersions = versions; }
   }

@@ -24,9 +24,9 @@ class PagesTest(unittest.TestCase):
         self.assets.mkdir()
         self.released = date(2026, 12, 4)
 
-    def esp_build(self, version):
+    def esp_build(self, version, asset_prefix="split-flap-controller-fw"):
         for env, chip in [("controller", "ESP32-S3")]:
-            prefix = self.assets / f"split-flap-controller-fw-v{version}-{env}"
+            prefix = self.assets / f"{asset_prefix}-v{version}-{env}"
             image = bytearray(24)
             image[0] = 0xE9
             struct.pack_into("<H", image, 12, ESP_CHIPS[chip][0])
@@ -46,6 +46,19 @@ class PagesTest(unittest.TestCase):
         tag = parse_tag("app/premier-league/v1.0.0")
         with self.assertRaisesRegex(Fail, r"\[pages\.s3\]"):
             pages_targets(tag, {"build": {"envs": ["s3"]}})
+
+    def test_app_records_its_controller_base(self):
+        self.esp_build("0.2.0", "split-flap-premier-league")
+        publish(parse_tag("app/premier-league/v0.2.0"), self.pages, self.assets, self.released, controller="0.1.0-rc.5+")
+        self.esp_build("1.0.0")
+        publish(parse_tag("fw/controller/v1.0.0"), self.pages, self.assets, self.released)
+        components = self.read_index()["components"]
+        self.assertEqual(components["premier-league"]["versions"][0]["controller"], "0.1.0-rc.5+")
+        self.assertNotIn("controller", components["controller"]["versions"][0])   # only apps carry it
+        self.esp_build("0.3.0", "split-flap-premier-league")
+        with self.assertRaisesRegex(Fail, "fetch-depth"):
+            publish(parse_tag("app/premier-league/v0.3.0"), self.pages, self.assets, self.released,
+                    controller="unknown")
 
     def test_controller_catalog_and_manifests(self):
         preview = self.pages / "preview/other/index.html"

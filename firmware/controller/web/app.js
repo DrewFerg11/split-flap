@@ -86,7 +86,8 @@ async function readStatus() {
   element("app-title").textContent = s.app ? `App: ${s.app}` : "App";
   const uptime = Math.floor(s.uptimeMs / 1000);
   const facts = [
-    ["Firmware", `${s.firmware} · ${s.build}`],
+    ["Firmware", s.project && s.project !== "controller" ? `${s.project} ${s.build} · controller ${s.controllerVersion}`
+      : `${s.firmware} · ${s.build}`],
     ["Uptime", `${Math.floor(uptime / 3600)}h ${Math.floor(uptime / 60) % 60}m`],
     ["Wi-Fi", s.wifi ? `${s.ssid || "Connected"} · ${s.rssi} dBm` : s.networkJoining ? "Connecting" : "Offline"],
     ["Network time", s.timeSynced ? new Date(s.epoch * 1000).toLocaleString() : "Waiting for SNTP"],
@@ -390,7 +391,8 @@ async function readUpdate(loadFields = false) {
   element("update-state").textContent = update.error || (
     update.busy && update.total ? `Updating firmware · ${percent}%`
       : update.busy || update.checking ? "Checking firmware catalog…"
-        : update.available ? `Version ${update.available} is available.` : `Installed ${update.version}${checked}`);
+        : update.available ? `Version ${update.available} is available.` : `Installed ${update.version}${
+          update.project !== "controller" && update.controllerVersion ? ` · controller ${update.controllerVersion}` : ""}${checked}`);
   if (loadFields) element("app-picker").elements.prereleases.checked = update.prereleases;
   const choice = element("app-choice");
   const apps = update.apps || [];
@@ -400,7 +402,8 @@ async function readUpdate(loadFields = false) {
     choice.replaceChildren(...apps.map((app) => {
       const option = document.createElement("option");
       option.value = app.project;
-      option.textContent = `${app.name} ${app.version}${app.prerelease ? " (pre-release)" : ""}${app.running ? " · running" : ""}`;
+      const base = app.project !== "controller" && app.controllerVersion ? ` · controller ${app.controllerVersion}` : "";
+      option.textContent = `${app.name} ${app.version}${app.prerelease ? " (pre-release)" : ""}${base}${app.running ? " · running" : ""}`;
       return option;
     }));
     const other = apps.find((app) => !app.running);

@@ -77,6 +77,8 @@ static void test_apps_for_this_board() {
   addApp(components, "other-chip", "Other chip", "1.0.0", false, "controller", "ESP32-C3");
   addApp(components, "Bad_Name", "Bad name", "1.0.0", false);
   components["module"]["versions"].add<JsonObject>()["version"] = "1.0.0";
+  components["premier-league"]["versions"][0]["controller"] = "0.1.0-rc.5+";
+  components["word-clock"]["versions"][0]["controller"] = "not a version";
 
   auto stable = selectApps(index.as<JsonObjectConst>(), "controller", "ESP32-S3", false, 4096);
   TEST_ASSERT_EQUAL(2, stable.size());
@@ -85,6 +87,8 @@ static void test_apps_for_this_board() {
   TEST_ASSERT_EQUAL_STRING("controller", stable[0].image.project.c_str());
   TEST_ASSERT_FALSE(stable[0].prerelease);
   TEST_ASSERT_EQUAL_STRING("word-clock", stable[1].name.c_str());  // no name: the project
+  TEST_ASSERT_EQUAL_STRING("", stable[1].controller.c_str());          // not a version: left out
+  TEST_ASSERT_EQUAL_STRING("", stable[0].controller.c_str());          // the catalog doesn't say
   TEST_ASSERT_EQUAL_STRING("https://drewferg11.github.io/split-flap/firmware/word-clock/1.0.0/controller/firmware.bin",
                            stable[1].image.url.c_str());
 
@@ -92,6 +96,7 @@ static void test_apps_for_this_board() {
   TEST_ASSERT_EQUAL(3, all.size());
   TEST_ASSERT_EQUAL_STRING("premier-league", all[0].project.c_str());
   TEST_ASSERT_TRUE(all[0].prerelease);
+  TEST_ASSERT_EQUAL_STRING("0.1.0-rc.5+", all[0].controller.c_str());
   TEST_ASSERT_EQUAL_STRING("1.1.0-rc.1", all[1].image.version.c_str());
   TEST_ASSERT_TRUE(all[1].prerelease);
   TEST_ASSERT_TRUE(selectApps(index.as<JsonObjectConst>(), "controller", "ESP32-S3", true, 500).empty());
