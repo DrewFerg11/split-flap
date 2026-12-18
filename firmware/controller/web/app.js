@@ -514,8 +514,9 @@ function controlElement(control) {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     action(send, async () => {
-      await sendControl(control, String(input.value), `${name} sent`);
-      delete input.dataset.edited;
+      const sent = String(input.value);   // the input stays editable while the request runs
+      await sendControl(control, sent, `${name} sent`);
+      if (String(input.value) === sent) delete input.dataset.edited;
     });
   });
   label.append(input);
