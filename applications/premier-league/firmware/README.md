@@ -12,11 +12,13 @@ serial console. See [`firmware/controller`](../../../firmware/controller/).
 * **USB, first time:** flash the release's `bootloader.bin`, `partitions.bin`, `firmware.bin` and
   `littlefs.bin` from the web installer. `littlefs.bin` holds the starter layout, `board.json`:
   21 rows of name, digit, digit, addresses 1–63 in row order.
-* **Over Wi-Fi, from the controller firmware:** on the controller's **Update** page, upload this
-  app's `firmware.bin` with **Replace the current app** ticked. The build env is named `controller`
-  like the controller's, so the swap is allowed both ways. Wi-Fi, MQTT, module settings and the
-  layout stay. If the layout doesn't have this app's drums yet, paste [`board.json`](board.json)
-  into **Board JSON** on the **Layout** page, save and restart.
+* **Over Wi-Fi, from the controller firmware:** on the **Update** page, tick **Include
+  pre-releases** while the app is at v0.x, select **Find apps**, choose **Premier League display**
+  and **Install app**. Wi-Fi, MQTT, module settings and the layout stay. If the layout doesn't have
+  this app's drums yet, select **Use the app's starter layout** on the **Layout** page (the same
+  [`board.json`](board.json)), save and restart. Without the catalog, upload this app's
+  `firmware.bin` with **Replace the current app** ticked. The build env is named `controller`, like
+  the controller's, so the swap works both ways.
 * **From source:**
 
       pio run -e controller -t upload      build and flash
@@ -86,7 +88,7 @@ From [data-sources.md](../data-sources.md), including its live test on 2026-12-0
 | [`src/league.cpp`](src/league.cpp) | update rules and every view |
 | [`src/source.cpp`](src/source.cpp) | HTTPS with the ESP32 certificate bundle |
 | [`include/teams.h`](include/teams.h) | each club's ID in each source and its flap |
-| [`include/drums.h`](include/drums.h), [`board.json`](board.json) | generated from [`../flap-sets/flap-sets.json`](../flap-sets/flap-sets.json) by [`generate_drums.py`](generate_drums.py); the build checks they're current |
+| [`include/drums.h`](include/drums.h), [`board.json`](board.json), [`include/starter_board.h`](include/starter_board.h) | generated from [`../flap-sets/flap-sets.json`](../flap-sets/flap-sets.json) by [`generate_drums.py`](generate_drums.py); the build checks they're current |
 | [`test/`](test/) | native tests; the fixtures are invented results in the shape of the real responses |
 
 ## Not yet checked on hardware

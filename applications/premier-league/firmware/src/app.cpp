@@ -2,6 +2,7 @@
 #include "drums.h"
 #include "league.h"
 #include "source.h"
+#include "starter_board.h"
 #include "teams.h"
 
 #include <Arduino.h>
@@ -76,6 +77,7 @@ class PremierLeague final : public sfctl::App {
   const char *name() const override { return "epl"; }
   bool hasWebSettings() const override { return true; }
   const char *webMode() const override { return MODE_NAMES[shownMode.load()]; }
+  const char *starterBoard() const override { return STARTER_BOARD; }
   void begin(sfctl::Runtime &controller) override;
   void loop() override;
   bool webRequest(const char *route, bool write, JsonObjectConst input, JsonObject output) override;
