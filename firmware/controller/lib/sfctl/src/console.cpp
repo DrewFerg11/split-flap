@@ -593,7 +593,6 @@ void runConsole(void *context) {
   // Hot-plug check: while nothing moves, a discover round every PROBE_MS finds a module waiting for an address.
   constexpr uint32_t PROBE_MS = 10000, PROBE_MAX_MS = 600000;
   uint32_t probeAt = millis() + PROBE_MS, probeGap = PROBE_MS;
-  bool probeFound = false;
 
   for (;;) {
     networkConsole.service();
@@ -646,15 +645,15 @@ void runConsole(void *context) {
         idle = !following[a] && !(item && item->moving);
       }
       if (idle) {
-        const bool waiting = probeUnplaced() > 0;
-        if (waiting) {
+        bool stuck = false;
+        if (probeUnplaced() > 0) {
           Console.println("a module is waiting for an address");
           runtime.cancelCommit();
           placeModules();
+          stuck = probeUnplaced() > 0;   // still answering after a placement: it can't be placed (check its ENUM wiring)
         }
-        // One that still answers right after a placement can't be placed: back off instead of re-placing every time.
-        probeGap = waiting && probeFound ? (probeGap * 2 < PROBE_MAX_MS ? probeGap * 2 : PROBE_MAX_MS) : PROBE_MS;
-        probeFound = waiting;
+        // Back off from a module that can't be placed instead of re-placing every module every 10 s.
+        probeGap = stuck ? (probeGap * 2 < PROBE_MAX_MS ? probeGap * 2 : PROBE_MAX_MS) : PROBE_MS;
       }
       probeAt = millis() + probeGap;
     }

@@ -822,7 +822,7 @@ const char *writeBoard(JsonVariantConst input) {
 const char *sameModule(uint8_t address, const String &uid) {
   if (!uid.length()) return nullptr;
   Ping identity{};
-  if (!sfctl::ping(address, identity)) return "No module reply";
+  if (!sfctl::ping(address, identity)) return "No module answers at that address now; refresh the module list";
   char current[27];
   uidToText(identity, current);
   return strcasecmp(current, uid.c_str()) ? "A different module answers at that address now; refresh the module list"
@@ -1040,6 +1040,10 @@ bool execute(Job &work) {
       break;
     }
     case Kind::moduleErase:
+      if (const auto *target = sfctl::module(work.address); target && target->moving) {
+        failure = "The module is moving; stop it before erasing";
+        break;
+      }
       failure = sameModule(work.address, work.uid);   // placement may have given the address to another module
       if (!failure) failure = modulefw::erase(work.address);
       break;
@@ -1071,7 +1075,7 @@ bool begin(App *application) {
 
 const char *mapModule(uint8_t address, uint16_t row, uint16_t column, const char *expectedUid) {
   Ping identity{};
-  if (!sfctl::ping(address, identity)) return "No module reply";
+  if (!sfctl::ping(address, identity)) return "No module answers at that address now; refresh the module list";
   char uid[27];
   uidToText(identity, uid);
   if (expectedUid && strcasecmp(uid, expectedUid)) return "A different module answers at that address now; refresh the module list";

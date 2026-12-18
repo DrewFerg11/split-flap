@@ -317,7 +317,7 @@ write-only.
 | POST `/api/modules/{address}/{action}` | Use `identify`, `home`, `test`, `stop`, `forget` or `flap`. Send `{"flap":3}` for a flap move or `{}` for other actions. |
 | POST `/api/modules/scan`, `/api/modules/home-all` | Empty JSON object |
 | POST `/api/modules/place` | Empty JSON object. Places every module over the ENUM chain and homes those that are not homed; the job result gives `found`. |
-| POST `/api/modules/{address}/map` | `{"row":2,"column":1}` binds the module's UID to that `board.json` cell (as the console's `map`). The job result has `restartRequired`. |
+| POST `/api/modules/{address}/map` | `{"row":2,"column":1,"uid":"…"}` binds a module's UID to that `board.json` cell (as the console's `map`). With `uid`, the module with that UID is bound wherever it answers now and the address in the path is not used; without it, whichever module answers at the address. The job result has `restartRequired`. |
 | POST `/api/restart` | Empty JSON object. Restarts the controller about half a second after replying; refused while a module update runs. |
 | GET or PUT `/api/modules/{address}/settings` | GET queues a read. PUT accepts an object of key/value edits such as `{"fast":40}`. |
 | GET or PUT `/api/board` | Read or replace `board.json`. Restart after replacing it to load the layout in the app. |

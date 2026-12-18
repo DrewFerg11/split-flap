@@ -311,6 +311,9 @@ function openFirmware(address) {
   if (!module) return;
   firmwareModule = address;
   firmwareUid = module.uid || null;
+  // Erase checks the UID on the controller; without one it can't, so it waits for Find modules to report it.
+  element("firmware-erase").disabled = !firmwareUid;
+  element("firmware-erase").title = firmwareUid ? "" : "Select Find modules first, so the controller knows this module's UID";
   element("firmware-title").textContent = `Module ${address} firmware`;
   element("firmware-facts").textContent = `${boardText(module.chipId, module.boardRevision)} · installed ${
     module.applicationVersion ? versionText(module.applicationVersion) : "none"} · bootloader ${module.bootloaderVersion}`;
