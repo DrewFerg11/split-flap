@@ -11,6 +11,7 @@
 #include <freertos/queue.h>
 #include <mqtt_client.h>
 #include <atomic>
+#include <cmath>
 #include <cstring>
 #include <memory>
 #include <mutex>
@@ -58,6 +59,21 @@ uint32_t lastSnapshot = 0;
 bool detailsPublished = false;
 std::string errorDetails = "[]", versions = "[]", mode = "idle";
 unsigned found = 0, errors = 0, outdatedCount = 0, timeoutRate = 0;
+size_t appFirst = SIZE_MAX;            // registry index of the first entity an App registered
+std::mutex valuesLock;
+std::vector<std::string> values;       // each entity's getter, read on the console task for the web page
+
+bool writable(const Entity &entity) {
+  return entity.set || entity.type == Type::button || entity.id == "pause" || entity.id == "text";
+}
+
+void refreshValues() {
+  std::vector<std::string> next(registry.size());
+  for (size_t i = 0; i < registry.size(); ++i)
+    if (registry[i].get && registry[i].type != Type::update) next[i] = registry[i].get();
+  std::lock_guard<std::mutex> guard(valuesLock);
+  values.swap(next);
+}
 
 template<typename Item>
 bool enqueue(QueueHandle_t queue, Item *item) {
@@ -367,6 +383,7 @@ void addControllerEntities(Runtime &runtime) {
   options["max"] = 255;
   entities.add(Type::text, "text", "Display text", {}, {}, options.as<JsonObjectConst>());
   device.id = id;
+  appFirst = registry.size();
 }
 
 bool connected() { return online.load(); }
@@ -441,8 +458,10 @@ bool serviceConsole(Runtime &runtime, bool &stopCycle) {
   if (!commands) return false;
   Command *raw = nullptr;
   bool interrupts = false;
+  bool changed = false;
   if (xQueueReceive(commands, &raw, 0) == pdTRUE) {
     std::unique_ptr<Command> work(raw);
+    changed = true;
     if (work->id == "pause" && (work->value == "ON" || work->value == "OFF")) {
       runtime.pauseAutomaticUpdates(work->value == "ON");
     } else if (work->value == "PRESS" && (work->id == "stop" || work->id == "home")) {
@@ -466,7 +485,9 @@ bool serviceConsole(Runtime &runtime, bool &stopCycle) {
   if (now - lastSnapshot >= 1000) {
     lastSnapshot = now;
     snapshot(now);
+    changed = true;
   }
+  if (changed) refreshValues();
   if (!online.load()) return interrupts;
   static size_t nextDiscovery = 0;
   static size_t nextState = 0;
@@ -486,9 +507,8 @@ bool serviceConsole(Runtime &runtime, bool &stopCycle) {
   if (nextDiscovery < registry.size()) {
     const auto &entity = registry[nextDiscovery];
     JsonDocument document;
-    const bool writable = entity.set || entity.type == Type::button || entity.id == "pause" || entity.id == "text";
     discover(document.to<JsonObject>(), entity.type, device, entity.id, entity.name,
-             bool(entity.get), writable, entity.options.as<JsonObjectConst>());
+             bool(entity.get), writable(entity), entity.options.as<JsonObjectConst>());
     std::string payload;
     serializeJson(document, payload);
     if (publish(discoveryTopic(entity.type, device.id, entity.id), std::move(payload))) ++nextDiscovery;
@@ -520,6 +540,66 @@ bool serviceConsole(Runtime &runtime, bool &stopCycle) {
     }
   }
   return interrupts;
+}
+
+void controls(JsonObject output) {
+  std::lock_guard<std::mutex> guard(valuesLock);
+  auto list = output["controls"].to<JsonArray>();
+  for (size_t i = 0; i < registry.size(); ++i) {
+    const auto &entity = registry[i];
+    if (entity.type == Type::update) continue;  // the Update page owns firmware installs
+    auto item = list.add<JsonObject>();
+    item["id"] = entity.id;
+    item["name"] = entity.name;
+    item["type"] = component(entity.type);
+    item["group"] = i >= appFirst ? "app" : "controller";
+    item["writable"] = writable(entity);
+    if (entity.get && i < values.size()) item["value"] = values[i];
+    const auto options = entity.options.as<JsonObjectConst>();
+    for (const char *key : {"options", "min", "max", "step", "unit_of_measurement", "device_class"})
+      if (!options[key].isNull()) item[key] = options[key];
+  }
+}
+
+const char *command(const std::string &id, const std::string &value) {
+  const auto entity = std::find_if(registry.begin(), registry.end(), [&](const Entity &e) { return e.id == id; });
+  if (entity == registry.end() || entity->type == Type::update) return "No such control";
+  if (!writable(*entity)) return "This control is read-only";
+  const auto options = entity->options.as<JsonObjectConst>();
+  switch (entity->type) {
+    case Type::button:
+      if (value != "PRESS") return "Expected PRESS";
+      break;
+    case Type::toggle:
+      if (value != "ON" && value != "OFF") return "Expected ON or OFF";
+      break;
+    case Type::select: {
+      bool listed = false;
+      for (const auto option : options["options"].as<JsonArrayConst>()) {
+        const char *text = option.as<const char *>();
+        listed |= text && value == text;
+      }
+      if (!listed) return "Not one of this control's options";
+      break;
+    }
+    case Type::number: {
+      char *end = nullptr;
+      const double number = strtod(value.c_str(), &end);
+      if (value.empty() || *end || !std::isfinite(number) ||
+          (!options["min"].isNull() && number < options["min"].as<double>()) ||
+          (!options["max"].isNull() && number > options["max"].as<double>())) return "Number out of range";
+      break;
+    }
+    case Type::text:
+      if (value.size() > (options["max"] | 255u)) return "Text is too long";
+      break;
+    default:
+      break;
+  }
+  const bool toDisplay = id == "text";
+  if (toDisplay && !busPowered()) return "Display off";
+  if (!enqueue(toDisplay ? display : commands, new Command{id, value})) return "Controller busy, try again";
+  return nullptr;
 }
 
 void serviceDisplay(Runtime &runtime) {

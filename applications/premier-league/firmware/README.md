@@ -50,7 +50,7 @@ After that, the controller's daily update check follows this app's releases.
 
 ## Settings
 
-On the web UI's **App** page (JSON), or as Home Assistant entities:
+On the web UI's **App** page (as controls, or under **Settings JSON**), or as Home Assistant entities:
 
 | Setting | Values | Home Assistant |
 |---|---|---|

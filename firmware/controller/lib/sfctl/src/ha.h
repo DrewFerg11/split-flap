@@ -25,5 +25,10 @@ void settings(JsonObject output);
 bool configure(JsonObjectConst input);
 bool console(const std::string &line);
 
+// The same entities on the web UI's App page: every entity with its latest value ("group" is "app" for the
+// ones an App registered, "controller" for the rest), and a command sent as Home Assistant would send it.
+void controls(JsonObject output);
+const char *command(const std::string &id, const std::string &value);  // nullptr when queued, else why not
+
 }  // namespace ha
 }  // namespace sfctl

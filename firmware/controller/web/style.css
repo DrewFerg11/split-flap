@@ -57,6 +57,10 @@ button:disabled { opacity: .6; cursor: wait; }
 form > .actions, form > button { margin-top: .85rem; }
 .grid-row { display: flex; align-items: stretch; gap: .55rem; margin: .55rem 0; flex-wrap: wrap; }
 .grid-row strong { min-width: 4.25rem; padding-top: .4rem; }
+.fields > button { justify-self: start; align-self: end; }
+.control-form { display: flex; gap: .5rem; align-items: end; }
+.control-form label { flex: 1; }
+select { font: inherit; min-width: 0; border: 1px solid #8c9b9e; border-radius: .25rem; padding: .4rem; color: var(--ink); background: white; }
 .cell { padding: .4rem .6rem; border: 1px solid var(--line); background: var(--paper); border-radius: .25rem; }
 @media (max-width: 40rem) {
   header { align-items: start; flex-direction: column; }
