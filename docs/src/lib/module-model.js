@@ -642,10 +642,28 @@ function flapGeometry(F = FLAP) {
   return geometry;
 }
 
+/**
+ * A wide flap bends while it goes in: aLift (per flap) is the direction off the drum in the flap's own
+ * axes (xy) and how far its far end is raised, by tilting the whole flap from the near end (z) and by
+ * bending its far half from the drum-ring (w). See wideFlapPose.
+ */
+function bendFlaps(shader, flap) {
+  if (!flap.knuckle) return;
+  const mid = (flap.knuckle.z0 + flap.knuckle.z1) / 2;
+  shader.uniforms.uFlapZ = { value: new THREE.Vector3(flap.z0, mid, flap.z1) };
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nattribute vec4 aLift;\nuniform vec3 uFlapZ;')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+  float lift = aLift.z * (position.z - uFlapZ.x) / (uFlapZ.z - uFlapZ.x)
+    + aLift.w * max(0.0, position.z - uFlapZ.y) / (uFlapZ.z - uFlapZ.y);
+  transformed.xy += aLift.xy * lift;`);
+}
+
 /** A face material that reads its atlas cell from a per-flap attribute. */
 function atlasMaterial(map, attribute, set) {
   const material = new THREE.MeshStandardMaterial({ map, roughness: 0.5, metalness: 0 });
   material.onBeforeCompile = (shader) => {
+    bendFlaps(shader, set.flap);
     shader.uniforms.uCell = { value: new THREE.Vector2(1 / set.cols, 1 / set.rows) };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nattribute vec2 ${attribute};\nuniform vec2 uCell;`)
@@ -664,8 +682,15 @@ async function buildFlaps(m, set = FLAP_SETS[33]) {
   }
   geometry.setAttribute('aFront', new THREE.InstancedBufferAttribute(front, 2));
   geometry.setAttribute('aBack', new THREE.InstancedBufferAttribute(back, 2));
+  let edge = m.flapEdge;
+  if (set.flap.knuckle) {
+    geometry.setAttribute('aLift', new THREE.InstancedBufferAttribute(new Float32Array(FLAPS * 4), 4).setUsage(THREE.DynamicDrawUsage));
+    edge = m.flapEdge.clone();
+    edge.onBeforeCompile = (shader) => bendFlaps(shader, set.flap);
+    edge.customProgramCacheKey = () => 'flap-edge-bend';
+  }
   const atlas = await flapAtlas(set);
-  const flaps = new THREE.InstancedMesh(geometry, [atlasMaterial(atlas, 'aFront', set), atlasMaterial(atlas, 'aBack', set), m.flapEdge], FLAPS);
+  const flaps = new THREE.InstancedMesh(geometry, [atlasMaterial(atlas, 'aFront', set), atlasMaterial(atlas, 'aBack', set), edge], FLAPS);
   flaps.castShadow = true;
   flaps.receiveShadow = true;
   flaps.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

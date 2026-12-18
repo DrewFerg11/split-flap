@@ -65,16 +65,20 @@ function plugAt(ref) {
   return add3([BOARD.x + c.height - 2 + c.plug, y, (z0 + z1) / 2], ASIDE);
 }
 
-// Schedule for step 3: the first four flaps slowly, then quicker and quicker.
-const FLAP_TIMES = (() => {
+// How many flaps go in slowly, at the pace to follow; the rest go in the same way, quickly.
+export const SLOW_FLAPS = 5;
+/** A flap step's schedule: each flap's start, its time going in, and the drum's turn after it. */
+function flapTimes(slow, quick, insertShare) {
   let t = 0.8;
   return Array.from({ length: FLAPS }, (_, k) => {
-    const dur = k < 4 ? 2.4 : Math.max(0.14, 1.6 * 0.8 ** (k - 3));
-    const slot = { start: t, insert: dur * 0.62, turn: dur * 0.38 };
+    const dur = k < SLOW_FLAPS ? slow : quick;
+    const slot = { start: t, insert: dur * insertShare, turn: dur * (1 - insertShare) };
     t += dur;
     return slot;
   });
-})();
+}
+// Schedule for step 3: the first five flaps slowly, then the rest quickly.
+const FLAP_TIMES = flapTimes(2.4, 0.18, 0.62);
 const FLAPS_END = FLAP_TIMES.at(-1).start + FLAP_TIMES.at(-1).insert + FLAP_TIMES.at(-1).turn;
 
 export const STEPS = [
@@ -133,8 +137,8 @@ export const STEPS = [
     duration: FLAPS_END + 3.2,
     timeline: [
       { type: 'flaps', schedule: FLAP_TIMES, arrows: 3,
-        callouts: [0, 1, 2, 3].map((k) => `Flap ${k}: ${flapName(k)}${k === 0 ? ', at the marks' : ''}`) },
-      { type: 'callout', text: 'In order: the firmware counts from the blank', anchor: [0, -24, 24], start: FLAP_TIMES[4].start, dur: 5 },
+        callouts: [0, 1, 2, 3, 4].map((k) => `Flap ${k}: ${flapName(k)}${k === 0 ? ', at the marks' : ''}`) },
+      { type: 'callout', text: 'In order: the firmware counts from the blank', anchor: [0, -24, 24], start: FLAP_TIMES[SLOW_FLAPS].start, dur: 5 },
       // When every flap is in, turn the drum on to rest: the blank shows at the front.
       { type: 'turn', from: START_STEPS + FLAPS, to: 2 * FLAPS, start: FLAPS_END + 0.2, dur: 2.2 },
       { type: 'callout', text: 'Done: the blank’s two black halves meet at the marks', anchor: polar(18.25, MARK_AT, 40.7), on: 'drum', start: FLAPS_END + 2.2, dur: 1.0 },
@@ -302,20 +306,14 @@ export const STEPS = [
 // (the disc with the magnet) and drum is drum-far; drumRing and the end cap are its own.
 const W = WIDE;
 // The stages a wide flap goes in by, as fractions of its time (see wideFlapPose).
-export const WIDE_STAGES = { tab: 0, knuckle: 0.4, flat: 0.58, far: 0.88 };
+export const WIDE_STAGES = { tab: 0, middle: 0.2, turn: 0.38, bend: 0.56, flip: 0.7 };
 const WIDE_START = START_STEPS;
 const wideName = (k) => (k === 0 ? 'blank' : WIDE_ITEMS[k].startsWith('c:') ? WIDE_ITEMS[k].slice(2) + ' (colour)' : WIDE_ITEMS[k] === '—' ? 'divider' : WIDE_ITEMS[k] || 'blank');
 export const WIDE_NAMES = WIDE_ITEMS.map((item) => (item.startsWith('c:') ? item.slice(2) : item));
-// The first flaps slowly (each in its four stages), then quicker and quicker.
-const WIDE_FLAP_TIMES = (() => {
-  let t = 0.8;
-  return Array.from({ length: FLAPS }, (_, k) => {
-    const dur = k === 0 ? 7 : k < 3 ? 3.6 : Math.max(0.16, 2 * 0.8 ** (k - 2));
-    const slot = { start: t, insert: dur * 0.72, turn: dur * 0.28 };
-    t += dur;
-    return slot;
-  });
-})();
+// The first five flaps slowly, each in its five stages, then the rest the same way, quickly.
+const WIDE_FLAP_TIMES = flapTimes(9, 0.5, 0.8);
+/** When the first flap reaches a stage (seconds into the step). */
+const WIDE_STAGE_AT = (stage) => WIDE_FLAP_TIMES[0].start + WIDE_FLAP_TIMES[0].insert * WIDE_STAGES[stage];
 const WIDE_FLAPS_END = WIDE_FLAP_TIMES.at(-1).start + WIDE_FLAP_TIMES.at(-1).insert + WIDE_FLAP_TIMES.at(-1).turn;
 const WIDE_MAGNET = polar(HALL.r, MAGNET_AT_REST, W.nearDisc[0] + 0.29);
 // The drum goes in from the far side and stops where the motor shaft's tip meets drum-near's hub.
@@ -379,14 +377,17 @@ export const WIDE_STEPS = [
   {
     id: 'flaps',
     title: 'Add the flaps in order',
-    text: 'Start with the blank flap at the marks. Hold it straight out from the drum and push its near tab into the marked hole in drum-near. Seat its knuckle, at the middle of the flap, in the drum-ring’s keyhole. Push the flap down flat (turn the flap, not the drum), then bend its far end a little and slide the far tab into drum-far’s hole: it locks in place. Turn the drum forward one hole and add flap 1, then 2, 3 and so on round the drum, in drum order.',
+    text: 'Start with the blank flap at the marks. Hold it straight out from the drum, tilted so its far end is up, and put its near tab into the marked hole in drum-near first. Then seat the middle: the knuckle goes into the drum-ring’s keyhole. Turn the flap 45°, so it is no longer straight out: its far end now rests, bent up a little, on drum-far’s wall. Bend that end a little more so the tab slots into drum-far’s hole. Then push the flap 180° over, out of the way, to make room for the next. Turn the drum forward one hole and add flap 1, then 2, 3 and so on round the drum, in drum order.',
     parts: ['Drum', '52 flaps, in drum order'],
     tools: [],
     consumables: [],
     cameras: [
-      // The first flap's near tab close up, then the whole flap for its other stages and the rest.
+      // The first flap: its near tab close up; the whole flap as the middle seats; the far end close up
+      // as it turns and its tab goes in; the whole drum as it is pushed over and for the rest.
       { at: 0, dir: [-0.3, 0.6, 0.74], target: [0, 14, 24], distance: 150 },
-      { at: 2.6, dir: [-0.42, 0.56, 0.72], target: [0, 6, 108], distance: 340 },
+      { at: WIDE_STAGE_AT('middle') - 0.2, dir: [-0.42, 0.56, 0.72], target: [0, 6, 108], distance: 340 },
+      { at: WIDE_STAGE_AT('turn') - 0.2, dir: [-0.62, 0.62, 0.48], target: [0, 20, 200], distance: 130 },
+      { at: WIDE_STAGE_AT('flip'), dir: [-0.42, 0.56, 0.72], target: [0, 6, 108], distance: 340 },
     ],
     drum: WIDE_START,
     placed: ['drum', 'drumRing', 'drumFlange', 'magnet'],
@@ -394,14 +395,15 @@ export const WIDE_STEPS = [
     duration: WIDE_FLAPS_END + 3.2,
     timeline: [
       { type: 'flaps', schedule: WIDE_FLAP_TIMES, arrows: 3, at: 60,
-        callouts: [0, 1, 2].map((k) => `Flap ${k}: ${wideName(k)}${k === 0 ? ', at the marks' : ''}`),
+        callouts: [0, 1, 2, 3, 4].map((k) => `Flap ${k}: ${wideName(k)}${k === 0 ? ', at the marks' : ''}`),
         stages: [
-          { from: WIDE_STAGES.tab, text: 'Flap 0 (blank), straight out: near tab into the marked hole', z: 12 },
-          { from: WIDE_STAGES.knuckle, text: 'Knuckle into the drum-ring', z: W.ring.z0 },
-          { from: WIDE_STAGES.flat, text: 'Push it down flat: turn the flap, not the drum', z: 60 },
-          { from: WIDE_STAGES.far, text: 'Bend the far end a little: its tab slides into drum-far', z: W.farDisc[0] - 4 },
+          { from: WIDE_STAGES.tab, text: 'Flap 0 (blank), tilted: near tab into the marked hole first', z: 12 },
+          { from: WIDE_STAGES.middle, text: 'Then the middle: the knuckle into the drum-ring', z: W.ring.z0 },
+          { from: WIDE_STAGES.turn, text: 'Turn it 45°: the far end rests on drum-far’s wall', z: W.farDisc[0] - 4 },
+          { from: WIDE_STAGES.bend, text: 'Bend the far end a little: its tab slots in', z: W.farDisc[0] - 4 },
+          { from: WIDE_STAGES.flip, text: 'Push it over, 180°, to make room for the next', z: 108 },
         ] },
-      { type: 'callout', text: 'In order: the firmware counts from the blank', anchor: [0, -24, 108], start: WIDE_FLAP_TIMES[4].start, dur: 5 },
+      { type: 'callout', text: 'In order: the firmware counts from the blank', anchor: [0, -24, 108], start: WIDE_FLAP_TIMES[SLOW_FLAPS].start, dur: 5 },
       { type: 'turn', from: WIDE_START + FLAPS, to: 2 * FLAPS, start: WIDE_FLAPS_END + 0.2, dur: 2.2 },
     ],
   },
@@ -561,7 +563,7 @@ export function evaluate(i, t, size = '33') {
           // The first wide flap: one label for each stage of putting it in.
           const stage = a.stages.findLast((st) => f.progress >= st.from);
           if (stage) state.callouts.push({ text: stage.text, anchor: polar(PIN_R + 4, REST, stage.z), on: 'drum' });
-        } else if (k < a.callouts.length && t >= slot.start && t < slot.start + slot.insert + slot.turn + (k === 3 ? 0.6 : 0)) {
+        } else if (k < a.callouts.length && t >= slot.start && t < slot.start + slot.insert + slot.turn + (k === a.callouts.length - 1 ? 0.6 : 0)) {
           state.callouts.push({ text: a.callouts[k], anchor: polar(PIN_R + 6, REST + k * STEP, a.at ?? 24), on: 'drum' });
         }
       });
@@ -591,23 +593,33 @@ export function flapPose(k, drumSteps, progress) {
   return { theta, out, tilt: (1 - progress) * deg(25), direction: flapDirection(theta), z: 0 };
 }
 
-// A wide flap goes in in stages (fractions of its time): held straight out from the drum, its near tab
-// slides into drum-near's hole; its knuckle seats in the drum-ring; it is pushed down flat (the flap
-// turns, not the drum); its far end is bent a little so the far tab slides into drum-far's hole.
+// A wide flap goes in in stages (fractions of its time, WIDE_STAGES):
+//   tab     held straight out from the drum, tilted so its far end is up, the near tab goes in first;
+//   middle  the middle comes down and the knuckle seats in the drum-ring (the far half still bent up);
+//   turn    the flap turns 45° toward the front, its far end resting on drum-far's wall;
+//   bend    the far end is bent down a little and its tab slots into drum-far's hole;
+//   flip    the flap is pushed 180° over, back over the top, to where it rests: room for the next.
+// `lift` raises the flap off the drum (mm, outward): `tilt` along the whole flap from the near end, `bend`
+// along its far half from the drum-ring; the player bends the flap's mesh by it.
+export const WIDE_LIFT = { tilt: 14, bend: 2.5 }; // bend: the far tab up on the rim of drum-far (r 22.05, pins at 20.7)
 /** Where a wide flap lies while it goes in (see WIDE_STAGES). */
 export function wideFlapPose(k, drumSteps, progress) {
   const theta = REST + k * STEP - drumSteps * STEP;
   const rest = flapDirection(theta);
-  const { knuckle, flat, far } = WIDE_STAGES;
+  const { middle, turn, bend, flip } = WIDE_STAGES;
   const p = progress;
-  const tab = clamp01(p / knuckle), seat = clamp01((p - knuckle) / (flat - knuckle)), down = clamp01((p - flat) / (far - flat));
-  const out = (1 - ease(tab)) * 18 + (1 - ease(seat)) * 1.5;
-  const z = (1 - ease(tab)) * 2.5; // the near tab slides in toward the motor side
-  // Straight out (radial) until it is pushed down flat to where it rests.
-  let turn = ((rest - theta) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
-  if (turn > Math.PI) turn -= 2 * Math.PI;
-  const snap = p > far ? Math.sin(Math.PI * clamp01((p - far) / (1 - far))) * deg(3) : 0; // the far tab clicking in
-  return { theta, out, tilt: snap, direction: theta + turn * ease(down), z };
+  const a = ease(clamp01(p / middle)), b = ease(clamp01((p - middle) / (turn - middle)));
+  const c = ease(clamp01((p - turn) / (bend - turn))), d = ease(clamp01((p - bend) / (flip - bend))), e = ease(clamp01((p - flip) / (1 - flip)));
+  const out = (1 - a) * 18;
+  const z = (1 - a) * 2.5; // the near tab slides in toward the motor side
+  // Straight out, then 45° toward the front, then over the top (the long way round) to where it rests.
+  const turned = theta - deg(45) * c;
+  const over = (((rest - (theta - deg(45))) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+  const direction = p < flip ? turned : theta - deg(45) + over * e;
+  return {
+    theta, out, tilt: 0, direction, z,
+    lift: { tilt: WIDE_LIFT.tilt * (1 - b), bend: WIDE_LIFT.bend * b * (1 - d) },
+  };
 }
 
 // The spring clamps of step 1: each jaw is an arm with a pad on its inner side; closed, the pads sit on the
@@ -653,6 +665,13 @@ export function createPlayback({ reduced = false, size = '33' } = {}) {
     return pb;
   };
   pb.stopAll = () => { pb.playAll = false; return pb; };
+  /** Pause or carry on (Play all too); a step that has finished plays again. */
+  pb.togglePause = () => {
+    if (pb.playing) { pb.playing = false; return pb; }
+    if (!pb.playAll && pb.t >= STEPS[pb.index].duration) pb.t = isReduced() ? STEPS[pb.index].duration : 0;
+    pb.playing = true;
+    return pb;
+  };
   pb.tick = (dt) => {
     if (!pb.playing) return pb;
     const duration = STEPS[pb.index].duration;

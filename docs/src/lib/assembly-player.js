@@ -20,6 +20,7 @@ export async function mountAssembly(root) {
   const leaders = root.querySelector('[data-leaders]');
   const progressEl = root.querySelector('[data-progress]');
   const playButton = root.querySelector('[data-act="play"]');
+  const pauseButton = root.querySelector('[data-act="pause"]');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
   let renderer;
@@ -292,15 +293,23 @@ export async function mountAssembly(root) {
     if (ringSpin) ringSpin.rotation.z = -alpha;
     flapEdge.emissive.set(state.parts.flaps.highlight ? '#3a6bd6' : '#000000');
     flapEdge.emissiveIntensity = state.parts.flaps.highlight ? 0.5 : 0;
+    const lift = flaps.geometry.getAttribute('aLift');
     state.flaps.forEach((f, k) => {
+      if (lift) lift.setXYZW(k, 0, 0, 0, 0);
       if (f.state === 'out') { flaps.setMatrixAt(k, m4.compose(zero, q.identity(), zero)); return; }
       const p = (state.flapMode === 'wide' ? wideFlapPose : flapPose)(k, state.drum, f.progress);
+      // A wide flap going in bends off the drum: outward, in the flap's own axes.
+      if (lift && p.lift) {
+        const off = p.theta - (p.direction + p.tilt);
+        lift.setXYZW(k, Math.cos(off), Math.sin(off), p.lift.tilt, p.lift.bend);
+      }
       const r = PIN_R + p.out;
       v.set(r * Math.cos(p.theta), r * Math.sin(p.theta), p.z || 0);
       q.setFromAxisAngle(zAxis, p.direction + p.tilt);
       flaps.setMatrixAt(k, m4.compose(v, q, one));
     });
     flaps.instanceMatrix.needsUpdate = true;
+    if (lift) lift.needsUpdate = true;
     setGlue('glueDrum', state.props.glueDrum);
     setGlue('glueMagnet', state.props.glueMagnet);
     setClamp(state.props.clamp);
@@ -356,12 +365,15 @@ export async function mountAssembly(root) {
   function updatePlayButton() {
     playButton.setAttribute('aria-pressed', String(pb.running()));
     playButton.textContent = pb.running() ? 'Pause' : 'Play all';
+    pauseButton.textContent = pb.playing ? 'Pause' : 'Play';
+    pauseButton.setAttribute('aria-label', pb.playing ? 'Pause the animation' : 'Play the animation');
   }
   const actions = {
     back: () => { pb.stopAll().show(pb.index - 1); sync(); },
     next: () => { pb.stopAll().show(pb.index + 1); sync(); },
     replay: () => { pb.stopAll().show(pb.index); shown = -1; sync({ animateCamera: false }); },
     play: () => { pb.togglePlayAll(); sync(); },
+    pause: () => { pb.togglePause(); sync(); },
   };
   const onClick = (event) => {
     const button = event.target.closest('button');
@@ -403,7 +415,7 @@ export async function mountAssembly(root) {
     if (pb.playing) {
       const was = pb.index, running = pb.running();
       pb.tick(dt);
-      if (pb.index !== was || pb.running() !== running) sync();
+      if (pb.index !== was || pb.running() !== running || !pb.playing) sync(); // stopped at a step's end: the button says Play
       // A step with several views moves to the next one when its time comes.
       const view = cameraAt(pb.index, pb.t, size);
       if (view !== shownView && pb.index === shown) {
