@@ -1,0 +1,310 @@
+#include "league.h"
+#include "drums.h"
+
+#include <algorithm>
+#include <cstring>
+
+namespace epl {
+namespace {
+
+constexpr time_t HOUR = 3600;
+constexpr size_t MAX_EVENTS = 24;
+constexpr size_t MAX_MATCHES = 80;
+
+const char *const DAYS[] = {"SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"};
+const char *const DIVIDER = "|divider";
+
+bool sameMatch(const Match &a, const Match &b) {
+  return a.home == b.home && a.away == b.away && a.kickoff == b.kickoff && a.week == b.week && a.phase == b.phase &&
+         a.minute == b.minute && a.homeGoals == b.homeGoals && a.awayGoals == b.awayGoals &&
+         a.homeReds == b.homeReds && a.awayReds == b.awayReds;
+}
+
+bool scheduled(const Match &match) { return match.phase == Phase::scheduled; }
+bool finished(const Match &match) { return match.phase == Phase::fullTime; }
+
+// The live test (2026-12-08/09) saw CDN nodes disagree: the clock stepped back and the status flipped
+// between halves. A game therefore only moves forward; anything older is ignored.
+bool forward(const Match &current, const Match &next) {
+  if (next.phase == Phase::unknown) return false;
+  if (current.phase == Phase::postponed) return next.phase == Phase::postponed || next.phase == Phase::scheduled;
+  if (next.phase == Phase::postponed) return current.phase == Phase::scheduled || current.phase == Phase::postponed;
+  if (next.phase < current.phase) return false;
+  return next.phase != current.phase || next.minute < 0 || next.minute >= current.minute;
+}
+
+void record(Data &data, EventKind kind, const Match &game, uint16_t team, int minute, time_t now) {
+  data.events.push_back({kind, game.home, game.away, team, minute, now});
+  if (data.events.size() > MAX_EVENTS) data.events.erase(data.events.begin());
+}
+
+// Events come from changes in the counts, not from a source's event list: a revised or re-issued event
+// (seen on both sources) then can't flash twice.
+void compare(Data &data, const Match &before, const Match &after, time_t now) {
+  if (before.phase == Phase::fullTime || after.phase == Phase::scheduled || after.phase == Phase::postponed) return;
+  const bool kickedOff = before.phase == Phase::scheduled;
+  const int homeBefore = kickedOff ? 0 : before.homeGoals, awayBefore = kickedOff ? 0 : before.awayGoals;
+  const int minute = after.minute >= 0 ? after.minute : before.minute;
+  if (homeBefore >= 0 && after.homeGoals >= 0 && after.homeGoals != homeBefore)
+    record(data, after.homeGoals > homeBefore ? EventKind::goal : EventKind::noGoal, after, after.home, minute, now);
+  if (awayBefore >= 0 && after.awayGoals >= 0 && after.awayGoals != awayBefore)
+    record(data, after.awayGoals > awayBefore ? EventKind::goal : EventKind::noGoal, after, after.away, minute, now);
+  if (after.homeReds > before.homeReds) record(data, EventKind::redCard, after, after.home, minute, now);
+  if (after.awayReds > before.awayReds) record(data, EventKind::redCard, after, after.away, minute, now);
+}
+
+const Event *flashing(const Data &data, const Match &game, time_t now) {
+  for (auto event = data.events.rbegin(); event != data.events.rend(); ++event)
+    if (event->home == game.home && event->away == game.away && now - event->at < time_t(FLASH_SECONDS))
+      return &*event;
+  return nullptr;
+}
+
+const char *eventName(EventKind kind) {
+  return kind == EventKind::goal ? "GOAL!" : kind == EventKind::noGoal ? "NO GOAL" : "RED CARD";
+}
+
+const char *phaseName(Phase phase) {
+  switch (phase) {
+    case Phase::scheduled: return "KICK OFF";
+    case Phase::firstHalf: return "1ST HALF";
+    case Phase::halfTime: return "HALF TIME";
+    case Phase::secondHalf: return "2ND HALF";
+    case Phase::extraTime: return "EXTRA TIME";
+    case Phase::penalties: return "PENALTIES";
+    case Phase::fullTime: return "FULL TIME";
+    case Phase::postponed: return "POSTPONED";
+    default: return "";
+  }
+}
+
+// The kick-off in the controller's time zone: hour on the left digit, quarter-hour on the right.
+std::array<std::string, 2> kickoffTime(time_t kickoff) {
+  std::tm local{};
+  if (!localtime_r(&kickoff, &local)) return {};
+  if (local.tm_min % 15) return {std::to_string(local.tm_hour), "?"};
+  char minute[4];
+  snprintf(minute, sizeof minute, ":%02d", local.tm_min);
+  return {std::to_string(local.tm_hour), minute};
+}
+
+int localDay(time_t when) {
+  std::tm local{};
+  if (!localtime_r(&when, &local)) return -1;
+  return (local.tm_year + 1900) * 400 + local.tm_yday;
+}
+
+Row row(const std::string &name, const std::array<std::string, 2> &values = {}) { return {name, values[0], values[1]}; }
+// A club with its goals; no goals yet (-1) leaves the digits blank.
+Row club(uint16_t team, int goals = -1) { return row(flapName(team), goals < 0 ? std::array<std::string, 2>{} : digits(goals)); }
+
+// Games for the live view: on now, just finished, or kicking off within a few hours.
+std::vector<const Match *> liveGames(const Data &data, time_t now) {
+  std::vector<const Match *> games;
+  for (const auto &match : data.matches)
+    if (inPlay(match) || (match.kickoff >= now - 3 * HOUR && match.kickoff <= now + 6 * HOUR)) games.push_back(&match);
+  return games;
+}
+
+// Splits 'body' rows into pages of whole blocks.
+template <typename Block>
+std::vector<Row> paginate(const std::vector<Block> &blocks, size_t body, unsigned page, unsigned *pages) {
+  std::vector<std::vector<Row>> sheets(1);
+  for (const auto &block : blocks) {
+    if (block.size() > body) continue;
+    if (sheets.back().size() + block.size() > body) sheets.emplace_back();
+    sheets.back().insert(sheets.back().end(), block.begin(), block.end());
+  }
+  if (pages) *pages = unsigned(sheets.size());
+  return sheets[page % sheets.size()];
+}
+
+std::vector<Row> tableView(const Data &data, const View &view, size_t body, unsigned *pages, Row &header) {
+  static const char *const LABELS[] = {"MATCHWEEK", "GOAL DIFFERENCE", "GOALS FOR", "GOALS AGAINST", "PLAYED"};
+  header = {LABELS[unsigned(view.stat)], "", ""};
+  if (view.stat == Stat::points) {
+    if (data.week >= 1 && data.week <= 99) header = {"MATCHWEEK", data.week >= 10 ? std::to_string(data.week / 10) : "",
+                                                     std::to_string(data.week % 10)};
+    else header = {"PREMIER LEAGUE", "", ""};
+  }
+  std::vector<std::vector<Row>> blocks;
+  for (const auto &entry : data.standings) {
+    const int value = view.stat == Stat::difference ? entry.goalsFor - entry.goalsAgainst :
+                      view.stat == Stat::goalsFor ? entry.goalsFor :
+                      view.stat == Stat::goalsAgainst ? entry.goalsAgainst :
+                      view.stat == Stat::played ? entry.played : entry.points;
+    Row line = row(flapName(entry.team), digits(value));
+    if (view.highlight && entry.team == view.highlight && line[1].empty()) line[1] = "#star";
+    blocks.push_back({line});
+  }
+  return paginate(blocks, body, view.page, pages);
+}
+
+std::vector<Row> liveView(const Data &data, const View &view, size_t body, unsigned *pages) {
+  const auto games = liveGames(data, view.now);
+  std::vector<std::vector<Row>> blocks;
+  for (const auto *game : games) {
+    Row status = row(phaseName(game->phase), scheduled(*game) ? kickoffTime(game->kickoff) :
+                     inPlay(*game) && game->minute >= 0 && game->phase != Phase::halfTime ? digits(game->minute) :
+                     std::array<std::string, 2>{});
+    if (const Event *event = flashing(data, *game, view.now))
+      status = row(eventName(event->kind), event->minute >= 0 ? digits(event->minute) : std::array<std::string, 2>{});
+    blocks.push_back({status, club(game->home, game->homeGoals), club(game->away, game->awayGoals)});
+  }
+  // One game: the spare rows carry its event log, two rows per event, newest kept when they don't all fit.
+  if (games.size() == 1 && body > 4) {
+    std::vector<Row> log;
+    for (const auto &event : data.events) {
+      if (event.home != games[0]->home || event.away != games[0]->away) continue;
+      log.push_back(row(eventName(event.kind), event.minute >= 0 ? digits(event.minute) : std::array<std::string, 2>{}));
+      log.push_back(club(event.team));
+    }
+    const size_t room = (body - 4) / 2 * 2;
+    if (log.size() > room) log.erase(log.begin(), log.end() - room);
+    if (!log.empty()) {
+      blocks[0].push_back({DIVIDER, DIVIDER, DIVIDER});
+      blocks[0].insert(blocks[0].end(), log.begin(), log.end());
+    }
+  }
+  return paginate(blocks, body, view.page, pages);
+}
+
+std::vector<Row> resultsView(const Data &data, const View &view, size_t body, unsigned *pages) {
+  // The latest matchweek with a result; ESPN has no matchweek, so its results group by day.
+  const auto last = std::find_if(data.matches.rbegin(), data.matches.rend(), finished);
+  std::vector<std::vector<Row>> blocks;
+  if (last != data.matches.rend()) {
+    for (const auto &match : data.matches) {
+      if (!finished(match) || (last->week ? match.week != last->week : localDay(match.kickoff) != localDay(last->kickoff)))
+        continue;
+      blocks.push_back({club(match.home, match.homeGoals), club(match.away, match.awayGoals)});
+    }
+  }
+  return paginate(blocks, body, view.page, pages);
+}
+
+std::vector<Row> fixturesView(const Data &data, const View &view, size_t body, unsigned *pages) {
+  // The day on its own row, then home with the kick-off time and away; a day's first game keeps its day row.
+  std::vector<std::vector<Row>> blocks;
+  int day = -1;
+  for (const auto &match : data.matches) {
+    if (!scheduled(match) || match.kickoff < view.now - 3 * HOUR) continue;
+    std::vector<Row> block;
+    const int date = localDay(match.kickoff);
+    if (date != day) {
+      std::tm local{};
+      localtime_r(&match.kickoff, &local);
+      block.push_back(row(DAYS[local.tm_wday % 7]));
+      day = date;
+    }
+    block.push_back(row(flapName(match.home), kickoffTime(match.kickoff)));
+    block.push_back(club(match.away));
+    blocks.push_back(std::move(block));
+    if (blocks.size() >= 20) break;
+  }
+  return paginate(blocks, body, view.page, pages);
+}
+
+}  // namespace
+
+bool merge(Data &data, const Matches &incoming, time_t now) {
+  bool changed = false;
+  for (Match next : incoming) {
+    if (next.phase == Phase::unknown) continue;
+    const auto existing = std::find_if(data.matches.begin(), data.matches.end(), [&](const Match &match) {
+      return match.home == next.home && match.away == next.away;
+    });
+    if (existing == data.matches.end()) {
+      data.matches.push_back(next);
+      changed = true;
+      continue;
+    }
+    if (!forward(*existing, next)) continue;
+    if (next.phase == existing->phase && next.minute < 0) next.minute = existing->minute;
+    if (!next.week) next.week = existing->week;
+    compare(data, *existing, next, now);
+    if (!sameMatch(*existing, next)) {
+      *existing = next;
+      changed = true;
+    }
+  }
+  if (changed)
+    std::stable_sort(data.matches.begin(), data.matches.end(), [](const Match &a, const Match &b) { return a.kickoff < b.kickoff; });
+  return changed;
+}
+
+void prune(Data &data, time_t now) {
+  auto stale = [&](const Match &match) {
+    return (finished(match) || match.phase == Phase::postponed) && match.kickoff < now - 10 * 24 * HOUR;
+  };
+  data.matches.erase(std::remove_if(data.matches.begin(), data.matches.end(), stale), data.matches.end());
+  while (data.matches.size() > MAX_MATCHES) {
+    const auto oldest = std::find_if(data.matches.begin(), data.matches.end(), finished);
+    data.matches.erase(oldest == data.matches.end() ? data.matches.begin() : oldest);
+  }
+}
+
+bool inPlay(const Match &match) {
+  return match.phase == Phase::firstHalf || match.phase == Phase::halfTime || match.phase == Phase::secondHalf ||
+         match.phase == Phase::extraTime || match.phase == Phase::penalties;
+}
+
+unsigned gamesLive(const Data &data) { return unsigned(std::count_if(data.matches.begin(), data.matches.end(), inPlay)); }
+
+bool matchWindow(const Data &data, time_t now) {
+  return std::any_of(data.matches.begin(), data.matches.end(), [&](const Match &match) {
+    if (inPlay(match)) return true;
+    // From 15 minutes before kick-off; a finished game stays up for about half an hour after its whistle.
+    if (scheduled(match)) return match.kickoff - 15 * 60 <= now && now < match.kickoff + 3 * HOUR;
+    return finished(match) && match.kickoff <= now && now < match.kickoff + 150 * 60;
+  });
+}
+
+Mode displayMode(Mode requested, const Data &data, time_t now) {
+  if (requested != Mode::automatic) return requested;
+  return matchWindow(data, now) ? Mode::live : Mode::table;
+}
+
+std::array<std::string, 2> digits(int value) {
+  if (value < -59 || value > 199) return {"", "?"};
+  if (value < 0) return {value > -10 ? "−" : "−" + std::to_string(-value / 10), std::to_string(-value % 10)};
+  return {value < 10 ? "" : std::to_string(value / 10), std::to_string(value % 10)};
+}
+
+std::vector<Row> render(const Data &data, const View &view, uint16_t rows, unsigned *pages) {
+  if (pages) *pages = 1;
+  std::vector<Row> board(rows);
+  if (!rows) return board;
+  const size_t body = rows - 1u;
+  const auto mode = displayMode(view.mode, data, view.now);
+  std::vector<Row> content;
+  switch (mode) {
+    case Mode::live:
+      board[0] = {"LIVE", "", ""};
+      content = liveView(data, view, body, pages);
+      break;
+    case Mode::results:
+      board[0] = {"RESULTS", "", ""};
+      content = resultsView(data, view, body, pages);
+      break;
+    case Mode::fixtures:
+      board[0] = {"FIXTURES", "", ""};
+      content = fixturesView(data, view, body, pages);
+      break;
+    default:
+      content = tableView(data, view, body, pages, board[0]);
+      break;
+  }
+  std::copy_n(content.begin(), std::min(content.size(), body), board.begin() + 1);
+  return board;
+}
+
+bool onDrum(const std::string &item, bool header, unsigned column) {
+  auto contains = [&](const auto &drum) {
+    return std::any_of(std::begin(drum), std::end(drum), [&](const char *token) { return item == token; });
+  };
+  return header ? (column == 1 ? contains(drums::header_name) : contains(drums::header_digit)) :
+                  (column == 1 ? contains(drums::name) : contains(drums::digit));
+}
+
+}  // namespace epl

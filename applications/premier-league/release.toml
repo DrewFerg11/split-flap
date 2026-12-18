@@ -1,0 +1,15 @@
+# Release manifest for app/premier-league/vX.Y.Z. See .github/RELEASING.md.
+name = "Premier League display"
+component = "premier-league"
+asset_prefix = "split-flap-premier-league"
+
+[build]
+system = "platformio"
+project = "firmware"
+envs = ["controller"]
+artifacts = ["firmware.bin", "bootloader.bin", "partitions.bin", "firmware.elf"]
+
+[pages.controller]
+name = "Controller board (ESP32-S3 N16R8)"
+chip = "ESP32-S3"
+files = ["bootloader.bin", "partitions.bin", "firmware.bin", "littlefs.bin"]

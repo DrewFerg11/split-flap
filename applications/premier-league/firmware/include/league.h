@@ -1,0 +1,97 @@
+#pragma once
+
+#include <ArduinoJson.h>
+#include <array>
+#include <cstdint>
+#include <ctime>
+#include <string>
+#include <vector>
+
+namespace epl {
+
+enum class Mode : uint8_t { automatic, table, live, results, fixtures };
+enum class Stat : uint8_t { points, difference, goalsFor, goalsAgainst, played };
+inline constexpr const char *MODE_NAMES[] = {"auto", "table", "live", "results", "fixtures"};
+inline constexpr const char *STAT_NAMES[] = {"points", "gd", "gf", "ga", "played"};
+
+// In the order a game runs. A source may only move a game forward; see merge().
+enum class Phase : uint8_t { scheduled, firstHalf, halfTime, secondHalf, extraTime, penalties, fullTime, postponed, unknown };
+
+struct Standing {
+  uint16_t team;  // premierleague.com team ID, the display's club ID for every source
+  int position, played, points, goalsFor, goalsAgainst;
+};
+
+struct Match {
+  uint16_t home = 0, away = 0;  // premierleague.com team IDs
+  time_t kickoff = 0;           // UTC
+  int week = 0;                 // 0 when the source has no matchweek (ESPN)
+  Phase phase = Phase::unknown;
+  int minute = -1;              // total minute including stoppage time; -1 when unknown
+  int homeGoals = -1, awayGoals = -1;
+  int homeReds = 0, awayReds = 0;
+};
+using Matches = std::vector<Match>;
+
+enum class EventKind : uint8_t { goal, noGoal, redCard };
+struct Event {
+  EventKind kind;
+  uint16_t home, away;  // the game
+  uint16_t team;        // the club it happened to
+  int minute;
+  time_t at;            // when the display saw it
+};
+
+struct Data {
+  int season = 0;  // starting year: 2026 is 2026/27
+  int week = 0;
+  bool tableLive = false;
+  std::vector<Standing> standings;
+  Matches matches;            // by kickoff
+  std::vector<Event> events;  // oldest first
+};
+
+const char *flapName(uint16_t team);  // "" for a club that isn't on the name drum
+uint16_t fromEspn(unsigned id);       // premierleague.com ID, or 0
+int seasonFor(time_t now);            // the season running at 'now' (it starts in July)
+
+// Read every feed with its filter and this nesting limit: ESPN's scoreboard nests 15 levels deep, past
+// ArduinoJson's default of 10.
+inline constexpr uint8_t NESTING_LIMIT = 32;
+
+// premierleague.com backend (sdp-prem-prod.premier-league-prod.pulselive.com)
+JsonDocument pulseFilter(bool standings);
+bool readPulseStandings(JsonObjectConst response, Data &out);
+bool readPulseMatches(JsonObjectConst response, Matches &out);
+bool pulseKickoff(const char *local, const char *zone, time_t &utc);  // UK local time to UTC
+
+// ESPN (site.api.espn.com), the fallback
+JsonDocument espnFilter(bool standings);
+bool readEspnStandings(JsonObjectConst response, Data &out);
+bool readEspnMatches(JsonObjectConst response, Matches &out);
+
+// Applies a source's games. Returns true when anything on the display could change.
+bool merge(Data &data, const Matches &incoming, time_t now);
+void prune(Data &data, time_t now);
+
+bool inPlay(const Match &match);
+unsigned gamesLive(const Data &data);
+bool matchWindow(const Data &data, time_t now);  // a game is on, about to start or just finished
+Mode displayMode(Mode requested, const Data &data, time_t now);
+
+using Row = std::array<std::string, 3>;
+struct View {
+  Mode mode = Mode::automatic;
+  Stat stat = Stat::points;
+  uint16_t highlight = 0;  // premierleague.com team ID, 0 for none
+  unsigned page = 0;
+  time_t now = 0;
+};
+// Every row of the board for one page; 'pages' receives the page count of the view shown.
+std::vector<Row> render(const Data &data, const View &view, uint16_t rows, unsigned *pages = nullptr);
+std::array<std::string, 2> digits(int value);
+bool onDrum(const std::string &item, bool header, unsigned column);
+
+inline constexpr unsigned FLASH_SECONDS = 30;  // how long GOAL!, NO GOAL and RED CARD stay on a status row
+
+}  // namespace epl

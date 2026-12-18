@@ -1,0 +1,800 @@
+{
+ "matchweek": 15,
+ "tables": [
+  {
+   "entries": [
+    {
+     "away": {
+      "drawn": 2,
+      "goalsAgainst": 5,
+      "goalsFor": 15,
+      "lost": 0,
+      "played": 8,
+      "points": 20,
+      "position": 1,
+      "won": 6
+     },
+     "home": {
+      "drawn": 0,
+      "goalsAgainst": 5,
+      "goalsFor": 15,
+      "lost": 0,
+      "played": 7,
+      "points": 21,
+      "position": 1,
+      "won": 7
+     },
+     "overall": {
+      "drawn": 2,
+      "goalsAgainst": 10,
+      "goalsFor": 30,
+      "lost": 0,
+      "played": 15,
+      "points": 41,
+      "position": 1,
+      "startingPosition": 1,
+      "won": 13
+     },
+     "team": {
+      "abbr": "NFO",
+      "id": "17",
+      "name": "Nottingham Forest",
+      "shortName": "Nottingham Forest"
+     }
+    },
+    {
+     "away": {
+      "drawn": 2,
+      "goalsAgainst": 5,
+      "goalsFor": 14,
+      "lost": 0,
+      "played": 8,
+      "points": 20,
+      "position": 2,
+      "won": 6
+     },
+     "home": {
+      "drawn": 0,
+      "goalsAgainst": 6,
+      "goalsFor": 15,
+      "lost": 1,
+      "played": 7,
+      "points": 18,
+      "position": 2,
+      "won": 6
+     },
+     "overall": {
+      "drawn": 2,
+      "goalsAgainst": 11,
+      "goalsFor": 29,
+      "lost": 1,
+      "played": 15,
+      "points": 38,
+      "position": 2,
+      "startingPosition": 2,
+      "won": 12
+     },
+     "team": {
+      "abbr": "MUN",
+      "id": "1",
+      "name": "Manchester United",
+      "shortName": "Manchester United"
+     }
+    },
+    {
+     "away": {
+      "drawn": 0,
+      "goalsAgainst": 6,
+      "goalsFor": 14,
+      "lost": 1,
+      "played": 8,
+      "points": 18,
+      "position": 3,
+      "won": 6
+     },
+     "home": {
+      "drawn": 0,
+      "goalsAgainst": 6,
+      "goalsFor": 14,
+      "lost": 2,
+      "played": 7,
+      "points": 18,
+      "position": 3,
+      "won": 6
+     },
+     "overall": {
+      "drawn": 0,
+      "goalsAgainst": 12,
+      "goalsFor": 28,
+      "lost": 3,
+      "played": 15,
+      "points": 36,
+      "position": 3,
+      "startingPosition": 3,
+      "won": 12
+     },
+     "team": {
+      "abbr": "IPS",
+      "id": "40",
+      "name": "Ipswich Town",
+      "shortName": "Ipswich Town"
+     }
+    },
+    {
+     "away": {
+      "drawn": 2,
+      "goalsAgainst": 6,
+      "goalsFor": 13,
+      "lost": 1,
+      "played": 8,
+      "points": 17,
+      "position": 4,
+      "won": 5
+     },
+     "home": {
+      "drawn": 0,
+      "goalsAgainst": 7,
+      "goalsFor": 14,
+      "lost": 1,
+      "played": 7,
+      "points": 18,
+      "position": 4,
+      "won": 6
+     },
+     "overall": {
+      "drawn": 2,
+      "goalsAgainst": 13,
+      "goalsFor": 27,
+      "lost": 2,
+      "played": 15,
+      "points": 35,
+      "position": 4,
+      "startingPosition": 4,
+      "won": 11
+     },
+     "team": {
+      "abbr": "SUN",
+      "id": "56",
+      "name": "Sunderland",
+      "shortName": "Sunderland"
+     }
+    },
+    {
+     "away": {
+      "drawn": 2,
+      "goalsAgainst": 7,
+      "goalsFor": 13,
+      "lost": 1,
+      "played": 8,
+      "points": 17,
+      "position": 5,
+      "won": 5
+     },
+     "home": {
+      "drawn": 0,
+      "goalsAgainst": 7,
+      "goalsFor": 13,
+      "lost": 2,
+      "played": 7,
+      "points": 15,
+      "position": 5,
+      "won": 5
+     },
+     "overall": {
+      "drawn": 2,
+      "goalsAgainst": 14,
+      "goalsFor": 26,
+      "lost": 3,
+      "played": 15,
+      "points": 32,
+      "position": 5,
+      "startingPosition": 5,
+      "won": 10
+     },
+     "team": {
+      "abbr": "CRY",
+      "id": "31",
+      "name": "Crystal Palace",
+      "shortName": "Crystal Palace"
+     }
+    },
+    {
+     "away": {
+      "drawn": 0,
+      "goalsAgainst": 7,
+      "goalsFor": 12,
+      "lost": 2,
+      "played": 8,
+      "points": 15,
+      "position": 6,
+      "won": 5
+     },
+     "home": {
+      "drawn": 0,
+      "goalsAgainst": 8,
+      "goalsFor": 13,
+      "lost": 3,
+      "played": 7,
+      "points": 15,
+      "position": 6,
+      "won": 5
+     },
+     "overall": {
+      "drawn": 0,
+      "goalsAgainst": 15,
+      "goalsFor": 25,
+      "lost": 5,
+      "played": 15,
+      "points": 30,
+      "position": 6,
+      "startingPosition": 6,
+      "won": 10
+     },
+     "team": {
+      "abbr": "COV",
+      "id": "9",
+      "name": "Coventry City",
+      "shortName": "Coventry City"
+     }
+    },
+    {
+     "away": {
+      "drawn": 2,
+      "goalsAgainst": 8,
+      "goalsFor": 12,
+      "lost": 2,
+      "played": 8,
+      "points": 14,
+      "position": 7,
+      "won": 4
+     },
+     "home": {
+      "drawn": 0,
+      "goalsAgainst": 8,
+      "goalsFor": 12,
+      "lost": 2,
+      "played": 7,
+      "points": 15,
+      "position": 7,
+      "won": 5
+     },
+     "overall": {
+      "drawn": 2,
+      "goalsAgainst": 16,
+      "goalsFor": 24,
+      "lost": 4,
+      "played": 15,
+      "points": 29,
+      "position": 7,
+      "startingPosition": 7,
+      "won": 9
+     },
+     "team": {
+      "abbr": "TOT",
+      "id": "6",
+      "name": "Tottenham Hotspur",
+      "shortName": "Tottenham Hotspur"
+     }
+    },
+    {
+     "away": {
+      "drawn": 2,
+      "goalsAgainst": 8,
+      "goalsFor": 11,
+      "lost": 2,
+      "played": 8,
+      "points": 14,
+      "position": 8,
+      "won": 4
+     },
+     "home": {
+      "drawn": 0,
+      "goalsAgainst": 9,
+      "goalsFor": 12,
+      "lost": 3,
+      "played": 7,
+      "points": 12,
+      "position": 8,
+      "won": 4
+     },
+     "overall": {
+      "drawn": 2,
+      "goalsAgainst": 17,
+      "goalsFor": 23,
+      "lost": 5,
+      "played": 15,
+      "points": 26,
+      "position": 8,
+      "startingPosition": 8,
+      "won": 8
+     },
+     "team": {
+      "abbr": "BRE",
+      "id": "94",
+      "name": "Brentford",
+      "shortName": "Brentford"
+     }
+    },
+    {
+     "away": {
+      "drawn": 0,
+      "goalsAgainst": 9,
+      "goalsFor": 11,
+      "lost": 3,
+      "played": 8,
+      "points": 12,
+      "position": 9,
+      "won": 4
+     },
+     "home": {
+      "drawn": 0,
+      "goalsAgainst": 9,
+      "goalsFor": 11,
+      "lost": 4,
+      "played": 7,
+      "points": 12,
+      "position": 9,
+      "won": 4
+     },
+     "overall": {
+      "drawn": 0,
+      "goalsAgainst": 18,
+      "goalsFor": 22,
+      "lost": 7,
+      "played": 15,
+      "points": 24,
+      "position": 9,
+      "startingPosition": 9,
+      "won": 8
+     },
+     "team": {
+      "abbr": "MCI",
+      "id": "43",
+      "name": "Manchester City",
+      "shortName": "Manchester City"
+     }
+    },
+    {
+     "away": {
+      "drawn": 2,
+      "goalsAgainst": 9,
+      "goalsFor": 10,
+      "lost": 3,
+      "played": 8,
+      "points": 11,
+      "position": 10,
+      "won": 3
+     },
+     "home": {
+      "drawn": 0,
+      "goalsAgainst": 10,
+      "goalsFor": 11,
+      "lost": 3,
+      "played": 7,
+      "points": 12,
+      "position": 10,
+      "won": 4
+     },
+     "overall": {
+      "drawn": 2,
+      "goalsAgainst": 19,
+      "goalsFor": 21,
+      "lost": 6,
+      "played": 15,
+      "points": 23,
+      "position": 10,
+      "startingPosition": 10,
+      "won": 7
+     },
+     "team": {
+      "abbr": "ARS",
+      "id": "3",
+      "name": "Arsenal",
+      "shortName": "Arsenal"
+     }
+    },
+    {
+     "away": {
+      "drawn": 2,
+      "goalsAgainst": 10,
+      "goalsFor": 10,
+      "lost": 3,
+      "played": 8,
+      "points": 11,
+      "position": 11,
+      "won": 3
+     },
+     "home": {
+      "drawn": 0,
+      "goalsAgainst": 10,
+      "goalsFor": 10,
+      "lost": 4,
+      "played": 7,
+      "points": 9,
+      "position": 11,
+      "won": 3
+     },
+     "overall": {
+      "drawn": 2,
+      "goalsAgainst": 20,
+      "goalsFor": 20,
+      "lost": 7,
+      "played": 15,
+      "points": 20,
+      "position": 11,
+      "startingPosition": 11,
+      "won": 6
+     },
+     "team": {
+      "abbr": "FUL",
+      "id": "54",
+      "name": "Fulham",
+      "shortName": "Fulham"
+     }
+    },
+    {
+     "away": {
+      "drawn": 0,
+      "goalsAgainst": 10,
+      "goalsFor": 9,
+      "lost": 4,
+      "played": 8,
+      "points": 9,
+      "position": 12,
+      "won": 3
+     },
+     "home": {
+      "drawn": 0,
+      "goalsAgainst": 11,
+      "goalsFor": 10,
+      "lost": 5,
+      "played": 7,
+      "points": 9,
+      "position": 12,
+      "won": 3
+     },
+     "overall": {
+      "drawn": 0,
+      "goalsAgainst": 21,
+      "goalsFor": 19,
+      "lost": 9,
+      "played": 15,
+      "points": 18,
+      "position": 12,
+      "startingPosition": 12,
+      "won": 6
+     },
+     "team": {
+      "abbr": "CHE",
+      "id": "8",
+      "name": "Chelsea",
+      "shortName": "Chelsea"
+     }
+    },
+    {
+     "away": {
+      "drawn": 2,
+      "goalsAgainst": 11,
+      "goalsFor": 9,
+      "lost": 4,
+      "played": 8,
+      "points": 8,
+      "position": 13,
+      "won": 2
+     },
+     "home": {
+      "drawn": 0,
+      "goalsAgainst": 11,
+      "goalsFor": 9,
+      "lost": 4,
+      "played": 7,
+      "points": 9,
+      "position": 13,
+      "won": 3
+     },
+     "overall": {
+      "drawn": 2,
+      "goalsAgainst": 22,
+      "goalsFor": 18,
+      "lost": 8,
+      "played": 15,
+      "points": 17,
+      "position": 13,
+      "startingPosition": 13,
+      "won": 5
+     },
+     "team": {
+      "abbr": "NEW",
+      "id": "4",
+      "name": "Newcastle United",
+      "shortName": "Newcastle United"
+     }
+    },
+    {
+     "away": {
+      "drawn": 2,
+      "goalsAgainst": 11,
+      "goalsFor": 8,
+      "lost": 4,
+      "played": 8,
+      "points": 8,
+      "position": 14,
+      "won": 2
+     },
+     "home": {
+      "drawn": 0,
+      "goalsAgainst": 12,
+      "goalsFor": 9,
+      "lost": 5,
+      "played": 7,
+      "points": 6,
+      "position": 14,
+      "won": 2
+     },
+     "overall": {
+      "drawn": 2,
+      "goalsAgainst": 23,
+      "goalsFor": 17,
+      "lost": 9,
+      "played": 15,
+      "points": 14,
+      "position": 14,
+      "startingPosition": 14,
+      "won": 4
+     },
+     "team": {
+      "abbr": "EVE",
+      "id": "11",
+      "name": "Everton",
+      "shortName": "Everton"
+     }
+    },
+    {
+     "away": {
+      "drawn": 0,
+      "goalsAgainst": 12,
+      "goalsFor": 8,
+      "lost": 5,
+      "played": 8,
+      "points": 6,
+      "position": 15,
+      "won": 2
+     },
+     "home": {
+      "drawn": 0,
+      "goalsAgainst": 12,
+      "goalsFor": 8,
+      "lost": 6,
+      "played": 7,
+      "points": 6,
+      "position": 15,
+      "won": 2
+     },
+     "overall": {
+      "drawn": 0,
+      "goalsAgainst": 24,
+      "goalsFor": 16,
+      "lost": 11,
+      "played": 15,
+      "points": 12,
+      "position": 15,
+      "startingPosition": 15,
+      "won": 4
+     },
+     "team": {
+      "abbr": "LIV",
+      "id": "14",
+      "name": "Liverpool",
+      "shortName": "Liverpool"
+     }
+    },
+    {
+     "away": {
+      "drawn": 2,
+      "goalsAgainst": 12,
+      "goalsFor": 7,
+      "lost": 5,
+      "played": 8,
+      "points": 5,
+      "position": 16,
+      "won": 1
+     },
+     "home": {
+      "drawn": 0,
+      "goalsAgainst": 13,
+      "goalsFor": 8,
+      "lost": 5,
+      "played": 7,
+      "points": 6,
+      "position": 16,
+      "won": 2
+     },
+     "overall": {
+      "drawn": 2,
+      "goalsAgainst": 25,
+      "goalsFor": 15,
+      "lost": 10,
+      "played": 15,
+      "points": 11,
+      "position": 16,
+      "startingPosition": 16,
+      "won": 3
+     },
+     "team": {
+      "abbr": "BOU",
+      "id": "91",
+      "name": "Bournemouth",
+      "shortName": "Bournemouth"
+     }
+    },
+    {
+     "away": {
+      "drawn": 2,
+      "goalsAgainst": 13,
+      "goalsFor": 7,
+      "lost": 5,
+      "played": 8,
+      "points": 5,
+      "position": 17,
+      "won": 1
+     },
+     "home": {
+      "drawn": 0,
+      "goalsAgainst": 13,
+      "goalsFor": 7,
+      "lost": 6,
+      "played": 7,
+      "points": 3,
+      "position": 17,
+      "won": 1
+     },
+     "overall": {
+      "drawn": 2,
+      "goalsAgainst": 26,
+      "goalsFor": 14,
+      "lost": 11,
+      "played": 15,
+      "points": 8,
+      "position": 17,
+      "startingPosition": 17,
+      "won": 2
+     },
+     "team": {
+      "abbr": "AVL",
+      "id": "7",
+      "name": "Aston Villa",
+      "shortName": "Aston Villa"
+     }
+    },
+    {
+     "away": {
+      "drawn": 0,
+      "goalsAgainst": 13,
+      "goalsFor": 6,
+      "lost": 6,
+      "played": 8,
+      "points": 3,
+      "position": 18,
+      "won": 1
+     },
+     "home": {
+      "drawn": 0,
+      "goalsAgainst": 14,
+      "goalsFor": 7,
+      "lost": 7,
+      "played": 7,
+      "points": 3,
+      "position": 18,
+      "won": 1
+     },
+     "overall": {
+      "drawn": 0,
+      "goalsAgainst": 27,
+      "goalsFor": 13,
+      "lost": 13,
+      "played": 15,
+      "points": 6,
+      "position": 18,
+      "startingPosition": 18,
+      "won": 2
+     },
+     "team": {
+      "abbr": "LEE",
+      "id": "2",
+      "name": "Leeds United",
+      "shortName": "Leeds United"
+     }
+    },
+    {
+     "away": {
+      "drawn": 2,
+      "goalsAgainst": 14,
+      "goalsFor": 6,
+      "lost": 6,
+      "played": 8,
+      "points": 2,
+      "position": 19,
+      "won": 0
+     },
+     "home": {
+      "drawn": 0,
+      "goalsAgainst": 14,
+      "goalsFor": 6,
+      "lost": 6,
+      "played": 7,
+      "points": 3,
+      "position": 19,
+      "won": 1
+     },
+     "overall": {
+      "drawn": 2,
+      "goalsAgainst": 28,
+      "goalsFor": 12,
+      "lost": 12,
+      "played": 15,
+      "points": 5,
+      "position": 19,
+      "startingPosition": 19,
+      "won": 1
+     },
+     "team": {
+      "abbr": "BHA",
+      "id": "36",
+      "name": "Brighton and Hove Albion",
+      "shortName": "Brighton and Hove Albion"
+     }
+    },
+    {
+     "away": {
+      "drawn": 2,
+      "goalsAgainst": 14,
+      "goalsFor": 5,
+      "lost": 6,
+      "played": 8,
+      "points": 2,
+      "position": 20,
+      "won": 0
+     },
+     "home": {
+      "drawn": 0,
+      "goalsAgainst": 15,
+      "goalsFor": 6,
+      "lost": 7,
+      "played": 7,
+      "points": 0,
+      "position": 20,
+      "won": 0
+     },
+     "overall": {
+      "drawn": 2,
+      "goalsAgainst": 50,
+      "goalsFor": 8,
+      "lost": 13,
+      "played": 15,
+      "points": 2,
+      "position": 20,
+      "startingPosition": 20,
+      "won": 0
+     },
+     "team": {
+      "abbr": "HUL",
+      "id": "88",
+      "name": "Hull City",
+      "shortName": "Hull City"
+     }
+    }
+   ]
+  }
+ ],
+ "season": {
+  "name": "Season 2026/2027",
+  "id": "2026"
+ },
+ "competition": {
+  "code": "EN_PR",
+  "name": "Premier League",
+  "id": "8"
+ },
+ "deductions": [],
+ "live": false
+}
