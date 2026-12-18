@@ -195,7 +195,7 @@ export const STEPS = [
     title: 'Bolt on the retainer',
     text: 'Drop the two M3 nuts into the hex traps on the inside face of the motor wall, above and below the motor. Put the retainer on from the motor side: its strap goes over the motor, its arms over the wire slot and the leads’ channel. Drive the two M3 × 6 countersunk screws through it into the nuts until it sits snug and flush.',
     parts: ['2 × M3 hex nut', 'Retainer', '2 × M3 × 6 countersunk screw'],
-    tools: ['2 mm hex key (for hex-socket countersunk M3 screws)'],
+    tools: ['Phillips screwdriver, size 1 (PH1)'],
     consumables: [],
     cameras: [
       { at: 0, dir: [-0.78, 0.36, 0.52], target: [-8, -4, 6], distance: 150 },
@@ -214,7 +214,7 @@ export const STEPS = [
       { type: 'move', part: 'retainer', from: [0, 0, -26], to: [0, 0, 0], start: 4.4, dur: 2.0 },
       { type: 'arrow', from: [-9.52, 22, -28], to: [-9.52, 22, -6], start: 4.4, dur: 2.0 },
       { type: 'screw', part: 'retainerScrews', from: [0, 0, -16], to: [0, 0, 0], turns: 8, start: 6.8, dur: 4.4 },
-      { type: 'callout', text: '2 mm hex key: M3 × 6 into the nuts', anchor: [-9.52, -23.73, 0.2], start: 7.0, dur: 5.0 },
+      { type: 'callout', text: 'PH1 screwdriver: M3 × 6 into the nuts', anchor: [-9.52, -23.73, 0.2], start: 7.0, dur: 5.0 },
     ],
   },
 ];

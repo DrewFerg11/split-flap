@@ -111,8 +111,9 @@ function screwGeometries(bin, m, length, { wood = false } = {}) {
   for (let y = 2.4; y < length - (wood ? 2.2 : 0.6); y += 0.5) {
     bin.add(m.steel, new THREE.TorusGeometry(1.48, 0.12, 4, 20).rotateX(Math.PI / 2).translate(0, y, 0));
   }
-  const socket = new THREE.CylinderGeometry(1.15, 1.15, 0.12, 6).translate(0, -0.05, 0);
-  bin.add(m.hole, socket);
+  // Phillips cross recess in the head.
+  bin.add(m.hole, new THREE.BoxGeometry(2.6, 0.12, 0.55).translate(0, -0.05, 0));
+  bin.add(m.hole, new THREE.BoxGeometry(0.55, 0.12, 2.6).translate(0, -0.05, 0));
 }
 /** Screws as a group: each [position, axis] with the head at position, pointing along axis. */
 function screws(m, list, length, opts) {
