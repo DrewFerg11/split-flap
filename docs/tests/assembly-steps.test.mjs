@@ -45,16 +45,12 @@ test('assembly guide: flaps go in 0, 1, 2 … 51, each at the station, the drum 
     const s = evaluate(step, t);
     assert.equal(s.flaps[k].state, 'going', `flap ${k} going in`);
     assert(s.flaps.slice(0, k).every((f) => f.state === 'in') && s.flaps.slice(k + 1).every((f) => f.state === 'out'), `only flaps before ${k} are in`);
-    assert(sameAngle(flapPose(k, s.drum, 1).theta, STATION), `flap ${k} at the station`);
+    assert(sameAngle(flapPose(k, s.drum, 1, 0).theta, STATION), `flap ${k} at the station`);
     assert(s.drum > lastDrum, 'the drum only turns forward');
     lastDrum = s.drum;
   }
-  // The guide's flap names are the model's drum, in order, and that is the message board's drum, which
-  // the page says the guide uses.
-  const { ITEMS: drum } = await import('../src/lib/module-model.js');
-  assert.deepEqual(ITEMS, drum.map((item) => item.replace(/^c:/, '')));
-  const board = JSON.parse(readFileSync(new URL('../../applications/message-board/flap-sets/flap-sets.json', import.meta.url), 'utf8'));
-  assert.deepEqual(ITEMS, board.drums.character.map((f) => (f.kind === 'blank' ? '' : f.kind === 'colour' ? f.colour : f.text)));
+  // The guide's own faces: the flaps numbered 1–52 in drum order, flap 1 at the marks.
+  assert.deepEqual(ITEMS, Array.from({ length: FLAPS }, (_, k) => String(k + 1)));
 });
 
 for (const reduced of [false, true]) {
@@ -250,7 +246,7 @@ test('assembly guide: after the last step the drum is the finished module’s dr
   }
   s.flaps.forEach((f, k) => {
     assert.equal(f.state, 'in', `flap ${k}`);
-    const p = flapPose(k, s.drum, f.progress);
+    const p = flapPose(k, s.drum, f.progress, s.flapSettle);
     assert(sameAngle(p.theta, REST + k * STEP) && p.out === 0 && p.tilt === 0, `flap ${k} where the module has it`);
     assert(sameAngle(p.direction, flapDirection(REST + k * STEP)));
   });

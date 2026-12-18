@@ -18,7 +18,13 @@ export const REST = 0.5 * STEP;
 
 // Flap: 0.48 thick; the hinge tabs sit 1.12 from the tail; 21 mm from hinge to tip. The neck nearest the
 // hinge is 29 wide so it turns between the drum discs; the outer 11.5 mm is the full 32.8 face.
-export const FLAP = { t: 0.48, tail: 1.12, length: 22.12, neck: 10.62, z0: 7.5, z1: 40.3, neckZ0: 9.4, neckZ1: 38.4 };
+// While it goes in, a flap is bowed so its tabs pull in between the drum's end walls: `bow` is the stretch
+// that bows (tab tip to tab tip) and the point its ends draw in toward; the mesh is built in bands of
+// `bandStep` along z so the bow can show.
+export const FLAP = {
+  t: 0.48, tail: 1.12, length: 22.12, neck: 10.62, z0: 7.5, z1: 40.3, neckZ0: 9.4, neckZ1: 38.4,
+  bow: { z0: 7.9, z1: 39.9, anchor: 23.9 }, bandStep: 2,
+};
 
 // What is printed on a face. The split between the two halves of a character is at the flaps' tail ends,
 // where a standing flap meets the one hanging below it. Characters are 38 mm tall, centred on the split.
@@ -286,6 +292,8 @@ export const WIDE_FLAP = {
   ...FLAP, z0: 7.6, z1: 207.6, neckZ0: 9.3, neckZ1: 205.9, tabZ0: 7.6, tabZ1: 207.6,
   // At the ring the hinge edge steps back to the knuckle (0.6 from the tail), and a slot clears the ring.
   knuckle: { z0: 106.3, z1: 108.9, edge: 0.47, slot: [0.65, 8.5] },
+  // Only its far half bows (from the drum-ring), its far tab drawing in toward the ring.
+  bow: { z0: 107.6, z1: 207.6, anchor: 107.6 }, bandStep: 4,
 };
 // Name faces: League Gothic, 32 mm cap height, up to 187.7 mm wide (longer names are squeezed sideways).
 export const WIDE_FACE = { letter: 32, band: 3.25, maxWidth: 187.7 };
@@ -301,3 +309,15 @@ export const WIDE_ITEMS = ['', 'ARSENAL', 'ASTON VILLA', 'BOURNEMOUTH', 'BRENTFO
   'POSTPONED', 'GOAL!', 'VAR CHECK', 'NO GOAL', 'RED CARD', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY',
   'FRIDAY', 'SATURDAY', 'SUNDAY', 'EUROPA LEAGUE', 'CONFERENCE LEAGUE', '', '—',
   'c:yellow', 'c:blue', 'c:orange', 'c:green', 'c:red', 'c:white'];
+
+// The assembly guide's own flap faces, so the order is easy to follow: numbered 1–52 in drum order on
+// the 33 mm module and spelled out on the 200 mm one. Flap 1 goes in at the marks (on a real drum, the
+// blank).
+const ONES = ['', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN', 'ELEVEN', 'TWELVE',
+  'THIRTEEN', 'FOURTEEN', 'FIFTEEN', 'SIXTEEN', 'SEVENTEEN', 'EIGHTEEN', 'NINETEEN'];
+const TENS = ['', '', 'TWENTY', 'THIRTY', 'FORTY', 'FIFTY'];
+export const spellOut = (n) => (n < 20 ? ONES[n] : TENS[Math.floor(n / 10)] + (n % 10 ? '-' + ONES[n % 10] : ''));
+export const GUIDE_FACES = {
+  33: Array.from({ length: FLAPS }, (_, k) => String(k + 1)),
+  200: Array.from({ length: FLAPS }, (_, k) => spellOut(k + 1)),
+};

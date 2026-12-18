@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildModule, wireGeometry, wireMaterial, plugGeometry } from './module-model.js';
-import { STEP, PIN_R, wirePaths } from './module-data.js';
+import { STEP, PIN_R, GUIDE_FACES, wirePaths } from './module-data.js';
 import { STEPS_BY_SIZE, PART_IDS, CLAMP, CLAMP_FACES, evaluate, flapPose, wideFlapPose, clampJaws, createPlayback, cameraAt } from './assembly-steps.js';
 
 const FLY = 0.8; // seconds for the camera to move to a step's view
@@ -61,7 +61,7 @@ export async function mountAssembly(root) {
   floor.receiveShadow = true;
   scene.add(floor);
 
-  const model = await buildModule({ size });
+  const model = await buildModule({ size, faces: GUIDE_FACES[size] });
   scene.add(model.root);
   const { root: moduleRoot, parts, spin, flaps, flangeSpin, ringSpin, magnet } = model;
 
@@ -297,7 +297,7 @@ export async function mountAssembly(root) {
     state.flaps.forEach((f, k) => {
       if (lift) lift.setXYZ(k, 0, 0, 0);
       if (f.state === 'out') { flaps.setMatrixAt(k, m4.compose(zero, q.identity(), zero)); return; }
-      const p = state.flapMode === 'wide' ? wideFlapPose(k, state.drum, f.progress, state.flapSettle) : flapPose(k, state.drum, f.progress);
+      const p = (state.flapMode === 'wide' ? wideFlapPose : flapPose)(k, state.drum, f.progress, state.flapSettle);
       // A wide flap going in bends off the drum: outward, in the flap's own axes.
       if (lift && p.lift) {
         const off = p.theta - (p.direction + p.tilt);
