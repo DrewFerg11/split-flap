@@ -676,32 +676,46 @@ static int enumerateOnBus(FoundFn found) {
   return count;
 }
 
-int enumerate(FoundFn found) {
+// One discover round, without unplacing anyone: how many modules are waiting for an address (a module
+// that powered up after the last enumeration and has ENUM_IN high). Bytes without a whole reply (two
+// modules in one slot) count as one. A module only answers a discover, so this changes nothing.
+static int probeOnBus(FoundFn) {
+  uint8_t seed = (uint8_t)esp_random();
+  if (!sendFrame(ADDR_NEW, C_DISCOVER, &seed, 1)) return 0;
+  Frame r[MAX_PER_ROUND];
+  bool heard;
+  const int n = collect(C_DISCOVER, r, MAX_PER_ROUND, heard);
+  return n ? n : heard ? 1 : 0;
+}
+
+// Runs an operation that needs the bus to itself, after the work already queued.
+static int exclusively(int (*operation)(FoundFn), FoundFn found) {
   if (!queueReady() || onBusTask() || !busPowered()) return 0;
 #ifdef SFCTL_COOPERATIVE
-  // Work queued before the enumeration stays ahead of it. Work posted by
-  // callbacks during enumeration is serviced after the exclusive operation.
+  // Work queued before the operation stays ahead of it. Work posted by
+  // callbacks during it is serviced after the exclusive operation.
   const auto generation = busPowerGeneration();
   auto pending = jobs.size();
   while (pending-- != 0) serviceBus();
   if (!carrier::permitsBusJob(busPowerGeneration(), generation)) return 0;
   inBusWorker = busExclusive = true;
-  const int count = enumerateOnBus(found);
+  const int count = operation(found);
   inBusWorker = busExclusive = false;
   return count;
 #else
   StaticSemaphore_t storage;
   struct Result {
     SemaphoreHandle_t ready;
+    int (*operation)(FoundFn);
     FoundFn found;
     int count;
-  } result{xSemaphoreCreateBinaryStatic(&storage), found, 0};
+  } result{xSemaphoreCreateBinaryStatic(&storage), operation, found, 0};
   BusJob job{};
   job.context = &result;
   job.generation = busPowerGeneration();
   job.exclusive = [](void *context, bool allowed) {
     auto &result = *static_cast<Result *>(context);
-    result.count = allowed ? enumerateOnBus(result.found) : 0;
+    result.count = allowed ? result.operation(result.found) : 0;
     xSemaphoreGive(result.ready);
   };
   if (xQueueSend(jobs, &job, portMAX_DELAY) != pdPASS) return 0;
@@ -709,6 +723,9 @@ int enumerate(FoundFn found) {
   return result.count;
 #endif
 }
+
+int enumerate(FoundFn found) { return exclusively(enumerateOnBus, found); }
+int probeUnplaced() { return exclusively(probeOnBus, nullptr); }
 
 // ------------------------------------------------------------ settings ---
 

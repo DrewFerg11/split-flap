@@ -87,6 +87,21 @@ With the bridge board in front of the row, no ENUM wire is needed: the bridge bu
 so board 1 starts the chain.
 Output lists each module's address and its position in the row (0 = next to the plug).
 
+Placement runs at boot, after the display supply recovers, from `enum`, and from **Find modules** on the web
+UI's Modules page. Find modules also homes every module that reports not homed (one plugged in or reset since
+the last placement); modules already homed don't move. **Refresh** only pings the addresses already given
+out, so it can't find a module that has just been plugged in.
+
+Hot-plug: every 10 seconds while no module moves, the controller sends one discover round. Only a module
+without an address answers it, and answering changes nothing, so the check is harmless. If a module answers,
+the controller places all the modules again and homes the new one. A module that still answers right after
+a placement can't be placed (check its ENUM wiring); the check then waits twice as long each time, up to
+10 minutes, until the bus is quiet again.
+
+Placement can give modules different addresses, most often where several rows share the ENUM wire and two
+modules sit at the same position. Bind each layout cell to its module's UID (**Assign to cell** on the
+Modules page, or `map`) so the display and the module settings follow the module, not the address.
+
 ## First run, one module
 
     scan            -> [1] fw 1 uid ...        (nothing found: see the hint it prints)
@@ -301,6 +316,9 @@ write-only.
 | GET `/api/modules` | Address, UID when known, layout position, last status and saved-settings marker |
 | POST `/api/modules/{address}/{action}` | Use `identify`, `home`, `test`, `stop`, `forget` or `flap`. Send `{"flap":3}` for a flap move or `{}` for other actions. |
 | POST `/api/modules/scan`, `/api/modules/home-all` | Empty JSON object |
+| POST `/api/modules/place` | Empty JSON object. Places every module over the ENUM chain and homes those that are not homed; the job result gives `found`. |
+| POST `/api/modules/{address}/map` | `{"row":2,"column":1}` binds the module's UID to that `board.json` cell (as the console's `map`). The job result has `restartRequired`. |
+| POST `/api/restart` | Empty JSON object. Restarts the controller about half a second after replying; refused while a module update runs. |
 | GET or PUT `/api/modules/{address}/settings` | GET queues a read. PUT accepts an object of key/value edits such as `{"fast":40}`. |
 | GET or PUT `/api/board` | Read or replace `board.json`. Restart after replacing it to load the layout in the app. |
 | GET `/api/board/starter` | The running app's starter layout, when it has one (404 otherwise). The **Layout** page loads it into the editor; nothing is saved until **Save layout**. |

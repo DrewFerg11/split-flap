@@ -104,6 +104,12 @@ int scan(int maxAddr, void (*found)(uint8_t addr, const sfbus::Ping &p) = nullpt
 // (repeated clashes, a module that won't take its address) it stops there rather than misplace anyone.
 using FoundFn = void (*)(uint8_t addr, int position, const sfbus::Ping &p);
 int enumerate(FoundFn found = nullptr);
+// One discover round that unplaces nobody: how many modules are waiting for an address (plugged in or reset
+// since the last enumeration, with ENUM_IN high). Nonzero means enumerate() would find more modules.
+int probeUnplaced();
+// Console task: place every module (enumerate) and home the ones that report not homed. Returns how many
+// were placed. The web UI's Find modules and the hot-plug check use it.
+int placeModules();
 
 // Status (or any command answered by a Status). A module reporting F_FRESH has reset to its compiled
 // defaults: its saved settings are pushed back and the status re-read.

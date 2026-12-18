@@ -52,6 +52,9 @@ input, textarea { min-width: 0; border: 1px solid #8c9b9e; border-radius: .25rem
 textarea { font-family: ui-monospace, monospace; resize: vertical; width: 100%; }
 button, .button { display: inline-block; border: 1px solid var(--accent); background: var(--accent); color: white; text-decoration: none; border-radius: .25rem; padding: .35rem .65rem; cursor: pointer; }
 button:hover, .button:hover { background: #163f3a; }
+button.secondary { background: var(--paper); color: var(--accent); }
+button.secondary:hover { background: #ecf0eb; }
+select { font: inherit; min-width: 0; border: 1px solid #8c9b9e; border-radius: .25rem; padding: .35rem; color: var(--ink); background: white; }
 button:disabled { opacity: .6; cursor: wait; }
 :focus-visible { outline: 2px solid #bb652a; outline-offset: 3px; }
 form > .actions, form > button { margin-top: .85rem; }

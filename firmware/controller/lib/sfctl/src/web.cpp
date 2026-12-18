@@ -56,12 +56,13 @@ struct Admin {
 };
 
 enum class Kind : uint8_t { action, readSettings, saveSettings, forget, board, restore, app, moduleUpdate,
-                            moduleUpdateOutdated, moduleErase };
+                            moduleUpdateOutdated, moduleErase, map };
 
 struct Job {
   Kind kind;
   uint32_t id = 0;
   uint8_t address = 0, flap = 0;
+  uint16_t row = 0, column = 0;  // Kind::map: the cell to bind the module's UID to
   Action action = Action::invalid;
   String content;
   String path;
@@ -80,6 +81,7 @@ httpd_handle_t server = nullptr;
 std::atomic<bool> serving{false};
 std::atomic<bool> portBusy{false};
 std::atomic<uint32_t> revision{0};
+std::atomic<uint32_t> restartAt{0};   // POST /api/restart: millis() + 1 (0 = none), so the reply goes out first
 std::shared_ptr<const Snapshot> sharedState;
 std::shared_ptr<const String> boardText;
 std::mutex jobsLock, eventLock;
@@ -584,6 +586,11 @@ esp_err_t writeRoute(httpd_req_t *request) {
       (!readBody(request, body) || deserializeJson(doc, body) || !doc.is<JsonObject>()))
     return error(request, "Expected a JSON object");
 
+  if (!isPut && !strcmp(path, "/api/restart")) {
+    if (modulefw::busy()) return error(request, "A module update is running", "409 Conflict");
+    restartAt.store((millis() + 500) | 1);
+    return json(request, String("{\"accepted\":true}"), "202 Accepted");
+  }
   if (isPut && !strcmp(path, "/api/settings/board")) {
     if (!carrier::configure(doc.as<JsonObjectConst>())) return error(request, "Invalid board settings or carrier unavailable");
     return json(request, String("{\"ok\":true}"));
@@ -662,9 +669,16 @@ esp_err_t writeRoute(httpd_req_t *request) {
       work->kind = Kind::saveSettings;
     } else if (!isPut && !strcmp(part, "forget")) {
       work->kind = Kind::forget;
+    } else if (!isPut && !strcmp(part, "map")) {
+      if (!doc["row"].is<uint16_t>() || !doc["column"].is<uint16_t>() || !doc["row"] || !doc["column"])
+        return error(request, "Expected row and column (from 1)");
+      work->kind = Kind::map;
+      work->row = doc["row"];
+      work->column = doc["column"];
     } else if (!isPut) {
       work->action = parseAction(part);
-      if (work->action == Action::scan || work->action == Action::homeAll) work->action = Action::invalid;
+      if (work->action == Action::scan || work->action == Action::homeAll || work->action == Action::place)
+        work->action = Action::invalid;
       if (work->action == Action::flap) {
         if (!doc["flap"].is<uint8_t>() || doc["flap"].as<uint8_t>() >= 64) return error(request, "Invalid flap");
         work->flap = doc["flap"];
@@ -672,6 +686,8 @@ esp_err_t writeRoute(httpd_req_t *request) {
     }
   } else if (!isPut && !strcmp(path, "/api/modules/scan")) {
     work->action = Action::scan;
+  } else if (!isPut && !strcmp(path, "/api/modules/place")) {
+    work->action = Action::place;
   } else if (!isPut && !strcmp(path, "/api/modules/home-all")) {
     work->action = Action::homeAll;
   } else if (isPut && !strcmp(path, "/api/board")) {
@@ -850,6 +866,10 @@ const char *takeAction(const Job &work, JsonObject result) {
     result["found"] = sfctl::scan(MAX_ADDR);
     return nullptr;
   }
+  if (work.action == Action::place) {
+    result["found"] = sfctl::placeModules();
+    return nullptr;
+  }
   if (work.action == Action::homeAll) {
     if (!sfctl::restoreIfReset(ADDR_BCAST)) return "Saved module settings have not finished restoring";
     Frame response;
@@ -936,6 +956,10 @@ bool execute(Job &work) {
       break;
     case Kind::forget:
       if (!sfctl::forget(work.address)) failure = "Could not forget saved settings";
+      break;
+    case Kind::map:
+      failure = mapModule(work.address, work.row, work.column);
+      if (!failure) out["restartRequired"] = true;
       break;
     case Kind::board:
       deserializeJson(input, work.content);
@@ -1041,6 +1065,8 @@ bool serviceConsole() {
     last = now;
     publish();
   }
+  const uint32_t restart = restartAt.load();
+  if (restart && int32_t(now - restart) >= 0) ESP.restart();
   return changed;
 }
 

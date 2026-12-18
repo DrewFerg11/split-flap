@@ -7,6 +7,7 @@ let scanActive = false;
 let statusInfo = {};
 let firmwareModule = null;
 let moduleList = [];
+let layoutCells = [];   // board.json cells, for Assign to cell
 let imageList = [];
 
 function notice(message, failure = false) {
@@ -116,6 +117,32 @@ async function readModules() {
   renderModules(await api("/api/modules"));
 }
 
+async function readLayoutCells() {
+  const board = await api("/api/board");
+  layoutCells = Array.isArray(board.cells) ? board.cells : [];
+}
+
+// A picker of the layout's cells and a button that binds this module's UID to the chosen one.
+function assignTools(m) {
+  const picker = node("select");
+  picker.setAttribute("aria-label", `Cell for module ${m.address}`);
+  picker.append(new Option("Assign to cell…", ""));
+  for (const cell of layoutCells) {
+    const owner = cell.uid && cell.uid !== m.uid ? " (another module)" : "";
+    picker.append(new Option(`Row ${cell.row}, column ${cell.column} · ${cell.drum}${owner}`, `${cell.row},${cell.column}`));
+  }
+  if (m.row) picker.value = `${m.row},${m.column}`;
+  const assign = button("Assign", async () => {
+    if (!picker.value) throw new Error("Choose a cell first");
+    const [row, column] = picker.value.split(",").map(Number);
+    await job(`/api/modules/${m.address}/map`, "POST", { row, column });
+    await readLayoutCells();
+    element("restart-note").hidden = false;
+    notice(`Module ${m.address} assigned to row ${row}, column ${column}. Restart to apply it.`);
+  });
+  return [picker, assign];
+}
+
 // Module firmware versions are numeric: major, minor, patch and release candidate in one byte each (255 = final).
 function versionText(version) {
   const release = `${version >>> 24}.${(version >>> 16) & 255}.${(version >>> 8) & 255}`;
@@ -183,6 +210,7 @@ function renderModules(modules) {
         if (!target.validity.valid || target.value === "") throw new Error("Enter a valid flap number");
         return moduleAction(m.address, "flap", { flap: Number(target.value) });
       }));
+      if (m.uid && layoutCells.length) tools.append(...assignTools(m));
     }
     if (m.known && m.bootloaderVersion) {
       if (m.outdated) tools.append(button("Update", () => installImage([m.address], m.latestImage, false)));
@@ -204,10 +232,10 @@ function renderModules(modules) {
   element("update-outdated").hidden = !outdated;
   element("update-outdated").textContent = `Update outdated (${outdated})`;
   const table = element("module-rows");
-  if (table.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
+  if (table.contains(document.activeElement) && ["INPUT", "SELECT"].includes(document.activeElement.tagName)) return;
   if (rows.length === 0) {
     const row = node("tr");
-    const cell = node("td", "No modules detected. Run a scan to refresh the list.");
+    const cell = node("td", "No modules detected. Select Find modules to place them.");
     cell.colSpan = 10;
     row.append(cell);
     rows.push(row);
@@ -418,6 +446,7 @@ async function showPage() {
   if (activePage() === "update") await readUpdate(true);
   if (activePage() === "modules") {
     await readImages();
+    await readLayoutCells();
     await readModules();
   }
   if (activePage() === "layout") {
@@ -442,10 +471,22 @@ async function showPage() {
   }
 }
 
+element("place").addEventListener("click", () => action(element("place"), async () => {
+  notice("Finding modules…");
+  const result = await job("/api/modules/place", "POST", {});
+  notice(`${result.found} module${result.found === 1 ? "" : "s"} placed`);
+  await readModules();
+}));
 element("scan").addEventListener("click", () => action(element("scan"), async () => {
   const result = await job("/api/modules/scan", "POST", {});
-  notice(`Scan found ${result.found} modules`);
+  notice(`${result.found} module${result.found === 1 ? "" : "s"} answered`);
   await readModules();
+}));
+element("restart").addEventListener("click", () => action(element("restart"), async () => {
+  if (!confirm("Restart the controller now?")) return;
+  await api("/api/restart", "POST", {});
+  element("restart-note").hidden = true;
+  notice("Restarting. The page reconnects when the controller is back.");
 }));
 element("home-all").addEventListener("click", () => action(element("home-all"), async () => {
   await job("/api/modules/home-all", "POST", {});
