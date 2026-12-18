@@ -1,8 +1,0 @@
-{
-  "title": "NBA game (2 rows)",
-  "description": "One game on two rows, away and home, using the full board's modules and flaps.",
-  "category": "sports",
-  "status": "future",
-  "parent": "nba",
-  "tab": "Game, 2 rows"
-}
