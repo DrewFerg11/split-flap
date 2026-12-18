@@ -455,8 +455,14 @@ function controlValue(control) {
   return control.unit_of_measurement ? `${control.value} ${control.unit_of_measurement}` : control.value;
 }
 
+// After a command is accepted, the controller re-reads the values on its next pass. Until then a refresh
+// would show the old value, so the control keeps what the user chose for a moment.
+const CONTROL_HOLD_MS = 2500;
+
 async function sendControl(control, value, message) {
   await api(`/api/controls/${control.id}`, "POST", { value });
+  const target = document.querySelector(`[data-control="${control.id}"]`);
+  if (target) target.dataset.hold = String(Date.now() + CONTROL_HOLD_MS);
   notice(message);
   await readControls();
 }
@@ -533,6 +539,7 @@ async function readControls() {
     // Leave a control alone while it is being used: focused, waiting on its own request (disabled), or
     // holding typed input that hasn't been sent.
     if (!target || target === document.activeElement || target.disabled || target.dataset.edited ||
+        Date.now() < Number(target.dataset.hold || 0) ||
         control.value === undefined) continue;
     if (target.tagName === "STRONG") target.textContent = controlValue(control);
     else if (target.type === "checkbox") target.checked = control.value === "ON";

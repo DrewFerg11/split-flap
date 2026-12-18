@@ -595,7 +595,9 @@ esp_err_t writeRoute(httpd_req_t *request) {
   }
   if (!isPut && !strncmp(path, "/api/controls/", 14)) {
     const JsonVariantConst value = doc["value"];
-    if (!value.isUnbound() && !value.is<const char *>()) return error(request, "Expected value as a string");
+    // Only a missing value means PRESS; null or any other type is refused rather than pressing a button.
+    if (!value.isUnbound() && (value.isNull() || !value.is<const char *>()))
+      return error(request, "Expected value as a string");
     if (const char *why = ha::command(path + 14, value | "PRESS")) {
       const char *status = !strcmp(why, "No such control") ? "404 Not Found"
                            : !strcmp(why, "Display off") || !strncmp(why, "Controller busy", 15) ? "503 Service Unavailable"
