@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { STEPS, STEPS_BY_SIZE, WIDE_STEPS, WIDE_STAGES, SLOW_FLAPS, PART_IDS, PROP_IDS, CLAMP_FACES, evaluate, wideFlapPose, clampJaws, createPlayback, cameraAt } from '../src/lib/assembly-steps.js';
-import { FLAPS, STEP, REST, MARK_AT, SIZES, WIDE, WIDE_FLAP, WIDE_ITEMS, CONNECTORS, flapDirection, plugEnd, wirePaths, WIRES } from '../src/lib/module-data.js';
+import { STEPS, STEPS_BY_SIZE, WIDE_STEPS, WIDE_STAGES, SLOW_FLAPS, FULL_SPEED_AT, loadedDirection, loadedOffset, LOADED_ZONE, PART_IDS, PROP_IDS, CLAMP_FACES, evaluate, wideFlapPose, clampJaws, createPlayback, cameraAt } from '../src/lib/assembly-steps.js';
+import { FLAPS, STEP, REST, PIN_R, MARK_AT, SIZES, WIDE, WIDE_FLAP, WIDE_ITEMS, CONNECTORS, flapDirection, plugEnd, wirePaths, WIRES } from '../src/lib/module-data.js';
 
 const TAU = 2 * Math.PI;
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
@@ -100,46 +100,99 @@ test('200 mm flaps: the name drum’s order, blank first at the marks', () => {
 
 test('200 mm flaps: each goes in in its stages and ends where it rests, the drum turning a step between', () => {
   const i = at('flaps'), step = WIDE_STEPS[i];
-  const pose = (p) => wideFlapPose(0, 0, p);
-  const { middle, turn, bend, flip } = WIDE_STAGES;
-  assert(0 < middle && middle < turn && turn < bend && bend < flip && flip < 1, 'five stages, in order');
+  // Flap 0 at the station, where the flaps go in (the drum 13 steps back from rest).
+  const station = WIDE_STEPS[i].drum;
+  const pose = (p, settle = 0) => wideFlapPose(0, station, p, settle);
+  const { middle, turn, bow, lower, slot, flip } = WIDE_STAGES;
+  assert(0 < middle && middle < turn && turn < bow && bow < lower && lower < slot && slot < flip && flip < 1, 'seven stages, in order');
   // Tilted, straight out, coming in: the far end up, the near tab not yet in.
   const s0 = pose(0);
-  assert(sameAngle(s0.direction, s0.theta), 'straight out from the drum');
-  assert(s0.out > 10 && s0.z > 0 && s0.lift.tilt > 10 && s0.lift.bend === 0, 'tilted, away from the drum');
-  // Near tab in, then the middle: the knuckle seats, the far half still bent up.
+  assert(sameAngle(s0.direction, s0.theta) && s0.out > 10 && s0.z > 0 && s0.lift.tilt > 10, 'tilted, straight out, coming in');
+  // The middle seated: the tilt gone, the far end a little up, still straight out.
   const s1 = pose(turn);
-  assert(s1.out === 0 && s1.z === 0 && s1.lift.tilt === 0 && s1.lift.bend > 0 && sameAngle(s1.direction, s1.theta), 'middle seated, far end up');
-  // Turned 45°: the far end resting on drum-far's wall.
-  const s2 = pose(bend);
-  assert(sameAngle(s2.direction, s2.theta - Math.PI / 4) && s2.lift.bend > 0, 'turned 45°, far end on the wall');
-  // Bent down: the far tab in.
-  const s3 = pose(flip);
-  assert(sameAngle(s3.direction, s3.theta - Math.PI / 4) && s3.lift.bend === 0 && s3.lift.tilt === 0, 'far tab in');
-  // Pushed over the top to where it rests, turning one way (forward over the drum) all along.
-  let last = s3.direction;
-  for (let p = flip; p <= 1; p += 0.01) { const d = pose(p).direction; assert(d >= last - 1e-12, 'over one way'); last = d; }
-  const done = pose(1);
-  assert(done.out === 0 && done.z === 0 && sameAngle(done.direction, flapDirection(done.theta)) && done.lift.bend === 0, 'flat, where it rests');
-  assert(done.direction - s3.direction > Math.PI / 2, 'pushed well over');
-  // The whole step: every flap ends in, and the drum back at rest with the blank at the marks.
+  assert(s1.out === 0 && s1.z === 0 && s1.lift.tilt === 0 && s1.lift.bend > 0 && sameAngle(s1.direction, s1.theta), 'middle in, far end up');
+  // Turned 90° backwards (away from the front), its far end on drum-far's wall.
+  const s2 = pose(bow);
+  assert(sameAngle(s2.direction, s2.theta + Math.PI / 2) && s2.lift.bend > 0 && s2.lift.bow === 0, 'turned 90° backwards');
+  // Bowed, the far tab still up on the rim; then lowered into line with the hole, the bow held.
+  const sb = pose(lower);
+  assert(sameAngle(sb.direction, sb.theta + Math.PI / 2) && sb.lift.bend > 0 && sb.lift.bow > 0, 'bowed, tab still up');
+  const s3 = pose(slot);
+  assert(sameAngle(s3.direction, s3.theta + Math.PI / 2) && s3.lift.bend === 0 && s3.lift.bow > 0, 'bowed, tab lowered');
+  const pulledIn = (Math.PI * s3.lift.bow) ** 2 / (4 * ((WIDE_FLAP.z1 - WIDE_FLAP.z0) / 2));
+  assert(pulledIn > WIDE_FLAP.z1 - WIDE_FLAP.neckZ1, 'the bow pulls the far tab in past its length');
+  // The bow let out: the tab in.
+  const s4 = pose(flip);
+  assert(s4.lift.bow === 0 && s4.lift.bend === 0 && s4.lift.tilt === 0, 'straight again, tab in');
+  // Then 180° to the front, turning one way all along.
+  let last = s4.direction;
+  for (let p = flip; p < 1; p += 0.01) { const d = pose(p).direction; assert(d <= last + 1e-12, 'toward the front'); last = d; }
+  assert(sameAngle(pose(0.999999).direction, s4.theta - Math.PI / 2), 'lying forward, 180° from where it was turned');
+  // Loaded flaps lie forward until the drum is done, then settle to how they rest.
+  assert(sameAngle(pose(1, 0).direction, loadedDirection(s0.theta)) && sameAngle(loadedDirection(s0.theta), s0.theta - Math.PI / 2));
+  assert(sameAngle(pose(1, 1).direction, flapDirection(s0.theta)));
+  // The whole step: every flap ends in, settled, and the drum back at rest with the blank at the marks.
   const end = evaluate(i, step.duration, '200');
   assert.equal(end.flapMode, 'wide');
+  assert.equal(end.flapSettle, 1);
   assert(end.flaps.every((f) => f.state === 'in'));
   assert(near(((end.drum * STEP) % TAU + TAU) % TAU, 0, 1e-9), 'drum back at rest');
-  const p = wideFlapPose(0, end.drum, 1);
-  assert(sameAngle(p.theta, MARK_AT) && sameAngle(p.theta, REST));
+  assert(sameAngle(wideFlapPose(0, end.drum, 1, end.flapSettle).theta, MARK_AT));
+  // Mid-step, the loaded flaps still lie forward; in later steps they rest.
+  assert.equal(evaluate(i, step.duration / 2, '200').flapSettle, 0);
+  assert.equal(evaluate(at('drumIn'), 0, '200').flapSettle, 1);
 });
 
-test('both sizes: the first five flaps go in slowly, the rest quickly, all the same way', () => {
+test('200 mm flaps: the far tab never passes through drum-far’s rim on its way into the hole', () => {
+  // The tab's tip along the axis (the bow pulls it in by about (pi h)^2 / 4L) and how far its underside
+  // is from the axis (the hinge's radius, raised by the tilt and the bend; the bow's arch ends at the tab).
+  const farHalf = (WIDE_FLAP.z1 - WIDE_FLAP.z0) / 2, t = WIDE_FLAP.t;
+  for (let p = 0; p < WIDE_STAGES.slot; p += 0.001) {
+    const pose = wideFlapPose(0, -13, p, 0);
+    const tip = WIDE_FLAP.z1 + pose.z - (Math.PI * pose.lift.bow) ** 2 / (4 * farHalf);
+    const under = PIN_R + pose.out + pose.lift.tilt + pose.lift.bend - t / 2;
+    if (tip > WIDE.farDisc[0]) assert(under >= 22.05, `p ${p.toFixed(3)}: tab tip at z ${tip.toFixed(2)} is over the disc, so it must be above the rim (${under.toFixed(2)})`);
+  }
+  // At the slot stage it is pulled in clear of the wall and level with the hole; let out, it is in.
+  const s = wideFlapPose(0, -13, WIDE_STAGES.slot, 0);
+  assert(WIDE_FLAP.z1 - (Math.PI * s.lift.bow) ** 2 / (4 * farHalf) < WIDE.farDisc[0] && s.lift.bend === 0);
+});
+
+test('200 mm flaps: a loaded flap never jumps as the drum carries it round, filling or settling', () => {
+  // Sweep every flap's hinge through the whole fill (and the turn to rest) at a twentieth of a step, at
+  // several points of the settle, and check its way turns smoothly. The front, where a resting flap
+  // falls (flapDirection's own steep fall, the same on the 33), is left out.
+  const falling = (theta) => { const a = ((theta * 180 / Math.PI) % 360 + 360) % 360; return a > 350 || a < 4.5; };
+  let worst = 0;
+  for (const settle of [0, 0.25, 0.5, 0.75, 1]) {
+    for (let k = 0; k < FLAPS; k++) {
+      let prev = null;
+      for (let d = -13; d <= 40; d += 0.05) {
+        const p = wideFlapPose(k, d, 1, settle);
+        if (prev && !falling(p.theta) && !falling(prev.theta)) worst = Math.max(worst, Math.abs(Math.atan2(Math.sin(p.direction - prev.direction), Math.cos(p.direction - prev.direction))));
+        prev = p;
+      }
+    }
+  }
+  assert(worst < (5 * Math.PI) / 180, `turns at most 5° per twentieth of a step (worst ${(worst * 180 / Math.PI).toFixed(1)}°)`);
+  // Lying forward at the station, resting where the offset has faded out.
+  const station = REST + 13 * STEP;
+  assert(sameAngle(loadedDirection(station), station - Math.PI / 2), 'forward over the front at the station');
+  assert.equal(loadedOffset((LOADED_ZONE.to[1] + 10) * Math.PI / 180), 0);
+  assert.equal(loadedOffset((LOADED_ZONE.from[0] - 1) * Math.PI / 180), 0);
+});
+
+test('both sizes: two flaps slowly, speeding up to full speed by the fifth, all the same way', () => {
   for (const size of ['33', '200']) {
     const step = STEPS_BY_SIZE[size].find((s) => s.id === 'flaps');
     const { schedule } = step.timeline.find((a) => a.type === 'flaps');
     const dur = schedule.map((s) => s.insert + s.turn);
-    assert(dur.slice(0, SLOW_FLAPS).every((d) => d === dur[0]), `${size}: the first ${SLOW_FLAPS} at one pace`);
-    assert(dur.slice(SLOW_FLAPS).every((d) => d === dur[SLOW_FLAPS]), `${size}: the rest at one quicker pace`);
-    assert(dur[SLOW_FLAPS] < dur[0] / 4, `${size}: much quicker`);
-    assert.equal(SLOW_FLAPS, 5);
+    assert(near(dur[0], dur[1]), `${size}: the first two at one pace`);
+    assert(dur[1] > dur[2] && dur[2] > dur[3] && dur[3] > dur[4], `${size}: speeding up`);
+    assert(dur.slice(FULL_SPEED_AT).every((d) => near(d, dur[FULL_SPEED_AT])), `${size}: full speed from the fifth`);
+    assert.equal(FULL_SPEED_AT, 4);
+    assert.equal(SLOW_FLAPS, 2);
+    assert(dur[4] < dur[0] / 4);
   }
 });
 
