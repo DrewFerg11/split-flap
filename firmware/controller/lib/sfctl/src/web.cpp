@@ -593,7 +593,7 @@ esp_err_t writeRoute(httpd_req_t *request) {
     return json(request, String("{\"ok\":true}"));
   }
   if (!isPut && !strcmp(path, "/api/update/check")) {
-    if (!ota::checkNow()) return error(request, "Enable update checks first, or the updater is busy or offline", "409 Conflict");
+    if (!ota::checkNow()) return error(request, "Enable update checks first, or the updater is busy, offline or still setting its clock", "409 Conflict");
     return json(request, String("{\"accepted\":true}"), "202 Accepted");
   }
   if (!isPut && !strcmp(path, "/api/update/install")) {
