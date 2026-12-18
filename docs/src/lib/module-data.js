@@ -83,6 +83,12 @@ export const shownIndex = (alpha) => ((Math.floor((alpha - REST + 1e-6) / STEP) 
 // z = 1.5). Footprints from the KiCad layout: [ref, kind, x, y, rotation], board mm with y down from the
 // top edge (the 5-pin chain connectors' edge).
 export const BOARD = { w: 32, h: 54, t: 1.6, x: -42.05, top: 18.56, zMotor: 33.5 };
+/** Board mm (KiCad x right, y down) to module (y, z), on the board's plane. */
+export const boardYZ = (bx, by) => [BOARD.top - by, BOARD.zMotor - bx];
+
+// The access slot through the back wall (x -47.9 to -45.9), behind the board's programming pads (J6), so the
+// board can be flashed in place.
+export const SLOT = { y0: -16.37, y1: 2.23, z0: 28.77, z1: 33.97 };
 export const FOOTPRINTS = [
   ['J1', 'header5', 29.4, 4, 0], ['J2', 'socket5', 2.6, 4, 0], ['J3', 'zh6', 21.5, 49.5, 0],
   ['J5', 'ph3', 12, 49.1, 0], ['J6', 'pads7', 2.2, 18, 0], ['J4', 'pads6', 2.2, 37, 0], ['JP1', 'pads2', 18.5, 16, 0],

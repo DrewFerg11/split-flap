@@ -29,7 +29,8 @@ const LABELS = [
   ['nuts', 'M3 nuts', [-9.52, 15.1, 5.9], 'Two M3 hex nuts, captive in hex traps on the inside face of the motor wall, so the retainer bar’s screws pull it tight.'],
   ['tabScrews', 'Tab screws', [-41.95, 34.05, 4.5], 'Three M3 countersunk screws, two from the top and one from below, go through this module’s motor-wall pockets into the next module’s lugs.'],
   ['wires', 'Wires', [-30, -27, 12], 'The hall sensor’s three leads run back in their channel to J5; the encoder motor’s six wires run through the motor slot to J3.'],
-  ['board', 'Module board', [-42, 12, 17], 'PY32F003 microcontroller, DRV8870 motor driver and RS-485 transceiver on a 32 × 54 mm board. Its 5-pin header plugs into the next module’s board.'],
+  ['board', 'Module board', [-42, 12, 17], 'PY32F003 microcontroller, DRV8870 motor driver and RS-485 transceiver on a 32 × 54 mm board, drawn from its KiCad layout front and back. Its 5-pin header plugs into the next module’s board.'],
+  ['slot', 'Access slot', [-47.9, -7.07, 31.37], 'Access slot: reach the programming header (J6) to flash the board in place, without taking the module apart.'],
   ['boardScrew', 'Board screw', [-48, 18.6, 17.6], 'One M3 screw through the back wall holds the board in its rails.'],
   ['plate', 'Wall plate', [-53.8, -30, 20], 'Screwed to the wall; the enclosure’s rails slide down onto it.'],
 ];
@@ -156,7 +157,8 @@ export async function mountModule(root) {
   let fly = null; // camera transition
 
   const say = (text) => { status.textContent = text; };
-  const partOf = (id) => (id === 'flaps' ? 'rotor' : id); // the flaps travel with the drum
+  // The flaps travel with the drum; the access slot is part of the enclosure.
+  const partOf = (id) => (id === 'flaps' ? 'rotor' : id === 'slot' ? 'enclosure' : id);
   const labelOf = (id) => (id === 'tabScrewBottom' ? 'tabScrews' : id); // one label for all three tab screws
   const lit = (id, other) => other != null && (partOf(id) === partOf(other) || labelOf(id) === labelOf(other));
 

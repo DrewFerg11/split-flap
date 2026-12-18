@@ -2,7 +2,8 @@
 // module-data.js for the coordinates). Each part is its own group so it can be pulled apart and picked.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FLAP, FLAPS, PIN_R, REST, STEP, BOARD, FOOTPRINTS, HALL, MAGNET_AT_REST } from './module-data.js';
+import { FLAP, FLAPS, PIN_R, REST, STEP, BOARD, FOOTPRINTS, HALL, MAGNET_AT_REST, SLOT } from './module-data.js';
+import ART from './module-board-art.js';
 
 const tau = 2 * Math.PI;
 const deg = (d) => (d * Math.PI) / 180;
@@ -191,13 +192,56 @@ const TAB_SCREWS = [[17, 34.05, -1, 6], [-41.95, 34.05, -1, 8], [-22, -40.4, 1, 
 const HALL_POCKET = rect(-3.1, -15.1, 0.3, -10.7);
 const MOTOR_POCKET = [[5.15, 5.85], [4.85, 6.15], [-4.85, 6.15], [-5.15, 5.85], [-5.15, -5.85], [-4.85, -6.15], [4.85, -6.15], [5.15, -5.85]];
 
+function bodyWithSlot() {
+  // BODY's back edge runs down x = -47.9; detour in through the slot, round the bay the other way (so the
+  // bay is outside the outline here) and back out.
+  const k = BAY.findIndex(([x, y]) => x === -45.9 && y === 16.4);
+  const bay = [...BAY.slice(k), ...BAY.slice(0, k)];
+  const back = BODY.findIndex(([x, y]) => x === -47.9 && y === 34);
+  return [
+    ...BODY.slice(0, back + 1),
+    [-47.9, SLOT.y1], [-45.9, SLOT.y1], ...bay, [-45.9, SLOT.y0], [-47.9, SLOT.y0],
+    ...BODY.slice(back + 1),
+  ];
+}
+
+/** Keep the part of a polygon on one side of the line x = at (side +1: x >= at, -1: x <= at). */
+function clipX(points, at, side) {
+  const inside = ([x]) => side * (x - at) >= 0;
+  const out = [];
+  points.forEach((p, i) => {
+    const q = points[(i + 1) % points.length];
+    if (inside(p)) out.push(p);
+    if (inside(p) !== inside(q)) {
+      const t = (at - p[0]) / (q[0] - p[0]);
+      out.push([at, p[1] + t * (q[1] - p[1])]);
+    }
+  });
+  return out;
+}
+
+/** A lug: the block's outline from z 42 to 49, with a round vertical hole at x = hx, z = 45.5, r 1.25. */
+function lugWithHole(outline, hx, y0, y1) {
+  const r = 1.25, hz = 45.5;
+  const out = [prism(outline, 42, hz - r), prism(outline, hz + r, 49)];
+  // Around the hole's height, the lug either side of it...
+  out.push(prism(clipX(outline, hx - r, -1), hz - r, hz + r), prism(clipX(outline, hx + r, 1), hz - r, hz + r));
+  // ...and the corners of that square band that are outside the round hole, running the hole's length.
+  const filler = new THREE.ExtrudeGeometry(shape(rect(hx - r, hz - r, hx + r, hz + r), [circle(hx, hz, r * 0.995, 24)]), { depth: y1 - y0, bevelEnabled: false, curveSegments: 24 });
+  filler.rotateX(Math.PI / 2).translate(0, y1, 0); // (x, z) outline, extruded down from y1 to y0
+  out.push(filler);
+  return out;
+}
+
 function buildEnclosure(m) {
   const g = new THREE.Group();
   const screwHoles = SCREW_AT.map(([x, y]) => circle(x, y, 1.7, 20));
   const add = (geometry) => g.add(mesh(geometry, m.enclosure));
   // Motor wall, outside in: a recess for the retainer bar, the solid wall, then a 1 mm skin that closes the
   // motor slot behind the motor but leaves its pocket, the hall pocket and the board bay open.
-  add(prism(OUTER, 0, 2, [WALL_OPENING_OUTER, ...POCKETS], 0.2));
+  // The outer 1.1 mm steps in all round, so the next module's far rim slides over it.
+  add(prism(rect(-46.8, -39.25, 20.9, 32.9), 0, 1.1, [WALL_OPENING_OUTER, ...POCKETS], 0.15));
+  add(prism(OUTER, 1.1, 2, [WALL_OPENING_OUTER, ...POCKETS]));
   add(prism([[-32.5, -8.1], [-13.52, -8.1], [-13.52, -6.2], [-32.85, -6.2]], 0, 2)); // the rib, cut off by the recess
   add(prism(OUTER, 2, 3.5, [WALL_OPENING, ...POCKETS, ...screwHoles]));
   add(prism(OUTER, 3.5, 5.8, [WALL_OPENING, ...POCKETS, ...SCREW_AT.map(trap)]));
@@ -205,8 +249,12 @@ function buildEnclosure(m) {
   // Two ribs keep the hall sensor's three leads apart in their channel.
   add(prism(rect(-22, -15.2, -13.7, -14.2), 0, 5.8));
   add(prism(rect(-22, -11.6, -13.7, -10.6), 0, 5.8));
-  // Body: top, floor, back wall, the curved partition between flaps and board, the bezels.
-  add(prism(BODY, 6.8, 41, [BAY], 0.2));
+  // Body: top, floor, back wall, the curved partition between flaps and board, the bezels. Between z 28.77
+  // and 33.97 the access slot opens the board bay through the back wall, so that stretch of the body is
+  // one outline that runs in through the slot and round the bay.
+  add(prism(BODY, 6.8, SLOT.z0, [BAY]));
+  add(prism(bodyWithSlot(), SLOT.z0, SLOT.z1));
+  add(prism(BODY, SLOT.z1, 41, [BAY]));
   // Motor boss: the motor sits in its pocket; the drum's inner tube turns on the outside.
   add(prism(circle(0, 0, 9.25, 48), 6.8, 30.9, [MOTOR_POCKET]));
   // Far rim, open across the window, and the corner blocks the lugs grow from.
@@ -217,21 +265,30 @@ function buildEnclosure(m) {
     [[-28, -38.4], [-11.2, -38.4], [-11.2, -36.8], [-12.9, -35.6], [-14.4, -34.1], [-16.8, -31.4], [-24.5, -31.4]],
   ];
   for (const b of blocks) add(prism(b, 41, 42));
-  // Lugs: each corner block splits into two prongs that slide into the neighbour's pocket.
-  const lugs = [
-    [[11, 29.8], [13.5, 28.7], [15.9, 27.6], [15.9, 32], [11.4, 32], [11, 31.6]],
-    [[18.1, 26.3], [18.7, 26], [19.2, 25.6], [20.1, 26.1], [20.1, 31.6], [19.7, 32], [18.1, 32]],
-    [[-40.8, 24.1], [-37.8, 24.1], [-37.4, 24.5], [-37.4, 31.6], [-37.8, 32], [-40.8, 32]],
-    [[-46, 24.5], [-45.6, 24.1], [-43.1, 24.1], [-43.1, 32], [-45.5, 32], [-46, 31.7]],
-    [[-28, -38.4], [-23.1, -38.4], [-23.1, -31.4], [-24.5, -31.4]],
-    [[-20.9, -38.4], [-11.2, -38.4], [-11.2, -36.8], [-12.9, -35.6], [-14.4, -34.1], [-16.8, -31.4], [-20.9, -31.4]],
-  ];
-  for (const l of lugs) add(prism(l, 42, 49, [], 0.15));
+  // Lugs: each corner block carries on as a solid lug (z 42–49) that slides into the next module's pocket,
+  // with a Ø2.5 pilot hole straight through it, top to bottom, for the tab screw.
+  const pilots = [[17, 26.23, 32.05], [-41.95, 24.05, 32.05], [-22, -38.4, -31.4]];
+  blocks.forEach((b, i) => { for (const geometry of lugWithHole(b, ...pilots[i])) add(geometry); });
   // Dovetail rails on the back for the wall plate.
   const lower = [[-47.9, -22.8], [-50.1, -20.6], [-51, -21], [-51, -36.6], [-50.1, -36.9], [-47.9, -34.8]];
   const upper = [[-47.9, 28.4], [-50.1, 30.6], [-51, 30.2], [-51, 14.6], [-50.1, 14.3], [-47.9, 16.4]];
   add(prism(lower, 1.1, 21, [], 0.15));
   add(prism(upper, 22, 42, [], 0.15));
+  // "v1.0" engraved in the bottom face near the back.
+  const canvas = document.createElement('canvas');
+  canvas.width = 256; canvas.height = 96;
+  const c = canvas.getContext('2d');
+  c.fillStyle = 'rgba(20,22,26,0.85)';
+  c.font = '700 84px "Archivo", sans-serif';
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.fillText('v1.0', 128, 52);
+  const engraving = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(canvas), alphaTest: 0.5, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 });
+  engraving.map.colorSpace = THREE.SRGBColorSpace;
+  const label = new THREE.Mesh(new THREE.PlaneGeometry(11, 4.1), engraving);
+  label.rotation.set(Math.PI / 2, 0, Math.PI / 2); // face down, reading along the module's width
+  label.position.set(-42.5, -40.42, 20.5);
+  g.add(label);
   return g;
 }
 // ---- drum, flange, socket cap -------------------------------------------------------------------
@@ -498,52 +555,87 @@ const PARTS = {
   f1812: [4.5, 3.2, 1.0, 'capTan'], soic8: [4.9, 3.9, 1.5, 'chip', 4, 1.27], tssop20: [6.5, 4.4, 1.1, 'chip', 10, 0.65], htsop8: [4.9, 3.9, 1.2, 'chip', 4, 1.27],
 };
 
-function pcbTexture() {
-  const px = 12, W = BOARD.w * px, H = BOARD.h * px;
+// The board's two faces, drawn from its KiCad layout (module-board-art.js): solder mask over copper tracks
+// and pours, gold pads, vias and silkscreen. The back is drawn as seen from behind.
+const ART_PX = 14; // pixels per mm
+function artBounds() {
+  const xs = ART.outline.map((p) => p[0]), ys = ART.outline.map((p) => p[1]);
+  return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+}
+function boardFace(sideName) {
+  const b = artBounds(), back = sideName === 'B', side = ART[sideName];
   const canvas = document.createElement('canvas');
-  canvas.width = W; canvas.height = H;
+  canvas.width = Math.ceil((b.x1 - b.x0) * ART_PX);
+  canvas.height = Math.ceil((b.y1 - b.y0) * ART_PX);
   const c = canvas.getContext('2d');
-  c.fillStyle = '#1d6b40';
-  c.fillRect(0, 0, W, H);
-  // A faint copper pour pattern under the mask.
-  c.fillStyle = 'rgba(255,255,255,0.035)';
-  for (let y = 0; y < H; y += 6) for (let x = (y / 6) % 2 ? 3 : 0; x < W; x += 6) c.fillRect(x, y, 2, 2);
-  c.strokeStyle = 'rgba(236,240,232,0.9)';
-  c.fillStyle = 'rgba(236,240,232,0.9)';
-  c.lineWidth = 1.5;
-  c.font = '600 13px "IBM Plex Mono", monospace';
-  c.textAlign = 'center';
-  for (const [ref, kind, x, y, rot] of FOOTPRINTS) {
-    const p = PARTS[kind];
-    c.save();
-    c.translate(x * px, y * px);
-    c.rotate((-rot * Math.PI) / 180);
-    if (p) {
-      const [l, w, , , leads, pitch] = p;
-      c.strokeRect((-l / 2 - 0.5) * px, (-w / 2 - 0.5) * px, (l + 1) * px, (w + 1) * px);
-      c.save();
-      c.fillStyle = '#d7b45a';
-      if (leads) for (let i = 0; i < leads; i++) for (const s of [-1, 1]) c.fillRect(((i - (leads - 1) / 2) * pitch - 0.2) * px, (s * (w / 2 + 0.35) - 0.5) * px, 0.4 * px, 1.0 * px);
-      else for (const s of [-1, 1]) c.fillRect((s * l / 2 - 0.4) * px, (-w / 2) * px, 0.8 * px, w * px);
-      c.restore();
-    } else if (kind.startsWith('pads')) {
-      const n = Number(kind.slice(4));
-      for (let i = 0; i < n; i++) { c.beginPath(); c.fillStyle = '#d7b45a'; c.arc(0, i * 2.54 * px, 0.85 * px, 0, tau); c.fill(); }
-      c.fillStyle = 'rgba(236,240,232,0.9)';
-      c.strokeRect(-1.3 * px, -1.3 * px, 2.6 * px, ((n - 1) * 2.54 + 2.6) * px);
-    }
-    c.restore();
-    c.fillText(ref, x * px, (y - (p ? p[1] / 2 + 1.3 : 2)) * px);
+  c.fillStyle = '#17603a';
+  c.fillRect(0, 0, canvas.width, canvas.height);
+  // KiCad mm → canvas pixels (mirrored for the back).
+  c.setTransform(back ? -ART_PX : ART_PX, 0, 0, ART_PX, back ? b.x1 * ART_PX : -b.x0 * ART_PX, -b.y0 * ART_PX);
+  const poly = (pts) => { c.beginPath(); pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y))); c.closePath(); };
+  c.fillStyle = '#21774a'; // copper under the mask
+  for (const p of side.pours) { poly(p); c.fill(); }
+  c.strokeStyle = '#2a8754';
+  c.lineCap = 'round';
+  for (const [x0, y0, x1, y1, w] of side.tracks) { c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); }
+  for (const [x, y, size, drill] of ART.vias) {
+    c.fillStyle = '#2a8754'; c.beginPath(); c.arc(x, y, size / 2, 0, tau); c.fill();
+    c.fillStyle = '#0e2a1a'; c.beginPath(); c.arc(x, y, drill / 2, 0, tau); c.fill();
   }
-  c.font = '700 22px "Archivo", sans-serif';
-  c.textAlign = 'left';
-  c.fillText('split-flap module', 1.5 * px, 52.2 * px);
-  c.font = '600 18px "IBM Plex Mono", monospace';
-  c.fillText('v0.3', 24.5 * px, 52.2 * px);
+  for (const [x, y, w, h, a, kind, drill] of side.pads) {
+    c.save();
+    c.translate(x, y);
+    c.rotate((-a * Math.PI) / 180);
+    c.fillStyle = '#d6b25a';
+    c.beginPath();
+    if (kind === 'c') c.arc(0, 0, w / 2, 0, tau);
+    else if (kind === 'r') c.rect(-w / 2, -h / 2, w, h);
+    else c.roundRect(-w / 2, -h / 2, w, h, kind === 'o' ? Math.min(w, h) / 2 : Math.min(w, h) * 0.25);
+    c.fill();
+    if (drill) { c.fillStyle = '#1a1a1a'; c.beginPath(); c.arc(0, 0, drill / 2, 0, tau); c.fill(); }
+    c.restore();
+  }
+  c.strokeStyle = c.fillStyle = '#eef1ea';
+  c.lineCap = 'round';
+  for (const g of side.silk) {
+    c.lineWidth = g.w;
+    if (g.circle) { const [x, y, r] = g.circle; c.beginPath(); c.arc(x, y, r, 0, tau); if (g.fill) c.fill(); else c.stroke(); continue; }
+    c.beginPath();
+    g.pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    if (g.fill) { c.closePath(); c.fill(); } else c.stroke();
+  }
+  // Text reads normally on both faces, so it is drawn without the mirror.
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  for (const t of side.text) {
+    const px = back ? (b.x1 - t.x) * ART_PX : (t.x - b.x0) * ART_PX, py = (t.y - b.y0) * ART_PX;
+    c.setTransform(1, 0, 0, 1, px, py);
+    c.rotate(((back ? 1 : -1) * t.a * Math.PI) / 180);
+    c.font = `500 ${(t.h * ART_PX) / 0.72}px "IBM Plex Mono", monospace`;
+    c.fillText(t.s, 0, 0);
+  }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
   return texture;
+}
+
+/** One face of the board as a flat outline, its texture mapped from KiCad mm (mirrored for the back). */
+function boardFaceGeometry(back) {
+  const b = artBounds();
+  const geometry = new THREE.ShapeGeometry(new THREE.Shape(ART.outline.map(([x, y]) => new THREE.Vector2(x, -y))));
+  const pos = geometry.attributes.position, uv = geometry.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const u = pos.getX(i), v = pos.getY(i);
+    uv.setXY(i, back ? (b.x1 - u) / (b.x1 - b.x0) : (u - b.x0) / (b.x1 - b.x0), 1 - (-v - b.y0) / (b.y1 - b.y0));
+    pos.setZ(i, back ? -BOARD.t - 0.01 : 0.01);
+  }
+  if (back) {
+    const index = geometry.index.array;
+    for (let i = 0; i < index.length; i += 3) [index[i + 1], index[i + 2]] = [index[i + 2], index[i + 1]];
+  }
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
 function buildBoard(m) {
@@ -555,9 +647,14 @@ function buildBoard(m) {
   inner.matrix.set(0, 0, 1, BOARD.x, 0, 1, 0, BOARD.top, -1, 0, 0, BOARD.zMotor, 0, 0, 0, 1);
   inner.matrixAutoUpdate = false;
   g.add(inner);
-  const face = new THREE.MeshStandardMaterial({ map: pcbTexture(), roughness: 0.42, metalness: 0 });
-  const slab = new THREE.BoxGeometry(BOARD.w, BOARD.h, BOARD.t).translate(BOARD.w / 2, -BOARD.h / 2, -BOARD.t / 2);
-  inner.add(mesh(slab, [m.pcbEdge, m.pcbEdge, m.pcbEdge, m.pcbEdge, face, m.pcbEdge]));
+  // The board's real outline: 32 wide, with the chain connectors' ears at the top (39.6 across) and the
+  // notch the board screw passes through.
+  const outline = new THREE.Shape(ART.outline.map(([x, y]) => new THREE.Vector2(x, -y)));
+  inner.add(mesh(new THREE.ExtrudeGeometry(outline, { depth: BOARD.t, bevelEnabled: false, curveSegments: 12 }).translate(0, 0, -BOARD.t), m.pcbEdge));
+  for (const back of [false, true]) {
+    const face = new THREE.MeshStandardMaterial({ map: boardFace(back ? 'B' : 'F'), roughness: 0.42, metalness: 0 });
+    inner.add(mesh(boardFaceGeometry(back), face, false));
+  }
   const bin = new Bin();
   const place = (geometry, x, y, rot) => geometry.rotateZ((rot * Math.PI) / 180).translate(x, -y, 0);
   for (const [, kind, x, y, rot] of FOOTPRINTS) {
