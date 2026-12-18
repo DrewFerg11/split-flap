@@ -52,6 +52,7 @@ const char *failure = nullptr;
 bool busReady = false;
 std::atomic<bool> started{false};
 bool checkingEnabled = false, prereleases = false, automatic = false;
+bool checkRequested = false;   // Check now: run the next check without waiting for the daily interval (stateLock)
 uint64_t lastCheckEpoch = 0;
 String moduleCatalog;   // what the last check did with module images (stateLock)
 
@@ -358,8 +359,10 @@ void worker(void *) {
       {
         std::lock_guard<std::mutex> guard(stateLock);
         auto expected = Phase::idle;
-        if (checkingEnabled && epoch && (!lastCheckEpoch || epoch >= lastCheckEpoch + CHECK_MS / 1000) &&
+        if (checkingEnabled && epoch &&
+            (checkRequested || !lastCheckEpoch || epoch >= lastCheckEpoch + CHECK_MS / 1000) &&
             phase.compare_exchange_strong(expected, Phase::check)) {
+          checkRequested = false;
           Preferences settings;
           check = settings.begin("sfupdate") && settings.putULong64("last_check", epoch) == sizeof epoch;
           if (check) {
@@ -433,6 +436,8 @@ void status(JsonObject output) {
   if (failure) output["error"] = failure;
   if (moduleCatalog.length()) output["moduleImages"] = moduleCatalog;
   output["listing"] = current == Phase::list;
+  output["checking"] = checkRequested || current == Phase::check;
+  if (lastCheckEpoch) output["lastCheck"] = lastCheckEpoch;
   if (appsListed) {
     auto list = output["apps"].to<JsonArray>();
     for (const auto &offer : apps) {
@@ -467,6 +472,7 @@ bool configure(JsonObjectConst input) {
   const uint8_t flags = (enable ? 1 : 0) | (pre ? 2 : 0) | (autoUpdate ? 4 : 0);
   if (!settings.begin("sfupdate") || settings.putUChar("policy", flags) != 1) return false;
   if (!enable || pre != prereleases) available = {};
+  if (!enable) checkRequested = false;
   checkingEnabled = enable;
   prereleases = pre;
   automatic = autoUpdate;
@@ -479,6 +485,14 @@ bool install() {
   if (!started || pendingBoot.load() || !checkingEnabled || !available.size || !network::up() ||
       !phase.compare_exchange_strong(expected, Phase::queued)) return false;
   queued = available;
+  return true;
+}
+
+bool checkNow() {
+  std::lock_guard<std::mutex> guard(stateLock);
+  if (!started || pendingBoot.load() || !checkingEnabled || !network::up() || busy(phase.load())) return false;
+  checkRequested = true;   // the worker runs it once the clock is synchronized
+  failure = nullptr;
   return true;
 }
 
