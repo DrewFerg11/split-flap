@@ -2,7 +2,8 @@
 // module-data.js for the coordinates). Each part is its own group so it can be pulled apart and picked.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FLAP, FACE, FLAPS, PIN_R, REST, STEP, BOARD, FOOTPRINTS, HALL, MAGNET_AT_REST, MARK_AT, SLOT, CONNECTORS, faceLayout, boardYZ, wirePaths } from './module-data.js';
+import { FLAP, FACE, FLAPS, PIN_R, REST, STEP, BOARD, FOOTPRINTS, HALL, MAGNET_AT_REST, MARK_AT, SLOT, CONNECTORS, faceLayout, boardYZ, wirePaths,
+  SIZES, WIDE, WIDE_KEY_AT, WIDE_FLAP, WIDE_FACE, WIDE_ITEMS } from './module-data.js';
 import ART from './module-board-art.js';
 
 const tau = 2 * Math.PI;
@@ -233,9 +234,9 @@ function clipX(points, at, side) {
  * straight through from top to bottom. Across the hole's height the lug is built in thin slices of its
  * own outline, each cut back either side of the hole's width at that height, so nothing leaves the outline.
  */
-export function lugWithHole(outline, hx) {
-  const r = 1.25, hz = 45.5, slices = 16;
-  const out = [prism(outline, 42, hz - r), prism(outline, hz + r, 49)];
+export function lugWithHole(outline, hx, dz = 0) {
+  const r = 1.25, hz = 45.5 + dz, slices = 16;
+  const out = [prism(outline, 42 + dz, hz - r), prism(outline, hz + r, 49 + dz)];
   for (let i = 0; i < slices; i++) {
     const z0 = hz - r + (2 * r * i) / slices, z1 = z0 + (2 * r) / slices;
     const half = Math.sqrt(Math.max(0, r * r - ((z0 + z1) / 2 - hz) ** 2));
@@ -244,7 +245,21 @@ export function lugWithHole(outline, hx) {
   return out;
 }
 
-function buildEnclosure(m) {
+// A wide enclosure's middle (from z 41 to the far end's body): the body's outline with a hollow behind the
+// partition, open through the back wall by a window (y −28 to 2 from z 41 to 57, then a 45° roof to a point
+// at z 72). Inside it, from the back wall round to the partition, as BAY runs.
+const VOID = [
+  [-45.95, 31.45], [-44.95, 32.45], [-20.37, 32.45], [-19.54, 30.89], [-26.76, 20.17], ...arc(0, 0, 33.51, 143, 222, 28).slice(1, -1),
+  [-24.9, -22.42], [-22.9, -24.65], [-14.4, -34.09], [-13.56, -34.96], [-14.94, -38.4], [-44.95, -38.4], [-45.95, -37.4],
+];
+const WINDOW = { y: -13, half: 15, z0: 41, z1: 57, apex: 72 };
+/** The body with the back wall cut from y0 to y1 into the hollow: the outline runs in and round it. */
+function bodyWithWindow(y0, y1) {
+  const back = BODY.findIndex(([x, y]) => x === -47.9 && y === 34);
+  return [...BODY.slice(0, back + 1), [-47.9, y1], [-45.95, y1], ...VOID, [-45.95, y0], [-47.9, y0], ...BODY.slice(back + 1)];
+}
+
+function buildEnclosure(m, extra = 0) {
   const g = new THREE.Group();
   const screwHoles = SCREW_AT.map(([x, y]) => circle(x, y, 1.7, 20));
   const add = (geometry) => g.add(mesh(geometry, m.enclosure));
@@ -266,21 +281,37 @@ function buildEnclosure(m) {
   add(prism(BODY, 6.8, SLOT.z0, [BAY]));
   add(prism(bodyWithSlot(), SLOT.z0, SLOT.z1));
   add(prism(BODY, SLOT.z1, 41, [BAY]));
+  if (extra) {
+    // A wide module's middle: hollow behind the partition, with the window in the back wall near the
+    // motor end, then the body round the bay again for the far end.
+    const { y, half, z0, z1, apex } = WINDOW, end = extra - 1;
+    add(prism(bodyWithWindow(y - half, y + half), z0, z1));
+    for (let z = z1; z < apex; z++) {
+      const h = half - (z + 0.5 - z1); // the roof closes in at 45°
+      add(prism(bodyWithWindow(y - h, y + h), z, z + 1));
+    }
+    add(prism(BODY, apex, end, [VOID]));
+    add(prism(BODY, end, 41 + extra, [BAY]));
+  }
   // Motor boss: the motor sits in its pocket; the drum's inner tube turns on the outside.
   add(prism(circle(0, 0, 9.25, 48), 6.8, 29.5, [MOTOR_POCKET]));
   // Its end has the two slots the socket cap's keys fit (2.4 and 1.4 wide), so the cap goes on one way.
   add(prism(circle(0, 0, 9.25, 48), 29.5, 30.9, [[[5.15, 0.7], [4.85, 6.15], [-4.85, 6.15], [-5.15, 1.2], [-8.6, 1.2], [-8.6, -1.2], [-5.15, -1.2], [-4.85, -6.15], [4.85, -6.15], [5.15, -0.7], [8.6, -0.7], [8.6, 0.7]]]));
   // Far rim, open across the window, and the corner blocks the lugs grow from.
-  add(prism([[22, 34], [-47.9, 34], [-47.9, -40.4], [22, -40.4], [22, -35.6], [21.6, -35.6], [21.1, -36.1], [21.1, -39.4], [-46.9, -39.4], [-46.9, 33], [21.1, 33], [21.1, 21.5], [22, 21.5]], 41, 42, [], 0.15));
-  for (const [b] of LUGS) add(prism(b, 41, 42));
+  // (A wide module's far end is the same, moved out by `extra`.)
+  const dz = extra;
+  add(prism([[22, 34], [-47.9, 34], [-47.9, -40.4], [22, -40.4], [22, -35.6], [21.6, -35.6], [21.1, -36.1], [21.1, -39.4], [-46.9, -39.4], [-46.9, 33], [21.1, 33], [21.1, 21.5], [22, 21.5]], 41 + dz, 42 + dz, [], 0.15));
+  for (const [b] of LUGS) add(prism(b, 41 + dz, 42 + dz));
   // Lugs: each corner block carries on as a solid lug (z 42–49) that slides into the next module's pocket,
   // with a Ø2.5 pilot hole straight through it, top to bottom, for the tab screw.
-  for (const [outline, hx] of LUGS) add(mergeGeometries(lugWithHole(outline, hx)));
-  // Dovetail rails on the back for the wall plate.
+  for (const [outline, hx] of LUGS) add(mergeGeometries(lugWithHole(outline, hx, dz)));
+  // Dovetail rails on the back for the wall plate; a wide module has a second pair at the far end.
   const lower = [[-47.9, -22.8], [-50.1, -20.6], [-51, -21], [-51, -36.6], [-50.1, -36.9], [-47.9, -34.8]];
   const upper = [[-47.9, 28.4], [-50.1, 30.6], [-51, 30.2], [-51, 14.6], [-50.1, 14.3], [-47.9, 16.4]];
-  add(prism(lower, 1.1, 21, [], 0.15));
-  add(prism(upper, 22, 42, [], 0.15));
+  for (const z of extra ? [0, extra] : [0]) {
+    add(prism(lower, 1.1 + z, 21 + z, [], 0.15));
+    add(prism(upper, 22 + z, 42 + z, [], 0.15));
+  }
   // "v1.0" engraved in the bottom face near the back.
   const canvas = document.createElement('canvas');
   canvas.width = 256; canvas.height = 96;
@@ -351,6 +382,96 @@ function buildFlange(m) {
   return g;
 }
 
+// ---- the wide drum: drum-near, the drum-ring, drum-far; and the end cap ----------------------------
+/** A solid of revolution about z from a closed (r, z) profile, one lathe per edge so the corners stay sharp. */
+function lathe(profile, segments = 72) {
+  const parts = profile.map((p, i) => {
+    const q = profile[(i + 1) % profile.length];
+    if (p[0] === 0 && q[0] === 0) return null;
+    return new THREE.LatheGeometry([v2(p), v2(q)], segments).rotateX(Math.PI / 2);
+  }).filter(Boolean).map((g) => g.toNonIndexed());
+  return mergeGeometries(parts, false);
+}
+/** The joint's keyed square (half-width h, one corner chamfered), turned to where the marks are at rest. */
+function keyedSquare(h, chamfer) {
+  const c = chamfer + (h - 6.5), turn = WIDE_KEY_AT - deg(45);
+  return [[h - c, h], [h, h - c], [h, -h], [-h, -h], [-h, h]].map(([x, y]) =>
+    [x * Math.cos(turn) - y * Math.sin(turn), x * Math.sin(turn) + y * Math.cos(turn)]);
+}
+const square = (h) => rect(-h, -h, h, h);
+
+/** drum-near: the disc with the pin holes and the magnet, the tube with its collar, the hub, the socket. */
+function buildWideNear(m) {
+  const g = new THREE.Group();
+  const { nearDisc: [d0, d1], tube, hub, collarR, collars: [c], socket } = WIDE;
+  const a = MAGNET_AT_REST, mx = HALL.r * Math.cos(a), my = HALL.r * Math.sin(a);
+  g.add(mesh(prism(circle(0, 0, 22.05, 96), d0, d1, [...pinHoles(), circle(mx, my, 1.55, 16)], 0.15), m.flange));
+  g.add(mesh(lathe([[tube.inner, d1], [12.5, d1], [tube.r, d1 + 1.8], [tube.r, c[0]], [collarR, c[1]], [collarR, c[2]], [tube.r, c[3]],
+    [tube.r, socket.z0], [6.75, socket.z0], [9.3, socket.z0 - 2.75], [tube.inner, socket.z0 - 2.75]]), m.flange));
+  // The hub: a conical web from the tube wall in to the D-bore the motor shaft goes into.
+  g.add(mesh(lathe([[hub.bore, hub.z0], [tube.inner, hub.z0], [tube.inner, hub.cone[0]], [hub.coneR[1], hub.cone[1]], [hub.coneR[1], hub.z1], [hub.bore, hub.z1]]), m.flange));
+  g.add(mesh(prism(circle(0, 0, tube.r, 48), socket.z0, socket.z1, [keyedSquare(socket.half, 2)]), m.flange));
+  g.add(mark(m.hole, 17, 19.5, d0 - 0.01, d0 + 0.02), mark(m.hole, 17, 19.5, d1 - 0.02, d1 + 0.01));
+  // The magnet, as on the 33's drum-flange: south out, toward the hall sensor.
+  const magnet = new THREE.Group();
+  magnet.name = 'magnet';
+  const south = mesh(zCyl(1.5, d0 + 0.29, d0 + 0.8, 0, 24), m.magnet), north = mesh(zCyl(1.5, d0 + 0.8, d0 + 1.31, 0, 24), m.magnet);
+  south.name = 'south'; north.name = 'north';
+  magnet.add(south, north);
+  magnet.position.set(mx, my, 0);
+  g.add(magnet);
+  return g;
+}
+
+/** The drum-ring: sits between the halves on the square spigot; its keyholes take the flaps' knuckles. */
+function buildWideRing(m) {
+  const g = new THREE.Group();
+  const { ring, spigot } = WIDE;
+  // 26 keyholes, each spanning two neighbouring pins, so each holds two flaps' knuckles.
+  const keyholes = Array.from({ length: FLAPS / 2 }, (_, j) => {
+    const a = REST + (2 * j + 1.5) * STEP, along = [-Math.sin(a), Math.cos(a)], c = [ring.keyR * Math.cos(a), ring.keyR * Math.sin(a)];
+    const half = 1.25, r = 0.9, n = 8, pts = [];
+    for (const side of [1, -1]) {
+      for (let i = 0; i <= n; i++) {
+        const base = a + deg((180 * i) / n) + (side < 0 ? Math.PI : 0); // each end rounds off away from the middle
+        pts.push([c[0] + side * half * along[0] + r * Math.cos(base), c[1] + side * half * along[1] + r * Math.sin(base)]);
+      }
+    }
+    return pts;
+  });
+  g.add(mesh(prism(circle(0, 0, ring.r, 104), ring.z0, ring.z1, [keyedSquare(spigot.half + 0.03, 2), ...keyholes]), m.flange));
+  g.add(mark(m.hole, 15, 17.5, ring.z0 - 0.02, ring.z0 + 0.01), mark(m.hole, 15, 17.5, ring.z1 - 0.01, ring.z1 + 0.02));
+  return g;
+}
+
+/** drum-far: the keyed square spigot, the tube with its collar, the far hub and the far disc. */
+function buildWideFar(m) {
+  const g = new THREE.Group();
+  const d = m.drum;
+  const { tube, collarR, collars: [, c], spigot, farDisc: [f0, f1], farHub } = WIDE;
+  g.add(mesh(prism(keyedSquare(spigot.half, spigot.chamfer), spigot.z0, spigot.z1, [square(spigot.hollow)]), d));
+  g.add(mesh(lathe([[4.7, spigot.z1], [tube.r, spigot.z1], [tube.r, c[0]], [collarR, c[1]], [collarR, c[2]], [tube.r, c[3]],
+    [tube.r, f0 - 1.75], [12.5, f0], [farHub.r, f0], [farHub.r, farHub.z0], [farHub.outer, farHub.z0], [farHub.outer, f0 - 4.5],
+    [tube.inner, f0 - 0.2], [tube.inner, spigot.z1 + 5.2]]), d));
+  g.add(mesh(prism(circle(0, 0, 22.05, 96), f0, f1, [...pinHoles(), circle(0, 0, farHub.hole, 24)], 0.15), d));
+  g.add(mark(m.hole, 17, 19.5, f1 - 0.02, f1 + 0.01), mark(m.hole, 17, 19.5, f0 - 0.01, f0 + 0.02));
+  return g;
+}
+
+/** The end cap: closes the far end over the lugs, and its peg goes into drum-far's hub. */
+function buildEndCap(m) {
+  const g = new THREE.Group();
+  const { endCap: { z0, z1, pocketsTo, peg } } = WIDE;
+  const add = (geometry) => g.add(mesh(geometry, m.enclosure));
+  // Like a motor wall: the first 1.25 mm steps in so it sits inside the far rim; pockets take the lugs.
+  add(prism(rect(-46.8, -39.25, 20.9, 32.9), z0, z0 + 1.25, [...POCKETS, BAY], 0.15));
+  add(prism(OUTER, z0 + 1.25, z0 + 6.25, [...POCKETS, BAY]));
+  add(prism(OUTER, z0 + 6.25, pocketsTo, POCKETS));
+  add(prism(OUTER, pocketsTo, z1, [], 0.15));
+  add(zCyl(peg.r, peg.z0, z0 + 0.5, 0, 32));
+  return g;
+}
+
 // Two M1.6 screws hold the socket cap to the gearbox, through counterbored holes over the gearbox posts.
 const CAP_SCREWS = [[-2.8, 3.8], [2.8, -3.8]];
 function buildCap(m) {
@@ -389,11 +510,17 @@ function buildNuts(m) {
 export const COLOURS = { yellow: '#f2c230', blue: '#1f5fbf', orange: '#ee7a1f', green: '#23a05a', red: '#c8231f', white: '#eeeeea' };
 export const ITEMS = ['', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?\'-:/&', ...Object.keys(COLOURS).map((c) => 'c:' + c)];
 
-const COLS = 8, ROWS = 13, CELL_W = 256, CELL_H = 172;
+// Each size's flaps: their shape, what is printed on them, and the atlas they are drawn into (one cell per
+// face, in the face's proportions: 33 x 22 mm on the 33, 200 x 22 on the wide flaps).
+const FLAP_SETS = {
+  33: { flap: FLAP, face: FACE, items: ITEMS, cols: 8, rows: 13, cellW: 256, cellH: 172 },
+  wide: { flap: WIDE_FLAP, face: WIDE_FACE, items: WIDE_ITEMS, cols: 4, rows: 26, cellW: 1024, cellH: 113 },
+};
 /** Atlas cell for flap k's front (top half of character k) or back (bottom half of character k + 1). */
-const cellOf = (k, back) => { const i = back ? FLAPS + k : k; return [(i % COLS) / COLS, 1 - (Math.floor(i / COLS) + 1) / ROWS]; };
+const cellOf = (set, k, back) => { const i = back ? FLAPS + k : k; return [(i % set.cols) / set.cols, 1 - (Math.floor(i / set.cols) + 1) / set.rows]; };
 
-async function flapAtlas() {
+async function flapAtlas(set) {
+  const { cols: COLS, rows: ROWS, cellW: CELL_W, cellH: CELL_H, flap, face, items } = set;
   try { await document.fonts.load('100px "League Gothic"'); } catch { /* fall back to the system font */ }
   const canvas = document.createElement('canvas');
   canvas.width = COLS * CELL_W;
@@ -401,9 +528,11 @@ async function flapAtlas() {
   const ctx = canvas.getContext('2d');
   ctx.font = '100px "League Gothic", "Arial Narrow", sans-serif';
   const cap = ctx.measureText('H').actualBoundingBoxAscent || 72;
-  const pxPerMm = CELL_H / FLAP.length;
-  const capPx = FACE.letter * pxPerMm; // characters centred on the split
+  const pxPerMm = CELL_H / flap.length;
+  const capPx = face.letter * pxPerMm; // characters centred on the split
   const size = (100 * capPx) / cap;
+  // Names longer than the face allows are squeezed sideways only.
+  const maxPx = face.maxWidth ? face.maxWidth * (CELL_W / (flap.z1 - flap.z0)) : Infinity;
   const draw = (i, item, back) => {
     const x = (i % COLS) * CELL_W, y = Math.floor(i / COLS) * CELL_H;
     const layout = faceLayout(back);
@@ -424,30 +553,42 @@ async function flapAtlas() {
       ctx.font = size + 'px "League Gothic", "Arial Narrow", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'alphabetic';
-      ctx.fillText(item, x + CELL_W / 2, rowY(layout.split) + capPx / 2);
+      const squeeze = Math.min(1, maxPx / ctx.measureText(item).width);
+      ctx.translate(x + CELL_W / 2, rowY(layout.split) + capPx / 2);
+      ctx.scale(squeeze, 1);
+      ctx.fillText(item, 0, 0);
     }
     ctx.restore();
   };
-  ITEMS.forEach((item, k) => { draw(k, item, false); draw(FLAPS + k, ITEMS[(k + 1) % FLAPS], true); });
+  items.forEach((item, k) => { draw(k, item, false); draw(FLAPS + k, items[(k + 1) % FLAPS], true); });
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
   return texture;
 }
 
-/** One flap: hinge at the origin, its length along +x, its width along z, 0.48 thick along y. */
-function flapGeometry() {
-  const { t, tail, length, neck, z0, z1, neckZ0, neckZ1 } = FLAP;
+/**
+ * One flap: hinge at the origin, its length along +x, its width along z, 0.48 thick along y. A wide flap
+ * also has its knuckle at the middle: the hinge edge steps back there, and a slot clears the drum-ring.
+ */
+function flapGeometry(F = FLAP) {
+  const { t, tail, length, neck, z0, z1, neckZ0, neckZ1, tabZ0 = 7.9, tabZ1 = 39.9, knuckle } = F;
   const tip = length - tail;
   // Outline in (x = along the flap, z = across): tabs at the hinge, a narrow neck, the full face.
   const outline = [
-    [-tail, neckZ0 + 0.5], [-0.4, neckZ0], [-0.4, 7.9], [0.4, 7.9], [0.4, neckZ0], [neck - tail, neckZ0],
+    [-tail, neckZ0 + 0.5], [-0.4, neckZ0], [-0.4, tabZ0], [0.4, tabZ0], [0.4, neckZ0], [neck - tail, neckZ0],
     [neck - tail, z0 + 0.5], [neck - tail + 0.5, z0], [tip - 0.5, z0], [tip, z0 + 0.5], [tip, z1 - 0.5], [tip - 0.5, z1],
-    [neck - tail + 0.5, z1], [neck - tail, z1 - 0.5], [neck - tail, neckZ1], [0.4, neckZ1], [0.4, 39.9], [-0.4, 39.9], [-0.4, neckZ1],
+    [neck - tail + 0.5, z1], [neck - tail, z1 - 0.5], [neck - tail, neckZ1], [0.4, neckZ1], [0.4, tabZ1], [-0.4, tabZ1], [-0.4, neckZ1],
     [-tail, neckZ1 - 0.5],
   ];
-  const pts = outline.map(([x, z]) => new THREE.Vector2(x, z));
-  const tris = THREE.ShapeUtils.triangulateShape(pts, []);
+  const holes = [];
+  if (knuckle) {
+    const k = knuckle;
+    outline.push([-tail, k.z1], [-tail + k.edge, k.z1], [-tail + k.edge, k.z0], [-tail, k.z0]);
+    holes.push([[k.slot[0], k.z0], [k.slot[0], k.z1], [k.slot[1], k.z1], [k.slot[1], k.z0]]);
+  }
+  const all = [...outline, ...holes.flat()];
+  const tris = THREE.ShapeUtils.triangulateShape(outline.map(v2), holes.map((h) => h.map(v2)));
   const pos = [], nrm = [], uv = [];
   const groups = [];
   const inset = (s) => 0.012 + 0.976 * s; // keep clear of the neighbouring atlas cells
@@ -462,12 +603,12 @@ function flapGeometry() {
   // Front (y = -t/2, facing the viewer while the flap stands): up the cell is toward the tip.
   let start = 0;
   for (const ids of tris) {
-    tri(ids.map((i) => [outline[i][0], -t / 2, outline[i][1]]), [0, -1, 0], ids.map((i) => [u(outline[i][1]), inset((outline[i][0] + tail) / length)]));
+    tri(ids.map((i) => [all[i][0], -t / 2, all[i][1]]), [0, -1, 0], ids.map((i) => [u(all[i][1]), inset((all[i][0] + tail) / length)]));
   }
   groups.push([start, pos.length / 3 - start, 0]); start = pos.length / 3;
   // Back (y = +t/2, facing the viewer once the flap hangs): up the cell is toward the hinge.
   for (const ids of tris) {
-    tri(ids.map((i) => [outline[i][0], t / 2, outline[i][1]]), [0, 1, 0], ids.map((i) => [u(outline[i][1]), inset((tip - outline[i][0]) / length)]));
+    tri(ids.map((i) => [all[i][0], t / 2, all[i][1]]), [0, 1, 0], ids.map((i) => [u(all[i][1]), inset((tip - all[i][0]) / length)]));
   }
   groups.push([start, pos.length / 3 - start, 1]); start = pos.length / 3;
   // Edges, facing outward from the outline's centre line.
@@ -480,6 +621,18 @@ function flapGeometry() {
     tri([[xa, -t / 2, za], [xb, -t / 2, zb], [xb, t / 2, zb]], nn, q);
     tri([[xa, -t / 2, za], [xb, t / 2, zb], [xa, t / 2, za]], nn, q);
   }
+  // The slot's walls face into it.
+  for (const h of holes) {
+    const cx = (h[0][0] + h[2][0]) / 2, cz = (h[0][1] + h[2][1]) / 2;
+    h.forEach(([xa, za], i) => {
+      const [xb, zb] = h[(i + 1) % h.length];
+      let n = new THREE.Vector3(zb - za, 0, -(xb - xa)).normalize();
+      if (n.x * (cx - (xa + xb) / 2) + n.z * (cz - (za + zb) / 2) < 0) n = n.negate();
+      const nn = [n.x, n.y, n.z], q = [[0, 0], [0, 0], [0, 0]];
+      tri([[xa, -t / 2, za], [xb, -t / 2, zb], [xb, t / 2, zb]], nn, q);
+      tri([[xa, -t / 2, za], [xb, t / 2, zb], [xa, t / 2, za]], nn, q);
+    });
+  }
   groups.push([start, pos.length / 3 - start, 2]);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -490,29 +643,29 @@ function flapGeometry() {
 }
 
 /** A face material that reads its atlas cell from a per-flap attribute. */
-function atlasMaterial(map, attribute) {
+function atlasMaterial(map, attribute, set) {
   const material = new THREE.MeshStandardMaterial({ map, roughness: 0.5, metalness: 0 });
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uCell = { value: new THREE.Vector2(1 / COLS, 1 / ROWS) };
+    shader.uniforms.uCell = { value: new THREE.Vector2(1 / set.cols, 1 / set.rows) };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nattribute vec2 ${attribute};\nuniform vec2 uCell;`)
       .replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv = uv * uCell + ${attribute};`);
   };
-  material.customProgramCacheKey = () => 'flap-' + attribute;
+  material.customProgramCacheKey = () => 'flap-' + attribute + '-' + set.cols + 'x' + set.rows;
   return material;
 }
 
-async function buildFlaps(m) {
-  const geometry = flapGeometry();
+async function buildFlaps(m, set = FLAP_SETS[33]) {
+  const geometry = flapGeometry(set.flap);
   const front = new Float32Array(FLAPS * 2), back = new Float32Array(FLAPS * 2);
   for (let k = 0; k < FLAPS; k++) {
-    front.set(cellOf(k, false), k * 2);
-    back.set(cellOf(k, true), k * 2);
+    front.set(cellOf(set, k, false), k * 2);
+    back.set(cellOf(set, k, true), k * 2);
   }
   geometry.setAttribute('aFront', new THREE.InstancedBufferAttribute(front, 2));
   geometry.setAttribute('aBack', new THREE.InstancedBufferAttribute(back, 2));
-  const atlas = await flapAtlas();
-  const flaps = new THREE.InstancedMesh(geometry, [atlasMaterial(atlas, 'aFront'), atlasMaterial(atlas, 'aBack'), m.flapEdge], FLAPS);
+  const atlas = await flapAtlas(set);
+  const flaps = new THREE.InstancedMesh(geometry, [atlasMaterial(atlas, 'aFront', set), atlasMaterial(atlas, 'aBack', set), m.flapEdge], FLAPS);
   flaps.castShadow = true;
   flaps.receiveShadow = true;
   flaps.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -800,17 +953,18 @@ function buildWires(m) {
  * Build every part. Returns the root group (design coordinates mapped into the scene: x → toward the
  * viewer, y → up, z → to the left) and the parts by id.
  */
-export async function buildModule() {
+export async function buildModule({ size = '33' } = {}) {
+  const { extra } = SIZES[size];
   const m = makeMaterials();
   const root = new THREE.Group();
-  // Design (x, y, z) → scene (X, Y, Z) = (21 − z, y + 3, x + 13): the motor wall on the right seen from the
-  // front, the window toward the viewer, the module centred on the origin.
-  root.matrix.set(0, 0, -1, 21, 0, 1, 0, 3, 1, 0, 0, 13, 0, 0, 0, 1);
+  // Design (x, y, z) -> scene (X, Y, Z) = (21 + extra/2 - z, y + 3, x + 13): the motor wall on the right seen
+  // from the front, the window toward the viewer, the module centred on the origin.
+  root.matrix.set(0, 0, -1, 21 + extra / 2, 0, 1, 0, 3, 1, 0, 0, 13, 0, 0, 0, 1);
   root.matrixAutoUpdate = false;
 
   const part = (id, object) => { const g = new THREE.Group(); g.name = id; g.add(object); root.add(g); return g; };
   const parts = {
-    enclosure: part('enclosure', buildEnclosure(m)),
+    enclosure: part('enclosure', buildEnclosure(m, extra)),
     plate: part('plate', buildPlate(m)),
     retainer: part('retainer', buildRetainer(m)),
     retainerScrews: part('retainerScrews', screws(m, SCREW_AT.map(([x, y]) => [[x, y, 0.24], [0, 0, 1]]), 6)),
@@ -823,17 +977,33 @@ export async function buildModule() {
     board: part('board', buildBoard(m)),
     cap: part('cap', buildCap(m)),
     capScrews: part('capScrews', buildCapScrews(m)),
-    drumFlange: part('drumFlange', buildFlange(m)),
+    // On a wide module the drum-flange's place is drum-near's (the disc with the magnet), and the drum's is
+    // drum-far's; the drum-ring and the end cap are its own.
+    drumFlange: part('drumFlange', extra ? buildWideNear(m) : buildFlange(m)),
     rotor: part('rotor', new THREE.Group()),
     wires: part('wires', buildWires(m)),
   };
+  if (extra) {
+    parts.drumRing = part('drumRing', buildWideRing(m));
+    parts.endCap = part('endCap', buildEndCap(m));
+    // Its three tab screws into the lugs at the far end: two from the top, one from below. Each screw is
+    // a direct child, so the guide can turn it about its own axis.
+    const capScrews = (list) => {
+      const group = new THREE.Group();
+      for (const [x, y, dir, length] of list) group.add(...screws(m, [[[x, y, 45.5 + extra], [0, dir, 0]]], length).children);
+      return group;
+    };
+    parts.endCapScrews = part('endCapScrews', capScrews(TAB_SCREWS.filter(([, , dir]) => dir < 0)));
+    parts.endCapScrewBottom = part('endCapScrewBottom', capScrews(TAB_SCREWS.filter(([, , dir]) => dir > 0)));
+  }
   // Wall plate screws travel with the plate.
   parts.plate.add(screws(m, [[[-48, 3.5, 30], [-1, 0, 0]], [[-48, -8.5, 10], [-1, 0, 0]]], 18, { wood: true }));
   // Rotor: the drum turns; the flaps hang from its pins but lie according to gravity, so they sit beside it.
-  const spin = buildDrum(m);
-  const flaps = await buildFlaps(m);
+  const spin = extra ? buildWideFar(m) : buildDrum(m);
+  const flaps = await buildFlaps(m, extra ? FLAP_SETS.wide : FLAP_SETS[33]);
   parts.rotor.add(spin, flaps);
   const flangeSpin = parts.drumFlange.children[0];
+  const ringSpin = parts.drumRing?.children[0] || null;
   const magnet = flangeSpin.getObjectByName('magnet');
-  return { root, parts, spin, flaps, flangeSpin, magnet, materials: m };
+  return { root, parts, spin, flaps, flangeSpin, ringSpin, magnet, materials: m, size };
 }

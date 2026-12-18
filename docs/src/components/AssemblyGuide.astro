@@ -1,15 +1,19 @@
 ---
-import { STEPS } from '../lib/assembly-steps.js';
+import { STEPS_BY_SIZE } from '../lib/assembly-steps.js';
+
+interface Props { size?: '33' | '200' }
+const { size = '33' } = Astro.props;
+const STEPS = STEPS_BY_SIZE[size];
 ---
 
-<div class="ag not-content" data-assembly>
+<div class="ag not-content" data-assembly data-size={size}>
   <ol class="ag-steps" aria-label="Steps">
     {STEPS.map((step, i) => (
       <li><button type="button" data-go={i} aria-current={i === 0 ? 'step' : 'false'}><span class="ag-n">{i + 1}</span> {step.title}</button></li>
     ))}
   </ol>
   <div class="ag-stage" data-stage>
-    <canvas aria-label="An animated 3D model of the assembly step. Drag to turn it."></canvas>
+    <canvas aria-label={`An animated 3D model of the ${size} mm module's assembly step. Drag to turn it.`}></canvas>
     <svg class="ag-leaders" data-leaders aria-hidden="true"></svg>
     <div class="ag-labels" data-labels aria-hidden="true"></div>
     <p class="ag-loading" data-loading>Loading the 3D model…</p>
