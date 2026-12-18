@@ -95,6 +95,8 @@ def publish(tag, pages, assets, released, controller=None):
     }
     if tag["type"] == "app":   # the controller release its controller code comes from, for the Update page
         entry["controller"] = controller or controller_base(ROOT)
+        if entry["controller"] == "unknown":   # a checkout without tags: the image knows, the catalog wouldn't
+            raise Fail("cannot find the controller release for this app: check out with tags (fetch-depth: 0)")
     module = tag["type"] == "fw" and component == "module"
     images = entry.setdefault("images" if module else "envs", {})
     for env in release["build"]["envs"]:

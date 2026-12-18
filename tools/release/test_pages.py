@@ -55,6 +55,10 @@ class PagesTest(unittest.TestCase):
         components = self.read_index()["components"]
         self.assertEqual(components["premier-league"]["versions"][0]["controller"], "0.1.0-rc.5+")
         self.assertNotIn("controller", components["controller"]["versions"][0])   # only apps carry it
+        self.esp_build("0.3.0", "split-flap-premier-league")
+        with self.assertRaisesRegex(Fail, "fetch-depth"):
+            publish(parse_tag("app/premier-league/v0.3.0"), self.pages, self.assets, self.released,
+                    controller="unknown")
 
     def test_controller_catalog_and_manifests(self):
         preview = self.pages / "preview/other/index.html"
