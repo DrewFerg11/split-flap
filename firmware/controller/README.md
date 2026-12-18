@@ -392,7 +392,7 @@ The API supports sensors, binary sensors, selects, switches, buttons, numbers an
 
 ## Update controller firmware
 
-On the **Update** page, enable daily checks to look for this project's firmware on GitHub Pages. Checks use the controller's synchronized clock. Stable releases are selected by default. Enable **Include pre-releases** to see v0.x and release candidates. Changes to the release channel apply at the next scheduled check.
+On the **Update** page, enable daily checks to look for this project's firmware on GitHub Pages. Checks use the controller's synchronized clock. Stable releases are selected by default. Enable **Include pre-releases** to see v0.x and release candidates. Changes to the release channel apply at the next scheduled check. **Check now** runs a check straight away (daily checks must be enabled) and restarts the 24-hour interval from that moment; the page shows when the last check ran.
 
 Select **Install available update** to install a matching newer release, or use the **Firmware update** entity in Home Assistant. Automatic installation is off until enabled. Keep the controller powered while the image is transferred. The updater uses the embedded CA bundle for HTTPS and verifies the catalog's size and SHA-256 against the download. It also verifies the embedded project, board, chip and release version before switching boot slots.
 
@@ -402,7 +402,7 @@ For offline updates, select the raw application `firmware.bin` in **Upload and i
 
 A downloaded or manually uploaded image writes only the inactive app partition. Wi-Fi, MQTT, module settings and LittleFS stay in place. The new slot is confirmed after 30 seconds with the bus worker initialized and the configured Wi-Fi connected (not required while the radio is off). If it crashes or resets before confirmation, the rollback-enabled bootloader can return to the previous slot. Firmware that stays up without meeting the health conditions requests rollback after two minutes.
 
-The updater is available through `GET /api/update`, `PUT /api/update` for policy, `POST /api/update/install` with `{}`, and `POST /api/update/image` with an `application/octet-stream` body. `POST /api/update/apps` with `{"prereleases": true}` reads the catalog's apps; `GET /api/update` then lists them under `apps` (`project`, `name`, `version`, `prerelease`, `running`) and reports `listing` while it runs. `POST /api/update/apps/install` with `{"project": "premier-league"}` installs one from that list. Include `X-Admin-Password` as required for other writes. The optional `X-Replace-App: true` header permits an explicit project swap.
+The updater is available through `GET /api/update`, `PUT /api/update` for policy, `POST /api/update/check` with `{}` (a check now; `GET /api/update` reports `checking` until it ends and `lastCheck`, the Unix time of the last check), `POST /api/update/install` with `{}`, and `POST /api/update/image` with an `application/octet-stream` body. `POST /api/update/apps` with `{"prereleases": true}` reads the catalog's apps; `GET /api/update` then lists them under `apps` (`project`, `name`, `version`, `prerelease`, `running`) and reports `listing` while it runs. `POST /api/update/apps/install` with `{"project": "premier-league"}` installs one from that list. Include `X-Admin-Password` as required for other writes. The optional `X-Replace-App: true` header permits an explicit project swap.
 
 ### Development OTA builds
 

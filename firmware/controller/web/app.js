@@ -344,11 +344,14 @@ async function readUpdate(loadFields = false) {
     for (const key of ["enabled", "prereleases", "automatic"]) form.elements[key].checked = update[key];
   }
   element("install-update").disabled = update.busy || !update.available;
+  element("check-update").disabled = update.busy || update.checking || !update.enabled;
   const percent = update.total ? Math.floor(100 * update.received / update.total) : 0;
+  const checked = update.lastCheck ? ` · last checked ${new Date(update.lastCheck * 1000).toLocaleString()}` : "";
   element("module-catalog").textContent = update.moduleImages || "";
   element("update-state").textContent = update.error || (
-    update.busy ? (update.total ? `Updating firmware · ${percent}%` : "Checking firmware catalog…")
-      : update.available ? `Version ${update.available} is available.` : `Installed ${update.version}`);
+    update.busy && update.total ? `Updating firmware · ${percent}%`
+      : update.busy || update.checking ? "Checking firmware catalog…"
+        : update.available ? `Version ${update.available} is available.` : `Installed ${update.version}${checked}`);
   if (loadFields) element("app-picker").elements.prereleases.checked = update.prereleases;
   const choice = element("app-choice");
   const apps = update.apps || [];
@@ -534,6 +537,10 @@ bindForm("update-policy", async () => {
   await readUpdate(true);
   notice("Firmware update settings saved");
 });
+element("check-update").addEventListener("click", (event) => action(event.currentTarget, async () => {
+  await api("/api/update/check", "POST", {});
+  await readUpdate();
+}));
 element("install-update").addEventListener("click", (event) => action(event.currentTarget, async () => {
   if (!confirm("Install this firmware and restart the controller?")) return;
   await api("/api/update/install", "POST", {});
