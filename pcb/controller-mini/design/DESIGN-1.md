@@ -1,6 +1,7 @@
 # Split-flap controller-mini v0.1 — Design document
 
-**Status (2026-12-19): four review rounds applied (§13). DRC clean (0 / 0 / parity 0), fab outputs in `fab/`.
+**Status (2026-12-19): four review rounds applied (§13), then the board re-placed on a grid and re-routed
+(§13, layout clean-up): it needs review round 5. DRC clean (0 / 0 / parity 0), fab outputs in `fab/`.
 Board 57 × 37 mm with rail grooves and an antenna guard; the module switch is an eFuse (§5.3).** The plan and the reasons for a
 third board are in [`../../CONTROLLER-LINEUP.md`](../../CONTROLLER-LINEUP.md) (§7 is this board's brief). Ordered
 together with controller-direct; each board still runs its own bring-up (§11) before any shared bench work. What the
@@ -130,7 +131,7 @@ adjustable OVLO, PG/PGTH):
 | Enabled into a short | internal | — | during start-up the current limit acts **without** the blanking timer (TI §7.3.5): a current-limited start until **thermal shutdown**, then latched off. A different trace from the running short (§11.4) |
 | Soft start | C3 on DVDT: C (pF) = 2000 / SR (V/ms) | **10 nF** (`C57112`) | **~0.2 V/ms**: ~60 ms to 12 V, ~0.3 A inrush into ~1.45 mF (the dVdt current's tolerance, 0.8–3.8 µA, spreads it ×2) |
 | Overvoltage lockout | R1 / R2 on OVLO: 1.2 V × (R1 + R2) / R2 | **470 k / 39 k** | the output turns off above **~15.7 V** (a 19 V laptop adapter can't reach the modules); R1 ≥ 350 k as TI requires for a reversed input |
-| Current monitor | ILM → R5 10 k → GPIO8 | 0.2 V/A | −9 / +10 % (G_IMON 165–200 µA/A); the ILM pin wants < 50 pF and no noise, hence the series resistor: R5 sits 1.4 mm from R4 inside the eFuse's quiet GND island, so ILM is ~4 mm of top-layer copper with no vias; IMON takes the long run |
+| Current monitor | ILM → R5 10 k → GPIO8 | 0.2 V/A | −9 / +10 % (G_IMON 165–200 µA/A); the ILM pin wants < 50 pF and no noise, hence the series resistor: R5 sits under C3, ~2 mm from R4, inside the eFuse's quiet GND island, so ILM is 4.3 mm of top-layer copper with no vias (a locked track under pin 8's GND via); IMON takes the long run |
 | Local decoupling | C19 on IN, C20 on OUT | 100 nF; **2.2 µF 50 V X5R 0805** (`C377773`, Basic) | at the bars (TI 8.4.1): C20 keeps more than TI's 1 µF at 12 V bias, where a 1 µF 0603 keeps ~0.6 µF; C1/C5 (10 µF) are the bulk |
 | Reverse current | internal | ideal-diode blocking | +12V_MOD can't feed back into +12V_IN (no body-diode path, unlike a discrete P-FET) |
 | PG | PG open, PGTH to GND | — | unused |
@@ -223,29 +224,48 @@ as Standard-only with X-ray inspection required. Quote it that way.
   away from the antenna. The cap design follows the board.
 * **Rails:** the top and bottom 1.5 mm are rail grooves (no parts, no tracks or vias; the GND pour runs through), as
   on the module board. The terminal sits on the top edge; the cap's top rail stops short of it.
-* **Antenna:** the WROOM-1 at the left end with the board running 1 mm past the antenna tip as a guard (Drew); no
-  copper under the antenna or within ≥ 5 mm below it (5.75 mm as drawn), either layer (a rule area); the filled-in corner below takes
-  quiet parts only. No screw, metal shell or wire bundle near it. N16R8 is rated −40 to +65 °C
+* **Antenna:** the WROOM-1 at the left end with the board running 1 mm past the antenna tip as a guard (Drew). The
+  module footprint carries Espressif's antenna keep-out: no parts, pads, tracks, vias or pour anywhere in the strip
+  left of the module (x < 7 mm), full height; silk only (the board name and the button names). No screw, metal shell
+  or wire bundle near it. N16R8 is rated −40 to +65 °C
   ambient (octal PSRAM): note it in the README with the stall-test temperatures.
-* **Edges:** USB-C and the jack on one edge (the back of the cap), the terminal on the other; BOOT and RESET side
-  by side, reachable with the board mounted (or through one hole in the cap). No washer under the notch screw (R22
+* **Edges:** USB-C and the jack on one edge (the back of the cap), the terminal on the other.
+* **BOOT and RESET** (SW1 over SW2, lying flat) sit below the module, just right of the antenna strip, with "BOOT"
+  and "RST" on the silk beside them: one opening in the bottom-left of the cap reaches both. BOOT's line runs ~46 mm
+  from the module's top-right pin, mostly on the back (a 10 k pulled-up strap, slow); RESET's is short. No washer under the notch screw (R22
   is 0.75 mm from a socket-cap head).
 * **Size: 57 × 37 mm** as laid out: the WROOM top left with its antenna over the guard, the terminal on the top
-  edge (wires enter from above, pin 1 = 12 V on the right), USB-C / notch / jack down the right (back) edge, the buck
-  and eFuse between, RS-485 and the ESP's support parts under the module's bus pins. Small parts are placed by
-  `gen_board.py`'s placer at the free spot nearest their pin.
+  edge (wires enter from above, pin 1 = 12 V on the right), USB-C / notch / jack down the right (back) edge. Every
+  part has a fixed spot in `gen_board.py`, grouped by job on a grid:
+  * **ESP support:** one row under the module's bottom pins, each part under its pin (3V3 decoupling, the EN RC, the
+    status LED, the USB series resistors).
+  * **Right of the module:** one column of horizontal parts beside its pins (BOOT pull-up, the ENUM series resistor,
+    pull-down and clamp, the MINI_ID and BOARD_ID resistors, VIN_SENSE's lower half and filter cap).
+  * **RS-485** under the terminal: U5 with its RX/DE resistors beside it, C18 above, the bias and termination row
+    below.
+  * **12 V out:** F1 under the terminal's 12 V pin, the MOD_SENSE divider in a row beneath it, C5/R6 on the OUT trunk.
+  * **eFuse:** OVLO/EN resistors in a row above U1, C19 and C20 mirrored on the IN and OUT ends, C3/R4/C4 in a row
+    below each under its pin, R5 under C3.
+  * **Buck** below the module, as reviewed; R11 (VIN_SENSE's 470 k top) beside it, at its +12 V source, so only the
+    divider's low-current output runs up to the ESP.
+  * **USB** under the connector.
 * **Routing:** the power paths are drawn by `gen_board.py` and locked (the IN and OUT trunks, the eFuse's pin
   escapes, the buck's switching loop, the polyfuse to the divider, and a +3V3 backbone on the back layer from the
   buck to the module, RS-485 and the USB ESD array); MOD_SENSE runs the length of the board on the back. Freerouting
   does the rest, and `maze.py` adds any last connection directly to the routed board (a grid router that keeps clear of
   every other net; it also ties isolated GND pour islands to the main plane, and `--join` reconnects a split net);
-  `maze_tie.py` routes a GND tie out of a pocket before a route that would otherwise cut it off. On this revision
-  RS485_RX (31.5 mm with its pull-up branch, 4 vias) and USB D− (64 mm: 37 mm top + 27 mm back, 2 vias; D+ is
-  38 mm) were finished that way: long but fine at 250 kbaud and USB full speed (~0.17 ns of skew); tidy both in v0.2.
+  `maze_tie.py` routes a GND tie out of a pocket before a route that would otherwise cut it off. Routed lengths on
+  this revision: USB D− 58 mm (3 vias) and D+ 50 mm (2 vias), ~0.05 ns of skew; RS485_RX 32.5 mm (2 vias); IMON
+  17 mm (4 vias); BOOT 46 mm; MOD_EN 50 mm; VIN_SENSE 23 mm (6 vias, high impedance, filtered by C13 at the pin).
+  Long but fine at 250 kbaud and USB full speed. The buck's FB (4.8 mm) and SW (6.6 mm) stay top-layer with no vias.
+* **Silkscreen:** `silk.py` places references block by block (fixed spots, so each row or column reads the same
+  way), then searches for the rest. References with no room beside them are left off the silk and stay on the
+  assembly drawing and in the iBOM: the buck block (L1, U2, C8, C9, C10, C12, R9, R10), R12, R23, R2; SW1/SW2 are
+  named BOOT and RST instead. "CONTROLLER-MINI v0.1" runs up the left edge in the antenna strip.
 * **Fab origin:** the aux and grid origins are the board's top-left corner, so the Gerbers, the drill file and the
   CPL share one frame; `outputs.py` refuses to export otherwise, and refuses unless DRC is 0 / 0 / 0.
-* **The bottom-left corner** (below the antenna) is bare board: the module footprint's own antenna keep-out covers it. The committed `.kicad_pcb` is the
-  source: a re-run of `route_all.py` gives a different (equally checked) route.
+* **The committed `.kicad_pcb` is the source:** a re-run of `route_all.py` gives a different (equally checked)
+  route.
 * **Copper:** 1 oz, power path ≥ 1.0 mm as pours; copper audit (narrowest cross-section jack → eFuse → polyfuse →
   terminal, and the GND return), as on direct.
 
@@ -361,23 +381,28 @@ Settled through the design reviews, so they aren't re-opened without new informa
   * Thermal vias at U1's bar exits: ≤ 16 °C die rise at 2.2 A.
   * The 2.0 mm jack pin mates a 2.1 mm plug (direct's jack); fit check at bring-up.
   * ILM at ~4 mm rather than < 3 mm: the only nearer spot sent ITIMER on a 17 mm detour under U1.
+* **Layout clean-up (2026-12-19, Drew), after round 4:** every part on a fixed grid spot by block (§9), BOOT/RESET
+  moved below the module with their names on the silk, the silk references placed block by block and the board name
+  on the front, then a full re-route. The reviewed power copper is unchanged (IN/OUT trunks and necks, the eFuse
+  escapes, the buck loop and FB); ILM is a locked 4.3 mm top-layer track, D1 joins the IN trunk with a 1 mm link.
+  The round-4 route measurements are out of date: review round 5 re-checks the routed board.
 
 ### Accepted risks
 
 * **19 V adapter:** a stiff 19 V adapter holds D1 in avalanche (OVLO only protects the modules). Silk and README:
   **12 V ONLY**, as on direct.
 * **USB data paths** with one side unpowered (§5.5): tested in §11.2.
-* **Long routes** (§9): RS485_RX 31.5 mm and USB D− 64 mm, fine at 250 kbaud and USB full speed.
+* **Long routes** (§9): USB D− 58 mm, RS485_RX 32.5 mm, BOOT 46 mm, fine for what they carry.
 
 ## 14. Later (v0.2)
 
 * Buck: C8 and U2's GND on one top pour (a short input loop), a Kelvin FB ground to U2 pin 1.
-* +3V3 backbone off the back ground plane across the right half (the narrowest GND cut is 7 mm at y 18.5).
-* A GND via straight at U5 pin 5; the R23 tie at 0.4 mm.
-* USB D± out of U1's analog corridor, and 1 nF on OVLO.
+* +3V3 backbone off the back ground plane across the right half.
+* 1 nF on OVLO; 1 nF at GPIO1 (MOD_SENSE).
 * D1 across the input trunk at the jack, with a direct via field.
-* BOOT / RST words on the front silk (fit-check BOOT held + RESET tapped through one opening).
-* 1 nF at GPIO1 (MOD_SENSE).
+* Round 4's other v0.2 items (the GND cut under the backbone, a GND via at U5 pin 5, USB D± near U1) were measured on
+  the old route: re-check them in round 5.
+* Fit-check BOOT held + RESET tapped through one opening in the cap.
 
 ## 15. Open questions and before ordering
 

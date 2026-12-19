@@ -14,12 +14,37 @@ sys.path.insert(0, HERE)
 from gen_board import W, H  # noqa: E402
 TXT, THK, GAP = 0.8, 0.15, 0.12      # JLC: stroke >= 0.15 mm; 0.8 mm text needs "high-precision silkscreen"
 from gen_board import OX, OY, B_TERM_PIN1 as TERM_PIN1, B_TP_POS as TP_POS  # noqa: E402
-# References in fixed spots where the automatic search would land them somewhere odd
-PINNED = {}
+# References in fixed spots, block by block (board frame: x, y, angle), so each row or column of parts reads the
+# same way; everything else goes through the automatic search below
+PINNED = {
+    # ESP row under the module: alternate above / below (the parts are 1.6 mm apart, a label is ~1.8 mm wide)
+    "C14": (6.5, 24.0, 90), "R13": (12.1, 21.6, 0), "C15": (10.5, 26.15, 0), "C16": (13.7, 26.15, 0),
+    "R15": (17.4, 21.6, 0), "D3": (20.4, 23.75, 90), "R20": (23.73, 21.6, 0), "R19": (26.5, 23.75, 90),
+    # the column right of the module: names to the right, D5's above R24, R18's in the gap above it
+    "R24": (33.8, 8.45, 0), "R14": (32.0, 3.2, 0), "R26": (32.0, 4.8, 0), "R25": (32.0, 6.4, 0), "D5": (32.0, 8.45, 0),
+    "R18": (29.6, 12.0, 0), "C13": (32.0, 16.8, 0), "R16": (32.0, 18.4, 0), "R17": (32.0, 20.0, 0),
+    # RS-485: the bias/termination row's names standing below it; C18 to the left of it
+    "R27": (35.0, 19.75, 90), "R28": (36.6, 19.75, 90), "R29": (38.2, 19.75, 90), "JP1": (40.3, 19.9, 90),
+    "C18": (37.0, 8.5, 0),
+    # 12 V out: F1 above, the divider alternating above / below, R6 and C5 to the right
+    "F1": (44.0, 7.85, 0), "R7": (44.5, 13.35, 0), "R8": (46.1, 18.1, 90), "C6": (47.7, 13.35, 0),
+    "R6": (46.0, 19.8, 0), "C5": (46.6, 22.4, 0),
+    # eFuse: R1 left and R3 right of their row, the side caps outboard, C3/R5/R4/C4 around the bottom row
+    "R1": (32.75, 21.95, 90), "R3": (38.45, 21.95, 90), "C19": (30.9, 24.6, 90), "C1": (27.5, 24.6, 90),
+    "C20": (40.85, 24.6, 90), "C3": (33.0, 27.3, 0), "R5": (33.0, 31.5, 0), "R4": (37.2, 30.35, 90),
+    "C4": (40.75, 28.6, 90),
+    # buck: the only free spots are under C11 and beside C7; the rest are packed (see HIDE)
+    "C11": (15.5, 33.25, 0), "C7": (15.2, 34.8, 0),
+    # USB
+    "D4": (54.6, 14.5, 0), "R22": (52.8, 17.9, 90), "R21": (48.4, 18.05, 90), "C17": (54.85, 21.7, 90),
+}
 # tried first, still collision-checked
 PREFER = {}
 # test pads carry net names on the back instead
 HIDE = {f"TP{i}" for i in range(1, 7)} | {"J1", "J2", "J3"}   # connectors are self-evident; their refs landed on other parts
+HIDE |= {"SW1", "SW2"}            # named BOOT / RST on the silk instead
+# no room beside them (packed blocks): on the assembly drawing and in the iBOM only
+HIDE |= {"L1", "U2", "C8", "C9", "C10", "C12", "R9", "R10", "R12", "R2", "R23"}
 
 # Labels: (text, x, y, size, angle, layer)
 TOP, BOT = pcbnew.F_SilkS, pcbnew.B_SilkS
@@ -31,12 +56,16 @@ for _k, _n in enumerate(PIN_NAMES):
     LABELS.append((_n, TERM_PIN1[0] - _k * 2.54 + _dx, TERM_PIN1[1] + 4.0, 0.8, 0, BOT))
 for _r, _n in TP_NAMES.items():
     LABELS.append((_n, TP_POS[_r][0], TP_POS[_r][1] + (-1.75 if _r == "TP5" else 1.75), 0.8, 0, BOT))
-LABELS += [(t, x + OX, y + OY, sz, a, ly) for t, x, y, sz, a, ly in [     # layout frame (gen_board.py)
+LABELS += [(t, x + OX, y + OY, sz, a, ly, *more) for t, x, y, sz, a, ly, *more in [     # layout frame (gen_board.py)
     # back side (mirrored): name, maker, the USB rule beside the port, the jack
     ("SPLIT-FLAP CONTROLLER-MINI v0.1", 17.0, 26.2, 1.0, 0, BOT),
     ("by DrewFerg11  2026-12", 17.0, 28.0, 0.9, 0, BOT),
     ("12 V REQUIRED FOR USB", 41.0, 12.4, 0.8, 0, BOT),
     ("12V IN  12 V ONLY  centre +", 37.0, 32.8, 0.8, 0, BOT),
+    # front, in the antenna strip (silk only): the button names beside the buttons, the board name up the left edge
+    ("BOOT", -1.45, 27.25, 0.9, 0, TOP),            # right ends 0.3 mm from the buttons' pads
+    ("RST", -0.9, 30.85, 0.9, 0, TOP),
+    ("CONTROLLER-MINI v0.1", -5.7, 26.55, 1.0, 90, TOP, 0.75),
 ]]
 
 
@@ -90,21 +119,24 @@ def main():
         side = pcbnew.B_CrtYd if fp.IsFlipped() else pcbnew.F_CrtYd
         crt[fp.GetReference()] = (fp.IsFlipped(), rect(fp.GetCourtyard(side).BBox()))
 
-    for text, x, y, size, angle, layer in LABELS:
+    for text, x, y, size, angle, layer, *rest in LABELS:
         t = pcbnew.PCB_TEXT(b)
         t.SetText(text); t.SetLayer(layer)
-        t.SetTextSize(pcbnew.VECTOR2I(mm(size), mm(size))); t.SetTextThickness(mm(max(0.15, size * 0.15)))
+        cw = rest[0] if rest else size                 # optional narrower character width
+        t.SetTextSize(pcbnew.VECTOR2I(mm(cw), mm(size))); t.SetTextThickness(mm(max(0.15, size * 0.15)))
         t.SetPosition(pcbnew.VECTOR2I(mm(x), mm(y))); t.SetTextAngleDegrees(angle)
         t.SetMirrored(layer == BOT)
         t.SetHorizJustify(pcbnew.GR_TEXT_H_ALIGN_CENTER)
         b.Add(t)
-        w, h = len(text) * size * 0.75, size
+        w, h = len(text) * cw * 0.75, size
         if angle:
             w, h = h, w
         blocked[layer].append((x - w / 2 - 0.3, y - h / 2 - 0.25, x + w / 2 + 0.3, y + h / 2 + 0.25))
 
     placed = hidden = 0
-    for fp in sorted(fps, key=lambda f: -rect(f.GetCourtyard(pcbnew.B_CrtYd if f.IsFlipped() else pcbnew.F_CrtYd).BBox())[2]):
+    # pinned references first, so the automatic search works around them
+    for fp in sorted(fps, key=lambda f: (f.GetReference() not in PINNED,
+                                         -rect(f.GetCourtyard(pcbnew.B_CrtYd if f.IsFlipped() else pcbnew.F_CrtYd).BBox())[2])):
         ref = fp.Reference()
         if fp.GetReference() in HIDE:
             ref.SetVisible(False)

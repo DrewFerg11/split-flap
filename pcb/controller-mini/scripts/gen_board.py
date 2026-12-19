@@ -74,8 +74,10 @@ place("U3", MOD_X, MOD_Y, 90)
 place("J3", *TERM_PIN1, 180, anchor="1")
 place("J2", USB_X, USB_Y, 90)
 place("J1", *JACK_PIN1, 180, anchor="1")
-place("SW1", 22.15, 3.6, 90)               # between the module and the terminal (IO0 = the module's top-right pin)
-place("SW2", 22.15, 9.7, 90)               # RESET, under BOOT: one opening in the cap reaches both
+# BOOT over RESET, lying flat just right of the antenna keep-out strip (the WROOM footprint's keep-out covers x < 0,
+# full height); one opening in the cap reaches both, and their names sit in the bare strip beside them (silk.py)
+place("SW1", 3.50, 27.25, 0)
+place("SW2", 3.50, 30.85, 0)
 # buck under the terminal; D2 from +12V_IN; F1 under the terminal's pin 1 (pad 2 up into it)
 place("U2", 16.6, 28.6, 0)
 place("L1", 12.1, 28.6, 180)             # pad 1 (SW) right, facing U2's pin 2
@@ -86,59 +88,76 @@ place("C9", 16.6, 26.05, 180)               # boot cap above U2: pad 1 (BOOT) by
 place("R10", 20.25, 29.55, 0)               # FB -> GND: pad 1 (FB) level with pin 4
 place("R9", 20.25, 28.0, 180)               # 3V3 -> FB: pad 2 (FB) on the left
 place("C10", 20.25, 26.45, 180)             # feed-forward, across R9
-place("F1", 37.0, 9.2, 0)
+place("F1", 37.00, 9.10, 0)                # pad 1 on the OUT trunk, pad 2 under the terminal's pin 1
 # RS-485 under the bus pins; the eFuse between it and the jack (rot 270: IN end +x, OUT end -x)
-place("U5", 29.6, 10.6, 0)
+place("U5", 30.20, 11.10, 0)
 place("U1", *EFUSE, 270)
 place("D1", 30.4, 31.8, 0)
-place("D4", 44.2, 12.45, 0)                # SMF5.0A on VBUS, right under the USB shell
-place("U4", 43.4, 17.6, 0)
+place("D4", 44.20, 13.00, 0)                # SMF5.0A on VBUS, right under the USB shell
+place("U4", 43.40, 20.20, 0)
 _ex, _ey = EFUSE
 place("R2", _ex + 0.225, _ey - 3.4, 90)       # OVLO bottom: pad 1 (OVLO) at the bottom, straight above pin 2
 place("R1", _ex - 1.4, _ey - 3.4, 270)        # OVLO top: pad 2 (OVLO) at the bottom, beside R2
-place("R3", _ex + 3.1, _ey - 1.2, 0)          # EN pull-down at the end of pin 1's escape
+place("R3", _ex + 1.85, _ey - 3.4, 90)       # EN pull-down: upright in R1/R2's row, pad 1 (MOD_EN) at the bottom
 place("C3", _ex - 2.35, _ey + 2.5, 180)        # DVDT: pad 1 on the right
 place("R4", _ex + 0.6, _ey + 3.2, 270)       # ILM: upright right of pin 8's GND track, pad 1 at the top
-place("C4", _ex + 2.9, _ey + 3.9, 0)         # ITIMER (below C20)
-place("R5", _ex - 1.7, _ey + 4.1, 180)       # ILM -> IMON 10 k: pad 1 (ILM) on the right, 1.4 mm from R4.1, inside the eFuse's quiet GND island
+place("C4", _ex + 3.0, _ey + 2.5, 0)         # ITIMER: in C3's row, pad 1 on the left
+place("R5", _ex - 2.35, _ey + 4.1, 180)      # ILM -> IMON 10 k under C3: pad 1 (ILM) on the right, ~2 mm from R4.1, inside the quiet GND island
 place("C19", 25.35, 23.125, 90)              # IN 100 nF: pad 1 (bottom) on the IN neck/trunk 1.6 mm from the bar, pad 2 = pin 4's GND
-place("C20", 31.6, 25.95, 270)              # OUT 2.2 uF 0805: pad 1 (top) on the OUT trunk 2 mm from the bar
-place("C5", 36.1, 20.9, 0)                 # +12V_MOD bulk: pad 1 overlaps the OUT trunk (x 34)
-place("R6", 35.6, 18.3, 0)                 # discharge 2.2 k 0805: pad 1 overlaps the OUT trunk
-place("R7", 39.14, 12.75, 270)             # MOD_SENSE top: pad 1 (+12V_OUT) at the top, under F1's pad 2
-place("R8", 39.14, 15.9, 270)              # MOD_SENSE bottom
-place("C6", 37.5, 15.7, 270)
-place("C11", 8.5, 28.6, 270)              # 3V3 output caps, pad 1 at the top, left of L1
-place("C12", 5.9, 28.6, 270)
+place("C20", 32.40, 23.10, 90)               # OUT 2.2 uF 0805 standing on the OUT trunk (pad 1 at the bottom), mirroring C19
+place("C5", 36.10, 20.90, 0)                 # +12V_MOD bulk: pad 1 overlaps the OUT trunk
+place("R6", 36.10, 18.30, 0)                 # discharge 2.2 k 0805 above C5: pad 1 overlaps the OUT trunk
+# MOD_SENSE divider in a row under F1: R7 pad 1 (+12V_OUT) up; the MOD_SENSE pads all along the bottom
+place("R7", 37.50, 14.10, 270)
+place("R8", 39.10, 14.10, 90)
+place("C6", 40.70, 14.10, 90)
+place("C11", 8.5, 28.6, 270)              # 3V3 output caps: C11 left of L1 (pad 1 at the top), C12 lying above L1
+place("C12", 11.0, 25.0, 0)                # (pad 1 = 3V3 on the left, over L1's 3V3 pad), clear of the buttons
 place("C7", 12.15, 32.7, 180)               # VIN bulk under L1, pad 1 (+12V_BUCK) on the right
-place("C1", 22.0, _ey - 1.4, 270)             # +12V_IN bulk, 2 mm left of the IN trunk (IN_X 24.0)                 # SRV05-4 below it
+place("C1", 22.0, _ey - 1.5, 270)             # +12V_IN bulk, 2 mm left of the IN trunk (IN_X 24.0), level with C19/C20
 
-# Small parts: placed automatically at the free spot nearest a target pad (in this order), courtyards clear.
-# ref: ((target ref, pad) or (x, y), rotations to try)
-AUTO = [
-    ("R14", ("SW1", "1"), (90, 0)),
-    ("C15", ("U3", "2"), (90, 0)), ("C14", ("U3", "2"), (90, 0)), ("R13", ("U3", "3"), (90, 0)), ("C16", ("U3", "3"), (90, 0)),
-    ("C18", ("U5", "8"), (90, 0)), ("R24", ("U5", "1"), (90, 0)), ("R23", ("U5", "2"), (90, 0)),
-    ("R27", ("U5", "6"), (90, 0)), ("R28", ("U5", "7"), (90, 0)), ("R29", ("U5", "6"), (90, 0)), ("JP1", ("U5", "7"), (90, 0)),
-    ("R26", ("J3", "5"), (90, 0)), ("R25", ("J3", "5"), (90, 0)), ("D5", ("J3", "5"), (0, 90)),
-    ("R15", ("U3", "8"), (90, 0)), ("D3", ("U3", "8"), (90, 0)),
-    ("R19", ("U3", "14"), (90, 0)), ("R20", ("U3", "13"), (90, 0)),
-    ("R16", ("U3", "15"), (0, 90)), ("R17", ("U3", "15"), (0, 90)), ("R18", ("U3", "19"), (0, 90)),
-    
-    ("R11", ("D2", "1"), (90, 0)), ("R12", ("U3", "18"), (0, 90)), ("C13", ("U3", "18"), (0, 90)),
-    
-    
-    
-    
-    ("C17", ("U4", "5"), (0, 90)), ("R21", ("J2", "A5"), (90, 0)), ("R22", ("J2", "B5"), (90, 0)),
-]
+# ESP support: one row under the module's bottom pins, each part under its pin, all upright (pad 1 up)
+place("C14", 1.40, 22.40, 270)
+place("C15", 3.50, 22.25, 270)
+place("R13", 5.10, 22.25, 270)
+place("C16", 6.70, 22.25, 270)
+place("R15", 10.40, 22.25, 270)
+place("D3", 12.00, 22.25, 270)
+place("R20", 16.73, 22.25, 270)
+place("R19", 18.33, 22.25, 270)
+# right of the module: one column, all horizontal: BOOT pull-up, ENUM (R26 series, R25 pull-down, D5 clamp),
+# then the VIN, MINI_ID and BOARD_ID parts beside their pins
+place("R14", 22.60, 1.70, 0)
+place("R26", 22.60, 3.30, 0)
+place("R25", 22.60, 4.90, 0)
+place("D5", 22.60, 7.50, 0)
+place("R11", 22.60, 10.50, 0)
+place("R18", 22.60, 12.10, 0)
+place("R12", 22.60, 13.70, 0)
+place("C13", 22.60, 15.30, 0)
+place("R16", 22.60, 16.90, 0)
+place("R17", 22.60, 18.50, 0)
+# RS-485: RX pull-up and DE pull-down beside U5's pins, C18 above its supply pin, bias/termination in a row below
+place("R24", 25.45, 9.40, 90)
+place("R23", 25.45, 12.60, 90)
+place("C18", 32.40, 7.00, 0)
+place("R27", 28.00, 15.70, 90)
+place("R28", 29.60, 15.70, 90)
+place("R29", 31.20, 15.70, 90)
+place("JP1", 33.30, 15.60, 90)
+# USB: CC resistors and the ESD array (with its rail cap) under the connector
+place("R21", 42.60, 16.40, 90)
+place("R22", 44.20, 16.40, 90)
+place("C17", 46.60, 20.20, 90)
+
+AUTO = []                                  # every part has a fixed spot (above)
 AUTO_GAP = 0.08
 # Module-power trunks (locked, 1.0 mm): the eFuse's bars are 0.3 mm wide with neighbours 0.2 mm away, so each is
 # left through a 0.3 mm neck at its free end and widens once clear of the package. IN comes in from the left
 # (jack -> along the bottom over the TVS -> up -> IN's left end); OUT leaves to the right and up to F1.
 TRUNK_W = 1.0
 IN_X = 24.0                                # the IN trunk's vertical run
-OUT_X = 34.0                               # the OUT trunk's vertical run
+OUT_X = 34.86                              # the OUT trunk's vertical run, straight up into F1's pad 1
 BOT_Y = 30.0                               # the IN trunk's bottom run, just above the TVS
 # corridors kept free of small parts (x0, y0, x1, y1)
 ANT_Y1 = MOD_Y + 9.75 + 5.0                # the antenna keep-out runs 5 mm below the module's lower edge
@@ -159,7 +178,7 @@ WIDE_GAP = set()   # room to route the buck                            # extra c
 
 # test pads on the back, under the module and by F1 (net names on the back silk)
 TP_POS = {"TP1": (4.0, 16.2), "TP2": (6.6, 16.2), "TP3": (5.3, 4.2), "TP4": (8.0, 4.2), "TP5": (2.6, 13.4),
-          "TP6": (35.6, 9.0)}
+          "TP6": (34.8, 9.0)}
 for _r, (_x, _y) in TP_POS.items():
     place(_r, _x, _y, side="B")
 
@@ -373,12 +392,15 @@ def efuse_escapes(board, netinfo):
     # DVDT (pin 7, bottom-left corner): down from its foot, then into C3's pad 1
     c3 = pad_xy(board, "C3", "1")
     trunk(board, netinfo, "/DVDT", [(ex - 0.7, bot - 0.3), (ex - 0.7, bot + 0.4), c3], w)
-    # GND (pin 8): straight down past R4's left side, to a via below
-    trunk(board, netinfo, "GND", [(ex - 0.225, bot - 0.3), (ex - 0.225, bot + 1.7), (ex - 0.45, bot + 2.3)], w)
-    via(board, netinfo, "GND", ex - 0.45, bot + 2.3)
+    # GND (pin 8): down past R4's left side to a via just below the package, so ILM can pass under it to R5
+    trunk(board, netinfo, "GND", [(ex - 0.225, bot - 0.3), (ex - 0.225, bot + 0.8), (ex - 0.45, bot + 1.1)], w)
+    via(board, netinfo, "GND", ex - 0.45, bot + 1.1)
     # ILM (pin 9): down, then into R4's pad 1 (R4 sits right of pin 8's GND track)
     r4 = pad_xy(board, "R4", "1")
     trunk(board, netinfo, "/ILM", [(ex + 0.225, bot - 0.3), (ex + 0.225, bot + 0.3), r4], w)
+    # ILM on to R5 (the IMON series resistor) under C3: top layer, no vias, under pin 8's GND via
+    r5 = pad_xy(board, "R5", "1")
+    trunk(board, netinfo, "/ILM", [r4, (r4[0] - 0.7, r4[1] + 0.73), r5], w)
     # ITIMER (pin 10, bottom-right corner): out along its leg (y bot-0.475), right, down into C4's pad 1
     c4 = pad_xy(board, "C4", "1")
     trunk(board, netinfo, "/ITIMER", [(ex + 1.0, bot - 0.475), (ex + 1.5, bot - 0.475), (ex + 1.5, c4[1]), c4], w)
@@ -397,17 +419,18 @@ def hand_links(board, netinfo):
     # MOD_SENSE: module pin 39 (top row, x 2.76) down to a via, along the top on B.Cu under the module and under the
     # terminal's body (clear of its pins at y 3.5), down to a via beside R7's pad 2
     p39 = pad_xy(board, "U3", "39")
-    va, vb = (p39[0], 2.85), (37.9, r7b[1])
+    va, vb = (p39[0], 2.85), (r7b[0] - 0.95, r7b[1])       # vb: beside R7's MOD_SENSE pad, right of the OUT trunk
     trunk(board, netinfo, "/MOD_SENSE", [p39, va], 0.25)
     via(board, netinfo, "/MOD_SENSE", *va)
-    trunk(board, netinfo, "/MOD_SENSE", [va, (19.0, 2.85), (22.55, 6.4), (37.9, 6.4), vb], 0.25, pcbnew.B_Cu)
+    trunk(board, netinfo, "/MOD_SENSE", [va, (19.0, 2.85), (22.55, 6.4), (vb[0], 6.4), vb], 0.25, pcbnew.B_Cu)
     via(board, netinfo, "/MOD_SENSE", *vb)
     trunk(board, netinfo, "/MOD_SENSE", [vb, r7b], 0.25)
     # buck power loop (TPS54202, U2 rot 0: SW = pin 2 and VIN = pin 3 on the left)
     sw, l1a, l1b = pad_xy(board, "U2", "2"), pad_xy(board, "L1", "1"), pad_xy(board, "L1", "2")
     trunk(board, netinfo, "/BUCK_SW", [(sw[0] - 0.3, sw[1]), (l1a[0] + 0.3, sw[1])], 0.6)
     c11, c12 = pad_xy(board, "C11", "1"), pad_xy(board, "C12", "1")
-    trunk(board, netinfo, "+3V3", [(l1b[0], c11[1]), c11, c12], 0.6)
+    trunk(board, netinfo, "+3V3", [(l1b[0], c11[1]), c11], 0.6)
+    trunk(board, netinfo, "+3V3", [(l1b[0], c11[1]), (l1b[0], c12[1]), c12], 0.6)
     vin, c7, d2k = pad_xy(board, "U2", "3"), pad_xy(board, "C7", "1"), pad_xy(board, "D2", "1")
     trunk(board, netinfo, "+12V_BUCK", [vin, (vin[0], vin[1] + 1.6), (c7[0], vin[1] + 1.6), c7], 0.4)   # through C8's pad 1
     trunk(board, netinfo, "+12V_BUCK", [d2k, (c7[0], d2k[1])], 0.4)
@@ -421,35 +444,20 @@ def hand_links(board, netinfo):
     trunk(board, netinfo, "+3V3", [pad_xy(board, "R9", "1"), pad_xy(board, "C10", "1")], 0.4)
     # +3V3 backbone on B.Cu: buck output -> module pin 2 (and TP5) -> along under the module -> branches up to the
     # RS-485 chip's supply pin and across to the USB ESD array's rail pin. The router only makes short local hops.
-    v1, v2, v3, v4 = (9.6, 26.2), (2.76, 17.3), (33.4, 8.0), (45.8, 17.6)
-    trunk(board, netinfo, "+3V3", [(v1[0], c11[1]), v1], 0.6)
+    v1, v2, v3, v4 = (6.9, c11[1]), (2.76, 17.3), (33.4, 8.0), (45.6, 22.0)
+    trunk(board, netinfo, "+3V3", [c11, v1], 0.6)
     p2 = pad_xy(board, "U3", "2")
     trunk(board, netinfo, "+3V3", [p2, v2], 0.5)
     u5, u4 = pad_xy(board, "U5", "8"), pad_xy(board, "U4", "5")
     trunk(board, netinfo, "+3V3", [u5, v3], 0.4)
-    trunk(board, netinfo, "+3V3", [u4, v4], 0.4)
+    trunk(board, netinfo, "+3V3", [u4, (v4[0], u4[1]), v4], 0.4)
     for v in (v1, v2, v3, v4):
         via(board, netinfo, "+3V3", *v)
     B = pcbnew.B_Cu
-    trunk(board, netinfo, "+3V3", [v1, (9.6, 22.4), (4.7, 17.5), v2, (2.76, 14.6), (19.0, 14.6), (23.0, 16.5),
+    trunk(board, netinfo, "+3V3", [v1, (6.9, 19.7), (4.7, 17.5), v2, (2.76, 14.6), (19.0, 14.6), (23.0, 16.5),
                                    (42.0, 16.5), v4], 0.5, B)
     trunk(board, netinfo, "+3V3", [(23.0, 16.5), (31.5, 8.0), v3], 0.5, B)
     trunk(board, netinfo, "+3V3", [v2, pad_xy(board, "TP5", "1")], 0.5, B)
-    # the two pull-ups right of the module (R18 board ID, R24 RS-485 RX) drop straight onto the backbone
-    def backbone_y(x, y):
-        """The backbone's y at x nearest to y (the main run, or the branch up to the RS-485 chip)."""
-        run = [(2.76, 14.6), (19.0, 14.6), (23.0, 16.5), (42.0, 16.5)]
-        ys = [ay + (by - ay) * (x - ax) / (bx - ax) for (ax, ay), (bx, by) in zip(run, run[1:]) if ax <= x <= bx]
-        if 23.0 <= x <= 31.5:
-            ys.append(16.5 - (x - 23.0))
-        return min(ys, key=lambda v: abs(v - y))
-    for ref in ("R18", "R24"):
-        px, py = pad_xy(board, ref, "1")
-        dy = backbone_y(px, py)
-        vy = dy if abs(dy - py) < 1.2 else py + (0.85 if dy > py else -0.85)   # on the backbone if it runs right here
-        via(board, netinfo, "+3V3", px, vy)
-        trunk(board, netinfo, "+3V3", [(px, py), (px, vy)], 0.4)
-        trunk(board, netinfo, "+3V3", [(px, vy), (px, dy)], 0.4, B)
     # USB-C VBUS: the two pad pairs (A4/B9 and A9/B4) sit either side of the data pins; join them on the back layer
     va1, va2 = pad_xy(board, "J2", "A4"), pad_xy(board, "J2", "B4")
     xv = va1[0] - 1.7
