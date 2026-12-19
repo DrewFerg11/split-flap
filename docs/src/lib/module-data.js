@@ -226,13 +226,14 @@ export const EXPLODE = {
   boardScrew: [[[-24, 0, 0], [0.2, 0.36]]],
   tabScrews: [[[0, 24, 0], [0.04, 0.24]]],
   tabScrewBottom: [[[0, -24, 0], [0.04, 0.24]]],
-  retainerScrews: [[[0, 0, -40], [0.1, 0.34]]],
+  // The retainer and its screws go well out past where the motor ends up, so the motor never passes them.
+  retainerScrews: [[[0, 0, -104], [0.1, 0.4]]],
   // The nuts come out of their traps toward the drum side once the drum is clear, on the screws' axis.
   nuts: [[[0, 0, 26], [0.86, 0.98]]],
-  retainer: [[[0, 0, -26], [0.16, 0.42]]],
+  retainer: [[[0, 0, -90], [0.16, 0.42]]],
   motor: [[[0, 0, -62], [0.26, 0.58]]],
   hall: [[[0, 0, -30], [0.3, 0.52]], [[0, -12, 0], [0.5, 0.62]]],
-  board: [[[0, 0, -80], [0.36, 0.6]], [[0, 30, 0], [0.6, 0.74]]],
+  board: [[[0, 0, -50], [0.36, 0.6]], [[0, 30, 0], [0.6, 0.74]]],
   rotor: [[[0, 0, 92], [0.44, 0.82]]],
   cap: [[[0, 0, 34], [0.64, 0.84]]],
   capScrews: [[[0, 0, 44], [0.6, 0.82]]],

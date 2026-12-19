@@ -191,6 +191,8 @@ const trap = ([x, y]) => Array.from({ length: 6 }, (_, i) => [x + 3.29 * Math.co
 // Tab screws lock the next module's lugs into this module's motor-wall pockets, 4.5 in from the motor
 // face: [x, y of the outer face, pointing in, length].
 const TAB_SCREWS = [[17, 34.05, -1, 6], [-41.95, 34.05, -1, 8], [-22, -40.4, 1, 8]];
+// The board screw: through the back wall into the board's top edge, from its head at the back face.
+const BOARD_SCREW = { y: 18.6, z: 17.6 };
 const HALL_POCKET = rect(-3.1, -15.1, 0.3, -10.7);
 const MOTOR_POCKET = [[5.15, 5.85], [4.85, 6.15], [-4.85, 6.15], [-5.15, 5.85], [-5.15, -5.85], [-4.85, -6.15], [4.85, -6.15], [5.15, -5.85]];
 
@@ -311,6 +313,12 @@ function buildEnclosure(m, extra = 0) {
   for (const z of extra ? [0, extra] : [0]) {
     add(prism(lower, 1.1 + z, 21 + z, [], 0.15));
     add(prism(upper, 22 + z, 42 + z, [], 0.15));
+  }
+  // The countersunk hole in the back wall for the board screw (a wide module has a second at the far end).
+  for (const z of extra ? [BOARD_SCREW.z, BOARD_SCREW.z + extra] : [BOARD_SCREW.z]) {
+    const hole = new THREE.CylinderGeometry(3.0, 1.25, 1.75, 24).rotateZ(Math.PI / 2); // wide end toward -x
+    hole.translate(-47.9 + 0.87, BOARD_SCREW.y, z);
+    g.add(mesh(hole, m.hole, false));
   }
   // "v1.0" engraved in the bottom face near the back.
   const canvas = document.createElement('canvas');
@@ -1012,15 +1020,21 @@ export const PLATE = {
     [-47.95, 34.05], [-53.75, 34.05], [-53.75, -40.4], [-47.95, -40.4], [-47.95, -37.83]],
   latch: rect(-48.75, -14, -47.95, -10),
   split: 22.65, // where the teeth change grooves
+  // The far end (z 38.9 to 42) has a notch across the middle for the next plate's key.
+  farEnd: [
+    [[-47.95, 1.6], [-47.95, 16.21], [-50.21, 13.95], [-51.25, 13.95], [-51.25, 30.9], [-50.21, 30.9], [-47.95, 28.64], [-47.95, 34.05], [-53.75, 34.05], [-53.75, 1.6]],
+    [[-48.53, -37.25], [-51.25, -37.25], [-51.25, -20.3], [-48.53, -20.3], [-47.95, -19.72], [-47.95, -6.6], [-53.75, -6.6], [-53.75, -40.4], [-47.95, -40.4], [-47.95, -37.83]],
+  ],
 };
 function buildPlate(m) {
   const g = new THREE.Group();
-  // Slab behind the enclosure with the two grooves (see PLATE), and keys at both ends.
+  // Slab behind the enclosure, the module's full length, with the two grooves (see PLATE); a key at the
+  // motor end and a notch at the far end, so plates side by side lock together.
   g.add(mesh(prism(PLATE.lowerTeeth, 1.1, PLATE.split, [], 0.2), m.plate));
   g.add(mesh(prism(PLATE.upperTeeth, PLATE.split, 38.9, [], 0.2), m.plate));
   g.add(mesh(prism(PLATE.latch, PLATE.split, 38.9), m.plate));
+  for (const part of PLATE.farEnd) g.add(mesh(prism(part, 38.9, 42, [], 0.2), m.plate));
   g.add(mesh(boxGeo(-53.8, -6.5, -1.9, -48, 1.5, 1.1), m.plate));
-  g.add(mesh(boxGeo(-53.8, -6.5, 38.9, -48, 1.5, 42), m.plate));
   return g;
 }
 
@@ -1075,7 +1089,7 @@ export async function buildModule({ size = '33', faces } = {}) {
     nuts: part('nuts', buildNuts(m)),
     tabScrews: part('tabScrews', tabScrewGroup(m, TAB_SCREWS.filter(([, , dir]) => dir < 0))),
     tabScrewBottom: part('tabScrewBottom', tabScrewGroup(m, TAB_SCREWS.filter(([, , dir]) => dir > 0))),
-    boardScrew: part('boardScrew', screws(m, [[[-47.96, 18.6, 17.6], [1, 0, 0]]], 8)),
+    boardScrew: part('boardScrew', screws(m, [[[-47.96, BOARD_SCREW.y, BOARD_SCREW.z], [1, 0, 0]]], 8)),
     motor: part('motor', buildMotor(m)),
     hall: part('hall', buildHall(m)),
     board: part('board', buildBoard(m)),
