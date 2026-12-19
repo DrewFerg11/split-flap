@@ -149,7 +149,8 @@ export async function mountModule(root) {
 
   const camera = new THREE.PerspectiveCamera(28, 4 / 3, 5, 3000);
   const controls = new OrbitControls(camera, canvas);
-  controls.enablePan = false;
+  controls.enablePan = true; // right-drag (or two fingers) moves the model; the views and steps re-centre it
+  controls.screenSpacePanning = true;
   // The scroll wheel or a pinch over the model zooms it.
   controls.enableZoom = true;
   controls.zoomSpeed = 1;

@@ -249,7 +249,8 @@ export async function mountAssembly(root) {
   // ---- camera ---------------------------------------------------------------------------------------
   const camera = new THREE.PerspectiveCamera(28, 4 / 3, 5, 3000);
   const controls = new OrbitControls(camera, canvas);
-  controls.enablePan = false;
+  controls.enablePan = true; // right-drag (or two fingers) moves the model; the views and steps re-centre it
+  controls.screenSpacePanning = true;
   controls.enableDamping = true;
   controls.dampingFactor = 0.12;
   controls.rotateSpeed = 0.8;
