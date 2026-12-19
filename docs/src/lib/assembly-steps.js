@@ -29,7 +29,7 @@ const polar = (r, a, z) => [r * Math.cos(a), r * Math.sin(a), z];
 // Parts the guide can show (the module model's part ids, plus the magnet inside the drum-flange), and
 // the props it adds.
 export const PART_IDS = ['enclosure', 'plate', 'retainer', 'retainerScrews', 'nuts', 'tabScrews', 'tabScrewBottom', 'boardScrew',
-  'motor', 'hall', 'board', 'cap', 'capScrews', 'drumFlange', 'rotor', 'wires', 'drum', 'flaps', 'magnet',
+  'motor', 'hall', 'board', 'cap', 'drumFlange', 'rotor', 'wires', 'drum', 'flaps', 'magnet',
   // a wide module's own parts
   'drumRing', 'endCap', 'endCapScrews', 'endCapScrewBottom'];
 export const PROP_IDS = ['glueDrum', 'glueMagnet', 'glueCap', 'clamp'];

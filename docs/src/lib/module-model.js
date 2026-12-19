@@ -504,7 +504,8 @@ function buildEndCap(m, extra) {
   return g;
 }
 
-// Two M1.6 screws hold the socket cap to the gearbox, through counterbored holes over the gearbox posts.
+// The socket cap has two counterbored holes over the gearbox posts (screws can go in them, but the cap is
+// glued on, so the model has none).
 const CAP_SCREWS = [[-2.8, 3.8], [2.8, -3.8]];
 function buildCap(m) {
   const g = new THREE.Group();
@@ -513,18 +514,6 @@ function buildCap(m) {
   // Two keys, 2.2 and 1.2 wide, fit the matching slots in the motor boss's end, so the cap goes on one way.
   g.add(mesh(prism(rect(-8.5, -1.1, -6.1, 1.1), 29.53, 30.93), m.cap));
   g.add(mesh(prism(rect(6.1, -0.6, 8.5, 0.6), 29.53, 30.93), m.cap));
-  return g;
-}
-
-function buildCapScrews(m) {
-  const g = new THREE.Group();
-  const bin = new Bin();
-  for (const [x, y] of CAP_SCREWS) {
-    bin.add(m.darkSteel, zCyl(1.45, 31.53, 32.43, 0, 20).translate(x, y, 0)); // head, Ø2.9 × 0.9
-    bin.add(m.hole, new THREE.CircleGeometry(0.45, 4).translate(x, y, 32.44)); // cross recess
-    bin.add(m.darkSteel, zCyl(0.8, 27.53, 31.53, 0, 12).translate(x, y, 0));
-  }
-  g.add(bin.build());
   return g;
 }
 
@@ -1122,7 +1111,6 @@ export async function buildModule({ size = '33', faces } = {}) {
     hall: part('hall', buildHall(m)),
     board: part('board', buildBoard(m)),
     cap: part('cap', buildCap(m)),
-    capScrews: part('capScrews', buildCapScrews(m)),
     // On a wide module the drum-flange's place is drum-near's (the disc with the magnet), and the drum's is
     // drum-far's; the drum-ring and the end cap are its own.
     drumFlange: part('drumFlange', extra ? buildWideNear(m) : buildFlange(m)),
@@ -1134,13 +1122,13 @@ export async function buildModule({ size = '33', faces } = {}) {
     parts.endCap = part('endCap', buildEndCap(m, extra));
     // Its three tab screws into the lugs at the far end: two from the top, one from below. Each screw is
     // a direct child, so the guide can turn it about its own axis.
-    const capScrews = (list) => {
+    const tabScrewsAt = (list) => {
       const group = new THREE.Group();
       for (const [x, y, dir, length] of list) group.add(...screws(m, [[[x, y, 45.5 + extra], [0, dir, 0]]], length).children);
       return group;
     };
-    parts.endCapScrews = part('endCapScrews', capScrews(TAB_SCREWS.filter(([, , dir]) => dir < 0)));
-    parts.endCapScrewBottom = part('endCapScrewBottom', capScrews(TAB_SCREWS.filter(([, , dir]) => dir > 0)));
+    parts.endCapScrews = part('endCapScrews', tabScrewsAt(TAB_SCREWS.filter(([, , dir]) => dir < 0)));
+    parts.endCapScrewBottom = part('endCapScrewBottom', tabScrewsAt(TAB_SCREWS.filter(([, , dir]) => dir > 0)));
   }
   // Wall plate screws travel with the plate.
   parts.plate.add(screws(m, [[[-48, 3.5, 30], [-1, 0, 0]], [[-48, -8.5, 10], [-1, 0, 0]]], 18, { wood: true }));

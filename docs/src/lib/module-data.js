@@ -222,7 +222,7 @@ export const FOOTPRINTS = [
 // stay plugged in to the motor and the hall sensor.
 export const PLATE_RELEASE = 21; // mm the wall plate slides to free the rails from its teeth
 export const EXPLODE = {
-  plate: [[[0, 0, -PLATE_RELEASE], [0.0, 0.1]], [[-14, 0, 0], [0.1, 0.18]], [[0, 0, 125], [0.18, 0.42]]],
+  plate: [[[0, 0, -PLATE_RELEASE], [0.0, 0.1]], [[-14, 0, 0], [0.1, 0.18]], [[0, 0, 100], [0.18, 0.42]]],
   boardScrew: [[[-24, 0, 0], [0.2, 0.36]]],
   tabScrews: [[[0, 24, 0], [0.04, 0.24]]],
   tabScrewBottom: [[[0, -24, 0], [0.04, 0.24]]],
@@ -234,10 +234,9 @@ export const EXPLODE = {
   motor: [[[0, 0, -62], [0.26, 0.58]]],
   hall: [[[0, 0, -30], [0.3, 0.52]], [[0, -12, 0], [0.5, 0.62]]],
   board: [[[0, 0, -50], [0.36, 0.6]], [[0, 30, 0], [0.6, 0.74]]],
-  rotor: [[[0, 0, 92], [0.44, 0.82]]],
+  rotor: [[[0, 0, 72], [0.44, 0.82]]],
   cap: [[[0, 0, 34], [0.64, 0.84]]],
-  capScrews: [[[0, 0, 44], [0.6, 0.82]]],
-  drumFlange: [[[0, 0, 48], [0.6, 0.84]]],
+  drumFlange: [[[0, 0, 40], [0.6, 0.84]]],
 };
 
 /** How far a part has moved (0–1) at slider value e, eased in and out over its own stretch. */
