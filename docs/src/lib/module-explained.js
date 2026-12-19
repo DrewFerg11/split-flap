@@ -150,13 +150,11 @@ export async function mountModule(root) {
   const camera = new THREE.PerspectiveCamera(28, 4 / 3, 5, 3000);
   const controls = new OrbitControls(camera, canvas);
   controls.enablePan = false;
-  // Zoom with ctrl/⌘ + scroll or a pinch; a plain scroll still scrolls the page.
+  // The scroll wheel or a pinch over the model zooms it.
   controls.enableZoom = true;
-  controls.zoomSpeed = 0.3; // ctrl + wheel counts as a pinch, which three.js speeds up tenfold
+  controls.zoomSpeed = 1;
   controls.minDistance = 35;
   controls.maxDistance = 1200;
-  const onWheel = (event) => { if (!event.ctrlKey && !event.metaKey) event.stopPropagation(); };
-  stageEl.addEventListener('wheel', onWheel, { capture: true });
   controls.enableDamping = true;
   controls.dampingFactor = 0.12;
   controls.rotateSpeed = 0.8;
@@ -506,7 +504,6 @@ export async function mountModule(root) {
     onView.disconnect();
     themeWatch.disconnect();
     controls.dispose();
-    stageEl.removeEventListener('wheel', onWheel, { capture: true });
     root.removeEventListener('click', onClick);
     explodeInput.removeEventListener('input', onExplode);
     canvas.removeEventListener('pointermove', onMove);

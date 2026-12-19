@@ -253,12 +253,10 @@ export async function mountAssembly(root) {
   controls.enableDamping = true;
   controls.dampingFactor = 0.12;
   controls.rotateSpeed = 0.8;
-  controls.enableZoom = true; // ctrl/⌘ + scroll or pinch; a plain scroll scrolls the page
-  controls.zoomSpeed = 0.3;
+  controls.enableZoom = true; // the scroll wheel or a pinch over the model zooms it
+  controls.zoomSpeed = 1;
   controls.minDistance = 35;
   controls.maxDistance = 900;
-  const onWheel = (event) => { if (!event.ctrlKey && !event.metaKey) event.stopPropagation(); };
-  stageEl.addEventListener('wheel', onWheel, { capture: true });
   const toScene = (p) => new THREE.Vector3(...p).applyMatrix4(moduleRoot.matrix);
   function pose(view) {
     const { dir, target, distance } = view;
@@ -479,7 +477,6 @@ export async function mountAssembly(root) {
     onView.disconnect();
     themeWatch.disconnect();
     controls.dispose();
-    stageEl.removeEventListener('wheel', onWheel, { capture: true });
     root.removeEventListener('click', onClick);
     envMap.dispose();
     pmrem.dispose();
