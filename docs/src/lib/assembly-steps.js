@@ -21,7 +21,7 @@
 //   slack    the cables' slack looped through the board bay, growing or tucked away (mm)
 //   arrow    an arrow showing which way something goes
 //   callout  a label with a leader line
-import { FLAPS, STEP, REST, PIN_R, HALL, MAGNET_AT_REST, MARK_AT, BOARD, CONNECTORS, flapDirection, boardYZ, WIDE, WIDE_ITEMS, WIDE_KEY_AT as WIDE_KEY_AT_REST } from './module-data.js';
+import { FLAPS, STEP, REST, PIN_R, HALL, MAGNET_AT_REST, MARK_AT, BOARD, CONNECTORS, flapDirection, boardYZ, WIDE, WIDE_ITEMS, GUIDE_FACES, WIDE_KEY_AT as WIDE_KEY_AT_REST } from './module-data.js';
 
 const deg = (d) => (d * Math.PI) / 180;
 const polar = (r, a, z) => [r * Math.cos(a), r * Math.sin(a), z];
@@ -34,8 +34,8 @@ export const PART_IDS = ['enclosure', 'plate', 'retainer', 'retainerScrews', 'nu
   'drumRing', 'endCap', 'endCapScrews', 'endCapScrewBottom'];
 export const PROP_IDS = ['glueDrum', 'glueMagnet', 'glueCap', 'clamp'];
 
-export const ITEMS = ['', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?\'-:/&', 'yellow', 'blue', 'orange', 'green', 'red', 'white'];
-const flapName = (k) => (k === 0 ? 'blank' : ITEMS[k].length > 1 ? ITEMS[k] + ' (colour)' : ITEMS[k]);
+// The guide's flaps are numbered 1–52 in drum order (GUIDE_FACES); flap 1 goes in at the marks.
+export const ITEMS = GUIDE_FACES[33];
 
 // Flaps go in at the top of the drum. Turning the drum forward one step brings the next pin hole there.
 // At the start the blank's hole (the marks) is at the station: the drum is 13 steps back from rest.
@@ -85,8 +85,22 @@ function flapTimes(slow, quick, insertShare) {
   });
 }
 // Schedule for step 3: the first two flaps slowly, speeding up to full speed by the fifth.
-const FLAP_TIMES = flapTimes(2.4, 0.18, 0.62);
+const FLAP_TIMES = flapTimes(4.5, 0.18, 0.7);
 const FLAPS_END = FLAP_TIMES.at(-1).start + FLAP_TIMES.at(-1).insert + FLAP_TIMES.at(-1).turn;
+
+// When every flap is in: the drum turns once round and on to rest with the flaps hanging as they fell in,
+// then (the drum still) they fall into place to show flap 1 at the front, as on the finished module.
+const FILLED = { turn: 6, settle: 1.6, done: 2, get duration() { return 0.4 + this.turn + 0.2 + this.settle + this.done; } };
+function filled(end, start, done, anchor) {
+  const settleAt = end + 0.4 + FILLED.turn + 0.2;
+  return [
+    { type: 'turn', from: start + FLAPS, to: 2 * FLAPS, start: end + 0.4, dur: FILLED.turn },
+    { type: 'settle', start: settleAt, dur: FILLED.settle },
+    { type: 'callout', text: done, anchor, on: 'drum', start: settleAt + FILLED.settle, dur: FILLED.done },
+  ];
+}
+// The stages a 33 mm flap goes in by, as fractions of its time (see flapPose).
+export const FLAP_STAGES = { approach: 0, release: 0.42, forward: 0.66 };
 
 export const STEPS = [
   {
@@ -133,7 +147,7 @@ export const STEPS = [
   {
     id: 'flaps',
     title: 'Add the flaps in order',
-    text: 'Start with the blank flap at the marks on the drum and the drum-flange: spring its two pins into the pin holes. Turn the drum forward one hole and add flap 1, then 2, 3 and so on round the drum, in drum order. Keep them in order: the firmware counts flaps from the blank, so one flap out of place shifts every character after it.',
+    text: 'Start with flap 1 at the marks on the drum and the drum-flange (on a real drum, that is the blank). Hold it straight out from the drum and bow it a little, so both its tabs draw in between the drum’s end walls; line them up with the marked holes and let the bow out, and the tabs spring into the holes. Lay the flap forward, out of the way. Turn the drum forward one hole and add flap 2, then 3, 4 and so on round the drum, in drum order. Keep them in order: the firmware counts flaps from the blank, so one flap out of place shifts every character after it.',
     parts: ['Drum assembly', '52 flaps, in drum order'],
     tools: [],
     consumables: [],
@@ -141,14 +155,17 @@ export const STEPS = [
     drum: START_STEPS,
     placed: ['drum', 'drumFlange', 'magnet'],
     adds: ['flaps'],
-    duration: FLAPS_END + 3.2,
+    duration: FLAPS_END + FILLED.duration,
     timeline: [
       { type: 'flaps', schedule: FLAP_TIMES, arrows: 3,
-        callouts: [0, 1, 2, 3, 4].map((k) => `Flap ${k}: ${flapName(k)}${k === 0 ? ', at the marks' : ''}`) },
+        callouts: [0, 1, 2].map((k) => `Flap ${ITEMS[k]}`), // flap 0's are its stages, below
+        stages: [
+          { from: FLAP_STAGES.approach, text: 'Flap 1, straight out, bowed: both tabs draw in', z: 24 },
+          { from: FLAP_STAGES.release, text: 'Let the bow out: the tabs spring into the marked holes', z: 24 },
+          { from: FLAP_STAGES.forward, text: 'Lay it forward, out of the way of the next', z: 24 },
+        ] },
       { type: 'callout', text: 'In order: the firmware counts from the blank', anchor: [0, -24, 24], start: FLAP_TIMES[FULL_SPEED_AT].start, dur: 5 },
-      // When every flap is in, turn the drum on to rest: the blank shows at the front.
-      { type: 'turn', from: START_STEPS + FLAPS, to: 2 * FLAPS, start: FLAPS_END + 0.2, dur: 2.2 },
-      { type: 'callout', text: 'Done: the blank’s two black halves meet at the marks', anchor: polar(18.25, MARK_AT, 40.7), on: 'drum', start: FLAPS_END + 2.2, dur: 1.0 },
+      ...filled(FLAPS_END, START_STEPS, 'Done: flap 1 at the front', polar(18.25, MARK_AT, 40.7)),
     ],
   },
   {
@@ -315,8 +332,7 @@ const W = WIDE;
 // The stages a wide flap goes in by, as fractions of its time (see wideFlapPose).
 export const WIDE_STAGES = { tab: 0, middle: 0.16, turn: 0.32, bow: 0.46, lower: 0.56, slot: 0.64, flip: 0.74 };
 const WIDE_START = START_STEPS;
-const wideName = (k) => (k === 0 ? 'blank' : WIDE_ITEMS[k].startsWith('c:') ? WIDE_ITEMS[k].slice(2) + ' (colour)' : WIDE_ITEMS[k] === '—' ? 'divider' : WIDE_ITEMS[k] || 'blank');
-export const WIDE_NAMES = WIDE_ITEMS.map((item) => (item.startsWith('c:') ? item.slice(2) : item));
+const wideName = (k) => GUIDE_FACES[200][k];
 // The first two flaps slowly, each in its stages, speeding up to full speed by the fifth.
 const WIDE_FLAP_TIMES = flapTimes(10, 0.5, 0.82);
 /** When the first flap reaches a stage (seconds into the step). */
@@ -384,7 +400,7 @@ export const WIDE_STEPS = [
   {
     id: 'flaps',
     title: 'Add the flaps in order',
-    text: 'Start with the blank flap at the marks. Hold it straight out from the drum, tilted so its far end is up, and put its near tab into the marked hole in drum-near first. Then seat the middle: the knuckle goes into the drum-ring’s keyhole. Turn the flap 90° backwards: its far end now rests on drum-far’s wall. Bow the far half of the flap up a little, keeping the far tab level: the bow pulls the tab in, clear of the wall, in line with the hole. Let the bow out and the tab slides into drum-far’s hole. Then rotate the flap 180° to the front, out of the way, to make room for the next. Turn the drum forward one hole and add flap 1, then 2, 3 and so on round the drum, in drum order.',
+    text: 'Start with flap ONE at the marks (on a real drum, that is the blank). Hold it straight out from the drum, tilted so its far end is up, and put its near tab into the marked hole in drum-near first. Then seat the middle: the knuckle goes into the drum-ring’s keyhole. Turn the flap 90° backwards: its far end now rests on drum-far’s wall. Bow the far half of the flap up a little, keeping the far tab level: the bow pulls the tab in, clear of the wall, in line with the hole. Let the bow out and the tab slides into drum-far’s hole. Then rotate the flap 180° to the front, out of the way, to make room for the next. Turn the drum forward one hole and add flap 1, then 2, 3 and so on round the drum, in drum order. With every flap in, turn the drum once round and on to rest: the flaps fall into place, flap ONE at the front.',
     parts: ['Drum', '52 flaps, in drum order'],
     tools: [],
     consumables: [],
@@ -401,12 +417,12 @@ export const WIDE_STEPS = [
     drum: WIDE_START,
     placed: ['drum', 'drumRing', 'drumFlange', 'magnet'],
     adds: ['flaps'],
-    duration: WIDE_FLAPS_END + 3.2,
+    duration: WIDE_FLAPS_END + FILLED.duration,
     timeline: [
       { type: 'flaps', schedule: WIDE_FLAP_TIMES, arrows: 3, at: 60,
-        callouts: [0, 1, 2].map((k) => `Flap ${k}: ${wideName(k)}${k === 0 ? ', at the marks' : ''}`),
+        callouts: [0, 1, 2].map((k) => `Flap ${wideName(k)}`), // flap 0's are its stages, below
         stages: [
-          { from: WIDE_STAGES.tab, text: 'Flap 0 (blank), tilted: near tab into the marked hole first', z: 12 },
+          { from: WIDE_STAGES.tab, text: 'Flap ONE, tilted: near tab into the marked hole first', z: 12 },
           { from: WIDE_STAGES.middle, text: 'Then the middle: the knuckle into the drum-ring', z: W.ring.z0 },
           { from: WIDE_STAGES.turn, text: 'Turn it 90° backwards: the far end rests on drum-far’s wall', z: W.farDisc[0] - 6 },
           { from: WIDE_STAGES.bow, text: 'Bow the far half up: the tab stays level and comes in, clear of the wall', z: 160 },
@@ -415,9 +431,7 @@ export const WIDE_STEPS = [
           { from: WIDE_STAGES.flip, text: 'Rotate it 180° to the front, out of the way of the next', z: 108 },
         ] },
       { type: 'callout', text: 'In order: the firmware counts from the blank', anchor: [0, -24, 108], start: WIDE_FLAP_TIMES[FULL_SPEED_AT].start, dur: 5 },
-      // With every flap in, they settle from lying forward to how they rest, as the drum turns to rest.
-      { type: 'settle', start: WIDE_FLAPS_END + 0.2, dur: 2.2 },
-      { type: 'turn', from: WIDE_START + FLAPS, to: 2 * FLAPS, start: WIDE_FLAPS_END + 0.2, dur: 2.2 },
+      ...filled(WIDE_FLAPS_END, WIDE_START, 'Done: flap ONE at the front', polar(18.25, MARK_AT, W.farDisc[1])),
     ],
   },
   ...ENCLOSURE_STEPS(['cap', 'wire', 'motor']),
@@ -602,11 +616,47 @@ export function cameraAt(i, t, size = '33') {
   return step.cameras.filter((c) => c.at <= t).at(-1) || step.cameras[0];
 }
 
-/** Where a flap lies while it goes in: it comes down from outside onto its pins, tipped a little. */
-export function flapPose(k, drumSteps, progress) {
+// While the drum is being filled, a loaded flap lies as it fell in, not as it rests in the enclosure (the
+// flap wall isn't there yet): forward over the front from where it went in, hanging below the front,
+// draped back along the drum coming up the back, and flopping over to the front as its hinge passes the
+// top. One continuous rule, so a flap the drum carries round never jumps. Hinge angles in degrees from
+// the front, upward.
+export const LOADING = { overFrom: 125, overTo: 95, drapeTo: 180 };
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const smoothstep = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+/** Which way a loaded flap lies while the drum is being filled (radians). */
+export function loadingDirection(theta) {
+  const a = ((((theta * 180) / Math.PI) % 360) + 360) % 360, base = theta - deg(a); // theta = base + a
+  const { overFrom, overTo, drapeTo } = LOADING;
+  if (a <= overTo) return theta - deg(90); // forward over the front, down to hanging at the front
+  if (a < overFrom) return theta + deg(90) - deg(180) * smoothstep((overFrom - a) / (overFrom - overTo)); // over the top
+  if (a <= drapeTo) return theta + deg(90); // draped back along the drum
+  return base + deg(270); // hanging below
+}
+/** A loaded flap's way: as it fell in, then (settle 0–1, the drum at rest) falling to how it rests. */
+function loadedWay(theta, settle) {
+  const fell = loadingDirection(theta);
+  return fell + wrap(flapDirection(theta) - fell) * settle;
+}
+
+// A 33 mm flap goes in in stages (fractions of its time, FLAP_STAGES): held straight out from the drum
+// and bowed so both its tabs draw in between the drum's end walls, it comes down to its holes
+// (approach); the bow lets out and the tabs spring in (release); it is laid forward, out of the way of the
+// next (forward).
+export const FLAP_LIFT = { bow: 6.5 }; // its two tabs come in about 1.6 mm each
+/**
+ * Where a 33 mm flap lies while it goes in (see FLAP_STAGES). `settle` (0–1) is how far loaded flaps have
+ * fallen from how they went in to how they rest: 0 while the drum is being filled and turned, 1 once it
+ * is at rest (evaluate() gives it as state.flapSettle).
+ */
+export function flapPose(k, drumSteps, progress, settle) {
   const theta = REST + k * STEP - drumSteps * STEP; // its pin hole, round the axis
-  const out = (1 - progress) * 20;
-  return { theta, out, tilt: (1 - progress) * deg(25), direction: flapDirection(theta), z: 0 };
+  const { release, forward } = FLAP_STAGES;
+  const p = progress;
+  const span = (s0, s1) => ease(clamp01((p - s0) / (s1 - s0)));
+  const a = span(0, release), b = span(release, forward), c = span(forward, 1);
+  const direction = p < 1 ? theta - deg(90) * c : loadedWay(theta, settle);
+  return { theta, out: (1 - a) * 20, tilt: 0, direction, z: 0, lift: { tilt: 0, bend: 0, bow: FLAP_LIFT.bow * (1 - b) } };
 }
 
 // A wide flap goes in in stages (fractions of its time, WIDE_STAGES):
@@ -618,36 +668,13 @@ export function flapPose(k, drumSteps, progress) {
 //   lower   with the bow held, the tab comes down into line with the hole;
 //   slot    the bow lets out and the tab slides into drum-far's hole;
 //   flip    the flap rotates 180° to the front, out of the way of the next.
-// Loaded flaps lie forward over the front until the whole drum is done (loadedOffset); then a settle
-// action lets them fall to how they rest (flapDirection).
+// Loaded flaps lie as they fell in (loadingDirection) until the drum is filled, turned and at rest; then
+// a settle action lets them fall to how they rest (flapDirection).
 // `lift` raises the flap off the drum (mm, outward): `tilt` along the whole flap from the near end, `bend`
 // along its far half from the drum-ring, `bow` an arch over its far half (its far end coming in as it
 // rises); the player bends the flap's mesh by it.
 export const WIDE_LIFT = { tilt: 14, bend: 2.5, bow: 9.5 }; // bend: the far tab on drum-far's rim; bow: ~2.2 mm in
-const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const smoothstep = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
-// Where loaded flaps lie forward: fully between these hinge angles (degrees from the front, upward), fading
-// to resting over a band either side, so a flap the drum carries across an edge turns smoothly. The bands
-// keep clear of the front (where flapDirection falls) and of where the two ways a flap could lie are
-// opposite, so the offset never has to choose a side.
-export const LOADED_ZONE = { from: [3.46, 30], to: [110, 150] };
-/**
- * How far a loaded wide flap lies from its resting way (radians) while the drum is being filled: forward
- * over the front (hinge angle − 90°) in LOADED_ZONE, nothing outside it, smoothly between.
- */
-export function loadedOffset(theta) {
-  const a = ((((theta * 180) / Math.PI) % 360) + 360) % 360;
-  const { from: [f0, f1], to: [t0, t1] } = LOADED_ZONE;
-  const w = smoothstep((a - f0) / (f1 - f0)) * smoothstep((t1 - a) / (t1 - t0));
-  return w ? wrap(theta - deg(90) - flapDirection(theta)) * w : 0;
-}
-/** Which way a loaded wide flap lies while the drum is being filled. */
-export const loadedDirection = (theta) => flapDirection(theta) + loadedOffset(theta);
-/**
- * Where a wide flap lies while it goes in (see WIDE_STAGES). `settle` (0–1) is how far loaded flaps have
- * fallen from lying forward to resting: 0 while the drum is being filled, 1 once it is done (evaluate()
- * gives it as state.flapSettle).
- */
+/** Where a wide flap lies while it goes in (see WIDE_STAGES); `settle` as for flapPose. */
 export function wideFlapPose(k, drumSteps, progress, settle) {
   const theta = REST + k * STEP - drumSteps * STEP;
   const { middle, turn, bow, slot, flip } = WIDE_STAGES;
@@ -663,7 +690,7 @@ export function wideFlapPose(k, drumSteps, progress, settle) {
     // Straight out, 90° backwards, then 180° to the front.
     direction = p < flip ? theta + deg(90) * c : theta + deg(90) - deg(180) * e;
   } else {
-    direction = flapDirection(theta) + loadedOffset(theta) * (1 - settle);
+    direction = loadedWay(theta, settle);
   }
   return {
     theta, out, tilt: 0, direction, z,

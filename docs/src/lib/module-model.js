@@ -603,19 +603,21 @@ function flapGeometry(F = FLAP) {
     outline.push([-tail, k.z1], [-tail + k.edge, k.z1], [-tail + k.edge, k.z0], [-tail, k.z0]);
     holes.push([[k.slot[0], k.z0], [k.slot[0], k.z1], [k.slot[1], k.z1], [k.slot[1], k.z0]]);
   }
-  // The faces as triangles, each three [x, z] points. A wide flap bends along its length while it goes
-  // in (see bendFlaps), so its outline gets points every few mm along z and its faces are built in bands
-  // across it; the 33's flap stays one piece.
+  // The faces as triangles, each three [x, z] points. A flap bends along its length while it goes in
+  // (see bendFlaps), so its outline gets points every few mm along z and its faces are built in bands
+  // across it (kept clear of a wide flap's knuckle slot).
   let edgeOutline = outline;
   const faces = [];
   const triangulate = (poly, hs) => {
     const pts = [...poly, ...hs.flat()];
     for (const ids of THREE.ShapeUtils.triangulateShape(poly.map(v2), hs.map((h) => h.map(v2)))) faces.push(ids.map((i) => pts[i]));
   };
-  if (knuckle) {
+  if (F.bow) {
     const cuts = [];
-    for (let z = z0; z < z1; z += 4) if (z <= knuckle.z0 - 0.3 || z >= knuckle.z1 + 0.3) cuts.push(z);
-    cuts.push(knuckle.z0 - 0.3, knuckle.z1 + 0.3, z1);
+    const clear = (z) => !knuckle || z <= knuckle.z0 - 0.3 || z >= knuckle.z1 + 0.3;
+    for (let z = Math.min(z0, F.tabZ0 ?? 7.9); z < z1; z += F.bandStep) if (clear(z)) cuts.push(z);
+    if (knuckle) cuts.push(knuckle.z0 - 0.3, knuckle.z1 + 0.3);
+    cuts.push(z1, F.tabZ1 ?? 39.9);
     const bands = [...new Set(cuts)].sort((a, b) => a - b);
     edgeOutline = densifyZ(outline, bands);
     for (let i = 0; i + 1 < bands.length; i++) {
@@ -680,24 +682,29 @@ function flapGeometry(F = FLAP) {
 }
 
 /**
- * A wide flap bends while it goes in (see wideFlapPose). Per flap: aLiftDir (xy), the way off the drum in
- * the flap's own axes; aLift, how far it is raised by tilting the whole flap from the near end (x), by
- * bending its far half up from the drum-ring (y), and by bowing its far half (z): an arch whose far end
- * comes in toward the middle as it rises, by about (pi h)^2 / 4L. Its declarations go in before main(),
- * so they don't depend on what else is put after #include <common>.
+ * A flap bends while it goes in (see flapPose and wideFlapPose). Per flap: aLiftDir (xy), the way off the
+ * drum in the flap's own axes; aLift, how far it is raised by tilting the whole flap from the near end
+ * (x), by bending its far half up from the middle (y, wide flaps), and how high it is bowed (z): an arch
+ * out of its face over the stretch in flap.bow, whose ends draw in as it rises. The declarations go in
+ * before main(), so they don't depend on what else is put after #include <common>.
  */
 function bendFlaps(shader, flap) {
-  if (!flap.knuckle) return;
-  const mid = (flap.knuckle.z0 + flap.knuckle.z1) / 2;
+  if (!flap.bow) return;
+  const mid = flap.knuckle ? (flap.knuckle.z0 + flap.knuckle.z1) / 2 : (flap.z0 + flap.z1) / 2;
   shader.uniforms.uFlapZ = { value: new THREE.Vector3(flap.z0, mid, flap.z1) };
+  shader.uniforms.uBow = { value: new THREE.Vector3(flap.bow.z0, flap.bow.z1, flap.bow.anchor) };
   shader.vertexShader = shader.vertexShader
-    .replace('void main() {', 'attribute vec2 aLiftDir;\nattribute vec3 aLift;\nuniform vec3 uFlapZ;\nvoid main() {')
+    .replace('void main() {', 'attribute vec2 aLiftDir;\nattribute vec3 aLift;\nuniform vec3 uFlapZ;\nuniform vec3 uBow;\nvoid main() {')
     .replace('#include <begin_vertex>', `#include <begin_vertex>
-  float farLen = uFlapZ.z - uFlapZ.y;
-  float u = clamp((position.z - uFlapZ.y) / farLen, 0.0, 1.0);
-  float lift = aLift.x * (position.z - uFlapZ.x) / (uFlapZ.z - uFlapZ.x) + aLift.y * u + aLift.z * sin(PI * u);
-  transformed.z -= u * PI * PI * aLift.z * aLift.z / (4.0 * farLen);
-  transformed.xy += aLiftDir * lift;`);
+  // Tilt (whole flap, from the near end) and bend (far half, from the middle): off the drum.
+  float u = clamp((position.z - uFlapZ.y) / (uFlapZ.z - uFlapZ.y), 0.0, 1.0);
+  transformed.xy += aLiftDir * (aLift.x * (position.z - uFlapZ.x) / (uFlapZ.z - uFlapZ.x) + aLift.y * u);
+  // Bow: an arch over the bowing stretch, out of the flap's face (its -y side); its ends draw in toward
+  // the anchor by the length the arch takes up, about (pi h)^2 / 4L.
+  float bowLen = uBow.y - uBow.x;
+  float zc = clamp(position.z, uBow.x, uBow.y);
+  transformed.z -= (zc - uBow.z) * PI * PI * aLift.z * aLift.z / (4.0 * bowLen * bowLen);
+  transformed.y -= aLift.z * sin(PI * (zc - uBow.x) / bowLen);`);
 }
 
 /** A face material that reads its atlas cell from a per-flap attribute. */
@@ -724,7 +731,7 @@ async function buildFlaps(m, set = FLAP_SETS[33]) {
   geometry.setAttribute('aFront', new THREE.InstancedBufferAttribute(front, 2));
   geometry.setAttribute('aBack', new THREE.InstancedBufferAttribute(back, 2));
   let edge = m.flapEdge;
-  if (set.flap.knuckle) {
+  if (set.flap.bow) {
     geometry.setAttribute('aLiftDir', new THREE.InstancedBufferAttribute(new Float32Array(FLAPS * 2), 2).setUsage(THREE.DynamicDrawUsage));
     geometry.setAttribute('aLift', new THREE.InstancedBufferAttribute(new Float32Array(FLAPS * 3), 3).setUsage(THREE.DynamicDrawUsage));
     edge = m.flapEdge.clone();
@@ -1020,7 +1027,7 @@ function buildWires(m) {
  * Build every part. Returns the root group (design coordinates mapped into the scene: x → toward the
  * viewer, y → up, z → to the left) and the parts by id.
  */
-export async function buildModule({ size = '33' } = {}) {
+export async function buildModule({ size = '33', faces } = {}) {
   const { extra } = SIZES[size];
   const m = makeMaterials();
   const root = new THREE.Group();
@@ -1067,7 +1074,9 @@ export async function buildModule({ size = '33' } = {}) {
   parts.plate.add(screws(m, [[[-48, 3.5, 30], [-1, 0, 0]], [[-48, -8.5, 10], [-1, 0, 0]]], 18, { wood: true }));
   // Rotor: the drum turns; the flaps hang from its pins but lie according to gravity, so they sit beside it.
   const spin = extra ? buildWideFar(m) : buildDrum(m);
-  const flaps = await buildFlaps(m, extra ? FLAP_SETS.wide : FLAP_SETS[33]);
+  // `faces` (52 texts, flap 0 first) replaces what the size's flaps normally show.
+  const set = extra ? FLAP_SETS.wide : FLAP_SETS[33];
+  const flaps = await buildFlaps(m, faces ? { ...set, items: faces } : set);
   parts.rotor.add(spin, flaps);
   const flangeSpin = parts.drumFlange.children[0];
   const ringSpin = parts.drumRing?.children[0] || null;
