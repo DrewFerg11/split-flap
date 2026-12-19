@@ -1,0 +1,77 @@
+// Render the 33 mm module film (src/lib/module-film.js) to an MP4: serves the built site, opens Inside a
+// module with ?film in headless Chrome, takes every frame in order and pipes them to ffmpeg.
+//
+//   npm run build
+//   npm run film -- --out C:/Videos/module-33.mp4            (3840 × 2160, 60 fps)
+//   npm run film -- --out stills/module.mp4 --stills 5,12,30   (PNGs at those seconds, no video)
+//   --scale 1 renders 1920 × 1080, faster.
+//
+// Needs Google Chrome and ffmpeg on the PATH.
+import { chromium } from 'playwright-core';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const docs = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const arg = (name, fallback) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : fallback; };
+const out = resolve(arg('out', 'module-33.mp4'));
+const scale = Number(arg('scale', '2'));
+const stills = arg('stills', '').split(',').filter(Boolean).map(Number);
+const port = Number(arg('port', '4417'));
+const url = `http://localhost:${port}/split-flap/guide/module/?film`;
+
+const server = spawn(`npx astro preview --port ${port}`, { cwd: docs, shell: true, stdio: 'ignore' });
+const stop = () => { if (process.platform === 'win32') spawn('taskkill', ['/pid', String(server.pid), '/T', '/F'], { stdio: 'ignore' }); else server.kill(); };
+
+let browser;
+try {
+  for (let i = 0; ; i++) {
+    try { if ((await fetch(url)).ok) break; } catch { /* not up yet */ }
+    if (i > 60) throw new Error(`no site at ${url}: run npm run build first`);
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11'] });
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: scale });
+  page.on('pageerror', (e) => console.error('page error:', e.message));
+  await page.goto(url);
+  await page.locator('[data-module-explained][data-size="33"]').scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => window.mxFilm?.ready, null, { timeout: 180_000 });
+  const { frames, fps } = await page.evaluate(() => ({ frames: window.mxFilm.frames, fps: window.mxFilm.fps }));
+  await mkdir(dirname(out), { recursive: true });
+
+  if (stills.length) {
+    // Run the frames in order up to each still (the camera eases frame to frame), drawing only the stills.
+    const want = new Set(stills.map((s) => Math.round(s * fps)));
+    const last = Math.max(...want);
+    for (let i = 0; i <= last; i++) {
+      await page.evaluate(([n, draw]) => window.mxFilm.frame(n, draw), [i, want.has(i)]);
+      if (want.has(i)) {
+        const file = out.replace(/\.mp4$/i, '') + `-${(i / fps).toFixed(1)}s.png`;
+        await writeFile(file, await page.screenshot({ type: 'png' }));
+        console.log(file);
+      }
+    }
+  } else {
+    const ffmpeg = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'png', '-framerate', String(fps), '-i', '-',
+      '-c:v', 'libx264', '-preset', 'slow', '-crf', '15', '-pix_fmt', 'yuv420p', '-r', String(fps), '-movflags', '+faststart', out],
+    { stdio: ['pipe', 'inherit', 'inherit'] });
+    const started = Date.now();
+    for (let i = 0; i < frames; i++) {
+      await page.evaluate((n) => window.mxFilm.frame(n), i);
+      if (!ffmpeg.stdin.write(await page.screenshot({ type: 'png' }))) await once(ffmpeg.stdin, 'drain');
+      if (i % fps === 0 || i === frames - 1) {
+        const left = ((Date.now() - started) / (i + 1)) * (frames - i - 1) / 1000;
+        process.stdout.write(`\rframe ${i + 1} of ${frames}, about ${Math.ceil(left / 60)} min left   `);
+      }
+    }
+    ffmpeg.stdin.end();
+    const [code] = await once(ffmpeg, 'close');
+    if (code !== 0) throw new Error(`ffmpeg exited with ${code}`);
+    console.log(`\n${out}`);
+  }
+} finally {
+  await browser?.close();
+  stop();
+}

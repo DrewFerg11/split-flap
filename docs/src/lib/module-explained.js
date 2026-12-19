@@ -200,7 +200,8 @@ export async function mountModule(root) {
   let enclosureMode = 'solid', hovered = null, selected = null;
   let fly = null; // camera transition
   // Two modules: the next one in the row joins this one's far side; the slider then joins them.
-  let pair = false, join = 1, joining = false, next = null, nextLoading = null;
+  let pair = false, join = 1, joining = false, next = null, nextLoading = null, joinGap = JOIN_GAP;
+  let glass = null; // enclosure opacity set by the film; null follows the Enclosure buttons
 
   const say = (text) => { status.textContent = text; };
   // The flaps travel with the drum; the access slot is part of the enclosure.
@@ -318,23 +319,23 @@ export async function mountModule(root) {
     poseDrum(model);
     hallMaterial.emissive.set(hallActive(alpha) ? '#2bd46a' : '#000000');
     hallMaterial.emissiveIntensity = hallActive(alpha) ? 1.4 : 0;
-    const see = enclosureMode === 'glass';
+    // `glass` (an opacity) overrides the Enclosure buttons, for the film.
+    const see = glass !== null ? glass < 1 : enclosureMode === 'glass', opacity = glass ?? (see ? 0.2 : 1);
+    const clear = (mat) => { mat.transparent = see; mat.opacity = opacity; mat.depthWrite = !see; };
     parts.enclosure.visible = enclosureMode !== 'hidden';
-    for (const mat of partMaterials.enclosure) {
-      mat.transparent = see; mat.opacity = see ? 0.2 : 1; mat.depthWrite = !see;
-    }
+    for (const mat of partMaterials.enclosure) clear(mat);
     parts.enclosure.traverse((o) => { if (o.isMesh) o.castShadow = !see; });
     for (const { o, plain, lit } of joint) o.material = pair ? lit : plain;
     if (next) {
       // The next module, PITCH along the axis (to the left), slides on and then gets its tab screws.
       next.holder.visible = pair;
-      next.holder.position.x = -(PITCH + JOIN_GAP * (1 - stage(join, JOIN.slide)));
+      next.holder.position.x = -(PITCH + joinGap * (1 - stage(join, JOIN.slide)));
       const out = TAB_OUT * (1 - stage(join, JOIN.screws));
       next.parts.tabScrews.position.y = out;
       next.parts.tabScrewBottom.position.y = -out;
       poseDrum(next);
       next.parts.enclosure.visible = enclosureMode !== 'hidden';
-      for (const mat of next.enclosureMaterials) { mat.transparent = see; mat.opacity = see ? 0.2 : 1; mat.depthWrite = !see; }
+      for (const mat of next.enclosureMaterials) clear(mat);
       next.parts.enclosure.traverse((o) => { if (o.isMesh) o.castShadow = !see; });
     }
     for (const [id, mats] of Object.entries(partMaterials)) {
@@ -597,7 +598,26 @@ export async function mountModule(root) {
   updateReadout();
   describe(null);
   say('Assembled. Drag to turn the model; use the slider or Exploded to pull it apart.');
-  frame = requestAnimationFrame(tick);
+  // ?film hands the 33 mm viewer to the film (module-film.js), which sets every frame itself.
+  if (!wide && new URLSearchParams(location.search).has('film')) {
+    const { startFilm } = await import('./module-film.js');
+    controls.enabled = false;
+    window.mxFilm = await startFilm({
+      THREE, root, stageEl, camera, key, floor, parts,
+      set(s) {
+        if ('explode' in s) explode = s.explode;
+        if ('alpha' in s) alpha = s.alpha;
+        if ('pair' in s) pair = s.pair;
+        if ('join' in s) join = s.join;
+        if ('gap' in s) joinGap = s.gap;
+        if ('glass' in s) glass = s.glass;
+      },
+      loadNext: async () => (next = await (nextLoading ||= loadNext())),
+      place: layout,
+      draw: () => renderer.render(scene, camera),
+      resize,
+    });
+  } else frame = requestAnimationFrame(tick);
 
   return () => {
     cancelAnimationFrame(frame);

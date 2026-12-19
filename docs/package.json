@@ -13,6 +13,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "verify": "node scripts/verify-site.mjs",
+    "film": "node scripts/record-film.mjs",
     "predev": "node scripts/prepare-flaps.mjs && node scripts/fetch-votes.mjs",
     "precheck": "node scripts/prepare-flaps.mjs && node scripts/fetch-votes.mjs",
     "pretest:demo": "node scripts/prepare-flaps.mjs",
@@ -28,6 +29,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
+    "playwright-core": "1.66.1",
     "typescript": "6.0.3"
   }
 }
