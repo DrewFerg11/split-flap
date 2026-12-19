@@ -274,6 +274,14 @@ function buildEnclosure(m, extra = 0) {
   add(prism(OUTER, 2, 3.5, [WALL_OPENING, ...POCKETS, ...screwHoles]));
   add(prism(OUTER, 3.5, 5.8, [WALL_OPENING, ...POCKETS, ...SCREW_AT.map(trap)]));
   add(prism(OUTER, 5.8, 6.8, [BAY, MOTOR_POCKET, HALL_POCKET, ...POCKETS, ...SCREW_AT.map(trap)]));
+  // Countersunk holes for the tab screws that lock the previous module's lugs in this wall's pockets: two
+  // in the top, one in the bottom.
+  for (const [x, y, dir] of TAB_SCREWS) {
+    const hole = new THREE.CylinderGeometry(3.0, 1.7, 1.7, 24);
+    if (dir > 0) hole.rotateX(Math.PI); // from below
+    hole.translate(x, y + dir * 0.84, 4.5); // its wide end flush with the face
+    g.add(mesh(hole, m.hole, false));
+  }
   // Two ribs keep the hall sensor's three leads apart in their channel; they start under the retainer's
   // arm (z 1.65), which covers them.
   add(prism(rect(-22, -15.2, -13.7, -14.2), 1.65, 5.8));
@@ -768,7 +776,25 @@ async function buildFlaps(m, set = FLAP_SETS[33]) {
   flaps.receiveShadow = true;
   flaps.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   flaps.frustumCulled = false;
+  flaps.userData.flapSet = set;
   return flaps;
+}
+
+/**
+ * Which flaps show their printed backs: those for which `shown(k)` is true keep theirs; the rest show a
+ * plain black back (the blank flap's), so the printing of flaps hanging behind the showing one never
+ * peeks out below it. Needs a blank ('') among the faces.
+ */
+export function showBacks(flaps, shown) {
+  const set = flaps.userData.flapSet, blank = set.items.indexOf('');
+  if (blank < 0) return;
+  const attr = flaps.geometry.getAttribute('aBack'), plain = cellOf(set, blank, false);
+  let changed = false;
+  for (let k = 0; k < FLAPS; k++) {
+    const [u, v] = shown(k) ? cellOf(set, k, true) : plain;
+    if (attr.getX(k) !== u || attr.getY(k) !== v) { attr.setXY(k, u, v); changed = true; }
+  }
+  if (changed) attr.needsUpdate = true;
 }
 
 // ---- N20 gear motor with its encoder ---------------------------------------------------------------

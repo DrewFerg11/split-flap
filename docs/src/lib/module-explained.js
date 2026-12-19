@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildModule, ITEMS, wireGeometry } from './module-model.js';
+import { buildModule, ITEMS, wireGeometry, showBacks } from './module-model.js';
 import {
   FLAPS, STEP, CPR, AFTER_HALL, PIN_R, REST, HALL_EDGE, EXPLODE, flapDirection, hallActive, shownIndex, explodeOffset, wirePaths,
 } from './module-data.js';
@@ -92,7 +92,7 @@ export async function mountModule(root) {
   scene.add(model.root);
   const { parts, spin, flaps, flangeSpin, materials } = model;
   // Here the wall plate and the drum (with its flange) are shown in the enclosure's colour.
-  for (const id of ['plate', 'drum', 'flange']) materials[id].color.copy(materials.enclosure.color);
+  for (const id of ['plate', 'drum', 'flange', 'retainer']) materials[id].color.copy(materials.enclosure.color);
 
   // A soft shadow on an invisible floor under the module.
   const floorMat = new THREE.ShadowMaterial({ opacity: 0.35, depthWrite: false });
@@ -215,6 +215,10 @@ export async function mountModule(root) {
       flaps.setMatrixAt(k, m.compose(p, q, one));
     }
     flaps.instanceMatrix.needsUpdate = true;
+    // Only the hanging flap under the showing one (and, as the drum turns, the one falling onto it) shows
+    // its printed back; the flaps hanging behind them are plain, so none of their printing peeks out.
+    const s = shownIndex(alpha);
+    showBacks(flaps, (k) => k === (s + FLAPS - 1) % FLAPS || k === s);
     hallMaterial.emissive.set(hallActive(alpha) ? '#2bd46a' : '#000000');
     hallMaterial.emissiveIntensity = hallActive(alpha) ? 1.4 : 0;
     const see = enclosureMode === 'glass';
