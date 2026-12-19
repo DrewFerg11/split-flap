@@ -274,9 +274,10 @@ function buildEnclosure(m, extra = 0) {
   add(prism(OUTER, 2, 3.5, [WALL_OPENING, ...POCKETS, ...screwHoles]));
   add(prism(OUTER, 3.5, 5.8, [WALL_OPENING, ...POCKETS, ...SCREW_AT.map(trap)]));
   add(prism(OUTER, 5.8, 6.8, [BAY, MOTOR_POCKET, HALL_POCKET, ...POCKETS, ...SCREW_AT.map(trap)]));
-  // Two ribs keep the hall sensor's three leads apart in their channel.
-  add(prism(rect(-22, -15.2, -13.7, -14.2), 0, 5.8));
-  add(prism(rect(-22, -11.6, -13.7, -10.6), 0, 5.8));
+  // Two ribs keep the hall sensor's three leads apart in their channel; they start under the retainer's
+  // arm (z 1.65), which covers them.
+  add(prism(rect(-22, -15.2, -13.7, -14.2), 1.65, 5.8));
+  add(prism(rect(-22, -11.6, -13.7, -10.6), 1.65, 5.8));
   // Body: top, floor, back wall, the curved partition between flaps and board, the bezels. Between z 28.77
   // and 33.97 the access slot opens the board bay through the back wall, so that stretch of the body is
   // one outline that runs in through the slot and round the bay.
@@ -1030,10 +1031,11 @@ function buildPlate(m) {
   const g = new THREE.Group();
   // Slab behind the enclosure, the module's full length, with the two grooves (see PLATE); a key at the
   // motor end and a notch at the far end, so plates side by side lock together.
-  g.add(mesh(prism(PLATE.lowerTeeth, 1.1, PLATE.split, [], 0.2), m.plate));
-  g.add(mesh(prism(PLATE.upperTeeth, PLATE.split, 38.9, [], 0.2), m.plate));
+  // Square-edged, so the sections meet without a seam.
+  g.add(mesh(prism(PLATE.lowerTeeth, 1.1, PLATE.split), m.plate));
+  g.add(mesh(prism(PLATE.upperTeeth, PLATE.split, 38.9), m.plate));
   g.add(mesh(prism(PLATE.latch, PLATE.split, 38.9), m.plate));
-  for (const part of PLATE.farEnd) g.add(mesh(prism(part, 38.9, 42, [], 0.2), m.plate));
+  for (const part of PLATE.farEnd) g.add(mesh(prism(part, 38.9, 42), m.plate));
   g.add(mesh(boxGeo(-53.8, -6.5, -1.9, -48, 1.5, 1.1), m.plate));
   return g;
 }

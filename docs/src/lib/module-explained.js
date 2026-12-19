@@ -91,6 +91,8 @@ export async function mountModule(root) {
   const model = await buildModule();
   scene.add(model.root);
   const { parts, spin, flaps, flangeSpin, materials } = model;
+  // Here the wall plate and the drum (with its flange) are shown in the enclosure's colour.
+  for (const id of ['plate', 'drum', 'flange']) materials[id].color.copy(materials.enclosure.color);
 
   // A soft shadow on an invisible floor under the module.
   const floorMat = new THREE.ShadowMaterial({ opacity: 0.35, depthWrite: false });
