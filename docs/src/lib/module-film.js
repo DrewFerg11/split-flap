@@ -5,7 +5,7 @@
 import { STEP } from './module-data.js';
 
 export const FPS = 60;
-const END = 43;
+const END = 45.6;
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const smooth = (x) => { const u = clamp01(x); return u * u * (3 - 2 * u); };
@@ -18,14 +18,13 @@ function explodeAt(t) {
   if (t < 26.5) return 1;
   return 1 - smooth(span(t, 26.5, 28.3));
 }
-// The second module comes in once the first is back together, slides on, and gets its tab screws.
+// The second module comes in once the first is back together. It stops PAUSE_GAP short, its 5-pin header
+// (J1) lined up with this module's socket (J2), slides slowly home, then gets its tab screws.
 const PAIR_AT = 28.3;
-const joinAt = (t) => span(t, 29, 38);
-// The enclosures go see-through while the lugs and the header meet, then solid again.
-function glassAt(t) {
-  const o = t < 31.5 ? 1 : t < 33 ? 1 - 0.85 * smooth(span(t, 31.5, 33)) : t < 35.5 ? 0.15 : 0.15 + 0.85 * smooth(span(t, 35.5, 36.6));
-  return o > 0.999 ? null : o;
-}
+const START_GAP = 240, PAUSE_GAP = 20;
+const gapAt = (t) => (t < 32.2 ? START_GAP - (START_GAP - PAUSE_GAP) * smooth(span(t, 29, 32.2))
+  : PAUSE_GAP * (1 - smooth(span(t, 33.4, 35.6))));
+const joinAt = (t) => 0.6 + 0.4 * span(t, 37, 39.4); // from 0.6 on, only the tab screws move
 // The drum steps on a flap every 0.6 s, each step taking 0.32 s, all the way through.
 function alphaAt(t) {
   const n = Math.floor(t / 0.6), f = clamp01((t - n * 0.6) / 0.32);
@@ -36,7 +35,8 @@ function alphaAt(t) {
 // The azimuth keeps turning one way, so the camera goes once round the module as it comes apart.
 // EXPLODED, HOME and JOINED are fixed boxes (worked out once: pulled apart, assembled, two joined), so the
 // camera holds steady while the parts rush back together and while the next module comes in.
-const ALL = 'all', PAIR = 'pair', JOINT = 'joint', JOINT_TOP = 'jointTop', EXPLODED = 'exploded', HOME = 'home', JOINED = 'joined';
+// HEADER looks straight along the gap between the modules to the boards at the back.
+const ALL = 'all', PAIR = 'pair', HEADER = 'header', JOINT_TOP = 'jointTop', EXPLODED = 'exploded', HOME = 'home', JOINED = 'joined';
 const KEYS = [
   [0, -58, 12, ALL, 1.05],
   [3, -38, 18, ALL, 0.95],
@@ -52,11 +52,13 @@ const KEYS = [
   [28.3, -395, 18, HOME, 1.05],
   [29.2, -375, 15, HOME, 1.1],
   [31, -345, 12, JOINED, 1.3],
-  [32.8, -380, 22, JOINT, 1.4],
-  [35, -420, 34, JOINT, 1],
-  [37, -385, 46, JOINT_TOP, 1.25],
-  [39, -392, 20, JOINED, 1],
-  [END, -372, 14, JOINED, 0.95],
+  [33.2, -360, 9, HEADER, 1],
+  [35.5, -360, 9, HEADER, 1],
+  [37, -366, 18, JOINED, 0.95],
+  [38.4, -385, 44, JOINT_TOP, 1.3],
+  [40, -392, 20, JOINED, 1],
+  [42.4, -360, 6, JOINED, 0.92],
+  [END, -360, 6, JOINED, 0.92],
 ];
 
 // Captions: [from, to, text, smaller line].
@@ -68,9 +70,9 @@ const CAPTIONS = [
   [17.5, 22, 'Drum, flaps and drum-flange'],
   [23.5, 26.2, 'Every part, pulled apart'],
   [30, 33, 'The next module slides on'],
-  [33.2, 36, 'Lugs and the 5-pin header', 'lit where the two modules join'],
-  [36.2, 38.6, 'Three M3 tab screws'],
-  [39.5, 42.6, 'Two modules, one row'],
+  [33.2, 36.3, 'The 5-pin header', 'its pins go into the next board’s socket as the lugs go home'],
+  [37.4, 39.7, 'Three M3 tab screws'],
+  [40.4, 45.2, 'Two modules, one row'],
 ];
 
 const STYLE = `
@@ -117,15 +119,15 @@ export async function startFilm(rig) {
 
   const next = await rig.loadNext();
   rig.resize();
-  rig.set({ gap: 240 });
+  let gapNow = START_GAP;
 
   const box = new THREE.Box3(), tmp = new THREE.Box3(), sphere = new THREE.Sphere();
   const frameOf = (what) => {
     if (fixed[what]) return { centre: fixed[what].centre.clone(), radius: fixed[what].radius };
-    if (what === JOINT || what === JOINT_TOP) {
-      const at = what === JOINT ? new THREE.Vector3(-14, 4, 41.5) : new THREE.Vector3(-16, 30, 43);
-      return { centre: parts.enclosure.localToWorld(at), radius: what === JOINT ? 58 : 44 };
-    }
+    // Straight down the gap to the header's pins and the socket at the back, by the boards (x -40): aimed
+    // at the module's middle with the camera about 95 mm from the pins, so pulling out is a dolly back.
+    if (what === HEADER) return { centre: parts.enclosure.localToWorld(new THREE.Vector3(-13, 9.5, 41 + gapNow / 2)), radius: 16 };
+    if (what === JOINT_TOP) return { centre: parts.enclosure.localToWorld(new THREE.Vector3(-16, 30, 43)), radius: 44 };
     box.makeEmpty();
     const ids = what === ALL || what === PAIR ? Object.keys(parts) : what;
     for (const id of ids) if (parts[id]?.visible) box.union(tmp.setFromObject(parts[id]));
@@ -138,10 +140,12 @@ export async function startFilm(rig) {
   settle({ explode: 1, pair: false, join: 0 }); fixed[EXPLODED] = frameOf(ALL);
   settle({ explode: 0, pair: false, join: 0 }); fixed[HOME] = frameOf(ALL);
   settle({ explode: 0, pair: true, join: 1 }); fixed[JOINED] = frameOf(PAIR);
-  // Catmull-Rom through the keys' numbers, so the camera never stops at a key.
+  // Catmull-Rom through the keys' numbers, so the camera never stops at a key; from the join on, a key
+  // repeated holds the camera still, and it eases into and out of the hold.
   const curve = (i, u, col) => {
     const k = (j) => KEYS[Math.max(0, Math.min(KEYS.length - 1, j))][col];
     const p0 = k(i - 1), p1 = k(i), p2 = k(i + 1), p3 = k(i + 2);
+    if (KEYS[i][0] >= 31 && (p0 === p1 || p2 === p3 || p1 === p2)) return p1 + (p2 - p1) * smooth(u);
     return 0.5 * (2 * p1 + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (-p0 + 3 * p1 - 3 * p2 + p3) * u * u * u);
   };
 
@@ -186,7 +190,8 @@ export async function startFilm(rig) {
     /** Set frame i (in order from 0); `draw` false skips the render, to reach a later frame quickly. */
     frame(i, draw = true) {
       const t = i / FPS;
-      rig.set({ explode: explodeAt(t), alpha: alphaAt(t), pair: t >= PAIR_AT, join: joinAt(t), glass: glassAt(t) });
+      gapNow = gapAt(t);
+      rig.set({ explode: explodeAt(t), alpha: alphaAt(t), pair: t >= PAIR_AT, gap: gapNow, join: t < 36.5 ? 0 : joinAt(t) });
       rig.place();
       camera.parent?.updateMatrixWorld();
       parts.enclosure.parent.updateMatrixWorld(true);

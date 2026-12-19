@@ -201,7 +201,6 @@ export async function mountModule(root) {
   let fly = null; // camera transition
   // Two modules: the next one in the row joins this one's far side; the slider then joins them.
   let pair = false, join = 1, joining = false, next = null, nextLoading = null, joinGap = JOIN_GAP;
-  let glass = null; // enclosure opacity set by the film; null follows the Enclosure buttons
 
   const say = (text) => { status.textContent = text; };
   // The flaps travel with the drum; the access slot is part of the enclosure.
@@ -319,9 +318,8 @@ export async function mountModule(root) {
     poseDrum(model);
     hallMaterial.emissive.set(hallActive(alpha) ? '#2bd46a' : '#000000');
     hallMaterial.emissiveIntensity = hallActive(alpha) ? 1.4 : 0;
-    // `glass` (an opacity) overrides the Enclosure buttons, for the film.
-    const see = glass !== null ? glass < 1 : enclosureMode === 'glass', opacity = glass ?? (see ? 0.2 : 1);
-    const clear = (mat) => { mat.transparent = see; mat.opacity = opacity; mat.depthWrite = !see; };
+    const see = enclosureMode === 'glass';
+    const clear = (mat) => { mat.transparent = see; mat.opacity = see ? 0.2 : 1; mat.depthWrite = !see; };
     parts.enclosure.visible = enclosureMode !== 'hidden';
     for (const mat of partMaterials.enclosure) clear(mat);
     parts.enclosure.traverse((o) => { if (o.isMesh) o.castShadow = !see; });
@@ -610,7 +608,6 @@ export async function mountModule(root) {
         if ('pair' in s) pair = s.pair;
         if ('join' in s) join = s.join;
         if ('gap' in s) joinGap = s.gap;
-        if ('glass' in s) glass = s.glass;
       },
       loadNext: async () => (next = await (nextLoading ||= loadNext())),
       place: layout,
