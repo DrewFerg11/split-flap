@@ -306,12 +306,12 @@ static void handle(const Frame &f) {
       break;
     case C_IDENT:
       identUntil = millis() + 3000;
-      // One slow forward drum revolution: every flap goes past and the same flap shows again, so the display
+      // One forward drum revolution at the slow-zone duty: every flap goes past and the same flap shows again, so the display
       // and the homed count are unchanged. Never interrupts a move: then it only blinks.
       if (mode == M_IDLE) {
         target = motion::countAdd(enc(), cfg[K_CPR]);
         targetFlap = 255;
-        startMotion(M_IDENT, cfg[K_HOME]);
+        startMotion(M_IDENT, cfg[K_SLOW]);
       }
       break;
     default: return;
@@ -408,10 +408,9 @@ void loop() {
   } else if (mode == M_TEST) {
     testStep(now);
   } else if (mode == M_IDENT) {
-    // Homing duty, ramped up like homing. Stops at the brake lead without learning from it: the lead is tuned
-    // for moves at the fast duty.
+    // The slow-zone duty throughout. Stops at the brake lead without learning from it: the lead is tuned for
+    // moves at the fast duty.
     if (motion::countDiff(target, c) <= cfg[K_LEAD]) settle(S_STOP, now);
-    else if (const int duty = rampUpDuty(cfg[K_HOME], now); duty != dutyPct) setDuty(duty);
   }
 
   // stall watchdog

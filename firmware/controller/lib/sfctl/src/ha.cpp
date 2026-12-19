@@ -367,8 +367,11 @@ void addControllerEntities(Runtime &runtime) {
     serializeJson(document, result);
     return result;
   }, [](const std::string &command) { if (command == "INSTALL") ota::install(); });
-  entities.add(Type::button, "home", "Home all");
-  entities.add(Type::button, "stop", "Stop all");
+  options.clear();
+  options["help"] = "Turns every module to its home flap.";
+  entities.add(Type::button, "home", "Home all", {}, {}, options.as<JsonObjectConst>());
+  options["help"] = "Stops every module where it is.";
+  entities.add(Type::button, "stop", "Stop all", {}, {}, options.as<JsonObjectConst>());
   options.clear();
   options["entity_category"] = "config";
   entities.add(Type::button, "scan", "Scan", {}, {}, options.as<JsonObjectConst>());
@@ -377,10 +380,13 @@ void addControllerEntities(Runtime &runtime) {
     size_t count = 0;
     if (const char *why = modulefw::queueOutdated(count)) Console.printf("Update modules: %s\n", why);
   }, options.as<JsonObjectConst>());
+  options.clear();
+  options["help"] = "Stops the app moving modules, for testing by hand. Cleared by a restart.";
   entities.add(Type::toggle, "pause", "Pause updates",
-               [&runtime] { return runtime.automaticUpdatesPaused() ? "ON" : "OFF"; });
+               [&runtime] { return runtime.automaticUpdatesPaused() ? "ON" : "OFF"; }, {}, options.as<JsonObjectConst>());
   options.clear();
   options["max"] = 255;
+  options["help"] = "Spells text from row 1, column 1, wrapping at the row's end. Characters not on a drum are skipped.";
   entities.add(Type::text, "text", "Display text", {}, {}, options.as<JsonObjectConst>());
   device.id = id;
   appFirst = registry.size();
@@ -557,7 +563,7 @@ void controls(JsonObject output) {
     item["writable"] = writable(entity);
     if (entity.get && i < values.size()) item["value"] = values[i];
     const auto options = entity.options.as<JsonObjectConst>();
-    for (const char *key : {"options", "min", "max", "step", "unit_of_measurement", "device_class"})
+    for (const char *key : {"options", "min", "max", "step", "unit_of_measurement", "device_class", "help"})
       if (!options[key].isNull()) item[key] = options[key];
   }
 }

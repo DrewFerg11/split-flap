@@ -355,7 +355,21 @@ function sendImage(file) {
   });
 }
 
-function renderLayout(board) {
+// Each cell offers its own drum's flaps (from board.json, so whatever app is installed); choosing one moves the
+// module showing that cell there. The app would undo a manual move, so the first one pauses it.
+let testPaused = false;
+
+async function moveCell(module, flap, label) {
+  if (!testPaused) {
+    await api("/api/controls/pause", "POST", { value: "ON" });
+    testPaused = true;
+    notice("App paused so it doesn't undo your test moves. Untick Pause updates on the App page to resume.");
+  }
+  await job(`/api/modules/${module.address}/flap`, "POST", { flap });
+  notice(`Row ${module.row}, column ${module.column}: ${label}`);
+}
+
+function renderLayout(board, modules = []) {
   const rows = new Map();
   const cells = (board.cells || []).slice().sort((a, b) => a.row - b.row || a.column - b.column);
   for (const cell of cells) {
@@ -367,7 +381,17 @@ function renderLayout(board) {
     }
     const tile = node("div", `Col ${cell.column} · ${cell.drum}`);
     tile.className = "cell";
-    tile.append(node("small", `Module ${cell.address}`));
+    const module = modules.find((m) => m.known && m.row === cell.row && m.column === cell.column);
+    const items = board.drums?.[cell.drum] || [];
+    const picker = node("select");
+    picker.setAttribute("aria-label", `Flap for row ${cell.row}, column ${cell.column}`);
+    items.forEach((item, flap) => picker.append(new Option(`${flap} · ${item === "" ? "(blank)" : item}`, flap)));
+    if (module && module.flap !== undefined && items.length) picker.value = String(Math.round(module.flap) % items.length);
+    picker.disabled = !module || !module.homed || !items.length;
+    picker.addEventListener("change", () => action(picker, () =>
+      moveCell(module, Number(picker.value), picker.selectedOptions[0].textContent)));
+    tile.append(picker, node("small", module ? `Module ${module.address}${module.homed ? "" : " · not homed"}`
+      : `Module ${cell.address ?? "?"} · not found`));
     rows.get(cell.row).append(tile);
   }
   element("grid").replaceChildren(...(rows.size ? rows.values() : [node("p", "No board layout is configured.")]));
@@ -476,7 +500,7 @@ async function showPage() {
   }
   if (activePage() === "layout") {
     const board = await api("/api/board");
-    renderLayout(board);
+    renderLayout(board, await api("/api/modules"));
     element("board-json").value = JSON.stringify(board, null, 2);
     element("starter-board").hidden = !statusInfo.appStarterBoard;
   }
@@ -578,6 +602,16 @@ function controlElement(control) {
   return form;
 }
 
+// A control with the one-line explanation its entity carries ("help"), shown under it.
+function withHelp(control) {
+  const item = controlElement(control);
+  if (!control.help) return item;
+  const box = node("div");
+  box.className = "control";
+  box.append(item, node("small", control.help));
+  return box;
+}
+
 async function readControls() {
   const { controls } = await api("/api/controls");
   const app = controls.filter((control) => control.group === "app");
@@ -585,9 +619,9 @@ async function readControls() {
   const layout = JSON.stringify([...app, ...display].map(({ value, ...definition }) => definition));
   if (layout !== controlsShown) {
     controlsShown = layout;
-    element("app-controls").replaceChildren(...app.map(controlElement));
+    element("app-controls").replaceChildren(...app.map(withHelp));
     element("app-controls").hidden = !app.length;
-    element("display-controls").replaceChildren(...display.map(controlElement));
+    element("display-controls").replaceChildren(...display.map(withHelp));
   }
   for (const control of [...app, ...display]) {
     const target = document.querySelector(`[data-control="${control.id}"]`);
@@ -673,14 +707,14 @@ bindForm("module-settings", async (form) => {
 bindForm("board-form", async () => {
   const board = JSON.parse(element("board-json").value);
   await job("/api/board", "PUT", board);
-  renderLayout(board);
+  renderLayout(board, await api("/api/modules"));
   notice("Layout saved. Restart the controller to load it in the app.");
 });
 element("starter-board").addEventListener("click", (event) => action(event.currentTarget, async () => {
   if (!confirm("Load the app's starter layout into the editor? Unsaved changes to the board JSON are discarded.")) return;
   const board = await api("/api/board/starter");
   element("board-json").value = JSON.stringify(board, null, 2);
-  renderLayout(board);
+  renderLayout(board);   // not saved yet: shown without modules, so nothing moves from an unsaved layout
   notice("The app's starter layout is loaded below, not saved. It replaces any module IDs mapped here: save it, then restart.");
 }));
 bindForm("network-form", async (form) => {

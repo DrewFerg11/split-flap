@@ -170,6 +170,8 @@ void PremierLeague::registerEntities() {
   JsonDocument options;
   auto list = options["options"].to<JsonArray>();
   for (auto name : MODE_NAMES) list.add(name);
+  options["help"] = "What the board shows. Auto shows live games from 15 minutes before a kick-off until about "
+                    "30 minutes after the last whistle, and the table otherwise.";
   ha.add(Type::select, "epl_mode", "Premier League mode", [this] {
     std::lock_guard<std::mutex> guard(lock);
     return MODE_NAMES[unsigned(profile.mode)];
@@ -177,6 +179,8 @@ void PremierLeague::registerEntities() {
   options.clear();
   list = options["options"].to<JsonArray>();
   for (auto name : STAT_NAMES) list.add(name);
+  options["help"] = "Table mode only: the number beside each club. Points, goal difference, goals for, goals "
+                    "against or games played.";
   ha.add(Type::select, "epl_stat", "Premier League table stat", [this] {
     std::lock_guard<std::mutex> guard(lock);
     return STAT_NAMES[unsigned(profile.stat)];
@@ -185,15 +189,22 @@ void PremierLeague::registerEntities() {
   list = options["options"].to<JsonArray>();
   list.add("None");
   for (const auto &team : TEAMS) list.add(team.flap);
+  options["help"] = "Your club: its row gets the star flap on the left digit wherever that digit is blank.";
   ha.add(Type::select, "epl_highlight", "Highlight team", [this] {
     std::lock_guard<std::mutex> guard(lock);
     return profile.highlight[0] ? profile.highlight : "None";
   }, [setOption](const std::string &club) { setOption("highlight", club == "None" ? "" : club); },
   options.as<JsonObjectConst>());
-  ha.add(Type::sensor, "epl_source", "Football data source", [this] { return SOURCES[source.load()]; });
-  ha.add(Type::sensor, "epl_games_live", "Games live", [this] { return std::to_string(liveGames.load()); });
+  options.clear();
+  options["help"] = "premierleague.com, or ESPN while premierleague.com is failing.";
+  ha.add(Type::sensor, "epl_source", "Football data source", [this] { return SOURCES[source.load()]; }, {},
+         options.as<JsonObjectConst>());
+  options["help"] = "Games in progress now.";
+  ha.add(Type::sensor, "epl_games_live", "Games live", [this] { return std::to_string(liveGames.load()); }, {},
+         options.as<JsonObjectConst>());
   options.clear();
   options["device_class"] = "timestamp";
+  options["help"] = "The last successful fetch. Live games refresh every 15 s, the table every few minutes.";
   ha.add(Type::sensor, "epl_updated", "Football data updated", [this] { return timestamp(updatedAt.load()); }, {},
          options.as<JsonObjectConst>());
 }
