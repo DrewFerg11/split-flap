@@ -1,0 +1,555 @@
+"""Generate split-flap-controller-mini.kicad_pcb (2 layers) from the schematic netlist.
+
+    "C:/Program Files/KiCad/10.0/bin/python.exe" gen_board.py
+
+Deterministic: outline (no mounting holes: an edge notch for one M3 screw), footprint placement, the locked
+module-power copper, the antenna and notch keep-outs, GND pours. The rest of the routing is a later step
+(autoroute.py). Re-running this script discards all routing.
+
+Board 57 x 37 mm. Two frames: the BOARD frame (origin at the board's top-left corner, +x right, +y down; what KiCad
+and the other scripts see) and the LAYOUT frame used for every coordinate in this file, which is the board frame
+shifted by (OX, OY): its origin is where the antenna ends and the top rail band ends. Left of x = 0 (layout) is the
+antenna guard: plain board under the antenna, no copper, and quiet parts only lower down; above y = 0 and below
+y = LH are the 1.5 mm rail grooves (no parts, no tracks; the GND pour runs through). V(), pad_xy(), crtyd(), zone()
+and keepout() convert. The WROOM-1 sits top left with its antenna over the guard; the output terminal on the top edge
+(wires enter from above; the top rail stops short of it); USB-C, the notch and the barrel jack on the right (back)
+edge; the eFuse, buck and USB protection between them; RS-485 and the ESP's support parts under the module's bus pins.
+"""
+import math, os, subprocess, sys, tempfile
+import pcbnew
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import sexpr  # noqa: E402
+
+NAME = "split-flap-controller-mini"
+PROJ = os.path.dirname(HERE)
+PCB = os.path.join(PROJ, NAME + ".kicad_pcb")
+SCH = os.path.join(PROJ, NAME + ".kicad_sch")
+CLI = r"C:/Program Files/KiCad/10.0/bin/kicad-cli.exe"
+FPDIR = r"C:/Program Files/KiCad/10.0/share/kicad/footprints"
+PROJ_FP = os.path.join(PROJ, NAME + ".pretty")
+
+W, H, CORNER = 57.0, 37.0, 1.5             # the board
+RAIL = 1.5                                 # rail grooves along the top and bottom edges
+OX, OY = 7.0, RAIL                         # layout frame -> board frame
+LW, LH = W - OX, H - 2 * RAIL              # the layout frame's right edge and the bottom rail band's top
+# WROOM-1 (rot 90: antenna to -x). Its antenna starts 6.75 mm from the module centre (layout x 0) and ends at -6.0;
+# the board runs on to -7.0 as a guard.
+MOD_X, MOD_Y = 6.75, 10.05
+MOD_X1 = MOD_X + 13.5                     # the module's right end (courtyard)
+MOD_Y1 = MOD_Y + 9.75                     # its bottom edge (courtyard)
+# output terminal on the top edge, rotated 180: wire entry up, pin 1 (+12V) the right-hand pin; it sits in the top
+# rail band (the rail stops short of it), its body 0.1 mm over the board edge
+TERM_PIN1 = (38.2, 3.5 - RAIL)
+# right (back) edge: USB-C top (mouth 0.2 mm past the edge), the notch, the barrel jack bottom (face 0.2 mm past)
+USB_X, USB_Y = LW + 0.2 - 4.2, 5.75
+JACK_PIN1 = (LW + 0.2 - 13.7, LH - 4.9)
+NOTCH = (LW, 16.7)                         # half-round R 1.7 in the right edge (the module board's notch)
+NOTCH_R, NOTCH_KEEPOUT = 1.7, 3.2
+
+# Parts allowed past the board edge (connector faces, the antenna)
+OVERHANG = {"J1", "J2", "J3"}
+
+
+def mm(v):
+    return pcbnew.FromMM(v)
+
+
+def V(x, y):
+    """Layout frame -> KiCad (board frame)."""
+    return pcbnew.VECTOR2I(mm(x + OX), mm(y + OY))
+
+
+# ============================================================================ placement
+PLACE = {}
+
+
+def place(ref, x, y, rot=0, side="F", anchor=None):
+    PLACE[ref] = (x, y, rot, side, anchor)
+
+
+EFUSE = (28.4, 24.6)                       # U1, rot 270
+place("U3", MOD_X, MOD_Y, 90)
+place("J3", *TERM_PIN1, 180, anchor="1")
+place("J2", USB_X, USB_Y, 90)
+place("J1", *JACK_PIN1, 180, anchor="1")
+place("SW1", 22.15, 3.6, 90)               # between the module and the terminal (IO0 = the module's top-right pin)
+place("SW2", 22.15, 9.7, 90)               # RESET, under BOOT: one opening in the cap reaches both
+# buck under the terminal; D2 from +12V_IN; F1 under the terminal's pin 1 (pad 2 up into it)
+place("U2", 16.6, 28.6, 0)
+place("L1", 12.1, 28.6, 180)             # pad 1 (SW) right, facing U2's pin 2
+place("D2", 21.2, 32.2, 0)
+place("C8", 16.08, 31.15, 0)               # VIN 100 nF under U2: pad 1 straight below pin 3 (VIN), pad 2 to GND
+place("C9", 16.6, 26.05, 180)               # boot cap above U2: pad 1 (BOOT) by pin 6, pad 2 (SW) over to L1's pad 1
+# feedback network right of U2, on a column at the FB pin (x 19.475 = the pads holding BUCK_FB)
+place("R10", 20.25, 29.55, 0)               # FB -> GND: pad 1 (FB) level with pin 4
+place("R9", 20.25, 28.0, 180)               # 3V3 -> FB: pad 2 (FB) on the left
+place("C10", 20.25, 26.45, 180)             # feed-forward, across R9
+place("F1", 37.0, 9.2, 0)
+# RS-485 under the bus pins; the eFuse between it and the jack (rot 270: IN end +x, OUT end -x)
+place("U5", 29.6, 10.6, 0)
+place("U1", *EFUSE, 270)
+place("D1", 30.4, 31.8, 0)
+place("D4", 44.2, 12.45, 0)                # SMF5.0A on VBUS, right under the USB shell
+place("U4", 43.4, 17.6, 0)
+_ex, _ey = EFUSE
+place("R2", _ex + 0.225, _ey - 3.4, 90)       # OVLO bottom: pad 1 (OVLO) at the bottom, straight above pin 2
+place("R1", _ex - 1.4, _ey - 3.4, 270)        # OVLO top: pad 2 (OVLO) at the bottom, beside R2
+place("R3", _ex + 3.1, _ey - 1.2, 0)          # EN pull-down at the end of pin 1's escape
+place("C3", _ex - 2.35, _ey + 2.5, 180)        # DVDT: pad 1 on the right
+place("R4", _ex + 0.6, _ey + 3.2, 270)       # ILM: upright right of pin 8's GND track, pad 1 at the top
+place("C4", _ex + 2.9, _ey + 3.9, 0)         # ITIMER (below C20)
+place("R5", _ex - 1.7, _ey + 4.1, 180)       # ILM -> IMON 10 k: pad 1 (ILM) on the right, 1.4 mm from R4.1, inside the eFuse's quiet GND island
+place("C19", 25.35, 23.125, 90)              # IN 100 nF: pad 1 (bottom) on the IN neck/trunk 1.6 mm from the bar, pad 2 = pin 4's GND
+place("C20", 31.6, 25.95, 270)              # OUT 2.2 uF 0805: pad 1 (top) on the OUT trunk 2 mm from the bar
+place("C5", 36.1, 20.9, 0)                 # +12V_MOD bulk: pad 1 overlaps the OUT trunk (x 34)
+place("R6", 35.6, 18.3, 0)                 # discharge 2.2 k 0805: pad 1 overlaps the OUT trunk
+place("R7", 39.14, 12.75, 270)             # MOD_SENSE top: pad 1 (+12V_OUT) at the top, under F1's pad 2
+place("R8", 39.14, 15.9, 270)              # MOD_SENSE bottom
+place("C6", 37.5, 15.7, 270)
+place("C11", 8.5, 28.6, 270)              # 3V3 output caps, pad 1 at the top, left of L1
+place("C12", 5.9, 28.6, 270)
+place("C7", 12.15, 32.7, 180)               # VIN bulk under L1, pad 1 (+12V_BUCK) on the right
+place("C1", 22.0, _ey - 1.4, 270)             # +12V_IN bulk, 2 mm left of the IN trunk (IN_X 24.0)                 # SRV05-4 below it
+
+# Small parts: placed automatically at the free spot nearest a target pad (in this order), courtyards clear.
+# ref: ((target ref, pad) or (x, y), rotations to try)
+AUTO = [
+    ("R14", ("SW1", "1"), (90, 0)),
+    ("C15", ("U3", "2"), (90, 0)), ("C14", ("U3", "2"), (90, 0)), ("R13", ("U3", "3"), (90, 0)), ("C16", ("U3", "3"), (90, 0)),
+    ("C18", ("U5", "8"), (90, 0)), ("R24", ("U5", "1"), (90, 0)), ("R23", ("U5", "2"), (90, 0)),
+    ("R27", ("U5", "6"), (90, 0)), ("R28", ("U5", "7"), (90, 0)), ("R29", ("U5", "6"), (90, 0)), ("JP1", ("U5", "7"), (90, 0)),
+    ("R26", ("J3", "5"), (90, 0)), ("R25", ("J3", "5"), (90, 0)), ("D5", ("J3", "5"), (0, 90)),
+    ("R15", ("U3", "8"), (90, 0)), ("D3", ("U3", "8"), (90, 0)),
+    ("R19", ("U3", "14"), (90, 0)), ("R20", ("U3", "13"), (90, 0)),
+    ("R16", ("U3", "15"), (0, 90)), ("R17", ("U3", "15"), (0, 90)), ("R18", ("U3", "19"), (0, 90)),
+    
+    ("R11", ("D2", "1"), (90, 0)), ("R12", ("U3", "18"), (0, 90)), ("C13", ("U3", "18"), (0, 90)),
+    
+    
+    
+    
+    ("C17", ("U4", "5"), (0, 90)), ("R21", ("J2", "A5"), (90, 0)), ("R22", ("J2", "B5"), (90, 0)),
+]
+AUTO_GAP = 0.08
+# Module-power trunks (locked, 1.0 mm): the eFuse's bars are 0.3 mm wide with neighbours 0.2 mm away, so each is
+# left through a 0.3 mm neck at its free end and widens once clear of the package. IN comes in from the left
+# (jack -> along the bottom over the TVS -> up -> IN's left end); OUT leaves to the right and up to F1.
+TRUNK_W = 1.0
+IN_X = 24.0                                # the IN trunk's vertical run
+OUT_X = 34.0                               # the OUT trunk's vertical run
+BOT_Y = 30.0                               # the IN trunk's bottom run, just above the TVS
+# corridors kept free of small parts (x0, y0, x1, y1)
+ANT_Y1 = MOD_Y + 9.75 + 5.0                # the antenna keep-out runs 5 mm below the module's lower edge
+CORRIDORS = [(IN_X - 0.6, EFUSE[1] - 0.8, 27.2, EFUSE[1] + 0.3), (IN_X - 0.6, EFUSE[1] - 0.8, IN_X + 0.6, BOT_Y + 0.6), (IN_X - 0.6, BOT_Y - 0.6, 36.6, BOT_Y + 0.6),
+             (29.6, EFUSE[1] - 0.3, OUT_X + 0.6, EFUSE[1] + 0.8), (OUT_X - 0.6, 8.6, OUT_X + 0.6, EFUSE[1] + 0.8), (OUT_X - 0.6, 8.6, 35.0, 9.8),
+             # routing channels: under the module's bottom pin row (bus, LED, 3V3, EN, USB escape downward), and a ring
+             # round the eFuse for its 0.25 mm pins to escape straight out of the package
+             (0.3, MOD_Y1 - 0.1, MOD_X1, MOD_Y1 + 1.6),
+             (EFUSE[0] - 2.9, EFUSE[1] - 4.6, EFUSE[0] + 3.6, EFUSE[1] + 3.8),   # the eFuse's hand-routed cluster
+             (37.0, 12.8, 38.8, 14.4),                  # MOD_SENSE's via beside R7
+             (IN_X + 0.1, 19.8, IN_X + 1.1, EFUSE[1]),     # R1's link down to the IN trunk
+             (2.0, 2.0, 3.5, 3.6),
+             (39.6, 2.6, 41.0, 9.0),                   # the VBUS hop beside the USB-C
+             (-OX, -OY, 0.3, ANT_Y1),                  # under and beside the antenna (copper keep-out)
+             (9.0, 25.6, 10.4, 26.8), (32.6, 7.2, 34.0, 8.6), (45.0, 16.8, 46.6, 18.4)]   # +3V3 backbone vias                     # and under the module's pin 39
+NO_ROOM = []
+WIDE_GAP = set()   # room to route the buck                            # extra courtyard-to-courtyard gap
+
+# test pads on the back, under the module and by F1 (net names on the back silk)
+TP_POS = {"TP1": (4.0, 16.2), "TP2": (6.6, 16.2), "TP3": (5.3, 4.2), "TP4": (8.0, 4.2), "TP5": (2.6, 13.4),
+          "TP6": (35.6, 9.0)}
+for _r, (_x, _y) in TP_POS.items():
+    place(_r, _x, _y, side="B")
+
+def mm2(v):
+    return v
+
+
+# ============================================================================ build helpers
+LOCAL_3D = {"Fuse_1812_4532Metric"}
+
+
+def set_local_model(m, name):
+    old = list(m.Models())
+    new = pcbnew.FP_3DMODEL()
+    new.m_Filename = f"${{KIPRJMOD}}/part-models/{name}.step"
+    if old:
+        new.m_Offset, new.m_Scale, new.m_Rotation = old[0].m_Offset, old[0].m_Scale, old[0].m_Rotation
+    new.m_Show = True
+    m.Models().clear()
+    m.Add3DModel(new)
+
+
+def load_fp(fpid):
+    lib, name = fpid.split(":")
+    path = PROJ_FP if lib == "sfmn" else f"{FPDIR}/{lib}.pretty"
+    m = pcbnew.FootprintLoad(path, name)
+    assert m is not None, fpid
+    m.SetFPID(pcbnew.LIB_ID(lib, name))
+    if name in LOCAL_3D:
+        set_local_model(m, name)
+    return m
+
+
+def zone(board, netinfo, net, layer, pts, prio=0, full=False, name=None):
+    z = pcbnew.ZONE(board)
+    z.SetLayer(layer); z.SetNet(netinfo[net]); z.SetAssignedPriority(prio)
+    z.SetMinThickness(mm(0.2)); z.SetLocalClearance(mm(0.25)); z.SetThermalReliefGap(mm(0.3))
+    z.SetThermalReliefSpokeWidth(mm(0.4))
+    z.SetPadConnection(pcbnew.ZONE_CONNECTION_FULL if full else pcbnew.ZONE_CONNECTION_THERMAL)
+    z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
+    if name:
+        z.SetZoneName(name)
+    ol = z.Outline(); ol.NewOutline()
+    for x, y in pts:
+        ol.Append(mm(x + OX), mm(y + OY))
+    board.Add(z)
+    return z
+
+
+def box(x0, y0, x1, y1):
+    return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+
+
+def keepout(board, name, pts, fills=False, layers=None, pads=False):
+    k = pcbnew.ZONE(board)
+    k.SetIsRuleArea(True); k.SetZoneName(name)
+    k.SetLayerSet(layers or pcbnew.LSET.AllCuMask())
+    k.SetDoNotAllowTracks(True); k.SetDoNotAllowVias(True); k.SetDoNotAllowPads(pads)
+    k.SetDoNotAllowZoneFills(not fills); k.SetDoNotAllowFootprints(False)
+    ol = k.Outline(); ol.NewOutline()
+    for x, y in pts:
+        ol.Append(mm(x + OX), mm(y + OY))
+    board.Add(k)
+
+
+def seg(board, a, b, layer=pcbnew.Edge_Cuts, w=0.05):
+    s = pcbnew.PCB_SHAPE(board)
+    s.SetShape(pcbnew.SHAPE_T_SEGMENT)
+    s.SetStart(V(*a)); s.SetEnd(V(*b)); s.SetLayer(layer); s.SetWidth(mm(w))
+    board.Add(s)
+
+
+def arc(board, a, mid, b):
+    s = pcbnew.PCB_SHAPE(board)
+    s.SetShape(pcbnew.SHAPE_T_ARC); s.SetLayer(pcbnew.Edge_Cuts); s.SetWidth(mm(0.05))
+    s.SetArcGeometry(V(*a), V(*mid), V(*b))
+    board.Add(s)
+
+
+def outline(board):
+    """The board (layout frame: x -OX..LW, y -OY..LH+OY) with rounded corners and the half-round screw notch in the
+    right edge."""
+    r, k = CORNER, CORNER * (1 - 0.70710678)
+    nx, ny = NOTCH
+    x0, y0, x1, y1 = -OX, -OY, LW, LH + OY
+    seg(board, (x0 + r, y0), (x1 - r, y0)); arc(board, (x1 - r, y0), (x1 - k, y0 + k), (x1, y0 + r))
+    seg(board, (x1, y0 + r), (x1, ny - NOTCH_R))
+    arc(board, (x1, ny - NOTCH_R), (x1 - NOTCH_R, ny), (x1, ny + NOTCH_R))
+    seg(board, (x1, ny + NOTCH_R), (x1, y1 - r)); arc(board, (x1, y1 - r), (x1 - k, y1 - k), (x1 - r, y1))
+    seg(board, (x1 - r, y1), (x0 + r, y1)); arc(board, (x0 + r, y1), (x0 + k, y1 - k), (x0, y1 - r))
+    seg(board, (x0, y1 - r), (x0, y0 + r)); arc(board, (x0, y0 + r), (x0 + k, y0 + k), (x0 + r, y0))
+
+
+def pad_xy(board, ref, num):
+    """A pad's centre, layout frame."""
+    fp = board.FindFootprintByReference(ref)
+    p = [q for q in fp.Pads() if q.GetNumber() == num][0].GetPosition()
+    return pcbnew.ToMM(p.x) - OX, pcbnew.ToMM(p.y) - OY
+
+
+def trunk(board, netinfo, net, pts, w, layer=pcbnew.F_Cu):
+    for a, b in zip(pts, pts[1:]):
+        t = pcbnew.PCB_TRACK(board)
+        t.SetStart(V(*a)); t.SetEnd(V(*b)); t.SetWidth(mm(w)); t.SetLayer(layer)
+        t.SetNet(netinfo[net]); t.SetLocked(True); board.Add(t)
+
+
+def via(board, netinfo, net, x, y, d=0.6, drill=0.3):
+    v = pcbnew.PCB_VIA(board)
+    v.SetPosition(V(x, y)); v.SetWidth(mm(d)); v.SetDrill(mm(drill)); v.SetNet(netinfo[net]); v.SetLocked(True)
+    board.Add(v)
+
+
+def circle(cx, cy, r, n=24):
+    return [(cx + r * math.cos(2 * math.pi * k / n), cy + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+
+
+def crtyd(m):
+    side = pcbnew.B_CrtYd if m.IsFlipped() else pcbnew.F_CrtYd
+    bb = m.GetCourtyard(side).BBox()
+    x0, y0, x1, y1 = (pcbnew.ToMM(v) for v in (bb.GetX(), bb.GetY(), bb.GetRight(), bb.GetBottom()))
+    x0, x1, y0, y1 = x0 - OX, x1 - OX, y0 - OY, y1 - OY
+    if m.GetReference() == "U3":     # courtyard includes the antenna keep-out: the body only
+        x0, y0, x1, y1 = 0.0, MOD_Y - 9.75, MOD_X + 13.49, MOD_Y + 9.75
+    return x0, y0, x1, y1
+
+
+def autoplace(board):
+    """Each AUTO part at the free spot nearest its target pad: courtyard clear of every placed front-side courtyard
+    (+AUTO_GAP), inside the board (0.3 mm), out of the notch keep-out."""
+    fps = {m.GetReference(): m for m in board.GetFootprints()}
+    auto = {r for r, _, _ in AUTO}
+    taken = [crtyd(m) for r, m in fps.items() if r not in auto and not m.IsFlipped()] + list(CORRIDORS)
+    for ref, tgt, rots in AUTO:
+        m = fps[ref]
+        tx, ty = pad_xy(board, *tgt) if isinstance(tgt[0], str) else tgt
+        best = None
+        for rot in rots:
+            m.SetOrientationDegrees(rot); m.SetPosition(V(0, 0))
+            cx0, cy0, cx1, cy1 = crtyd(m)
+            for r in [k * 0.2 for k in range(0, 300)]:
+                n = max(1, int(2 * math.pi * r / 0.2))
+                for k in range(n):
+                    a = 2 * math.pi * k / n
+                    x, y = tx + r * math.cos(a), ty + r * math.sin(a)
+                    g = 0.35 if ref in WIDE_GAP else AUTO_GAP
+                    bx = (x + cx0 - g, y + cy0 - g, x + cx1 + g, y + cy1 + g)
+                    if bx[0] < -OX + 0.3 or bx[1] < 0.0 or bx[2] > LW - 0.3 or bx[3] > LH:
+                        continue
+                    if math.hypot(max(bx[0] - NOTCH[0], 0, NOTCH[0] - bx[2]), max(bx[1] - NOTCH[1], 0, NOTCH[1] - bx[3])) < NOTCH_KEEPOUT:
+                        continue
+                    if any(bx[0] < t[2] and t[0] < bx[2] and bx[1] < t[3] and t[1] < bx[3] for t in taken):
+                        continue
+                    if best is None or r < best[0] - 1e-6:
+                        best = (r, rot, x, y)
+                    break
+                if best is not None and best[0] <= r:
+                    break
+        if not best:
+            NO_ROOM.append(ref)
+            m.SetPosition(V(60 + 5 * len(NO_ROOM), 10))
+            continue
+        _, rot, x, y = best
+        m.SetOrientationDegrees(rot); m.SetPosition(V(x, y))
+        PLACE[ref] = (round(x, 2), round(y, 2), rot, "F", None)
+        taken.append(crtyd(m))
+
+
+def power_trunks(board, netinfo):
+    F = pcbnew.F_Cu
+    fp = board.FindFootprintByReference("U1")
+    bars = {p.GetNumber(): p.GetBoundingBox() for p in fp.Pads() if p.GetNumber() in ("5", "6")}
+    to = lambda v: pcbnew.ToMM(v)
+    in_y = to(bars["5"].GetCenter().y) - OY; in_x0 = to(bars["5"].GetX()) - OX          # layout frame
+    out_y = to(bars["6"].GetCenter().y) - OY; out_x1 = to(bars["6"].GetRight()) - OX
+    # necks: 0.3 mm, from 0.2 inside the bar's end to 0.7 past it (a 1.0 mm track's edge then clears the neighbours)
+    trunk(board, netinfo, "+12V_IN", [(in_x0 + 0.2, in_y), (in_x0 - 0.7, in_y)], 0.3)
+    trunk(board, netinfo, "+12V_MOD", [(out_x1 - 0.2, out_y), (out_x1 + 1.0, out_y)], 0.3)
+    j1 = pad_xy(board, "J1", "1")
+    trunk(board, netinfo, "+12V_IN", [(in_x0 - 0.7, in_y), (IN_X, in_y), (IN_X, BOT_Y), (j1[0], BOT_Y), j1], TRUNK_W)
+    f1 = pad_xy(board, "F1", "1")
+    trunk(board, netinfo, "+12V_MOD", [(out_x1 + 1.0, out_y), (OUT_X, out_y), (OUT_X, f1[1]), f1], TRUNK_W)
+    c1 = pad_xy(board, "C1", "1")
+    trunk(board, netinfo, "+12V_IN", [c1, (IN_X, c1[1]), (IN_X, in_y)], TRUNK_W)   # C1 sits above the IN run
+    efuse_escapes(board, netinfo)
+    hand_links(board, netinfo)
+    f2, j3 = pad_xy(board, "F1", "2"), pad_xy(board, "J3", "1")
+    trunk(board, netinfo, "+12V_OUT", [f2, (j3[0], f2[1]), j3], TRUNK_W)
+
+
+def efuse_escapes(board, netinfo):
+    """The eFuse's small pins (0.25 mm, 0.2 mm gaps) leave the package on 0.2 mm tracks drawn here; the autorouter
+    can't get out of them. Rot 270: pins 1-4 run right-to-left along the top edge, 7-10 left-to-right along the
+    bottom. The corner pins are L-shaped: a 0.3 x 0.6 foot (x +/-0.55..0.85 from the centre) and a leg along the
+    side edge (y +/-0.6..0.85). Paths checked by hand against the neighbouring pads, the necks and the trunks."""
+    ex, ey = EFUSE
+    top, bot = ey - 1.2, ey + 1.2              # the package's top and bottom edges
+    w = 0.2
+    # OVLO (pin 2): straight up into R2's pad 1; R1's pad 2 beside it at the same height
+    r2, r1 = pad_xy(board, "R2", "1"), pad_xy(board, "R1", "2")
+    trunk(board, netinfo, "/OVLO", [(ex + 0.225, top + 0.3), r2], w)
+    trunk(board, netinfo, "/OVLO", [r1, r2], w)
+    # EN (pin 1, top-right corner): out along its leg (y top+0.475), right, into R3's pad 1
+    r3 = pad_xy(board, "R3", "1")
+    trunk(board, netinfo, "/MOD_EN", [(ex + 1.0, top + 0.475), (ex + 1.6, top + 0.475), r3], w)
+    # GND (pin 4, top-left corner): up from its foot, left to a via clear of R1 and the IN trunk
+    c19 = pad_xy(board, "C19", "2")
+    trunk(board, netinfo, "GND", [(ex - 0.7, top + 0.3), (ex - 0.7, top - 0.4), (ex - 2.1, top - 0.4), c19], w)
+    trunk(board, netinfo, "GND", [c19, (c19[0], c19[1] - 0.85)], 0.3)
+    via(board, netinfo, "GND", c19[0], c19[1] - 0.85)
+    # DVDT (pin 7, bottom-left corner): down from its foot, then into C3's pad 1
+    c3 = pad_xy(board, "C3", "1")
+    trunk(board, netinfo, "/DVDT", [(ex - 0.7, bot - 0.3), (ex - 0.7, bot + 0.4), c3], w)
+    # GND (pin 8): straight down past R4's left side, to a via below
+    trunk(board, netinfo, "GND", [(ex - 0.225, bot - 0.3), (ex - 0.225, bot + 1.7), (ex - 0.45, bot + 2.3)], w)
+    via(board, netinfo, "GND", ex - 0.45, bot + 2.3)
+    # ILM (pin 9): down, then into R4's pad 1 (R4 sits right of pin 8's GND track)
+    r4 = pad_xy(board, "R4", "1")
+    trunk(board, netinfo, "/ILM", [(ex + 0.225, bot - 0.3), (ex + 0.225, bot + 0.3), r4], w)
+    # ITIMER (pin 10, bottom-right corner): out along its leg (y bot-0.475), right, down into C4's pad 1
+    c4 = pad_xy(board, "C4", "1")
+    trunk(board, netinfo, "/ITIMER", [(ex + 1.0, bot - 0.475), (ex + 1.5, bot - 0.475), (ex + 1.5, c4[1]), c4], w)
+
+
+def hand_links(board, netinfo):
+    """Short power links the autorouter kept missing, and MOD_SENSE's long run (module top-left pin -> the divider
+    under F1) on the back layer, which is nearly empty under the module."""
+    # +12V_OUT: F1's pad 2 down into R7's pad 1
+    f2, r7a, r7b, r8a, c6a = (pad_xy(board, *rp) for rp in (("F1", "2"), ("R7", "1"), ("R7", "2"), ("R8", "1"), ("C6", "1")))
+    trunk(board, netinfo, "+12V_OUT", [(f2[0], f2[1] + 1.5), r7a], 0.4)
+    trunk(board, netinfo, "/MOD_SENSE", [r7b, r8a, c6a], 0.25)
+    # +12V_IN: R1's top pad left and down onto the IN trunk
+    r1 = pad_xy(board, "R1", "1")
+    trunk(board, netinfo, "+12V_IN", [r1, (IN_X + 0.3, r1[1]), (IN_X + 0.3, EFUSE[1] - 0.25)], 0.4)
+    # MOD_SENSE: module pin 39 (top row, x 2.76) down to a via, along the top on B.Cu under the module and under the
+    # terminal's body (clear of its pins at y 3.5), down to a via beside R7's pad 2
+    p39 = pad_xy(board, "U3", "39")
+    va, vb = (p39[0], 2.85), (37.9, r7b[1])
+    trunk(board, netinfo, "/MOD_SENSE", [p39, va], 0.25)
+    via(board, netinfo, "/MOD_SENSE", *va)
+    trunk(board, netinfo, "/MOD_SENSE", [va, (19.0, 2.85), (22.55, 6.4), (37.9, 6.4), vb], 0.25, pcbnew.B_Cu)
+    via(board, netinfo, "/MOD_SENSE", *vb)
+    trunk(board, netinfo, "/MOD_SENSE", [vb, r7b], 0.25)
+    # buck power loop (TPS54202, U2 rot 0: SW = pin 2 and VIN = pin 3 on the left)
+    sw, l1a, l1b = pad_xy(board, "U2", "2"), pad_xy(board, "L1", "1"), pad_xy(board, "L1", "2")
+    trunk(board, netinfo, "/BUCK_SW", [(sw[0] - 0.3, sw[1]), (l1a[0] + 0.3, sw[1])], 0.6)
+    c11, c12 = pad_xy(board, "C11", "1"), pad_xy(board, "C12", "1")
+    trunk(board, netinfo, "+3V3", [(l1b[0], c11[1]), c11, c12], 0.6)
+    vin, c7, d2k = pad_xy(board, "U2", "3"), pad_xy(board, "C7", "1"), pad_xy(board, "D2", "1")
+    trunk(board, netinfo, "+12V_BUCK", [vin, (vin[0], vin[1] + 1.6), (c7[0], vin[1] + 1.6), c7], 0.4)   # through C8's pad 1
+    trunk(board, netinfo, "+12V_BUCK", [d2k, (c7[0], d2k[1])], 0.4)
+    # C9 (boot cap) pad 2 over the top of U2 to L1's pad 1 (SW), clear of pin 1 (GND); pad 1 to pin 6 (BOOT)
+    c9a, c9b, bt = pad_xy(board, "C9", "1"), pad_xy(board, "C9", "2"), pad_xy(board, "U2", "6")
+    trunk(board, netinfo, "/BUCK_SW", [c9b, (l1a[0], c9b[1]), (l1a[0], l1a[1] - 1.2)], 0.6)
+    trunk(board, netinfo, "/BUCK_BOOT", [bt, (c9a[0], bt[1]), c9a], 0.25)
+    # feedback: R10/R9/C10's FB pads on one short column, joined to pin 4; their 3V3 ends on a column on the right
+    fb, r10, r9, c10 = pad_xy(board, "U2", "4"), pad_xy(board, "R10", "1"), pad_xy(board, "R9", "2"), pad_xy(board, "C10", "2")
+    trunk(board, netinfo, "/BUCK_FB", [fb, r10, r9, c10], 0.25)
+    trunk(board, netinfo, "+3V3", [pad_xy(board, "R9", "1"), pad_xy(board, "C10", "1")], 0.4)
+    # +3V3 backbone on B.Cu: buck output -> module pin 2 (and TP5) -> along under the module -> branches up to the
+    # RS-485 chip's supply pin and across to the USB ESD array's rail pin. The router only makes short local hops.
+    v1, v2, v3, v4 = (9.6, 26.2), (2.76, 17.3), (33.4, 8.0), (45.8, 17.6)
+    trunk(board, netinfo, "+3V3", [(v1[0], c11[1]), v1], 0.6)
+    p2 = pad_xy(board, "U3", "2")
+    trunk(board, netinfo, "+3V3", [p2, v2], 0.5)
+    u5, u4 = pad_xy(board, "U5", "8"), pad_xy(board, "U4", "5")
+    trunk(board, netinfo, "+3V3", [u5, v3], 0.4)
+    trunk(board, netinfo, "+3V3", [u4, v4], 0.4)
+    for v in (v1, v2, v3, v4):
+        via(board, netinfo, "+3V3", *v)
+    B = pcbnew.B_Cu
+    trunk(board, netinfo, "+3V3", [v1, (9.6, 22.4), (4.7, 17.5), v2, (2.76, 14.6), (19.0, 14.6), (23.0, 16.5),
+                                   (42.0, 16.5), v4], 0.5, B)
+    trunk(board, netinfo, "+3V3", [(23.0, 16.5), (31.5, 8.0), v3], 0.5, B)
+    trunk(board, netinfo, "+3V3", [v2, pad_xy(board, "TP5", "1")], 0.5, B)
+    # the two pull-ups right of the module (R18 board ID, R24 RS-485 RX) drop straight onto the backbone
+    def backbone_y(x, y):
+        """The backbone's y at x nearest to y (the main run, or the branch up to the RS-485 chip)."""
+        run = [(2.76, 14.6), (19.0, 14.6), (23.0, 16.5), (42.0, 16.5)]
+        ys = [ay + (by - ay) * (x - ax) / (bx - ax) for (ax, ay), (bx, by) in zip(run, run[1:]) if ax <= x <= bx]
+        if 23.0 <= x <= 31.5:
+            ys.append(16.5 - (x - 23.0))
+        return min(ys, key=lambda v: abs(v - y))
+    for ref in ("R18", "R24"):
+        px, py = pad_xy(board, ref, "1")
+        dy = backbone_y(px, py)
+        vy = dy if abs(dy - py) < 1.2 else py + (0.85 if dy > py else -0.85)   # on the backbone if it runs right here
+        via(board, netinfo, "+3V3", px, vy)
+        trunk(board, netinfo, "+3V3", [(px, py), (px, vy)], 0.4)
+        trunk(board, netinfo, "+3V3", [(px, vy), (px, dy)], 0.4, B)
+    # USB-C VBUS: the two pad pairs (A4/B9 and A9/B4) sit either side of the data pins; join them on the back layer
+    va1, va2 = pad_xy(board, "J2", "A4"), pad_xy(board, "J2", "B4")
+    xv = va1[0] - 1.7
+    for p_ in (va1, va2):
+        trunk(board, netinfo, "VBUS", [p_, (xv, p_[1])], 0.3)
+        via(board, netinfo, "VBUS", xv, p_[1])
+    trunk(board, netinfo, "VBUS", [(xv, va1[1]), (xv, va2[1])], 0.3, pcbnew.B_Cu)
+
+
+# ---- board-frame copies of the layout constants, for check_place.py, silk.py and stitch.py
+def to_board(x, y):
+    return x + OX, y + OY
+
+
+B_NOTCH = to_board(*NOTCH)
+B_TERM_PIN1 = to_board(*TERM_PIN1)
+B_TP_POS = {r: to_board(*p) for r, p in TP_POS.items()}
+B_MOD = to_board(MOD_X, MOD_Y)
+# no vias here: the antenna guard and the rail grooves (board frame, x0, y0, x1, y1)
+B_NO_VIA = [(0.0, 0.0, OX, ANT_Y1 + OY), (0.0, 0.0, W, RAIL), (0.0, H - RAIL, W, H)]
+
+
+def build():
+    net_file = os.path.join(tempfile.gettempdir(), "sfmn-board.net")
+    subprocess.run([CLI, "sch", "export", "netlist", "--format", "kicadsexpr", "-o", net_file, SCH],
+                   check=True, capture_output=True)
+    comps, nets = sexpr.read_netlist(net_file)
+    fp_cache = {ref: load_fp(c["footprint"]) for ref, c in comps.items()}
+
+    board = pcbnew.BOARD()
+    board.SetCopperLayerCount(2)
+    tb = board.GetTitleBlock()
+    tb.SetTitle("Split-flap controller-mini v0.1"); tb.SetRevision("0.1"); tb.SetDate("2026-12-18")
+    tb.SetCompany("Split-Flap Display")
+    tb.SetComment(0, "Generated by scripts/gen_board.py per design/DESIGN-1.md")
+
+    netinfo = {}
+    for name in sorted(nets):
+        ni = pcbnew.NETINFO_ITEM(board, name)
+        board.Add(ni)
+        netinfo[name] = ni
+    pin_net = {(r, p): n for n, pins in nets.items() for r, p in pins}
+
+    auto = {r for r, _, _ in AUTO}
+    missing = sorted(set(comps) - set(PLACE) - auto)
+    assert not missing, f"unplaced: {missing}"
+    for ref, c in sorted(comps.items(), key=lambda kv: kv[0] in auto):
+        m = fp_cache[ref]
+        m.SetReference(ref)
+        m.SetValue(c["value"])
+        for k, v in c["fields"].items():
+            if k in ("Footprint", "Datasheet", "Description") or not v:
+                continue
+            m.SetField(k, v)
+            m.GetField(k).SetVisible(False)
+        m.SetPath(pcbnew.KIID_PATH("/" + c["uuid"]))
+        if c["dnp"]:
+            m.SetDNP(True)
+        for pad in m.Pads():
+            n = pin_net.get((ref, pad.GetNumber()))
+            if n:
+                pad.SetNet(netinfo[n])
+        if ref.startswith("TP"):
+            m.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
+        board.Add(m)
+        if ref in auto:
+            continue
+        x, y, rot, side, anchor = PLACE[ref]
+        m.SetPosition(pcbnew.VECTOR2I(0, 0))
+        m.SetOrientationDegrees(rot)
+        if side == "B":
+            m.Flip(V(0, 0), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
+        if anchor is not None:
+            p = [pd for pd in m.Pads() if pd.GetNumber() == anchor][0].GetPosition()
+            m.SetPosition(pcbnew.VECTOR2I(mm(x + OX) - p.x, mm(y + OY) - p.y))
+        else:
+            m.SetPosition(V(x, y))
+        m.Value().SetLayer(pcbnew.B_Fab if side == "B" else pcbnew.F_Fab)
+
+    autoplace(board)
+    power_trunks(board, netinfo)
+    outline(board)
+    keepout(board, "M3 notch", circle(NOTCH[0], NOTCH[1], NOTCH_KEEPOUT), fills=False)
+    # antenna guard: no copper under the antenna (layout x -7..0, the module's width) or within 5 mm below it
+    keepout(board, "antenna", box(-OX, -OY, 0.0, ANT_Y1), fills=False, pads=True)
+    # rail grooves: no tracks or vias (the GND pour may run through)
+    keepout(board, "top rail", box(-OX, -OY, LW, 0.0), fills=True)
+    keepout(board, "bottom rail", box(-OX, LH, LW, LH + OY), fills=True)
+    rect = box(-OX + 0.3, -OY + 0.3, LW - 0.3, LH + OY - 0.3)
+    for layer in (pcbnew.B_Cu, pcbnew.F_Cu):     # solid: the eFuse's and the module's GND pads are too small for spokes
+        zone(board, netinfo, "GND", layer, rect, full=True).SetMinThickness(mm(0.25))
+    board.GetDesignSettings().SetAuxOrigin(pcbnew.VECTOR2I(0, 0))   # board corner: Gerbers, drill and CPL share one frame
+    board.GetDesignSettings().SetGridOrigin(pcbnew.VECTOR2I(0, 0))
+    pcbnew.SaveBoard(PCB, board)
+    subprocess.run(["python", os.path.join(HERE, "gen_project.py")], check=False, capture_output=True)
+    return board
+
+
+if __name__ == "__main__":
+    b = build()
+    print("wrote", PCB, len(b.GetFootprints()), "footprints")
+    if NO_ROOM:
+        sys.exit(f"NO ROOM for {NO_ROOM}")

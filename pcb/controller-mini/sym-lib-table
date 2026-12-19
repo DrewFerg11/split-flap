@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "sfmn")(type "KiCad")(uri "${KIPRJMOD}/split-flap-controller-mini.kicad_sym")(options "")(descr "Split-flap controller-mini symbols (power rails, GM3085E, TPS259474L)"))
+)
