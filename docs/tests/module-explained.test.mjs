@@ -47,10 +47,15 @@ test('module model: parts sit assembled at 0 and come out by the end of the slid
       assert.deepEqual(explodeOffset(id, 1.5, table), end, `${id} holds still past the end`);
     }
   }
-  // The 200 mm drum comes out clear of the far end (lugs to z 216), past where its end cap has lifted.
+  // The 200 mm drum comes out clear of the far end (lugs to z 216) and lifts above its flaps (tips at
+  // r ≈ 43), which stay below; the end cap stays level, past the flaps' far end (z 207.6).
   const w = EXPLODES[200];
   assert(explodeOffset('drumFlange', 1, w)[2] + 7.3 > 216, 'drum-near clear of the far end');
-  assert(explodeOffset('endCap', 1, w)[1] > 60, 'the end cap lifts out of the drum’s way');
+  for (const id of ['drumFlange', 'drumRing']) assert(explodeOffset(id, 1, w)[1] - 22.3 > 43, `${id} above the flaps`);
+  assert(explodeOffset('drumFar', 1, w)[1] - 22.3 > 43, 'drum-far above the flaps');
+  assert.equal(explodeOffset('rotor', 1, w)[1], 0, 'the flaps stay down');
+  const cap = explodeOffset('endCap', 1, w);
+  assert(cap[1] === 0 && cap[2] + 208.4 > 207.6 + explodeOffset('rotor', 1, w)[2] + 20, 'the end cap level, past the flaps');
   assert(!('plate' in w), 'no wall plate on the 200 mm module');
 });
 

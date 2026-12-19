@@ -240,19 +240,26 @@ export const EXPLODE = {
 };
 
 // The 200 mm module comes apart the same way at the motor end; at the far end the end cap and its screws
-// come off first (the cap lifting clear above), then the drum slides out of the far end, its three parts
-// (drum-near, the drum-ring and drum-far with the flaps) drawn a little apart to show the joint. It has no
-// wall plate.
+// come off first and go, level, past where the flaps' far end will be. Then the drum and its flaps slide
+// out of the far end; the drum lifts clear above the flaps (they hang below, turning as if it were still
+// there) and comes apart into its three parts: drum-near, the drum-ring and drum-far. `drumFar` moves
+// drum-far within the rotor, so the flaps stay put. It has no wall plate.
+export const WIDE_OUT = 240; // mm the drum and flaps slide out of the far end
+export const DRUM_LIFT = 80; // mm the drum rises: its bottom (r 22.3) clears the flaps' tips (r ≈ 43)
+export const DRUM_SPLIT = 30; // mm drum-near and drum-far each draw away from the drum-ring
+const CAP_OUT = 280; // mm the end cap goes: past the flaps' far end (207.6 + WIDE_OUT), level
 export const EXPLODE_WIDE = (() => {
   const { plate, rotor, drumFlange, ...motorEnd } = EXPLODE;
+  const out = [[0, 0, WIDE_OUT], [0.44, 0.78]], lift = [[0, DRUM_LIFT, 0], [0.78, 0.9]], split = [0.88, 1];
   return {
     ...motorEnd,
-    endCapScrews: [[[0, 24, 0], [0.0, 0.16]], [[0, 76, 0], [0.24, 0.4]]],
-    endCapScrewBottom: [[[0, -24, 0], [0.0, 0.16]]],
-    endCap: [[[0, 0, 30], [0.1, 0.24]], [[0, 76, 0], [0.24, 0.4]]],
-    rotor: [[[0, 0, 240], [0.44, 0.82]]],
-    drumRing: [[[0, 0, 225], [0.44, 0.82]]],
-    drumFlange: [[[0, 0, 210], [0.44, 0.82]]],
+    endCapScrews: [[[0, 24, 0], [0.0, 0.16]], [[0, 0, CAP_OUT], [0.24, 0.44]]],
+    endCapScrewBottom: [[[0, -24, 0], [0.0, 0.16]], [[0, 0, CAP_OUT], [0.24, 0.44]]],
+    endCap: [[[0, 0, 30], [0.1, 0.24]], [[0, 0, CAP_OUT - 30], [0.24, 0.44]]],
+    rotor: [out],
+    drumFar: [lift, [[0, 0, DRUM_SPLIT], split]],
+    drumRing: [out, lift],
+    drumFlange: [out, lift, [[0, 0, -DRUM_SPLIT], split]],
   };
 })();
 export const EXPLODES = { 33: EXPLODE, 200: EXPLODE_WIDE };

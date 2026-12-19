@@ -119,6 +119,10 @@ export async function mountModule(root) {
   const { parts, spin, flaps, flangeSpin, ringSpin, materials } = model;
   inEnclosureColour(materials);
   if (wide) parts.plate.visible = false; // the 200 mm module has no wall plate
+  // Pulled apart, the 200 mm drum-far lifts off its flaps: it moves in its own group inside the rotor.
+  const drumFar = new THREE.Group();
+  if (wide) { parts.rotor.add(drumFar); drumFar.add(spin); }
+  const placed = (id) => (id === 'drumFar' ? drumFar : parts[id]);
 
   // A soft shadow on an invisible floor under the module.
   const floorMat = new THREE.ShadowMaterial({ opacity: 0.35, depthWrite: false });
@@ -194,15 +198,15 @@ export async function mountModule(root) {
     const aspect = camera.aspect || 4 / 3;
     const e = explode * explode * (3 - 2 * explode);
     // Assembled, the 33 mm module is about 100 across (the 200 mm one 250 long); pulled apart, the parts
-    // span about 250 along the axis (600 on the 200) but much less up and down.
-    const width = wide ? 250 + 420 * e : 112 + 150 * e, height = (wide ? 120 : 112) + 104 * e;
+    // span about 250 along the axis (700 on the 200, its drum lifted above the flaps) but less up and down.
+    const width = wide ? 250 + 560 * e : 112 + 150 * e, height = wide ? 120 + 130 * e : 112 + 104 * e;
     const vFov = THREE.MathUtils.degToRad(camera.fov);
     const fitH = height / 2 / Math.tan(vFov / 2);
     const fitW = width / 2 / (Math.tan(vFov / 2) * aspect);
     return Math.max(fitH, fitW);
   }
   // The model's centre drifts as parts move apart (the drum goes further than the motor), so aim between.
-  const centre = () => { const e = explode * explode * (3 - 2 * explode); return new THREE.Vector3((wide ? -90 : -14) * e, (wide ? 0 : -20) * e, -6 * e); };
+  const centre = () => { const e = explode * explode * (3 - 2 * explode); return new THREE.Vector3((wide ? -120 : -14) * e, (wide ? 25 : -20) * e, -6 * e); };
 
   function setView(name, animate = !reduced.matches) {
     const view = VIEWS[name];
@@ -217,7 +221,7 @@ export async function mountModule(root) {
 
   let wiresKey = '';
   function layout() {
-    for (const id of Object.keys(EXPLODE)) parts[id].position.set(...explodeOffset(id, explode, EXPLODE));
+    for (const id of Object.keys(EXPLODE)) placed(id).position.set(...explodeOffset(id, explode, EXPLODE));
     const drop = parts.plate.position.y; // the floor stays under the lowest part
     floor.position.y = -37.45 + (drop < -0.01 ? drop - 2 : 0);
     // The cables stay plugged in: redrawn from the motor, the hall sensor and the board where they are.
@@ -269,7 +273,7 @@ export async function mountModule(root) {
     // Each label sits out from the model's centre past its part, then overlapping labels push apart.
     const items = SHOWN_LABELS.map(([id, , at], i) => {
       point.set(...at);
-      parts[partOf(id)].localToWorld(point);
+      (wide && id === 'rotor' ? drumFar : parts[partOf(id)]).localToWorld(point);
       const [x, y] = toScreen(point, w, h);
       const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy) || 1;
       const reach = (narrow ? 26 : 46) + 0.12 * d;
