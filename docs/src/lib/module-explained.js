@@ -4,15 +4,19 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildModule, ITEMS, wireGeometry, showFaces, restingFaces, inEnclosureColour } from './module-model.js';
+import { buildModule, ITEMS as ITEMS_33, wireGeometry, showFaces, restingFaces, inEnclosureColour } from './module-model.js';
 import {
-  FLAPS, STEP, CPR, AFTER_HALL, PIN_R, REST, HALL_EDGE, EXPLODE, flapDirection, hallActive, shownIndex, explodeOffset, wirePaths,
+  FLAPS, STEP, CPR, AFTER_HALL, PIN_R, REST, HALL_EDGE, EXPLODES, WIDE, WIDE_ITEMS, flapDirection, hallActive, shownIndex, explodeOffset, wirePaths,
 } from './module-data.js';
 
 const tau = 2 * Math.PI;
 const wrap = (a) => ((a % tau) + tau) % tau;
 const label = (item) => (item === '' ? 'blank' : item.startsWith('c:') ? item.slice(2) : item);
-const PLAY = ['H', 'E', 'L', 'L', 'O', ''];
+// What Play shows on each size: a word on the 33 mm module's characters, names on the 200 mm one's.
+const PLAYS = {
+  33: { faces: ITEMS_33, play: ['H', 'E', 'L', 'L', 'O', ''], says: 'Spelling HELLO: each letter is reached by turning forward, so E after H goes nearly all the way round.' },
+  200: { faces: WIDE_ITEMS, play: ['ARSENAL', 'LIVERPOOL', 'MAN CITY', 'KICK OFF', 'FULL TIME', ''], says: 'Showing a few names: each is reached by turning forward, never back.' },
+};
 const SPEEDS = { slow: 1.5 * STEP, quick: 14 * STEP }; // radians per second
 
 // Labels: part, text, anchor (module coordinates, moves with the part), and one line on what it does.
@@ -35,6 +39,23 @@ const LABELS = [
   ['plate', 'Wall plate', [-53.8, -30, 20], 'Screwed to the wall. Teeth along its two grooves grip the enclosure’s rails, each over half the plate’s length; slid sideways by half that, the rails sit in the open halves and the enclosure comes straight off.'],
 ];
 
+// The 200 mm module's own labels: its drum is three parts, the flaps are 200 wide, and an end cap closes
+// the far end. It has no wall plate.
+const WIDE_LABELS = (() => {
+  const only33 = ['plate', 'drumFlange', 'rotor', 'flaps'];
+  return [
+    ...LABELS.filter(([id]) => !only33.includes(id)).map((l) => (l[0] === 'enclosure'
+      ? ['enclosure', 'Enclosure', [8, 34, 108], 'One printed part: the 33 mm module’s motor wall and board bay, a hollow middle with a window in the back wall, and the far end with its lugs, 216 long.']
+      : l)),
+    ['rotor', 'Drum-far', [0, -21, WIDE.farDisc[1]], 'The far half of the drum: its keyed square spigot goes through the drum-ring into drum-near’s socket, and the far disc carries the other 52 pin holes.'],
+    ['flaps', '52 flaps', [21.5, 12, 108], 'Each 200 mm flap has a tab at each end and a knuckle at the middle that snaps into the drum-ring; the front shows the top half of one name, the back the bottom half of the next.'],
+    ['drumRing', 'Drum-ring', [0, 22.3, WIDE.ring.z1], 'Sits on drum-far’s spigot between the halves; a slot for each flap’s knuckle holds the flaps’ middles.'],
+    ['drumFlange', 'Drum-near and magnet', [0, 22, 8], 'The motor-side half of the drum: its disc has 52 pin holes, a mark and the Ø3 × 1 mm magnet; the motor shaft drives its D-bore hub.'],
+    ['endCap', 'End cap', [8, 34, WIDE.endCap.z1], 'Closes the far end: its pockets go over the lugs, its peg into drum-far’s hub, holding the drum’s far end in line.'],
+    ['endCapScrews', 'Tab screws', [17, 34.05, 212.5], 'Three M3 countersunk screws through the end cap into the lugs: two from the top, one from below.'],
+  ];
+})();
+
 const VIEWS = {
   threequarter: { dir: [-0.62, 0.42, 0.66], explode: null },
   front: { dir: [0, 0.08, 1], explode: null },
@@ -45,6 +66,10 @@ const VIEWS = {
 
 /** Mount the viewer in `root` (markup in ModuleExplained.astro). Returns a dispose function. */
 export async function mountModule(root) {
+  const size = root.dataset.size || '33', wide = size !== '33';
+  const EXPLODE = EXPLODES[size];
+  const { faces: ITEMS, play: PLAY, says: PLAY_SAYS } = PLAYS[size];
+  const SHOWN_LABELS = wide ? WIDE_LABELS : LABELS;
   const stageEl = root.querySelector('[data-stage]');
   const canvas = root.querySelector('canvas');
   const labelLayer = root.querySelector('[data-labels]');
@@ -77,9 +102,10 @@ export async function mountModule(root) {
   key.position.set(-90, 170, 120);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
-  key.shadow.camera.left = -170; key.shadow.camera.right = 170;
-  key.shadow.camera.top = 170; key.shadow.camera.bottom = -170;
-  key.shadow.camera.near = 10; key.shadow.camera.far = 600;
+  const reach = wide ? 340 : 170; // the 200 mm module is long, and pulls apart further
+  key.shadow.camera.left = -reach; key.shadow.camera.right = reach;
+  key.shadow.camera.top = reach; key.shadow.camera.bottom = -reach;
+  key.shadow.camera.near = 10; key.shadow.camera.far = 430 + reach;
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.4;
   key.shadow.radius = 5;
@@ -88,10 +114,11 @@ export async function mountModule(root) {
   rim.position.set(140, 60, -120);
   scene.add(rim);
 
-  const model = await buildModule();
+  const model = await buildModule({ size });
   scene.add(model.root);
-  const { parts, spin, flaps, flangeSpin, materials } = model;
+  const { parts, spin, flaps, flangeSpin, ringSpin, materials } = model;
   inEnclosureColour(materials);
+  if (wide) parts.plate.visible = false; // the 200 mm module has no wall plate
 
   // A soft shadow on an invisible floor under the module.
   const floorMat = new THREE.ShadowMaterial({ opacity: 0.35, depthWrite: false });
@@ -136,7 +163,7 @@ export async function mountModule(root) {
 
   // Labels and their leader lines.
   const SVG = 'http://www.w3.org/2000/svg';
-  const labelEls = LABELS.map(([id, text]) => {
+  const labelEls = SHOWN_LABELS.map(([id, text]) => {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'mx-label';
@@ -160,22 +187,23 @@ export async function mountModule(root) {
   const say = (text) => { status.textContent = text; };
   // The flaps travel with the drum; the access slot is part of the enclosure.
   const partOf = (id) => (id === 'flaps' ? 'rotor' : id === 'slot' ? 'enclosure' : id);
-  const labelOf = (id) => (id === 'tabScrewBottom' ? 'tabScrews' : id); // one label for all three tab screws
+  // One label for all three tab screws (at the motor wall, or the end cap's).
+  const labelOf = (id) => (id === 'tabScrewBottom' ? 'tabScrews' : id === 'endCapScrewBottom' ? 'endCapScrews' : id);
   const lit = (id, other) => other != null && (partOf(id) === partOf(other) || labelOf(id) === labelOf(other));
 
   function fitDistance() {
     const aspect = camera.aspect || 4 / 3;
     const e = explode * explode * (3 - 2 * explode);
-    // Assembled, the module is about 100 across; pulled apart, the parts span about 250 along the axis
-    // but much less up and down.
-    const width = 112 + 150 * e, height = 112 + 104 * e;
+    // Assembled, the 33 mm module is about 100 across (the 200 mm one 250 long); pulled apart, the parts
+    // span about 250 along the axis (600 on the 200) but much less up and down.
+    const width = wide ? 250 + 420 * e : 112 + 150 * e, height = (wide ? 120 : 112) + 104 * e;
     const vFov = THREE.MathUtils.degToRad(camera.fov);
     const fitH = height / 2 / Math.tan(vFov / 2);
     const fitW = width / 2 / (Math.tan(vFov / 2) * aspect);
     return Math.max(fitH, fitW);
   }
   // The model's centre drifts as parts move apart (the drum goes further than the motor), so aim between.
-  const centre = () => { const e = explode * explode * (3 - 2 * explode); return new THREE.Vector3(-14 * e, -20 * e, -6 * e); };
+  const centre = () => { const e = explode * explode * (3 - 2 * explode); return new THREE.Vector3((wide ? -90 : -14) * e, (wide ? 0 : -20) * e, -6 * e); };
 
   function setView(name, animate = !reduced.matches) {
     const view = VIEWS[name];
@@ -190,7 +218,7 @@ export async function mountModule(root) {
 
   let wiresKey = '';
   function layout() {
-    for (const id of Object.keys(EXPLODE)) parts[id].position.set(...explodeOffset(id, explode));
+    for (const id of Object.keys(EXPLODE)) parts[id].position.set(...explodeOffset(id, explode, EXPLODE));
     const drop = parts.plate.position.y; // the floor stays under the lowest part
     floor.position.y = -37.45 + (drop < -0.01 ? drop - 2 : 0);
     // The cables stay plugged in: redrawn from the motor, the hall sensor and the board where they are.
@@ -204,6 +232,7 @@ export async function mountModule(root) {
     }
     spin.rotation.z = -alpha;
     flangeSpin.rotation.z = -alpha;
+    if (ringSpin) ringSpin.rotation.z = -alpha;
     // Every flap hangs from its pin; which way it lies depends on where the pin is, not on the drum.
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
     const zAxis = new THREE.Vector3(0, 0, 1);
@@ -239,7 +268,7 @@ export async function mountModule(root) {
     const show = Math.max(0, Math.min(1, (explode - 0.6) / 0.3));
     const [cx, cy] = toScreen(controls.target.clone(), w, h);
     // Each label sits out from the model's centre past its part, then overlapping labels push apart.
-    const items = LABELS.map(([id, , at], i) => {
+    const items = SHOWN_LABELS.map(([id, , at], i) => {
       point.set(...at);
       parts[partOf(id)].localToWorld(point);
       const [x, y] = toScreen(point, w, h);
@@ -317,7 +346,7 @@ export async function mountModule(root) {
     playIndex = 0;
     dwell = 0;
     goTo(ITEMS.indexOf(PLAY[0]));
-    say('Spelling HELLO: each letter is reached by turning forward, so E after H goes nearly all the way round.');
+    say(PLAY_SAYS);
   }
   function home() {
     stopPlay();
@@ -345,7 +374,7 @@ export async function mountModule(root) {
     return null;
   }
   const describe = (id) => {
-    const entry = LABELS.find(([lid]) => lid === labelOf(id));
+    const entry = SHOWN_LABELS.find(([lid]) => lid === labelOf(id));
     info.textContent = entry ? `${entry[1]}: ${entry[3]}` : 'Hover over or tap a part to see what it does.';
   };
   let downAt = null;

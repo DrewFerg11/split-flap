@@ -1,21 +1,33 @@
 ---
 title: Inside a module
-description: A 3D model of one 33 mm split-flap module, pulled apart, turning its flaps and homing on its hall sensor.
+description: A 3D model of one split-flap module, 33 mm or 200 mm, pulled apart, turning its flaps and homing on its hall sensor.
 ---
 
 import ModuleExplained from '../../../components/ModuleExplained.astro';
+import SizePicker from '../../../components/SizePicker.astro';
 
 Every display is built from the same kind of module: one drum of 52 printed flaps, turned by a small
-geared motor, with its own board on the bus. This is the 33 mm module, the one that shows a digit or
-a letter. Drag the model to turn it (ctrl or ⌘ + scroll, or pinch, to zoom), pull it apart with the
-slider or **Exploded**, hover over or tap a part to see what it does, and step the drum.
+geared motor, with its own board on the bus. The 33 mm module shows a digit or a letter; the 200 mm
+one shows a name, with the same motor end and a three-part drum. Drag the model to turn it (ctrl or
+⌘ + scroll, or pinch, to zoom), pull it apart with the slider or **Exploded**, hover over or tap a part
+to see what it does, and step the drum.
 
-<ModuleExplained />
+<SizePicker />
+
+<div data-for-size="33">
+  <ModuleExplained size="33" />
+</div>
+<div data-for-size="200" hidden>
+  <ModuleExplained size="200" />
+</div>
 
 The model is built by hand from the module's dimensions: every part is drawn from simple shapes
 (boxes, cylinders and extruded outlines) at its real size and in its real place, with the module
 board's parts placed from its layout. Small details such as fillets, print seams and the screws'
-threads are simplified. The flaps carry the [message board](../../demo/message-board/)'s character drum.
+threads are simplified. The 33 mm flaps carry the [message board](../../demo/message-board/)'s character
+drum, the 200 mm ones the [Premier League](../../demo/premier-league/) name drum. The parts below are the
+33 mm module's; the 200 mm one adds a drum-ring between its two drum halves and an end cap, and has no
+wall plate.
 
 To put one together, follow [Assemble a module](../assemble/): the same model, a step at a time.
 

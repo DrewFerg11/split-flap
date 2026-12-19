@@ -239,16 +239,34 @@ export const EXPLODE = {
   drumFlange: [[[0, 0, 40], [0.6, 0.84]]],
 };
 
+// The 200 mm module comes apart the same way at the motor end; at the far end the end cap and its screws
+// come off first (the cap lifting clear above), then the drum slides out of the far end, its three parts
+// (drum-near, the drum-ring and drum-far with the flaps) drawn a little apart to show the joint. It has no
+// wall plate.
+export const EXPLODE_WIDE = (() => {
+  const { plate, rotor, drumFlange, ...motorEnd } = EXPLODE;
+  return {
+    ...motorEnd,
+    endCapScrews: [[[0, 24, 0], [0.0, 0.16]], [[0, 76, 0], [0.24, 0.4]]],
+    endCapScrewBottom: [[[0, -24, 0], [0.0, 0.16]]],
+    endCap: [[[0, 0, 30], [0.1, 0.24]], [[0, 76, 0], [0.24, 0.4]]],
+    rotor: [[[0, 0, 240], [0.44, 0.82]]],
+    drumRing: [[[0, 0, 225], [0.44, 0.82]]],
+    drumFlange: [[[0, 0, 210], [0.44, 0.82]]],
+  };
+})();
+export const EXPLODES = { 33: EXPLODE, 200: EXPLODE_WIDE };
+
 /** How far a part has moved (0–1) at slider value e, eased in and out over its own stretch. */
 export function stage(e, [a, b]) {
   const t = Math.max(0, Math.min(1, (e - a) / (b - a)));
   return t * t * (3 - 2 * t);
 }
 
-/** Where a part is (offset from its assembled place) at slider value e. */
-export function explodeOffset(id, e) {
+/** Where a part is (offset from its assembled place) at slider value e (in a size's explode table). */
+export function explodeOffset(id, e, table = EXPLODE) {
   const out = [0, 0, 0];
-  for (const [move, at] of EXPLODE[id] || []) {
+  for (const [move, at] of table[id] || []) {
     const s = stage(e, at);
     for (let i = 0; i < 3; i++) out[i] += move[i] * s;
   }
