@@ -275,10 +275,12 @@ bool readEspnMatches(JsonObjectConst response, Matches &out) {
       else if (side["homeAway"] == "away") { away = id; game.awayGoals = goals; }
     }
     for (JsonObjectConst item : detail["details"].as<JsonArrayConst>()) {
-      if (!(item["redCard"] | false)) continue;
+      const bool red = item["redCard"] | false, yellow = item["yellowCard"] | false;
       const unsigned id = number(item["team"]["id"]);
-      if (id == home) ++game.homeReds;
-      else if (id == away) ++game.awayReds;
+      if (red && id == home) ++game.homeReds;
+      else if (red && id == away) ++game.awayReds;
+      else if (yellow && id == home) ++game.homeYellows;
+      else if (yellow && id == away) ++game.awayYellows;
     }
     game.home = fromEspn(home);
     game.away = fromEspn(away);

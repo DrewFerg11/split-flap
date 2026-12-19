@@ -1,4 +1,5 @@
 #include <unity.h>
+#include <algorithm>
 
 #include <cstdlib>
 #include <fstream>
@@ -329,6 +330,24 @@ static void test_live_view() {
   // The flash ends and the status row goes back to the half and minute.
   board = render(data, {Mode::automatic, Stat::points, 0, 0, now + FLASH_SECONDS}, 21);
   assertRow(board[1], "1ST HALF", "3", "0");
+  // Between feed updates the minute counts on with the clock, at most MINUTE_LEAD ahead, and can move in steps.
+  const Match &first = *std::find_if(data.matches.begin(), data.matches.end(),
+                                     [&](const Match &m) { return m.home == live[0].home && m.away == live[0].away; });
+  TEST_ASSERT_EQUAL(30, shownMinute(first, now + 59, 1));
+  TEST_ASSERT_EQUAL(32, shownMinute(first, now + 150, 1));
+  TEST_ASSERT_EQUAL(30 + MINUTE_LEAD, shownMinute(first, now + 3600, 1));
+  TEST_ASSERT_EQUAL(30, shownMinute(first, now + 150, 5));
+  // A yellow card (ESPN's count) shows the yellow flap on the club's free left digit for FLASH_SECONDS,
+  // without a status-row flash; a repeat of the same count adds nothing.
+  Matches cards{live[0]};
+  cards[0].awayYellows = 1;
+  TEST_ASSERT_TRUE(mergeCards(data, cards, now + 2 * MINUTE));
+  TEST_ASSERT_FALSE(mergeCards(data, cards, now + 3 * MINUTE));
+  board = render(data, {Mode::live, Stat::points, 0, 0, now + 2 * MINUTE + 5}, 21);
+  assertRow(board[3], "NEWCASTLE", "c:yellow", "0");
+  TEST_ASSERT_EQUAL_STRING("1ST HALF", board[1][0].c_str());
+  board = render(data, {Mode::live, Stat::points, 0, 0, now + 2 * MINUTE + FLASH_SECONDS}, 21);
+  assertRow(board[3], "NEWCASTLE", "", "0");
   // A red card: RED CARD flashes on the status row, and the club's free left digit shows the red flap
   // for the rest of the game.
   live[0].minute = 41;
@@ -353,9 +372,10 @@ static void test_single_game_event_log() {
   merge(data, {game(Phase::secondHalf, 58, 1, 1, 0, 1)}, SAT_1230 + 75 * MINUTE);
   merge(data, {game(Phase::secondHalf, 64, 2, 1, 0, 1)}, SAT_1230 + 81 * MINUTE);
   const auto board = render(data, {Mode::live, Stat::points, 0, 0, SAT_1230 + 90 * MINUTE}, 21);
-  assertRow(board[1], "2ND HALF", "6", "4");
+  // The feed said 64' nine minutes before this render: the display counts on, at most MINUTE_LEAD ahead.
+  assertRow(board[1], "2ND HALF", "6", "7");
   assertRow(board[2], "LIVERPOOL", "", "2");
-  assertRow(board[3], "ARSENAL", "", "1");
+  assertRow(board[3], "ARSENAL", "c:red", "1");   // their red card stays on the free left digit
   assertRow(board[4], "|divider", "|divider", "|divider");
   assertRow(board[5], "GOAL!", "2", "3");
   assertRow(board[6], "LIVERPOOL", "", "");

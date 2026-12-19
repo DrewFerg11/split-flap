@@ -22,15 +22,18 @@ struct Profile {
   // Added after the first release: a profile saved before them is shorter and still loads.
   bool header = true;    // row 1 is the header row (header drums); false: club drums like the rest
   char game[48]{};       // live mode: the one game to show, as "HOME v AWAY"; "" for every game
+  uint8_t minuteStep = 1;  // live mode: the minute moves in steps of 1, 5 or 10
 };
 
 constexpr const char *ALL_GAMES = "All games";
+constexpr const char *MINUTE_STEPS[] = {"every minute", "every 5 minutes", "every 10 minutes"};
 constexpr const char *PULSE = "https://sdp-prem-prod.premier-league-prod.pulselive.com/api";
 constexpr const char *ESPN = "https://site.api.espn.com/apis";
 
 // Polling from data-sources.md: games every 15 s during a match window, the table every 5 min while games
 // are on and a few times a day otherwise.
 constexpr time_t LIVE_SECONDS = 15;
+constexpr time_t CARDS_SECONDS = 30;
 constexpr time_t TABLE_LIVE_SECONDS = 300;
 constexpr time_t TABLE_SECONDS = 3 * 3600;
 constexpr time_t SCHEDULE_SECONDS = 3 * 3600;
@@ -108,7 +111,7 @@ class PremierLeague final : public sfctl::App {
   std::atomic<time_t> updatedAt{0};
 
   // Worker state
-  time_t nextTable = 0, nextSchedule = 0, nextLive = 0, nextProbe = 0, pausedUntil = 0;
+  time_t nextTable = 0, nextSchedule = 0, nextLive = 0, nextCards = 0, nextProbe = 0, pausedUntil = 0;
   unsigned pulseFailures = 0;
   bool warned = false;
 
@@ -142,7 +145,10 @@ bool PremierLeague::configure(JsonObjectConst input) {
       (next.highlight[0] && !teamFor(next.highlight)) ||
       (!input["paused"].isUnbound() && !input["paused"].is<bool>()) ||
       (!input["header"].isUnbound() && !input["header"].is<bool>()) ||
-      !copyText(input, "game", next.game, sizeof next.game)) return false;
+      !copyText(input, "game", next.game, sizeof next.game) ||
+      (!input["minuteStep"].isUnbound() && !(input["minuteStep"] == 1 || input["minuteStep"] == 5 ||
+                                              input["minuteStep"] == 10))) return false;
+  if (!input["minuteStep"].isUnbound()) next.minuteStep = input["minuteStep"];
   if (input["header"].is<bool>()) next.header = input["header"];
   Preferences settings;
   if (!runtime->openAppSettings(settings) || settings.putBytes("profile", &next, sizeof next) != sizeof next)
@@ -160,6 +166,7 @@ void PremierLeague::settings(JsonObject out) {
   out["highlight"] = profile.highlight;
   out["header"] = profile.header;
   out["game"] = profile.game;
+  out["minuteStep"] = profile.minuteStep;
   out["paused"] = runtime->automaticUpdatesPaused();
   out["source"] = SOURCES[source.load()];
   out["updated"] = timestamp(updatedAt.load());
@@ -229,6 +236,18 @@ void PremierLeague::registerEntities() {
     return games;
   });
   options.clear();
+  for (auto label : MINUTE_STEPS) options["options"].add(label);
+  options["help"] = "Live mode: how often the minute moves. Between feed updates the display counts the minute "
+                    "itself. Goals, cards and status changes still show straight away.";
+  ha.add(Type::select, "epl_minute_step", "Minute updates", [this] {
+    std::lock_guard<std::mutex> guard(lock);
+    return std::string(MINUTE_STEPS[profile.minuteStep == 10 ? 2 : profile.minuteStep == 5 ? 1 : 0]);
+  }, [this](const std::string &label) {
+    JsonDocument next;
+    next["minuteStep"] = label == MINUTE_STEPS[2] ? 10 : label == MINUTE_STEPS[1] ? 5 : 1;
+    configure(next.as<JsonObjectConst>());
+  }, options.as<JsonObjectConst>());
+  options.clear();
   options["help"] = "On when row 1 has the header drums (PREMIER LEAGUE, LIVE, RESULTS...). Off when row 1 has "
                     "club and digit drums like the other rows: every row then shows a club.";
   ha.add(Type::toggle, "epl_header", "Header row", [this] {
@@ -262,6 +281,10 @@ Fetch PremierLeague::get(const char *url, Feed feed, Data &cache, time_t now, bo
   if (result.retrySeconds) pausedUntil = std::max(pausedUntil, now + time_t(result.retrySeconds));
   if (!result.ok) {
     if (!result.refreshing) Serial.printf("EPL: %s %s\n", result.stale ? "stale copy from" : "fetch failed:", url);
+    return result;
+  }
+  if (feed == Feed::espnCards) {
+    *changed |= mergeCards(cache, games, now);
     return result;
   }
   if (feed == Feed::pulseStandings || feed == Feed::espnStandings) {
@@ -362,6 +385,13 @@ bool PremierLeague::poll(Data &cache, time_t now) {
     }
     nextLive = now + LIVE_SECONDS;
   }
+  // Yellow cards: premierleague.com's match list has none, so ESPN's scoreboard supplies them (on ESPN they
+  // already come with the games).
+  if (window && !espn && now >= nextCards) {
+    snprintf(url, sizeof url, "%s/site/v2/sports/soccer/eng.1/scoreboard", ESPN);
+    const auto result = get(url, Feed::espnCards, cache, now, &changed);
+    nextCards = now + (result.ok ? CARDS_SECONDS : RETRY_SECONDS);
+  }
   return changed;
 }
 
@@ -423,7 +453,8 @@ void PremierLeague::loop() {
     else if (now - pageAt >= PAGE_MS) { ++page; pageAt = now; }
     unsigned pages = 1;
     frame = render(*data, {current.mode, current.stat, teamFor(current.highlight), page, epoch, current.header,
-                            current.game[0] ? liveGameHome(*data, epoch, current.game) : uint16_t(0)}, rows, &pages);
+                            current.game[0] ? liveGameHome(*data, epoch, current.game) : uint16_t(0),
+                            int(current.minuteStep)}, rows, &pages);
     page %= pages;
     shownMode.store(unsigned(mode));
     if (now - resentAt >= RESEND_MS || shown.size() != rows) { shown.assign(rows, UNKNOWN); resentAt = now; }
