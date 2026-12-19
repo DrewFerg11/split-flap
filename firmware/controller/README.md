@@ -162,6 +162,10 @@ Apps use `/board.json` on LittleFS. Rows and columns are one-based. The highest 
 and column give the display dimensions. Gaps are allowed. Each cell names a drum and a unique
 module address in the range supported by the controller build.
 
+`"enum": "right"` at the top level says the ENUM chain enters each row at its last column (a board fed
+from the right). The Modules page then expects position 1 there and only flags a module whose chain
+position doesn't match its cell. Without it, the chain is taken to start at column 1.
+
 ```json
 {
   "drums": {

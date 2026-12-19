@@ -41,6 +41,11 @@ static void test_outdated() {
   TEST_ASSERT_FALSE(outdated(1, 5, &image));
   TEST_ASSERT_FALSE(outdated(1, 6, &image));           // newer than anything held
   TEST_ASSERT_FALSE(outdated(0, 1, &image));           // no bootloader: cannot update over the bus
+  ImageInfo release{};
+  release.version = 0x00010001;                        // 0.1.0-rc.1
+  TEST_ASSERT_FALSE(outdated(1, 5, &release));         // a development build isn't replaced by a release
+  TEST_ASSERT_TRUE(outdated(1, 0, &release));          // erased is still out of date
+  TEST_ASSERT_TRUE(outdated(1, 0x00010000, &release)); // releases compare as before
   TEST_ASSERT_FALSE(outdated(1, 1, nullptr));          // nothing held for its chip
 }
 

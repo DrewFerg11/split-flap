@@ -18,6 +18,7 @@
 #include <freertos/queue.h>
 #include <array>
 #include <atomic>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <utility>
@@ -281,9 +282,14 @@ String modulesJson(const Snapshot &current, const String &board) {
   JsonDocument layout, doc;
   deserializeJson(layout, board);
   JsonObjectConst cells[MAX_ADDR + 1];
+  // "enum": "right" in board.json: the ENUM chain enters each row at its last column, so position 1 is there.
+  const bool fromRight = layout["enum"] == "right";
+  std::map<unsigned, unsigned> lastColumn;   // row -> its highest column
   for (JsonObjectConst cell : layout["cells"].as<JsonArrayConst>()) {
     const auto address = cell["address"].as<unsigned>();
     if (address && address <= MAX_ADDR && cell["uid"].isUnbound()) cells[address] = cell;
+    auto &last = lastColumn[cell["row"].as<unsigned>()];
+    last = std::max(last, cell["column"].as<unsigned>());
   }
   auto list = doc.to<JsonArray>();
   for (int a = 1; a <= MAX_ADDR; ++a) {
@@ -306,7 +312,11 @@ String modulesJson(const Snapshot &current, const String &board) {
     addPosition(item, position);
     if (module.enumPosition >= 0) {
       item["enumPosition"] = module.enumPosition + 1;
-      if (!mapped.isNull()) item["enumMismatch"] = mapped["column"].as<unsigned>() != unsigned(module.enumPosition + 1);
+      if (!mapped.isNull()) {
+        const unsigned column = mapped["column"], row = mapped["row"];
+        const unsigned expected = fromRight ? lastColumn[row] + 1 - column : column;
+        item["enumMismatch"] = expected != unsigned(module.enumPosition + 1);
+      }
     }
     if (module.hasUid) {
       char uid[27];

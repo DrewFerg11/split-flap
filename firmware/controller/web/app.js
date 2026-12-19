@@ -147,6 +147,7 @@ function assignTools(m) {
 
 // Module firmware versions are numeric: major, minor, patch and release candidate in one byte each (255 = final).
 function versionText(version) {
+  if (version > 0 && version < 0x100) return `dev ${version}`;   // 0.0.0-rc.N: a development build
   const release = `${version >>> 24}.${(version >>> 16) & 255}.${(version >>> 8) & 255}`;
   const candidate = version & 255;
   return `${release}${candidate === 255 ? "" : `-rc.${candidate}`}`;
@@ -185,6 +186,12 @@ function moduleFirmware(module) {
 }
 
 function renderModules(modules) {
+  // Board order: by row, then column; modules without a cell after them, by address.
+  const place = (m) => [m.row ?? Infinity, m.column ?? Infinity, m.address];
+  modules = modules.slice().sort((a, b) => {
+    const [x, y] = [place(a), place(b)];
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+  });
   const rows = modules.map((m) => {
     const row = node("tr");
     const seen = m.lastSeenMsAgo === undefined ? "—" : `${Math.floor(m.lastSeenMsAgo / 1000)}s ago`;

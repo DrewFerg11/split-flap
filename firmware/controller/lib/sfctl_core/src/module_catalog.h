@@ -44,8 +44,15 @@ int newest(const List &images, size_t count, uint16_t chip, uint16_t revision) {
 
 // A module is out of date when it has a bootloader (so it can be updated over the bus) and the controller
 // holds a newer image for its chip and revision. A module without an application (version 0) counts too.
+// A version below 0x100 (0.0.0-rc.N) is a development build put on by hand: it isn't marked out of date by a
+// release (0.1.0 and up), so Update outdated doesn't replace work in progress. Install a release from the
+// module's Firmware panel to leave it.
+inline bool developmentBuild(uint32_t version) { return version && version < 0x100; }
+
 inline bool outdated(uint16_t bootloaderVersion, uint32_t installed, const ImageInfo *newestImage) {
-  return bootloaderVersion && newestImage && newestImage->version > installed;
+  if (!bootloaderVersion || !newestImage) return false;
+  if (developmentBuild(installed) && !developmentBuild(newestImage->version)) return false;
+  return newestImage->version > installed;
 }
 
 // The web UI's erase asks for "erase <address>", typed exactly (surrounding spaces ignored).
