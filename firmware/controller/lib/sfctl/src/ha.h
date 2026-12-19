@@ -1,6 +1,8 @@
 #pragma once
 
 #include <functional>
+#include <string>
+#include <vector>
 #include "ha_discovery.h"
 
 namespace sfctl {
@@ -12,8 +14,13 @@ class Entities {
  public:
   using Getter = std::function<std::string()>;
   using Setter = std::function<void(const std::string &)>;
+  using OptionsGetter = std::function<std::vector<std::string>()>;
   bool add(Type type, const char *id, const char *name, Getter get = {}, Setter set = {},
            JsonObjectConst options = {});
+  // A select whose choices change while running (e.g. the games being played). Read about once a second
+  // on the console task; a change updates the web page and is published to Home Assistant again. An empty
+  // list means "no answer now": the choices stay as they were.
+  bool dynamicOptions(const char *id, OptionsGetter get);
 };
 
 bool begin(const char *model);

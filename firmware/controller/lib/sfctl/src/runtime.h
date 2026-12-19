@@ -27,6 +27,7 @@ class App {
  public:
   virtual ~App() = default;
   virtual const char *name() const = 0;
+  virtual const char *title() const { return name(); }   // shown on the web UI ("Premier League")
   virtual void begin(Runtime &runtime) = 0;
   virtual void loop() = 0;
   virtual void onCommitDone(const CommitResult &) {}

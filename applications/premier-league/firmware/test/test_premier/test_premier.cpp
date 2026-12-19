@@ -292,6 +292,13 @@ static void test_table_view() {
   board = render(data, {Mode::table, Stat::points, 0, 3, 0}, 6, &pages);
   TEST_ASSERT_EQUAL(4, pages);
   TEST_ASSERT_EQUAL_STRING(flapName(data.standings[15].team), board[1][0].c_str());
+  // Without a header row every row is a club: 3 rows show 3 clubs, and 20 clubs take 7 pages.
+  View clubs{Mode::table, Stat::points, 0, 0, 0};
+  clubs.header = false;
+  board = render(data, clubs, 3, &pages);
+  TEST_ASSERT_EQUAL(7, pages);
+  TEST_ASSERT_EQUAL_STRING(flapName(data.standings[0].team), board[0][0].c_str());
+  TEST_ASSERT_EQUAL_STRING(flapName(data.standings[2].team), board[2][0].c_str());
 }
 
 static void test_live_view() {

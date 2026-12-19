@@ -140,8 +140,13 @@ std::vector<Row> tableView(const Data &data, const View &view, size_t body, unsi
   return paginate(blocks, body, view.page, pages);
 }
 
+std::string gameLabel(const Match &game) { return std::string(flapName(game.home)) + " v " + flapName(game.away); }
+
 std::vector<Row> liveView(const Data &data, const View &view, size_t body, unsigned *pages) {
-  const auto games = liveGames(data, view.now);
+  auto games = liveGames(data, view.now);
+  // One chosen game, while it is live; otherwise every live game, a page each.
+  const auto chosen = std::find_if(games.begin(), games.end(), [&](const Match *game) { return game->home == view.game; });
+  if (view.game && chosen != games.end()) games = {*chosen};
   std::vector<std::vector<Row>> blocks;
   for (const auto *game : games) {
     Row status = row(phaseName(game->phase), scheduled(*game) ? kickoffTime(game->kickoff) :
@@ -271,31 +276,46 @@ std::array<std::string, 2> digits(int value) {
   return {value < 10 ? "" : std::to_string(value / 10), std::to_string(value % 10)};
 }
 
+std::vector<std::string> liveGameLabels(const Data &data, time_t now) {
+  std::vector<std::string> labels;
+  for (const auto *game : liveGames(data, now)) labels.push_back(gameLabel(*game));
+  return labels;
+}
+
+uint16_t liveGameHome(const Data &data, time_t now, const std::string &label) {
+  for (const auto *game : liveGames(data, now))
+    if (gameLabel(*game) == label) return game->home;
+  return 0;
+}
+
 std::vector<Row> render(const Data &data, const View &view, uint16_t rows, unsigned *pages) {
   if (pages) *pages = 1;
   std::vector<Row> board(rows);
   if (!rows) return board;
-  const size_t body = rows - 1u;
+  const size_t top = view.header ? 1u : 0u;   // the header row, when the board has one
+  const size_t body = rows - top;
+  Row title;                                   // the header text; dropped when there is no header row
   const auto mode = displayMode(view.mode, data, view.now);
   std::vector<Row> content;
   switch (mode) {
     case Mode::live:
-      board[0] = {"LIVE", "", ""};
+      title = {"LIVE", "", ""};
       content = liveView(data, view, body, pages);
       break;
     case Mode::results:
-      board[0] = {"RESULTS", "", ""};
+      title = {"RESULTS", "", ""};
       content = resultsView(data, view, body, pages);
       break;
     case Mode::fixtures:
-      board[0] = {"FIXTURES", "", ""};
+      title = {"FIXTURES", "", ""};
       content = fixturesView(data, view, body, pages);
       break;
     default:
-      content = tableView(data, view, body, pages, board[0]);
+      content = tableView(data, view, body, pages, title);
       break;
   }
-  std::copy_n(content.begin(), std::min(content.size(), body), board.begin() + 1);
+  if (top) board[0] = title;
+  std::copy_n(content.begin(), std::min(content.size(), body), board.begin() + top);
   return board;
 }
 

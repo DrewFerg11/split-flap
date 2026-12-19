@@ -83,7 +83,7 @@ async function readStatus() {
   element("connection").textContent = s.wifi ? `${s.hostname}.local · ${s.ip}` : "Wi-Fi offline";
   element("unlock").hidden = !s.adminEnabled;
   element("app-link").hidden = !s.app;
-  element("app-title").textContent = s.app ? `App: ${s.app}` : "App";
+  element("app-title").textContent = s.appTitle || s.app || "App";
   const uptime = Math.floor(s.uptimeMs / 1000);
   const facts = [
     ["Firmware", s.project && s.project !== "controller" ? `${s.project} ${s.build} · controller ${s.controllerVersion}`

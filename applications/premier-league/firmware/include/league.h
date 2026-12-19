@@ -86,11 +86,16 @@ struct View {
   uint16_t highlight = 0;  // premierleague.com team ID, 0 for none
   unsigned page = 0;
   time_t now = 0;
+  bool header = true;      // false: row 1 has club drums like the rest, and every row shows a club
+  uint16_t game = 0;       // live mode: only the live game with this home club (0, or not live: every game)
 };
 // Every row of the board for one page; 'pages' receives the page count of the view shown.
 std::vector<Row> render(const Data &data, const View &view, uint16_t rows, unsigned *pages = nullptr);
 std::array<std::string, 2> digits(int value);
 bool onDrum(const std::string &item, bool header, unsigned column);
+// The live games as "HOME v AWAY" (flap names), and the home club of the one with that label (0: none live).
+std::vector<std::string> liveGameLabels(const Data &data, time_t now);
+uint16_t liveGameHome(const Data &data, time_t now, const std::string &label);
 
 inline constexpr unsigned FLASH_SECONDS = 30;  // how long GOAL!, NO GOAL and RED CARD stay on a status row
 

@@ -7,6 +7,7 @@
 
 #include <Arduino.h>
 #include <algorithm>
+#include <cstddef>
 #include <atomic>
 #include <memory>
 #include <mutex>
@@ -18,8 +19,12 @@ struct Profile {
   Mode mode = Mode::automatic;
   Stat stat = Stat::points;
   char highlight[20]{};  // a club flap, "" for none
+  // Added after the first release: a profile saved before them is shorter and still loads.
+  bool header = true;    // row 1 is the header row (header drums); false: club drums like the rest
+  char game[48]{};       // live mode: the one game to show, as "HOME v AWAY"; "" for every game
 };
 
+constexpr const char *ALL_GAMES = "All games";
 constexpr const char *PULSE = "https://sdp-prem-prod.premier-league-prod.pulselive.com/api";
 constexpr const char *ESPN = "https://site.api.espn.com/apis";
 
@@ -75,6 +80,7 @@ std::string timestamp(time_t epoch) {
 class PremierLeague final : public sfctl::App {
  public:
   const char *name() const override { return "epl"; }
+  const char *title() const override { return "Premier League"; }
   bool hasWebSettings() const override { return true; }
   const char *webMode() const override { return MODE_NAMES[shownMode.load()]; }
   const char *starterBoard() const override { return STARTER_BOARD; }
@@ -118,8 +124,10 @@ class PremierLeague final : public sfctl::App {
 void PremierLeague::begin(sfctl::Runtime &controller) {
   runtime = &controller;
   Preferences settings;
-  if (runtime->openAppSettings(settings, true) && settings.getBytesLength("profile") == sizeof profile)
-    settings.getBytes("profile", &profile, sizeof profile);
+  if (runtime->openAppSettings(settings, true)) {
+    const size_t stored = settings.getBytesLength("profile");
+    if (stored == sizeof profile || stored == offsetof(Profile, header)) settings.getBytes("profile", &profile, stored);
+  }
   registerEntities();
   if (xTaskCreate([](void *data) { static_cast<PremierLeague *>(data)->worker(); }, "epl-data", 12288, this,
                   tskIDLE_PRIORITY + 1, nullptr) != pdPASS)
@@ -132,7 +140,10 @@ bool PremierLeague::configure(JsonObjectConst input) {
   if (!choose(input["mode"], MODE_NAMES, next.mode) || !choose(input["stat"], STAT_NAMES, next.stat) ||
       !copyText(input, "highlight", next.highlight, sizeof next.highlight) ||
       (next.highlight[0] && !teamFor(next.highlight)) ||
-      (!input["paused"].isUnbound() && !input["paused"].is<bool>())) return false;
+      (!input["paused"].isUnbound() && !input["paused"].is<bool>()) ||
+      (!input["header"].isUnbound() && !input["header"].is<bool>()) ||
+      !copyText(input, "game", next.game, sizeof next.game)) return false;
+  if (input["header"].is<bool>()) next.header = input["header"];
   Preferences settings;
   if (!runtime->openAppSettings(settings) || settings.putBytes("profile", &next, sizeof next) != sizeof next)
     return false;
@@ -147,6 +158,8 @@ void PremierLeague::settings(JsonObject out) {
   out["mode"] = MODE_NAMES[unsigned(profile.mode)];
   out["stat"] = STAT_NAMES[unsigned(profile.stat)];
   out["highlight"] = profile.highlight;
+  out["header"] = profile.header;
+  out["game"] = profile.game;
   out["paused"] = runtime->automaticUpdatesPaused();
   out["source"] = SOURCES[source.load()];
   out["updated"] = timestamp(updatedAt.load());
@@ -195,6 +208,37 @@ void PremierLeague::registerEntities() {
     return profile.highlight[0] ? profile.highlight : "None";
   }, [setOption](const std::string &club) { setOption("highlight", club == "None" ? "" : club); },
   options.as<JsonObjectConst>());
+  options.clear();
+  options["options"].to<JsonArray>().add(ALL_GAMES);
+  options["help"] = "Live mode: one game in progress, or every game a page at a time. The list follows the games "
+                    "being played.";
+  ha.add(Type::select, "epl_game", "Live game", [this] {
+    std::lock_guard<std::mutex> guard(lock);
+    return std::string(profile.game[0] ? profile.game : ALL_GAMES);
+  }, [setOption](const std::string &game) { setOption("game", game == ALL_GAMES ? "" : game); },
+  options.as<JsonObjectConst>());
+  ha.dynamicOptions("epl_game", [this] {
+    std::vector<std::string> games{ALL_GAMES};
+    std::unique_lock<std::mutex> guard(lock, std::try_to_lock);
+    if (!guard.owns_lock()) return std::vector<std::string>{};   // busy: keep the list it has
+    if (!published) return games;
+    const auto data = published;
+    guard.unlock();
+    const auto clock = runtime->clock();
+    for (auto &label : liveGameLabels(*data, clock.synced ? clock.epoch : 0)) games.push_back(std::move(label));
+    return games;
+  });
+  options.clear();
+  options["help"] = "On when row 1 has the header drums (PREMIER LEAGUE, LIVE, RESULTS...). Off when row 1 has "
+                    "club and digit drums like the other rows: every row then shows a club.";
+  ha.add(Type::toggle, "epl_header", "Header row", [this] {
+    std::lock_guard<std::mutex> guard(lock);
+    return profile.header ? "ON" : "OFF";
+  }, [this](const std::string &value) {
+    JsonDocument next;
+    next["header"] = value == "ON";
+    configure(next.as<JsonObjectConst>());
+  }, options.as<JsonObjectConst>());
   options.clear();
   options["help"] = "premierleague.com, or ESPN while premierleague.com is failing.";
   ha.add(Type::sensor, "epl_source", "Football data source", [this] { return SOURCES[source.load()]; }, {},
@@ -378,7 +422,8 @@ void PremierLeague::loop() {
     if (mode != lastMode) { page = 0; pageAt = now; lastMode = mode; }
     else if (now - pageAt >= PAGE_MS) { ++page; pageAt = now; }
     unsigned pages = 1;
-    frame = render(*data, {current.mode, current.stat, teamFor(current.highlight), page, epoch}, rows, &pages);
+    frame = render(*data, {current.mode, current.stat, teamFor(current.highlight), page, epoch, current.header,
+                            current.game[0] ? liveGameHome(*data, epoch, current.game) : uint16_t(0)}, rows, &pages);
     page %= pages;
     shownMode.store(unsigned(mode));
     if (now - resentAt >= RESEND_MS || shown.size() != rows) { shown.assign(rows, UNKNOWN); resentAt = now; }

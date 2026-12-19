@@ -267,6 +267,7 @@ esp_err_t statusPage(httpd_req_t *request, const Snapshot &current) {
   if (now.synced) doc["epoch"] = now.epoch;
   if (app) {
     doc["app"] = app->name();
+    doc["appTitle"] = app->title();
     doc["appSettings"] = app->hasWebSettings();
     doc["appStarterBoard"] = app->starterBoard() != nullptr;
   }
