@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { STEPS, STEPS_BY_SIZE, WIDE_STEPS, WIDE_STAGES, WIDE_PACE, FLAP_STAGES, FLAP_LIFT, SLOW_FLAPS, FULL_SPEED_AT, loadingDirection, flapPose, PART_IDS, PROP_IDS, CLAMP_FACES, evaluate, wideFlapPose, clampJaws, createPlayback, cameraAt } from '../src/lib/assembly-steps.js';
+import { STEPS, STEPS_BY_SIZE, WIDE_STEPS, WIDE_STAGES, WIDE_PACE, STAGE_MOTION, holdStages, FLAP_STAGES, FLAP_LIFT, SLOW_FLAPS, FULL_SPEED_AT, loadingDirection, flapPose, PART_IDS, PROP_IDS, CLAMP_FACES, evaluate, wideFlapPose, clampJaws, createPlayback, cameraAt } from '../src/lib/assembly-steps.js';
 import { FLAPS, STEP, REST, PIN_R, MARK_AT, SIZES, WIDE, WIDE_FLAP, FLAP, GUIDE_FACES, CONNECTORS, flapDirection, plugEnd, wirePaths, WIRES } from '../src/lib/module-data.js';
 
 const TAU = 2 * Math.PI;
@@ -220,7 +220,7 @@ test('both sizes: two flaps slowly, speeding up to full speed by the fifth, all 
   const durations = (size) => STEPS_BY_SIZE[size].find((s) => s.id === 'flaps').timeline.find((a) => a.type === 'flaps').schedule.map((s) => s.insert + s.turn);
   for (const size of ['33', '200']) {
     const dur = durations(size);
-    assert(near(dur[0], dur[1]), `${size}: the first two at one pace`);
+    assert(size === '200' ? dur[0] === WIDE_PACE.first && dur[0] > dur[1] : near(dur[0], dur[1]), `${size}: the first two slow (the 200's first slowest)`);
     assert(dur[1] > dur[2] && dur[2] > dur[3] && dur[3] > dur[4], `${size}: speeding up`);
     assert(dur[4] < dur[0] / 4);
     assert.equal(FULL_SPEED_AT, 4);
@@ -235,6 +235,26 @@ test('both sizes: two flaps slowly, speeding up to full speed by the fifth, all 
   assert(d200.slice(WIDE_PACE.fastFrom, FLAPS - 2).every((d) => near(d, WIDE_PACE.fast)) && WIDE_PACE.fast < WIDE_PACE.quick, 'quicker from the tenth');
   assert(WIDE_PACE.fastFrom === 9, 'the tenth flap is flap 9');
   assert(d200[FLAPS - 2] > WIDE_PACE.quick && d200[FLAPS - 1] > d200[FLAPS - 2], 'the last two slow down');
+});
+
+test('200 mm flaps: the first flap holds at each stage with its label up; the rest move straight through', () => {
+  const i = at('flaps'), step = WIDE_STEPS[i];
+  const flaps = step.timeline.find((a) => a.type === 'flaps'), slot = flaps.schedule[0];
+  const starts = flaps.stages.map((st) => st.from), edges = [...starts, 1], n = starts.length;
+  assert.deepEqual(starts, Object.values(WIDE_STAGES), 'the stages in order');
+  for (let j = 0; j < n; j++) {
+    // Each stage gets an equal share of the time: moving through the first part, then holding at its end.
+    const u0 = j / n, u1 = (j + 1) / n;
+    assert(near(holdStages(u0 + (u1 - u0) * STAGE_MOTION, starts), edges[j + 1], 1e-9), `stage ${j}: moved by the hold`);
+    assert(near(holdStages(u0 + (u1 - u0) * 0.99, starts), edges[j + 1], 1e-9), `stage ${j}: still held`);
+    // The label during the hold is the stage's own, and the hold is long enough to read it.
+    const s = evaluate(i, slot.start + slot.insert * (u0 + (u1 - u0) * 0.9), '200');
+    assert(s.callouts.some((c) => c.text === flaps.stages[j].text), `stage ${j}: its label up while it holds`);
+    assert(slot.insert * (u1 - u0) * (1 - STAGE_MOTION) >= 1.8, `stage ${j}: held long enough to read`);
+  }
+  // The second flap moves straight through.
+  const s2 = flaps.schedule[1], mid = evaluate(i, s2.start + s2.insert / 2, '200');
+  assert(near(mid.flaps[1].progress, 0.5, 1e-9));
 });
 
 test('Pause stops a step where it is and Play carries on; a finished step plays again', () => {

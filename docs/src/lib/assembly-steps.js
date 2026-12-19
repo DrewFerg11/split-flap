@@ -73,8 +73,9 @@ export const SLOW_FLAPS = 2, FULL_SPEED_AT = 4;
  * Optionally quicker still (`fast`) from flap `fastFrom` (0-based), and slowing again over the last
  * flaps (`last`, their times in order).
  */
-export function flapDuration(k, slow, quick, { fast = quick, fastFrom = FLAPS, last = [] } = {}) {
+export function flapDuration(k, slow, quick, { first = slow, fast = quick, fastFrom = FLAPS, last = [] } = {}) {
   if (k >= FLAPS - last.length) return last[k - (FLAPS - last.length)];
+  if (k === 0) return first;
   if (k < SLOW_FLAPS) return slow;
   if (k >= fastFrom) return fast;
   if (k >= FULL_SPEED_AT) return quick;
@@ -341,10 +342,13 @@ const WIDE_START = START_STEPS;
 const wideName = (k) => GUIDE_FACES[200][k];
 // The first two flaps slowly, each in its stages, speeding up to full speed by the fifth.
 // From the tenth flap quicker still, and the last two slowing again so the drum filling up shows.
-export const WIDE_PACE = { slow: 10, quick: 0.5, fast: 0.22, fastFrom: 9, last: [2, 5] };
+// The first flap takes its time: each stage moves, then holds with its label up (see holdStages).
+export const WIDE_PACE = { first: 34, slow: 10, quick: 0.5, fast: 0.22, fastFrom: 9, last: [2, 5] };
+export const STAGE_MOTION = 0.5; // share of each of the first flap's stages spent moving; the rest holds
 const WIDE_FLAP_TIMES = flapTimes(WIDE_PACE.slow, WIDE_PACE.quick, 0.82, WIDE_PACE);
 /** When the first flap reaches a stage (seconds into the step). */
-const WIDE_STAGE_AT = (stage) => WIDE_FLAP_TIMES[0].start + WIDE_FLAP_TIMES[0].insert * WIDE_STAGES[stage];
+const WIDE_STAGE_ORDER = ['tab', 'middle', 'turn', 'bow', 'lower', 'slot', 'flip'];
+const WIDE_STAGE_AT = (stage) => WIDE_FLAP_TIMES[0].start + (WIDE_FLAP_TIMES[0].insert * WIDE_STAGE_ORDER.indexOf(stage)) / WIDE_STAGE_ORDER.length;
 const WIDE_FLAPS_END = WIDE_FLAP_TIMES.at(-1).start + WIDE_FLAP_TIMES.at(-1).insert + WIDE_FLAP_TIMES.at(-1).turn;
 const WIDE_MAGNET = polar(HALL.r, MAGNET_AT_REST, W.nearDisc[0] + 0.29);
 // The drum goes in from the far side and stops where the motor shaft's tip meets drum-near's hub.
@@ -427,7 +431,7 @@ export const WIDE_STEPS = [
     adds: ['flaps'],
     duration: WIDE_FLAPS_END + FILLED.duration,
     timeline: [
-      { type: 'flaps', schedule: WIDE_FLAP_TIMES, arrows: 3, at: 60,
+      { type: 'flaps', schedule: WIDE_FLAP_TIMES, arrows: 3, at: 60, hold: true,
         callouts: [0, 1, 2].map((k) => `Flap ${wideName(k)}`), // flap 0's are its stages, below
         stages: [
           { from: WIDE_STAGES.tab, text: 'Flap ONE, tilted: near tab into the marked hole first', z: 12 },
@@ -522,6 +526,19 @@ export const WIDE_STEPS = [
 export const STEPS_BY_SIZE = { 33: STEPS, 200: WIDE_STEPS };
 
 export const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+/** Which of n stages a staged flap is in at time share u: each stage gets the same time. */
+export const stageAt = (u, n) => Math.max(0, Math.min(n - 1, Math.floor(u * n)));
+/**
+ * A flap's progress (0–1) at time share u, staged: each stage (from one start in `starts` to the next, or
+ * to 1) gets an equal share of the time; the flap moves through the stage in the first STAGE_MOTION of
+ * it and holds for the rest.
+ */
+export function holdStages(u, starts) {
+  if (u <= 0) return 0;
+  if (u >= 1) return 1;
+  const n = starts.length, i = stageAt(u, n), edges = [...starts, 1];
+  return edges[i] + (edges[i + 1] - edges[i]) * Math.min(1, (u * n - i) / STAGE_MOTION);
+}
 const clamp01 = (t) => Math.max(0, Math.min(1, t));
 const lerp = (a, b, t) => a + (b - a) * t;
 const lerp3 = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
@@ -590,7 +607,14 @@ export function evaluate(i, t, size = '33') {
       a.schedule.forEach((slot, k) => {
         const f = state.flaps[k];
         if (t >= slot.start + slot.insert) { f.state = 'in'; f.progress = 1; }
-        else if (t >= slot.start) { f.state = 'going'; f.progress = ease((t - slot.start) / slot.insert); }
+        else if (t >= slot.start) {
+          const u = (t - slot.start) / slot.insert;
+          f.state = 'going';
+          // The first flap of a staged step moves through each stage and then holds there, so its label
+          // can be read; the others move straight through.
+          f.progress = a.hold && k === 0 ? holdStages(u, a.stages.map((st) => st.from)) : ease(u);
+          f.at = u; // how far through its time: which stage's label shows
+        }
         // The drum turns one step forward after each flap, bringing the next hole to the station.
         if (t >= slot.start + slot.insert) state.drum = START_STEPS + k + ease(clamp01((t - slot.start - slot.insert) / slot.turn));
         if (f.state === 'going' && k < a.arrows) {
@@ -599,7 +623,7 @@ export function evaluate(i, t, size = '33') {
         }
         if (a.stages && k === 0 && f.state === 'going') {
           // The first wide flap: one label for each stage of putting it in.
-          const stage = a.stages.findLast((st) => f.progress >= st.from);
+          const stage = a.hold ? a.stages[stageAt(f.at, a.stages.length)] : a.stages.findLast((st) => f.progress >= st.from);
           if (stage) state.callouts.push({ text: stage.text, anchor: polar(PIN_R + 4, REST, stage.z), on: 'drum' });
         } else if (k < a.callouts.length && t >= slot.start && t < slot.start + slot.insert + slot.turn + (k === a.callouts.length - 1 ? 0.6 : 0)) {
           state.callouts.push({ text: a.callouts[k], anchor: polar(PIN_R + 6, REST + k * STEP, a.at ?? 24), on: 'drum' });
