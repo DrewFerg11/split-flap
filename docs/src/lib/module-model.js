@@ -2,7 +2,7 @@
 // module-data.js for the coordinates). Each part is its own group so it can be pulled apart and picked.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { FLAP, FACE, FLAPS, PIN_R, REST, STEP, BOARD, FOOTPRINTS, HALL, MAGNET_AT_REST, MARK_AT, SLOT, CONNECTORS, faceLayout, boardYZ, wirePaths,
+import { FLAP, FACE, FLAPS, PIN_R, REST, STEP, BOARD, FOOTPRINTS, HALL, MAGNET_AT_REST, MARK_AT, SLOT, CONNECTORS, faceLayout, boardYZ, wirePaths, MAGNET_POCKET,
   SIZES, WIDE, WIDE_KEY_AT, WIDE_FLAP, WIDE_FACE, WIDE_ITEMS } from './module-data.js';
 import ART from './module-board-art.js';
 
@@ -191,6 +191,8 @@ const trap = ([x, y]) => Array.from({ length: 6 }, (_, i) => [x + 3.29 * Math.co
 // Tab screws lock the next module's lugs into this module's motor-wall pockets, 4.5 in from the motor
 // face: [x, y of the outer face, pointing in, length].
 const TAB_SCREWS = [[17, 34.05, -1, 6], [-41.95, 34.05, -1, 8], [-22, -40.4, 1, 8]];
+// The board screw: through the back wall into the board's top edge, from its head at the back face.
+const BOARD_SCREW = { y: 18.6, z: 17.6 };
 const HALL_POCKET = rect(-3.1, -15.1, 0.3, -10.7);
 const MOTOR_POCKET = [[5.15, 5.85], [4.85, 6.15], [-4.85, 6.15], [-5.15, 5.85], [-5.15, -5.85], [-4.85, -6.15], [4.85, -6.15], [5.15, -5.85]];
 
@@ -272,9 +274,18 @@ function buildEnclosure(m, extra = 0) {
   add(prism(OUTER, 2, 3.5, [WALL_OPENING, ...POCKETS, ...screwHoles]));
   add(prism(OUTER, 3.5, 5.8, [WALL_OPENING, ...POCKETS, ...SCREW_AT.map(trap)]));
   add(prism(OUTER, 5.8, 6.8, [BAY, MOTOR_POCKET, HALL_POCKET, ...POCKETS, ...SCREW_AT.map(trap)]));
-  // Two ribs keep the hall sensor's three leads apart in their channel.
-  add(prism(rect(-22, -15.2, -13.7, -14.2), 0, 5.8));
-  add(prism(rect(-22, -11.6, -13.7, -10.6), 0, 5.8));
+  // Countersunk holes for the tab screws that lock the previous module's lugs in this wall's pockets: two
+  // in the top, one in the bottom.
+  for (const [x, y, dir] of TAB_SCREWS) {
+    const hole = new THREE.CylinderGeometry(3.0, 1.7, 1.7, 24);
+    if (dir > 0) hole.rotateX(Math.PI); // from below
+    hole.translate(x, y + dir * 0.84, 4.5); // its wide end flush with the face
+    g.add(mesh(hole, m.hole, false));
+  }
+  // Two ribs keep the hall sensor's three leads apart in their channel; they start under the retainer's
+  // arm (z 1.65), which covers them.
+  add(prism(rect(-22, -15.2, -13.7, -14.2), 1.65, 5.8));
+  add(prism(rect(-22, -11.6, -13.7, -10.6), 1.65, 5.8));
   // Body: top, floor, back wall, the curved partition between flaps and board, the bezels. Between z 28.77
   // and 33.97 the access slot opens the board bay through the back wall, so that stretch of the body is
   // one outline that runs in through the slot and round the bay.
@@ -311,6 +322,12 @@ function buildEnclosure(m, extra = 0) {
   for (const z of extra ? [0, extra] : [0]) {
     add(prism(lower, 1.1 + z, 21 + z, [], 0.15));
     add(prism(upper, 22 + z, 42 + z, [], 0.15));
+  }
+  // The countersunk hole in the back wall for the board screw (a wide module has a second at the far end).
+  for (const z of extra ? [BOARD_SCREW.z, BOARD_SCREW.z + extra] : [BOARD_SCREW.z]) {
+    const hole = new THREE.CylinderGeometry(3.0, 1.25, 1.75, 24).rotateZ(Math.PI / 2); // wide end toward -x
+    hole.translate(-47.9 + 0.87, BOARD_SCREW.y, z);
+    g.add(mesh(hole, m.hole, false));
   }
   // "v1.0" engraved in the bottom face near the back.
   const canvas = document.createElement('canvas');
@@ -368,7 +385,10 @@ function buildFlange(m) {
   const g = new THREE.Group();
   const a = MAGNET_AT_REST;
   const mx = HALL.r * Math.cos(a), my = HALL.r * Math.sin(a);
-  g.add(mesh(prism(circle(0, 0, 22.05, 96), 7.1, 8.85, [...pinHoles(), KEY, circle(mx, my, 1.55, 16)], 0.15), m.flange));
+  // The magnet's pocket is blind: 1.4 deep from the motor-side face.
+  const pocketTo = 7.1 + MAGNET_POCKET.depth;
+  g.add(mesh(prism(circle(0, 0, 22.05, 96), 7.1, pocketTo, [...pinHoles(), KEY, circle(mx, my, MAGNET_POCKET.r, 16)]), m.flange));
+  g.add(mesh(prism(circle(0, 0, 22.05, 96), pocketTo, 8.85, [...pinHoles(), KEY]), m.flange));
   g.add(mark(m.hole, 17, 19.5, 7.09, 7.12), mark(m.hole, 17, 19.5, 8.83, 8.86));
   // The Ø3 × 1 magnet in its pocket on the motor side. Its two halves are the poles: the guide colours
   // them; south faces out, toward the hall sensor.
@@ -405,7 +425,9 @@ function buildWideNear(m) {
   const g = new THREE.Group();
   const { nearDisc: [d0, d1], tube, hub, collarR, collars: [c], socket } = WIDE;
   const a = MAGNET_AT_REST, mx = HALL.r * Math.cos(a), my = HALL.r * Math.sin(a);
-  g.add(mesh(prism(circle(0, 0, 22.05, 96), d0, d1, [...pinHoles(), circle(mx, my, 1.55, 16)], 0.15), m.flange));
+  // The magnet's pocket is blind: 1.4 deep from the motor-side face.
+  g.add(mesh(prism(circle(0, 0, 22.05, 96), d0, d0 + MAGNET_POCKET.depth, [...pinHoles(), circle(mx, my, MAGNET_POCKET.r, 16)]), m.flange));
+  g.add(mesh(prism(circle(0, 0, 22.05, 96), d0 + MAGNET_POCKET.depth, d1, pinHoles()), m.flange));
   g.add(mesh(lathe([[tube.inner, d1], [12.5, d1], [tube.r, d1 + 1.8], [tube.r, c[0]], [collarR, c[1]], [collarR, c[2]], [tube.r, c[3]],
     [tube.r, socket.z0], [6.75, socket.z0], [9.3, socket.z0 - 2.75], [tube.inner, socket.z0 - 2.75]]), m.flange));
   // The hub: a conical web from the tube wall in to the D-bore the motor shaft goes into.
@@ -427,19 +449,22 @@ function buildWideNear(m) {
 function buildWideRing(m) {
   const g = new THREE.Group();
   const { ring, spigot } = WIDE;
-  // 26 keyholes, each spanning two neighbouring pins, so each holds two flaps' knuckles.
-  const keyholes = Array.from({ length: FLAPS / 2 }, (_, j) => {
-    const a = REST + (2 * j + 1.5) * STEP, along = [-Math.sin(a), Math.cos(a)], c = [ring.keyR * Math.cos(a), ring.keyR * Math.sin(a)];
-    const half = 1.25, r = 0.9, n = 8, pts = [];
-    for (const side of [1, -1]) {
-      for (let i = 0; i <= n; i++) {
-        const base = a + deg((180 * i) / n) + (side < 0 ? Math.PI : 0); // each end rounds off away from the middle
-        pts.push([c[0] + side * half * along[0] + r * Math.cos(base), c[1] + side * half * along[1] + r * Math.sin(base)]);
-      }
-    }
-    return pts;
-  });
-  g.add(mesh(prism(circle(0, 0, ring.r, 104), ring.z0, ring.z1, [keyedSquare(spigot.half + 0.03, 2), ...keyholes]), m.flange));
+  // A slot for each flap's knuckle at its pin: a mouth open to the rim (so the ring's rim is teeth with
+  // gaps between) into an eye on the pin circle.
+  const h = ring.mouth / 2, eyeAt = Math.sqrt(ring.eye ** 2 - h ** 2), rim = Math.sqrt(ring.r ** 2 - h ** 2);
+  const outline = [];
+  for (let k = 0; k < FLAPS; k++) {
+    const a = REST + k * STEP, c = Math.cos(a), s = Math.sin(a);
+    const at = (u, v) => [u * c - v * s, u * s + v * c]; // u out from the axis, v along the rim
+    // The rim from the last slot up to this one, then in down the near wall, round the eye, out the far.
+    const prev = a - STEP + Math.asin(h / ring.r), next = a - Math.asin(h / ring.r);
+    for (let i = 0; i <= 6; i++) { const t = prev + ((next - prev) * i) / 6; outline.push([ring.r * Math.cos(t), ring.r * Math.sin(t)]); }
+    outline.push(at(rim, -h), at(ring.keyR + eyeAt, -h));
+    const from = Math.atan2(-h, eyeAt);
+    for (let i = 1; i < 12; i++) { const t = from - ((2 * Math.PI - 2 * Math.abs(from)) * i) / 12; outline.push(at(ring.keyR + ring.eye * Math.cos(t), ring.eye * Math.sin(t))); }
+    outline.push(at(ring.keyR + eyeAt, h), at(rim, h));
+  }
+  g.add(mesh(prism(outline, ring.z0, ring.z1, [keyedSquare(spigot.half + 0.03, 2)]), m.flange));
   g.add(mark(m.hole, 15, 17.5, ring.z0 - 0.02, ring.z0 + 0.01), mark(m.hole, 15, 17.5, ring.z1 - 0.01, ring.z1 + 0.02));
   return g;
 }
@@ -459,7 +484,7 @@ function buildWideFar(m) {
 }
 
 /** The end cap: closes the far end over the lugs, and its peg goes into drum-far's hub. */
-function buildEndCap(m) {
+function buildEndCap(m, extra) {
   const g = new THREE.Group();
   const { endCap: { z0, z1, pocketsTo, peg } } = WIDE;
   const add = (geometry) => g.add(mesh(geometry, m.enclosure));
@@ -469,10 +494,18 @@ function buildEndCap(m) {
   add(prism(OUTER, z0 + 6.25, pocketsTo, POCKETS));
   add(prism(OUTER, pocketsTo, z1, [], 0.15));
   add(zCyl(peg.r, peg.z0, z0 + 0.5, 0, 32));
+  // Countersunk holes for the three tab screws, two in the top and one in the bottom, over the lugs.
+  for (const [x, y, dir] of TAB_SCREWS) {
+    const hole = new THREE.CylinderGeometry(3.0, 1.7, 1.7, 24);
+    if (dir > 0) hole.rotateX(Math.PI); // from below
+    hole.translate(x, y + dir * 0.84, 41 + extra + 4.5); // its wide end flush with the face
+    g.add(mesh(hole, m.hole, false));
+  }
   return g;
 }
 
-// Two M1.6 screws hold the socket cap to the gearbox, through counterbored holes over the gearbox posts.
+// The socket cap has two counterbored holes over the gearbox posts (screws can go in them, but the cap is
+// glued on, so the model has none).
 const CAP_SCREWS = [[-2.8, 3.8], [2.8, -3.8]];
 function buildCap(m) {
   const g = new THREE.Group();
@@ -481,18 +514,6 @@ function buildCap(m) {
   // Two keys, 2.2 and 1.2 wide, fit the matching slots in the motor boss's end, so the cap goes on one way.
   g.add(mesh(prism(rect(-8.5, -1.1, -6.1, 1.1), 29.53, 30.93), m.cap));
   g.add(mesh(prism(rect(6.1, -0.6, 8.5, 0.6), 29.53, 30.93), m.cap));
-  return g;
-}
-
-function buildCapScrews(m) {
-  const g = new THREE.Group();
-  const bin = new Bin();
-  for (const [x, y] of CAP_SCREWS) {
-    bin.add(m.darkSteel, zCyl(1.45, 31.53, 32.43, 0, 20).translate(x, y, 0)); // head, Ø2.9 × 0.9
-    bin.add(m.hole, new THREE.CircleGeometry(0.45, 4).translate(x, y, 32.44)); // cross recess
-    bin.add(m.darkSteel, zCyl(0.8, 27.53, 31.53, 0, 12).translate(x, y, 0));
-  }
-  g.add(bin.build());
   return g;
 }
 
@@ -513,8 +534,9 @@ export const ITEMS = ['', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?\'-:/&', .
 // Each size's flaps: their shape, what is printed on them, and the atlas they are drawn into (one cell per
 // face, in the face's proportions: 33 x 22 mm on the 33, 200 x 22 on the wide flaps).
 const FLAP_SETS = {
-  33: { flap: FLAP, face: FACE, items: ITEMS, cols: 8, rows: 13, cellW: 256, cellH: 172 },
-  wide: { flap: WIDE_FLAP, face: WIDE_FACE, items: WIDE_ITEMS, cols: 4, rows: 26, cellW: 1024, cellH: 113 },
+  // One row more than the faces need, for a plain black cell after them (see showBacks).
+  33: { flap: FLAP, face: FACE, items: ITEMS, cols: 8, rows: 14, cellW: 256, cellH: 172 },
+  wide: { flap: WIDE_FLAP, face: WIDE_FACE, items: WIDE_ITEMS, cols: 4, rows: 27, cellW: 1024, cellH: 113 },
 };
 /** Atlas cell for flap k's front (top half of character k) or back (bottom half of character k + 1). */
 const cellOf = (set, k, back) => { const i = back ? FLAPS + k : k; return [(i % set.cols) / set.cols, 1 - (Math.floor(i / set.cols) + 1) / set.rows]; };
@@ -561,6 +583,7 @@ async function flapAtlas(set) {
     ctx.restore();
   };
   items.forEach((item, k) => { draw(k, item, false); draw(FLAPS + k, items[(k + 1) % FLAPS], true); });
+  draw(2 * FLAPS, '', false); // the plain cell
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
@@ -692,19 +715,19 @@ function bendFlaps(shader, flap) {
   if (!flap.bow) return;
   const mid = flap.knuckle ? (flap.knuckle.z0 + flap.knuckle.z1) / 2 : (flap.z0 + flap.z1) / 2;
   shader.uniforms.uFlapZ = { value: new THREE.Vector3(flap.z0, mid, flap.z1) };
-  shader.uniforms.uBow = { value: new THREE.Vector3(flap.bow.z0, flap.bow.z1, flap.bow.anchor) };
+  shader.uniforms.uBow = { value: new THREE.Vector4(flap.bow.z0, flap.bow.z1, flap.bow.anchor, flap.bow.side) };
   shader.vertexShader = shader.vertexShader
-    .replace('void main() {', 'attribute vec2 aLiftDir;\nattribute vec3 aLift;\nuniform vec3 uFlapZ;\nuniform vec3 uBow;\nvoid main() {')
+    .replace('void main() {', 'attribute vec2 aLiftDir;\nattribute vec3 aLift;\nuniform vec3 uFlapZ;\nuniform vec4 uBow;\nvoid main() {')
     .replace('#include <begin_vertex>', `#include <begin_vertex>
   // Tilt (whole flap, from the near end) and bend (far half, from the middle): off the drum.
   float u = clamp((position.z - uFlapZ.y) / (uFlapZ.z - uFlapZ.y), 0.0, 1.0);
   transformed.xy += aLiftDir * (aLift.x * (position.z - uFlapZ.x) / (uFlapZ.z - uFlapZ.x) + aLift.y * u);
-  // Bow: an arch over the bowing stretch, out of the flap's face (its -y side); its ends draw in toward
-  // the anchor by the length the arch takes up, about (pi h)^2 / 4L.
+  // Bow: an arch over the bowing stretch, out of the flap's face (toward uBow.w: +1 its back, -1 its
+  // front); its ends draw in toward the anchor by the length the arch takes up, about (pi h)^2 / 4L.
   float bowLen = uBow.y - uBow.x;
   float zc = clamp(position.z, uBow.x, uBow.y);
   transformed.z -= (zc - uBow.z) * PI * PI * aLift.z * aLift.z / (4.0 * bowLen * bowLen);
-  transformed.y -= aLift.z * sin(PI * (zc - uBow.x) / bowLen);`);
+  transformed.y += uBow.w * aLift.z * sin(PI * (zc - uBow.x) / bowLen);`);
 }
 
 /** A face material that reads its atlas cell from a per-flap attribute. */
@@ -744,7 +767,37 @@ async function buildFlaps(m, set = FLAP_SETS[33]) {
   flaps.receiveShadow = true;
   flaps.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   flaps.frustumCulled = false;
+  flaps.userData.flapSet = set;
   return flaps;
+}
+
+/**
+ * Which flaps show their printing: `front(k)` and `back(k)` say whether flap k's front and back keep
+ * theirs; the rest are plain black (the atlas's plain cell), so the printing of flaps standing behind the
+ * showing one, or hanging behind the one under it, never peeks out.
+ */
+export function showFaces(flaps, front, back) {
+  const set = flaps.userData.flapSet, plain = cellOf(set, FLAPS, true); // cell 2 x FLAPS
+  for (const [name, shown, isBack] of [['aFront', front, false], ['aBack', back, true]]) {
+    const attr = flaps.geometry.getAttribute(name);
+    let changed = false;
+    for (let k = 0; k < FLAPS; k++) {
+      const [u, v] = shown(k) ? cellOf(set, k, isBack) : plain;
+      if (attr.getX(k) !== u || attr.getY(k) !== v) { attr.setXY(k, u, v); changed = true; }
+    }
+    if (changed) attr.needsUpdate = true;
+  }
+}
+/** At rest, the faces that show: the showing flap s's front and the next one's, and the backs of the
+ * flap hanging under s and of s itself (as it falls). */
+export const restingFaces = (s) => ({
+  front: (k) => k === s || k === (s + 1) % FLAPS,
+  back: (k) => k === s || k === (s + FLAPS - 1) % FLAPS,
+});
+
+/** Show the drum (with its flange or drum-near and drum-ring), the socket cap, the retainer and the wall plate in the enclosure's colour. */
+export function inEnclosureColour(materials) {
+  for (const id of ['plate', 'drum', 'flange', 'retainer', 'cap']) materials[id].color.copy(materials.enclosure.color);
 }
 
 // ---- N20 gear motor with its encoder ---------------------------------------------------------------
@@ -983,14 +1036,36 @@ function buildBoard(m) {
 }
 
 // ---- wall plate ----------------------------------------------------------------------------------
+// The wall plate's two dovetail grooves take the enclosure's rails. Each has teeth (the dovetail's lips,
+// gripping the rail) over half the plate's length and is open over the other half, the other way round in
+// each: the lower groove grips at the motor end, the upper at the far end. Slid half a plate's length the
+// rails sit in the open halves, and the enclosure comes straight off. A small latch sits by the lower
+// groove at the far end. From the CAD (sf-033x52-parts, wall-plate).
+export const PLATE = {
+  lowerTeeth: [[-51.25, -20.3], [-50.21, -20.3], [-47.95, -22.56], [-47.95, 13.37], [-48.53, 13.95], [-51.25, 13.95], [-51.25, 30.9],
+    [-48.53, 30.9], [-47.95, 31.48], [-47.95, 34.05], [-53.75, 34.05], [-53.75, -40.4], [-47.95, -40.4], [-47.95, -34.99],
+    [-50.21, -37.25], [-51.25, -37.25]],
+  upperTeeth: [[-48.53, -37.25], [-51.25, -37.25], [-51.25, -20.3], [-48.53, -20.3], [-47.95, -19.72], [-47.95, -15], [-50.05, -15],
+    [-50.05, -9], [-47.95, -9], [-47.95, 16.21], [-50.21, 13.95], [-51.25, 13.95], [-51.25, 30.9], [-50.21, 30.9], [-47.95, 28.64],
+    [-47.95, 34.05], [-53.75, 34.05], [-53.75, -40.4], [-47.95, -40.4], [-47.95, -37.83]],
+  latch: rect(-48.75, -14, -47.95, -10),
+  split: 22.65, // where the teeth change grooves
+  // The far end (z 38.9 to 42) has a notch across the middle for the next plate's key.
+  farEnd: [
+    [[-47.95, 1.6], [-47.95, 16.21], [-50.21, 13.95], [-51.25, 13.95], [-51.25, 30.9], [-50.21, 30.9], [-47.95, 28.64], [-47.95, 34.05], [-53.75, 34.05], [-53.75, 1.6]],
+    [[-48.53, -37.25], [-51.25, -37.25], [-51.25, -20.3], [-48.53, -20.3], [-47.95, -19.72], [-47.95, -6.6], [-53.75, -6.6], [-53.75, -40.4], [-47.95, -40.4], [-47.95, -37.83]],
+  ],
+};
 function buildPlate(m) {
   const g = new THREE.Group();
-  // Slab behind the enclosure, with grooves the rails slide down, and keys at both ends.
-  const outline = [[-53.8, -40.4], [-48, -40.4], [-48, -37], [-51.2, -37], [-51.2, -20.4], [-48, -20.4], [-48, 14.1], [-51.2, 14.1],
-    [-51.2, 30.8], [-48, 30.8], [-48, 34], [-53.8, 34]];
-  g.add(mesh(prism(outline, 1.1, 38.9, [], 0.2), m.plate));
+  // Slab behind the enclosure, the module's full length, with the two grooves (see PLATE); a key at the
+  // motor end and a notch at the far end, so plates side by side lock together.
+  // Square-edged, so the sections meet without a seam.
+  g.add(mesh(prism(PLATE.lowerTeeth, 1.1, PLATE.split), m.plate));
+  g.add(mesh(prism(PLATE.upperTeeth, PLATE.split, 38.9), m.plate));
+  g.add(mesh(prism(PLATE.latch, PLATE.split, 38.9), m.plate));
+  for (const part of PLATE.farEnd) g.add(mesh(prism(part, 38.9, 42), m.plate));
   g.add(mesh(boxGeo(-53.8, -6.5, -1.9, -48, 1.5, 1.1), m.plate));
-  g.add(mesh(boxGeo(-53.8, -6.5, 38.9, -48, 1.5, 42), m.plate));
   return g;
 }
 
@@ -1045,12 +1120,11 @@ export async function buildModule({ size = '33', faces } = {}) {
     nuts: part('nuts', buildNuts(m)),
     tabScrews: part('tabScrews', tabScrewGroup(m, TAB_SCREWS.filter(([, , dir]) => dir < 0))),
     tabScrewBottom: part('tabScrewBottom', tabScrewGroup(m, TAB_SCREWS.filter(([, , dir]) => dir > 0))),
-    boardScrew: part('boardScrew', screws(m, [[[-47.96, 18.6, 17.6], [1, 0, 0]]], 8)),
+    boardScrew: part('boardScrew', screws(m, [[[-47.96, BOARD_SCREW.y, BOARD_SCREW.z], [1, 0, 0]]], 8)),
     motor: part('motor', buildMotor(m)),
     hall: part('hall', buildHall(m)),
     board: part('board', buildBoard(m)),
     cap: part('cap', buildCap(m)),
-    capScrews: part('capScrews', buildCapScrews(m)),
     // On a wide module the drum-flange's place is drum-near's (the disc with the magnet), and the drum's is
     // drum-far's; the drum-ring and the end cap are its own.
     drumFlange: part('drumFlange', extra ? buildWideNear(m) : buildFlange(m)),
@@ -1059,16 +1133,16 @@ export async function buildModule({ size = '33', faces } = {}) {
   };
   if (extra) {
     parts.drumRing = part('drumRing', buildWideRing(m));
-    parts.endCap = part('endCap', buildEndCap(m));
+    parts.endCap = part('endCap', buildEndCap(m, extra));
     // Its three tab screws into the lugs at the far end: two from the top, one from below. Each screw is
     // a direct child, so the guide can turn it about its own axis.
-    const capScrews = (list) => {
+    const tabScrewsAt = (list) => {
       const group = new THREE.Group();
       for (const [x, y, dir, length] of list) group.add(...screws(m, [[[x, y, 45.5 + extra], [0, dir, 0]]], length).children);
       return group;
     };
-    parts.endCapScrews = part('endCapScrews', capScrews(TAB_SCREWS.filter(([, , dir]) => dir < 0)));
-    parts.endCapScrewBottom = part('endCapScrewBottom', capScrews(TAB_SCREWS.filter(([, , dir]) => dir > 0)));
+    parts.endCapScrews = part('endCapScrews', tabScrewsAt(TAB_SCREWS.filter(([, , dir]) => dir < 0)));
+    parts.endCapScrewBottom = part('endCapScrewBottom', tabScrewsAt(TAB_SCREWS.filter(([, , dir]) => dir > 0)));
   }
   // Wall plate screws travel with the plate.
   parts.plate.add(screws(m, [[[-48, 3.5, 30], [-1, 0, 0]], [[-48, -8.5, 10], [-1, 0, 0]]], 18, { wood: true }));

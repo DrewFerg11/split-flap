@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildModule, wireGeometry, wireMaterial, plugGeometry } from './module-model.js';
-import { STEP, PIN_R, GUIDE_FACES, wirePaths } from './module-data.js';
+import { buildModule, wireGeometry, wireMaterial, plugGeometry, showFaces, restingFaces, inEnclosureColour } from './module-model.js';
+import { STEP, PIN_R, FLAPS, GUIDE_FACES, shownIndex, wirePaths } from './module-data.js';
 import { STEPS_BY_SIZE, PART_IDS, CLAMP, CLAMP_FACES, evaluate, flapPose, wideFlapPose, clampJaws, createPlayback, cameraAt } from './assembly-steps.js';
 
 const FLY = 0.8; // seconds for the camera to move to a step's view
@@ -18,7 +18,7 @@ export async function mountAssembly(root) {
   const canvas = stageEl.querySelector('canvas');
   const labelLayer = root.querySelector('[data-labels]');
   const leaders = root.querySelector('[data-leaders]');
-  const progressEl = root.querySelector('[data-progress]');
+  const scrub = root.querySelector('[data-scrub]');
   const playButton = root.querySelector('[data-act="play"]');
   const pauseButton = root.querySelector('[data-act="pause"]');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -62,6 +62,7 @@ export async function mountAssembly(root) {
   scene.add(floor);
 
   const model = await buildModule({ size, faces: GUIDE_FACES[size] });
+  inEnclosureColour(model.materials); // before the highlight copies below, so they share it
   scene.add(model.root);
   const { root: moduleRoot, parts, spin, flaps, flangeSpin, ringSpin, magnet } = model;
 
@@ -248,16 +249,15 @@ export async function mountAssembly(root) {
   // ---- camera ---------------------------------------------------------------------------------------
   const camera = new THREE.PerspectiveCamera(28, 4 / 3, 5, 3000);
   const controls = new OrbitControls(camera, canvas);
-  controls.enablePan = false;
+  controls.enablePan = true; // right-drag (or two fingers) moves the model; the views and steps re-centre it
+  controls.screenSpacePanning = true;
   controls.enableDamping = true;
   controls.dampingFactor = 0.12;
   controls.rotateSpeed = 0.8;
-  controls.enableZoom = true; // ctrl/⌘ + scroll or pinch; a plain scroll scrolls the page
-  controls.zoomSpeed = 0.3;
+  controls.enableZoom = true; // the scroll wheel or a pinch over the model zooms it
+  controls.zoomSpeed = 1;
   controls.minDistance = 35;
   controls.maxDistance = 900;
-  const onWheel = (event) => { if (!event.ctrlKey && !event.metaKey) event.stopPropagation(); };
-  stageEl.addEventListener('wheel', onWheel, { capture: true });
   const toScene = (p) => new THREE.Vector3(...p).applyMatrix4(moduleRoot.matrix);
   function pose(view) {
     const { dir, target, distance } = view;
@@ -311,6 +311,10 @@ export async function mountAssembly(root) {
     });
     flaps.instanceMatrix.needsUpdate = true;
     if (lift) { lift.needsUpdate = true; liftDir.needsUpdate = true; }
+    // Once the flaps are at rest only the faces that can show keep their printing (see restingFaces), so
+    // none peeks out from behind; while the drum is being filled every face shows, as the flaps lie loose.
+    const faces = restingFaces(shownIndex(alpha)), loose = state.flapSettle < 1;
+    showFaces(flaps, (k) => loose || faces.front(k), (k) => loose || faces.back(k));
     setGlue('glueDrum', state.props.glueDrum);
     setGlue('glueMagnet', state.props.glueMagnet);
     setClamp(state.props.clamp);
@@ -383,6 +387,23 @@ export async function mountAssembly(root) {
     if (button.dataset.go) { pb.stopAll().show(Number(button.dataset.go)); sync(); }
   };
   root.addEventListener('click', onClick);
+  // Dragging the slider pauses the step at that moment (Play all stays on, paused); Play carries on.
+  let scrubbing = false;
+  const onScrub = () => {
+    pb.seek((Number(scrub.value) / 1000) * STEPS[pb.index].duration);
+    shownView = cameraAt(pb.index, pb.t, size);
+    const to = pose(shownView);
+    fly = null;
+    camera.position.copy(to.position); controls.target.copy(to.target); controls.update();
+    updatePlayButton();
+    dirty = true;
+  };
+  const scrubStart = () => { scrubbing = true; };
+  const scrubEnd = () => { scrubbing = false; };
+  scrub.addEventListener('input', onScrub);
+  scrub.addEventListener('pointerdown', scrubStart);
+  scrub.addEventListener('pointerup', scrubEnd);
+  scrub.addEventListener('change', scrubEnd);
 
   // ---- loop -----------------------------------------------------------------------------------------
   function resize() {
@@ -431,7 +452,7 @@ export async function mountAssembly(root) {
       const state = apply(evaluate(pb.index, pb.t, size));
       renderer.render(scene, camera);
       placeCallouts(state);
-      progressEl.style.width = `${(100 * pb.t) / STEPS[pb.index].duration}%`;
+      if (!scrubbing) scrub.value = String(Math.round((1000 * pb.t) / STEPS[pb.index].duration));
       dirty = false;
     }
   }
@@ -449,11 +470,14 @@ export async function mountAssembly(root) {
 
   return () => {
     cancelAnimationFrame(frame);
+    scrub.removeEventListener('input', onScrub);
+    scrub.removeEventListener('pointerdown', scrubStart);
+    scrub.removeEventListener('pointerup', scrubEnd);
+    scrub.removeEventListener('change', scrubEnd);
     onResize.disconnect();
     onView.disconnect();
     themeWatch.disconnect();
     controls.dispose();
-    stageEl.removeEventListener('wheel', onWheel, { capture: true });
     root.removeEventListener('click', onClick);
     envMap.dispose();
     pmrem.dispose();
