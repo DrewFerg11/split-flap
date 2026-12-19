@@ -148,6 +148,20 @@ export async function mountModule(root) {
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
     });
   }
+  // Where two modules join, lit while two are shown: this module's lugs and its J2 socket, and the next
+  // module's J1 header, which reaches through its motor wall into that socket.
+  const named = (obj, name) => { const out = []; obj.traverse((o) => { if (o.name === name) o.traverse((c) => { if (c.isMesh) out.push(c); }); }); return out; };
+  const glow = (meshes) => meshes.map((o) => {
+    const light = (mat) => {
+      const c = mat.clone();
+      c.emissive?.set('#ff9a1f');
+      c.emissiveIntensity = 0.85;
+      c.transparent = false; c.opacity = 1; c.depthWrite = true;
+      return c;
+    };
+    return { o, plain: o.material, lit: Array.isArray(o.material) ? o.material.map(light) : light(o.material) };
+  });
+  const joint = glow([...named(parts.enclosure, 'lug'), ...named(parts.board, 'J2')]);
   const hallMaterial = partMaterials.hall.find((mat) => mat.color.getHexString() === materials.hall.color.getHexString());
 
   const camera = new THREE.PerspectiveCamera(28, 4 / 3, 5, 3000);
@@ -256,6 +270,7 @@ export async function mountModule(root) {
       const swap = (mat) => { const c = mat.clone(); b.enclosureMaterials.push(c); return c; };
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
     });
+    for (const { o, lit } of glow(named(b.parts.board, 'J1'))) o.material = lit;
     b.holder = new THREE.Group();
     b.holder.add(b.root);
     scene.add(b.holder);
@@ -282,8 +297,8 @@ export async function mountModule(root) {
     dirty = true;
   }
   const joinSays = () => (join < JOIN.slide[1]
-    ? 'Joining: the next module slides onto this one’s far side. This module’s three lugs go into its motor-wall pockets, this far rim over its stepped wall, and the 5-pin header joins the two boards.'
-    : join < 1 ? 'Three M3 tab screws, two from the top and one from below, go through the next module’s motor-wall pockets into this module’s lugs.'
+    ? 'Joining (the joint lit in orange): the next module slides onto this one’s far side. This module’s three lugs go into its motor-wall pockets, this far rim over its stepped wall, and its 5-pin header (J1) plugs into this board’s socket (J2).'
+    : join < 1 ? 'Three M3 tab screws, two from the top and one from below, go through the next module’s motor-wall pockets into this module’s lugs (lit).'
       : 'Joined: the two modules locked together by three tab screws. Next flap, Play and Home turn both drums.');
 
   let wiresKey = '';
@@ -309,6 +324,7 @@ export async function mountModule(root) {
       mat.transparent = see; mat.opacity = see ? 0.2 : 1; mat.depthWrite = !see;
     }
     parts.enclosure.traverse((o) => { if (o.isMesh) o.castShadow = !see; });
+    for (const { o, plain, lit } of joint) o.material = pair ? lit : plain;
     if (next) {
       // The next module, PITCH along the axis (to the left), slides on and then gets its tab screws.
       next.holder.visible = pair;

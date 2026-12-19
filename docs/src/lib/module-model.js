@@ -315,7 +315,8 @@ function buildEnclosure(m, extra = 0) {
   for (const [b] of LUGS) add(prism(b, 41 + dz, 42 + dz));
   // Lugs: each corner block carries on as a solid lug (z 42–49) that slides into the next module's pocket,
   // with a Ø2.5 pilot hole straight through it, top to bottom, for the tab screw.
-  for (const [outline, hx] of LUGS) add(mergeGeometries(lugWithHole(outline, hx, dz)));
+  // Named, so a viewer can pick them out where two modules join.
+  for (const [outline, hx] of LUGS) { const lug = mesh(mergeGeometries(lugWithHole(outline, hx, dz)), m.enclosure); lug.name = 'lug'; g.add(lug); }
   // Dovetail rails on the back for the wall plate; a wide module has a second pair at the far end.
   const lower = [[-47.9, -22.8], [-50.1, -20.6], [-51, -21], [-51, -36.6], [-50.1, -36.9], [-47.9, -34.8]];
   const upper = [[-47.9, 28.4], [-50.1, 30.6], [-51, 30.2], [-51, 14.6], [-50.1, 14.3], [-47.9, 16.4]];
@@ -987,7 +988,7 @@ function buildBoard(m) {
   }
   const bin = new Bin();
   const place = (geometry, x, y, rot) => geometry.rotateZ((rot * Math.PI) / 180).translate(x, -y, 0);
-  for (const [, kind, x, y, rot] of FOOTPRINTS) {
+  for (const [ref, kind, x, y, rot] of FOOTPRINTS) {
     const p = PARTS[kind];
     if (p) {
       const [l, w, h, mat, leads, pitch] = p;
@@ -1011,8 +1012,9 @@ function buildBoard(m) {
     } else if (kind === 'header5' || kind === 'socket5') {
       const male = kind === 'header5';
       // 1 × 5 at 2.54, right-angle, lying on the board: J1's pins reach through the motor wall into the
-      // next module's J2 socket.
+      // next module's J2 socket. Each is its own group, named J1 or J2, so a viewer can pick it out.
       const [b0, b1] = male ? [1.5, 4.0] : [-1.3, -9.8];
+      const bin = new Bin();
       bin.add(m.header, new THREE.BoxGeometry(Math.abs(b1 - b0), 12.7, 2.54).translate(x + (b0 + b1) / 2, -(y + 5.08), 1.27));
       for (let i = 0; i < 5; i++) {
         const py = -(y + i * 2.54);
@@ -1024,6 +1026,9 @@ function buildBoard(m) {
           bin.add(m.gold, new THREE.BoxGeometry(0.64, 0.64, 1.6).translate(x, py, 0.8));
         }
       }
+      const connector = bin.build();
+      connector.name = ref;
+      inner.add(connector);
     } else if (kind === 'zh6' || kind === 'ph3') {
       const [l, w, h, n, pitch] = kind === 'zh6' ? [10.5, 3.5, 4.5, 6, 1.5] : [8, 4.5, 6, 3, 2];
       const cx = x + ((n - 1) * pitch) / 2;
