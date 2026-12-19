@@ -154,7 +154,14 @@ std::vector<Row> liveView(const Data &data, const View &view, size_t body, unsig
                      std::array<std::string, 2>{});
     if (const Event *event = flashing(data, *game, view.now))
       status = row(eventName(event->kind), event->minute >= 0 ? digits(event->minute) : std::array<std::string, 2>{});
-    blocks.push_back({status, club(game->home, game->homeGoals), club(game->away, game->awayGoals)});
+    // A club with a red card shows the red flap on its free left digit for the rest of the game.
+    auto side = [](uint16_t team, int goals, int reds) {
+      Row line = club(team, goals);
+      if (reds > 0 && line[1].empty()) line[1] = "c:red";
+      return line;
+    };
+    blocks.push_back({status, side(game->home, game->homeGoals, game->homeReds),
+                      side(game->away, game->awayGoals, game->awayReds)});
   }
   // One game: the spare rows carry its event log, two rows per event, newest kept when they don't all fit.
   if (games.size() == 1 && body > 4) {

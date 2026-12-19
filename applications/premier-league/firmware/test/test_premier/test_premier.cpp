@@ -329,6 +329,17 @@ static void test_live_view() {
   // The flash ends and the status row goes back to the half and minute.
   board = render(data, {Mode::automatic, Stat::points, 0, 0, now + FLASH_SECONDS}, 21);
   assertRow(board[1], "1ST HALF", "3", "0");
+  // A red card: RED CARD flashes on the status row, and the club's free left digit shows the red flap
+  // for the rest of the game.
+  live[0].minute = 41;
+  live[0].awayReds = 1;
+  merge(data, live, now + 11 * MINUTE);
+  board = render(data, {Mode::live, Stat::points, 0, 0, now + 11 * MINUTE}, 21);
+  assertRow(board[1], "RED CARD", "4", "1");
+  assertRow(board[3], "NEWCASTLE", "c:red", "0");
+  board = render(data, {Mode::live, Stat::points, 0, 0, now + 11 * MINUTE + FLASH_SECONDS}, 21);
+  assertRow(board[1], "1ST HALF", "4", "1");
+  assertRow(board[3], "NEWCASTLE", "c:red", "0");
   // A board too short for every game pages through them.
   render(data, {Mode::live, Stat::points, 0, 0, now}, 7, &pages);
   TEST_ASSERT_EQUAL(3, pages);
