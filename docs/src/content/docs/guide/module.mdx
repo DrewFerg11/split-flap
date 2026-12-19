@@ -24,8 +24,8 @@ what it does, and step the drum.
 The model is built by hand from the module's dimensions: every part is drawn from simple shapes
 (boxes, cylinders and extruded outlines) at its real size and in its real place, with the module
 board's parts placed from its layout. Small details such as fillets, print seams and the screws'
-threads are simplified. The 33 mm flaps carry the [message board](../../demo/message-board/)'s character
-drum, the 200 mm ones the [Premier League](../../demo/premier-league/) name drum. The parts below are the
+threads are simplified. The flaps are numbered 1 to 52, as in the build steps (spelled out on the 200 mm
+module), so each can be followed round. The parts below are the
 33 mm module's; the 200 mm one adds a drum-ring between its two drum halves and an end cap, and has no
 wall plate.
 
@@ -66,8 +66,8 @@ down. Its back now shows the bottom half of the next character, and the flap beh
 the top half. Use **Slow motion** and **Next flap** to watch one fall; hide the enclosure to see the
 whole stack.
 
-Because the drum never turns back, going from E to D means turning 51 flaps forward. **Play** spells
-HELLO to show it: H to E goes nearly all the way round.
+Because the drum never turns back, going from 7 to 6 means turning 51 flaps forward. **Play** turns to
+7, 26, 3 and 52 to show it: 26 to 3 goes nearly all the way round.
 
 ## Homing
 
@@ -75,7 +75,7 @@ When a module starts, it doesn't know where its drum is. **Home** shows what it 
 
 1. Turn slowly until the magnet passes the hall sensor. That edge is the same point on every drum.
 2. From the edge, count on 39 flaps with the encoder: 8142 counts at 10856 counts per turn.
-3. Stop. The blank flap is showing, and every later move is counted from here.
+3. Stop. Flap 1 is showing (on a real drum, the blank), and every later move is counted from here.
 
 After that the module goes to any flap by counting encoder steps forward. The numbers are the module
 firmware's defaults; see the [module firmware](https://github.com/DrewFerg11/split-flap/tree/main/firmware/module).

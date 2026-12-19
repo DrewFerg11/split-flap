@@ -4,19 +4,18 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildModule, ITEMS as ITEMS_33, wireGeometry, showFaces, restingFaces, inEnclosureColour } from './module-model.js';
+import { buildModule, wireGeometry, showFaces, restingFaces, inEnclosureColour } from './module-model.js';
 import {
-  FLAPS, STEP, CPR, AFTER_HALL, PIN_R, REST, HALL_EDGE, EXPLODES, WIDE, WIDE_ITEMS, flapDirection, hallActive, shownIndex, explodeOffset, wirePaths,
+  FLAPS, STEP, CPR, AFTER_HALL, PIN_R, REST, HALL_EDGE, EXPLODES, WIDE, GUIDE_FACES, flapDirection, hallActive, shownIndex, explodeOffset, wirePaths,
 } from './module-data.js';
 
 const tau = 2 * Math.PI;
 const wrap = (a) => ((a % tau) + tau) % tau;
 const label = (item) => (item === '' ? 'blank' : item.startsWith('c:') ? item.slice(2) : item);
-// What Play shows on each size: a word on the 33 mm module's characters, names on the 200 mm one's.
-const PLAYS = {
-  33: { faces: ITEMS_33, play: ['H', 'E', 'L', 'L', 'O', ''], says: 'Spelling HELLO: each letter is reached by turning forward, so E after H goes nearly all the way round.' },
-  200: { faces: WIDE_ITEMS, play: ['ARSENAL', 'LIVERPOOL', 'MAN CITY', 'KICK OFF', 'FULL TIME', ''], says: 'Showing a few names: each is reached by turning forward, never back.' },
-};
+// The flaps are numbered 1 to 52 as in the build steps (spelled out on the 200 mm module); Play turns to a
+// few of them, each reached by turning forward.
+const PLAY_AT = [7, 26, 3, 52, 1];
+const PLAY_SAYS = 'Turning to 7, 26, 3 and 52: each is reached by turning forward, so 3 after 26 goes nearly all the way round.';
 const SPEEDS = { slow: 1.5 * STEP, quick: 14 * STEP }; // radians per second
 
 // Labels: part, text, anchor (module coordinates, moves with the part), and one line on what it does.
@@ -48,7 +47,7 @@ const WIDE_LABELS = (() => {
       ? ['enclosure', 'Enclosure', [8, 34, 108], 'One printed part: the 33 mm module’s motor wall and board bay, a hollow middle with a window in the back wall, and the far end with its lugs, 216 long.']
       : l)),
     ['rotor', 'Drum-far', [0, -21, WIDE.farDisc[1]], 'The far half of the drum: its keyed square spigot goes through the drum-ring into drum-near’s socket, and the far disc carries the other 52 pin holes.'],
-    ['flaps', '52 flaps', [21.5, 12, 108], 'Each 200 mm flap has a tab at each end and a knuckle at the middle that snaps into the drum-ring; the front shows the top half of one name, the back the bottom half of the next.'],
+    ['flaps', '52 flaps', [21.5, 12, 108], 'Each 200 mm flap has a tab at each end and a knuckle at the middle that snaps into the drum-ring; the front shows the top half of one word, the back the bottom half of the next.'],
     ['drumRing', 'Drum-ring', [0, 22.3, WIDE.ring.z1], 'Sits on drum-far’s spigot between the halves; a slot for each flap’s knuckle holds the flaps’ middles.'],
     ['drumFlange', 'Drum-near and magnet', [0, 22, 8], 'The motor-side half of the drum: its disc has 52 pin holes, a mark and the Ø3 × 1 mm magnet; the motor shaft drives its D-bore hub.'],
     ['endCap', 'End cap', [8, 34, WIDE.endCap.z1], 'Closes the far end: its pockets go over the lugs, its peg into drum-far’s hub, holding the drum’s far end in line.'],
@@ -68,7 +67,7 @@ const VIEWS = {
 export async function mountModule(root) {
   const size = root.dataset.size || '33', wide = size !== '33';
   const EXPLODE = EXPLODES[size];
-  const { faces: ITEMS, play: PLAY, says: PLAY_SAYS } = PLAYS[size];
+  const ITEMS = GUIDE_FACES[size], PLAY = PLAY_AT.map((n) => ITEMS[n - 1]);
   const SHOWN_LABELS = wide ? WIDE_LABELS : LABELS;
   const stageEl = root.querySelector('[data-stage]');
   const canvas = root.querySelector('canvas');
@@ -114,7 +113,7 @@ export async function mountModule(root) {
   rim.position.set(140, 60, -120);
   scene.add(rim);
 
-  const model = await buildModule({ size });
+  const model = await buildModule({ size, faces: ITEMS });
   scene.add(model.root);
   const { parts, spin, flaps, flangeSpin, ringSpin, materials } = model;
   inEnclosureColour(materials);
@@ -322,7 +321,7 @@ export async function mountModule(root) {
   function updateReadout() {
     const k = shownIndex(alpha);
     const counts = Math.round((wrap(alpha) / tau) * CPR);
-    readout.textContent = `Showing ${label(ITEMS[k])} · flap ${k} of ${FLAPS} · encoder ${counts} of ${CPR} counts · hall ${hallActive(alpha) ? 'MAGNET' : '–'}`;
+    readout.textContent = `Showing ${label(ITEMS[k])} · flap ${k + 1} of ${FLAPS} · encoder ${counts} of ${CPR} counts · hall ${hallActive(alpha) ? 'MAGNET' : '–'}`;
   }
 
   // Forward-only: every move turns the drum the same way, never back.
