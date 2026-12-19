@@ -795,9 +795,9 @@ export const restingFaces = (s) => ({
   back: (k) => k === s || k === (s + FLAPS - 1) % FLAPS,
 });
 
-/** Show the drum (with its flange or drum-near and drum-ring), the retainer and the wall plate in the enclosure's colour. */
+/** Show the drum (with its flange or drum-near and drum-ring), the socket cap, the retainer and the wall plate in the enclosure's colour. */
 export function inEnclosureColour(materials) {
-  for (const id of ['plate', 'drum', 'flange', 'retainer']) materials[id].color.copy(materials.enclosure.color);
+  for (const id of ['plate', 'drum', 'flange', 'retainer', 'cap']) materials[id].color.copy(materials.enclosure.color);
 }
 
 // ---- N20 gear motor with its encoder ---------------------------------------------------------------
