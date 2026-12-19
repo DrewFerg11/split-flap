@@ -6,7 +6,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildModule, wireGeometry, showFaces, restingFaces, inEnclosureColour } from './module-model.js';
 import {
-  FLAPS, STEP, CPR, AFTER_HALL, PIN_R, REST, HALL_EDGE, EXPLODES, WIDE, GUIDE_FACES, flapDirection, hallActive, shownIndex, explodeOffset, wirePaths,
+  FLAPS, STEP, CPR, AFTER_HALL, PIN_R, REST, HALL_EDGE, EXPLODES, WIDE, GUIDE_FACES, PITCH, JOIN_GAP, TAB_OUT, JOIN, stage, flapDirection, hallActive, shownIndex, explodeOffset, wirePaths,
 } from './module-data.js';
 
 const tau = 2 * Math.PI;
@@ -115,7 +115,7 @@ export async function mountModule(root) {
 
   const model = await buildModule({ size, faces: ITEMS });
   scene.add(model.root);
-  const { parts, spin, flaps, flangeSpin, ringSpin, materials } = model;
+  const { parts, spin, materials } = model;
   inEnclosureColour(materials);
   if (wide) parts.plate.visible = false; // the 200 mm module has no wall plate
   // Pulled apart, the drum (drum-far on the 200 mm) leaves its flaps: it moves in its own group in the rotor.
@@ -185,6 +185,8 @@ export async function mountModule(root) {
   let playing = false, playIndex = 0, dwell = 0, homing = null;
   let enclosureMode = 'solid', hovered = null, selected = null;
   let fly = null; // camera transition
+  // Two modules: the next one in the row joins this one's far side; the slider then joins them.
+  let pair = false, join = 1, joining = false, next = null, nextLoading = null;
 
   const say = (text) => { status.textContent = text; };
   // The flaps travel with the drum; the access slot is part of the enclosure.
@@ -198,14 +200,18 @@ export async function mountModule(root) {
     const e = explode * explode * (3 - 2 * explode);
     // Assembled, the 33 mm module is about 100 across (the 200 mm one 250 long); pulled apart, the parts
     // span about 300 along the axis (700 on the 200, its drum lifted above the flaps) but less up and down.
-    const width = wide ? 250 + 560 * e : 112 + 200 * e, height = wide ? 120 + 130 * e : 112 + 104 * e;
+    // Two modules leave room for the next one to slide on from JOIN_GAP away.
+    const width = pair ? 112 + PITCH + JOIN_GAP : wide ? 250 + 560 * e : 112 + 200 * e;
+    const height = pair ? 118 : wide ? 120 + 130 * e : 112 + 104 * e;
     const vFov = THREE.MathUtils.degToRad(camera.fov);
     const fitH = height / 2 / Math.tan(vFov / 2);
     const fitW = width / 2 / (Math.tan(vFov / 2) * aspect);
     return Math.max(fitH, fitW);
   }
   // The model's centre drifts as parts move apart (the drum goes further than the motor), so aim between.
-  const centre = () => { const e = explode * explode * (3 - 2 * explode); return new THREE.Vector3((wide ? -120 : -36) * e, (wide ? 25 : -20) * e, -6 * e); };
+  const centre = () => {
+    if (pair) return new THREE.Vector3(-(PITCH + JOIN_GAP) / 2, 0, 0);
+    const e = explode * explode * (3 - 2 * explode); return new THREE.Vector3((wide ? -120 : -36) * e, (wide ? 25 : -20) * e, -6 * e); };
 
   function setView(name, animate = !reduced.matches) {
     const view = VIEWS[name];
@@ -217,6 +223,68 @@ export async function mountModule(root) {
     fly = { t: 0, fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: to, toTarget: target };
     if (view.explode !== null) say('Exploded: every part pulled apart along the way it goes in.');
   }
+
+  // Turn a module's drum to alpha. Every flap hangs from its pin; which way it lies depends on where the
+  // pin is, not on the drum.
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+  const zAxis = new THREE.Vector3(0, 0, 1);
+  function poseDrum(mdl) {
+    mdl.spin.rotation.z = -alpha;
+    mdl.flangeSpin.rotation.z = -alpha;
+    if (mdl.ringSpin) mdl.ringSpin.rotation.z = -alpha;
+    for (let k = 0; k < FLAPS; k++) {
+      const theta = REST + k * STEP - alpha;
+      p.set(PIN_R * Math.cos(theta), PIN_R * Math.sin(theta), 0);
+      q.setFromAxisAngle(zAxis, flapDirection(theta));
+      mdl.flaps.setMatrixAt(k, m4.compose(p, q, one));
+    }
+    mdl.flaps.instanceMatrix.needsUpdate = true;
+    // Only the faces that can show keep their printing (see restingFaces), so none peeks out from behind.
+    const faces = restingFaces(shownIndex(alpha));
+    showFaces(mdl.flaps, faces.front, faces.back);
+  }
+
+  // The next module in the row: the same model again, its wall plate left off (each module's plate is
+  // longer than the pitch). Its enclosure gets its own materials for See-through.
+  async function loadNext() {
+    const b = await buildModule({ size, faces: ITEMS });
+    inEnclosureColour(b.materials);
+    b.parts.plate.visible = false;
+    b.enclosureMaterials = [];
+    b.parts.enclosure.traverse((o) => {
+      if (!o.isMesh) return;
+      const swap = (mat) => { const c = mat.clone(); b.enclosureMaterials.push(c); return c; };
+      o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
+    });
+    b.holder = new THREE.Group();
+    b.holder.add(b.root);
+    scene.add(b.holder);
+    return b;
+  }
+  const sliderEnds = root.querySelectorAll('.mx-slider > span');
+  async function setPair(on) {
+    root.querySelectorAll('[data-modules]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.modules === '2') === on)));
+    if (on && !next) {
+      say('Loading the second module…');
+      next = await (nextLoading ||= loadNext());
+    }
+    pair = on;
+    explode = 0;
+    join = on ? 0 : 1;
+    joining = on && !reduced.matches;
+    if (on && reduced.matches) join = 1;
+    explodeInput.value = String(on ? join : 0);
+    explodeInput.setAttribute('aria-label', on ? 'Join the two modules' : 'Pull the module apart');
+    [sliderEnds[0].textContent, sliderEnds[1].textContent] = on ? ['Apart', 'Joined'] : ['Assembled', 'Exploded'];
+    root.querySelector('[data-view="exploded"]').disabled = on;
+    setView('threequarter');
+    say(on ? joinSays() : 'One module. Drag to turn it; use the slider or Exploded to pull it apart.');
+    dirty = true;
+  }
+  const joinSays = () => (join < JOIN.slide[1]
+    ? 'Joining: the next module slides onto this one’s far side. This module’s three lugs go into its motor-wall pockets, this far rim over its stepped wall, and the 5-pin header joins the two boards.'
+    : join < 1 ? 'Three M3 tab screws, two from the top and one from below, go through the next module’s motor-wall pockets into this module’s lugs.'
+      : 'Joined: the two modules locked together by three tab screws. Next flap, Play and Home turn both drums.');
 
   let wiresKey = '';
   function layout() {
@@ -232,22 +300,7 @@ export async function mountModule(root) {
       wirePaths({ offsets }).forEach((path, i) => { meshes[i].geometry.dispose(); meshes[i].geometry = wireGeometry(path); });
       for (const plug of meshes.slice(-2)) plug.position.set(...offsets.board);
     }
-    spin.rotation.z = -alpha;
-    flangeSpin.rotation.z = -alpha;
-    if (ringSpin) ringSpin.rotation.z = -alpha;
-    // Every flap hangs from its pin; which way it lies depends on where the pin is, not on the drum.
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
-    const zAxis = new THREE.Vector3(0, 0, 1);
-    for (let k = 0; k < FLAPS; k++) {
-      const theta = REST + k * STEP - alpha;
-      p.set(PIN_R * Math.cos(theta), PIN_R * Math.sin(theta), 0);
-      q.setFromAxisAngle(zAxis, flapDirection(theta));
-      flaps.setMatrixAt(k, m.compose(p, q, one));
-    }
-    flaps.instanceMatrix.needsUpdate = true;
-    // Only the faces that can show keep their printing (see restingFaces), so none peeks out from behind.
-    const faces = restingFaces(shownIndex(alpha));
-    showFaces(flaps, faces.front, faces.back);
+    poseDrum(model);
     hallMaterial.emissive.set(hallActive(alpha) ? '#2bd46a' : '#000000');
     hallMaterial.emissiveIntensity = hallActive(alpha) ? 1.4 : 0;
     const see = enclosureMode === 'glass';
@@ -256,6 +309,18 @@ export async function mountModule(root) {
       mat.transparent = see; mat.opacity = see ? 0.2 : 1; mat.depthWrite = !see;
     }
     parts.enclosure.traverse((o) => { if (o.isMesh) o.castShadow = !see; });
+    if (next) {
+      // The next module, PITCH along the axis (to the left), slides on and then gets its tab screws.
+      next.holder.visible = pair;
+      next.holder.position.x = -(PITCH + JOIN_GAP * (1 - stage(join, JOIN.slide)));
+      const out = TAB_OUT * (1 - stage(join, JOIN.screws));
+      next.parts.tabScrews.position.y = out;
+      next.parts.tabScrewBottom.position.y = -out;
+      poseDrum(next);
+      next.parts.enclosure.visible = enclosureMode !== 'hidden';
+      for (const mat of next.enclosureMaterials) { mat.transparent = see; mat.opacity = see ? 0.2 : 1; mat.depthWrite = !see; }
+      next.parts.enclosure.traverse((o) => { if (o.isMesh) o.castShadow = !see; });
+    }
     for (const [id, mats] of Object.entries(partMaterials)) {
       const on = lit(id, hovered) || lit(id, selected);
       for (const mat of mats) if (mat !== hallMaterial && mat.emissive) { mat.emissive.set(on ? '#3a6bd6' : '#000000'); mat.emissiveIntensity = on ? 0.35 : 0; }
@@ -422,6 +487,14 @@ export async function mountModule(root) {
       dirty = true;
     }
     if (controls.update()) dirty = true;
+    if (joining) {
+      const was = joinSays();
+      join = Math.min(1, join + dt / 4.5);
+      explodeInput.value = String(join);
+      if (join >= 1) joining = false;
+      if (joinSays() !== was) say(joinSays());
+      dirty = true;
+    }
     if (alpha < goal - 1e-9) {
       const from = alpha;
       alpha = reduced.matches ? goal : Math.min(goal, alpha + SPEEDS[speed] * dt);
@@ -465,6 +538,7 @@ export async function mountModule(root) {
     const button = event.target.closest('button');
     if (!button) return;
     if (button.dataset.act) actions[button.dataset.act]();
+    if (button.dataset.modules) { setPair(button.dataset.modules === '2'); return; }
     if (button.dataset.speed) {
       speed = button.dataset.speed;
       root.querySelectorAll('[data-speed]').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
@@ -478,6 +552,13 @@ export async function mountModule(root) {
   };
   root.addEventListener('click', onClick);
   const onExplode = () => {
+    if (pair) {
+      join = Number(explodeInput.value);
+      joining = false;
+      say(joinSays());
+      dirty = true;
+      return;
+    }
     explode = Number(explodeInput.value);
     const dir = camera.position.clone().sub(controls.target).normalize();
     controls.target.copy(centre());

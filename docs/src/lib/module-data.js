@@ -267,6 +267,15 @@ export const EXPLODE_WIDE = (() => {
 })();
 export const EXPLODES = { 33: EXPLODE, 200: EXPLODE_WIDE };
 
+// Two modules side by side: a module's far rim (z 41–42) slides over the next one's stepped motor wall
+// (z 0–1.1) and its lugs (z 42–49, screw holes at z 45.5) into that wall's pockets, where the next module's
+// tab screws go in at z 4.5. So the next module sits PITCH further along the axis. Joining, on the slider:
+// it slides on from JOIN_GAP away, then its three tab screws go in (from TAB_OUT above and below).
+export const PITCH = 41;
+export const JOIN_GAP = 60;
+export const TAB_OUT = 24;
+export const JOIN = { slide: [0, 0.6], screws: [0.68, 1] };
+
 /** How far a part has moved (0–1) at slider value e, eased in and out over its own stretch. */
 export function stage(e, [a, b]) {
   const t = Math.max(0, Math.min(1, (e - a) / (b - a)));
