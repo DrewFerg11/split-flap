@@ -649,25 +649,33 @@ export function cameraAt(i, t, size = '33') {
 }
 
 // While the drum is being filled, a loaded flap lies as it fell in, not as it rests in the enclosure (the
-// flap wall isn't there yet): forward over the front from where it went in, hanging below the front,
-// draped back along the drum coming up the back, and flopping over to the front as its hinge passes the
-// top. One continuous rule, so a flap the drum carries round never jumps. Hinge angles in degrees from
-// the front, upward.
-export const LOADING = { overFrom: 125, overTo: 95, drapeTo: 180 };
+// flap wall isn't there yet): forward over the front from where it went in, hanging below the front, and
+// draped back along the drum coming up the back. Coming round to the top again it stays lying back, out
+// of the way of the last flaps going in; it only flops over the top to the front once it is past the
+// top on that pass (on the turn after the drum is full). One continuous rule in where the hinge is and
+// how far it has come, so a flap the drum carries round never jumps. Hinge angles in degrees from the
+// front, upward.
+export const LOADING = { overFrom: 90, overTo: 60, drapeTo: 180 };
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const smoothstep = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
-/** Which way a loaded flap lies while the drum is being filled (radians). */
-export function loadingDirection(theta) {
+/**
+ * Which way a loaded flap lies while the drum is being filled (radians), its hinge at `theta`, having
+ * come `travelled` (radians) round from where it went in.
+ */
+export function loadingDirection(theta, travelled) {
   const a = ((((theta * 180) / Math.PI) % 360) + 360) % 360, base = theta - deg(a); // theta = base + a
   const { overFrom, overTo, drapeTo } = LOADING;
-  if (a <= overTo) return theta - deg(90); // forward over the front, down to hanging at the front
+  const firstPass = travelled < Math.PI; // still going down from where it went in
+  if (a <= overTo || (firstPass && a <= 180)) return theta - deg(90); // forward over the front, to hanging
   if (a < overFrom) return theta + deg(90) - deg(180) * smoothstep((overFrom - a) / (overFrom - overTo)); // over the top
   if (a <= drapeTo) return theta + deg(90); // draped back along the drum
   return base + deg(270); // hanging below
 }
+/** How far flap k has come round from the station since it went in, with the drum at `drumSteps`. */
+const travelledBy = (k, drumSteps) => Math.max(0, (drumSteps - START_STEPS - k) * STEP);
 /** A loaded flap's way: as it fell in, then (settle 0–1, the drum at rest) falling to how it rests. */
-function loadedWay(theta, settle) {
-  const fell = loadingDirection(theta);
+function loadedWay(theta, settle, travelled) {
+  const fell = loadingDirection(theta, travelled);
   return fell + wrap(flapDirection(theta) - fell) * settle;
 }
 
@@ -687,7 +695,7 @@ export function flapPose(k, drumSteps, progress, settle) {
   const p = progress;
   const span = (s0, s1) => ease(clamp01((p - s0) / (s1 - s0)));
   const a = span(0, release), b = span(release, forward), c = span(forward, 1);
-  const direction = p < 1 ? theta - deg(90) * c : loadedWay(theta, settle);
+  const direction = p < 1 ? theta - deg(90) * c : loadedWay(theta, settle, travelledBy(k, drumSteps));
   return { theta, out: (1 - a) * 20, tilt: 0, direction, z: 0, lift: { tilt: 0, bend: 0, bow: FLAP_LIFT.bow * (1 - b) } };
 }
 
@@ -722,7 +730,7 @@ export function wideFlapPose(k, drumSteps, progress, settle) {
     // Straight out, 90° backwards, then 180° to the front.
     direction = p < flip ? theta + deg(90) * c : theta + deg(90) - deg(180) * e;
   } else {
-    direction = loadedWay(theta, settle);
+    direction = loadedWay(theta, settle, travelledBy(k, drumSteps));
   }
   return {
     theta, out, tilt: 0, direction, z,
@@ -774,6 +782,12 @@ export function createPlayback({ reduced = false, size = '33' } = {}) {
   };
   pb.stopAll = () => { pb.playAll = false; return pb; };
   /** Pause or carry on (Play all too); a step that has finished plays again. */
+  /** Go to time t in the current step and pause there (Play all stays on, paused); Play carries on. */
+  pb.seek = (t) => {
+    pb.playing = false;
+    pb.t = Math.max(0, Math.min(STEPS[pb.index].duration, t));
+    return pb;
+  };
   pb.togglePause = () => {
     if (pb.playing) { pb.playing = false; return pb; }
     if (!pb.playAll && pb.t >= STEPS[pb.index].duration) pb.t = isReduced() ? STEPS[pb.index].duration : 0;

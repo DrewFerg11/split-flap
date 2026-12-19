@@ -18,7 +18,7 @@ export async function mountAssembly(root) {
   const canvas = stageEl.querySelector('canvas');
   const labelLayer = root.querySelector('[data-labels]');
   const leaders = root.querySelector('[data-leaders]');
-  const progressEl = root.querySelector('[data-progress]');
+  const scrub = root.querySelector('[data-scrub]');
   const playButton = root.querySelector('[data-act="play"]');
   const pauseButton = root.querySelector('[data-act="pause"]');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -388,6 +388,23 @@ export async function mountAssembly(root) {
     if (button.dataset.go) { pb.stopAll().show(Number(button.dataset.go)); sync(); }
   };
   root.addEventListener('click', onClick);
+  // Dragging the slider pauses the step at that moment (Play all stays on, paused); Play carries on.
+  let scrubbing = false;
+  const onScrub = () => {
+    pb.seek((Number(scrub.value) / 1000) * STEPS[pb.index].duration);
+    shownView = cameraAt(pb.index, pb.t, size);
+    const to = pose(shownView);
+    fly = null;
+    camera.position.copy(to.position); controls.target.copy(to.target); controls.update();
+    updatePlayButton();
+    dirty = true;
+  };
+  const scrubStart = () => { scrubbing = true; };
+  const scrubEnd = () => { scrubbing = false; };
+  scrub.addEventListener('input', onScrub);
+  scrub.addEventListener('pointerdown', scrubStart);
+  scrub.addEventListener('pointerup', scrubEnd);
+  scrub.addEventListener('change', scrubEnd);
 
   // ---- loop -----------------------------------------------------------------------------------------
   function resize() {
@@ -436,7 +453,7 @@ export async function mountAssembly(root) {
       const state = apply(evaluate(pb.index, pb.t, size));
       renderer.render(scene, camera);
       placeCallouts(state);
-      progressEl.style.width = `${(100 * pb.t) / STEPS[pb.index].duration}%`;
+      if (!scrubbing) scrub.value = String(Math.round((1000 * pb.t) / STEPS[pb.index].duration));
       dirty = false;
     }
   }
@@ -454,6 +471,10 @@ export async function mountAssembly(root) {
 
   return () => {
     cancelAnimationFrame(frame);
+    scrub.removeEventListener('input', onScrub);
+    scrub.removeEventListener('pointerdown', scrubStart);
+    scrub.removeEventListener('pointerup', scrubEnd);
+    scrub.removeEventListener('change', scrubEnd);
     onResize.disconnect();
     onView.disconnect();
     themeWatch.disconnect();

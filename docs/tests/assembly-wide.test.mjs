@@ -129,7 +129,7 @@ test('200 mm flaps: each goes in in its stages and ends where it rests, the drum
   for (let p = flip; p < 1; p += 0.01) { const d = pose(p).direction; assert(d <= last + 1e-12, 'toward the front'); last = d; }
   assert(sameAngle(pose(0.999999).direction, s4.theta - Math.PI / 2), 'lying forward, 180° from where it was turned');
   // Loaded flaps lie as they fell in (forward, at the station) until the drum is at rest, then settle.
-  assert(sameAngle(pose(1, 0).direction, loadingDirection(s0.theta)) && sameAngle(loadingDirection(s0.theta), s0.theta - Math.PI / 2));
+  assert(sameAngle(pose(1, 0).direction, loadingDirection(s0.theta, 0)) && sameAngle(loadingDirection(s0.theta, 0), s0.theta - Math.PI / 2));
   assert(sameAngle(pose(1, 1).direction, flapDirection(s0.theta)));
   // The whole step: every flap ends in, settled, and the drum back at rest with the blank at the marks.
   const end = evaluate(i, step.duration, '200');
@@ -165,7 +165,7 @@ test('both sizes: a loaded flap never jumps as the drum carries it round; it set
   for (const pose of [flapPose, wideFlapPose]) {
     for (let k = 0; k < FLAPS; k++) {
       let prev = null;
-      for (let d = -13; d <= 2 * FLAPS; d += 0.05) {
+      for (let d = -13 + k; d <= 2 * FLAPS; d += 0.05) { // from when it goes in
         const p = pose(k, d, 1, 0);
         if (prev) worst = Math.max(worst, Math.abs(Math.atan2(Math.sin(p.direction - prev.direction), Math.cos(p.direction - prev.direction))));
         prev = p;
@@ -174,8 +174,19 @@ test('both sizes: a loaded flap never jumps as the drum carries it round; it set
   }
   assert(worst < (5 * Math.PI) / 180, `at most 5° per twentieth of a step (worst ${(worst * 180 / Math.PI).toFixed(1)}°)`);
   // Forward over the front from the station, hanging below the front, draped up the back.
-  assert(sameAngle(loadingDirection(REST + 13 * STEP), REST + 13 * STEP - Math.PI / 2));
-  assert(sameAngle(loadingDirection(-Math.PI / 2), -Math.PI / 2) && sameAngle(loadingDirection(Math.PI), -Math.PI / 2));
+  assert(sameAngle(loadingDirection(REST + 13 * STEP, 0), REST + 13 * STEP - Math.PI / 2));
+  assert(sameAngle(loadingDirection(-Math.PI / 2, Math.PI), -Math.PI / 2) && sameAngle(loadingDirection(Math.PI, 1.5 * Math.PI), -Math.PI / 2));
+  // While the last flaps go in, the first ones have come round to the top again and lie back, out of the
+  // way; on the turn after, they flop over the top to the front.
+  for (const pose of [flapPose, wideFlapPose]) {
+    for (const k of [0, 1, 2]) {
+      const lastIn = -13 + FLAPS - 1; // the drum as the last flap goes in
+      const p = pose(k, lastIn, 1, 0);
+      assert(sameAngle(p.direction, p.theta + Math.PI / 2), `flap ${k} lies back while the last ones go in`);
+      const past = pose(k, lastIn + 8, 1, 0); // carried on past the top
+      assert(sameAngle(past.direction, past.theta - Math.PI / 2), `flap ${k} has flopped over to the front`);
+    }
+  }
   // The settle (lying as they fell in → resting) only once the drum has stopped at rest.
   for (const size of ['33', '200']) {
     const step = STEPS_BY_SIZE[size].find((s) => s.id === 'flaps');
@@ -255,6 +266,20 @@ test('200 mm flaps: the first flap holds at each stage with its label up; the re
   // The second flap moves straight through.
   const s2 = flaps.schedule[1], mid = evaluate(i, s2.start + s2.insert / 2, '200');
   assert(near(mid.flaps[1].progress, 0.5, 1e-9));
+});
+
+test('the slider: seeking pauses the step at that moment, and Play carries on from there', () => {
+  for (const size of ['33', '200']) {
+    const pb = createPlayback({ reduced: false, size }).show(2);
+    pb.tick(0.5).seek(7.25);
+    assert(!pb.playing && pb.t === 7.25, `${size}: paused at the moment dragged to`);
+    pb.tick(1);
+    assert.equal(pb.t, 7.25, `${size}: stays there`);
+    pb.togglePause().tick(0.5);
+    assert(pb.playing && near(pb.t, 7.75), `${size}: Play carries on from there`);
+    assert.equal(pb.seek(-3).t, 0);
+    assert.equal(pb.seek(1e6).t, STEPS_BY_SIZE[size][2].duration);
+  }
 });
 
 test('Pause stops a step where it is and Play carries on; a finished step plays again', () => {
