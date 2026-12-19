@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { STEPS, STEPS_BY_SIZE, WIDE_STEPS, WIDE_STAGES, FLAP_STAGES, FLAP_LIFT, SLOW_FLAPS, FULL_SPEED_AT, loadingDirection, flapPose, PART_IDS, PROP_IDS, CLAMP_FACES, evaluate, wideFlapPose, clampJaws, createPlayback, cameraAt } from '../src/lib/assembly-steps.js';
+import { STEPS, STEPS_BY_SIZE, WIDE_STEPS, WIDE_STAGES, WIDE_PACE, FLAP_STAGES, FLAP_LIFT, SLOW_FLAPS, FULL_SPEED_AT, loadingDirection, flapPose, PART_IDS, PROP_IDS, CLAMP_FACES, evaluate, wideFlapPose, clampJaws, createPlayback, cameraAt } from '../src/lib/assembly-steps.js';
 import { FLAPS, STEP, REST, PIN_R, MARK_AT, SIZES, WIDE, WIDE_FLAP, FLAP, GUIDE_FACES, CONNECTORS, flapDirection, plugEnd, wirePaths, WIRES } from '../src/lib/module-data.js';
 
 const TAU = 2 * Math.PI;
@@ -217,17 +217,24 @@ test('33 mm flaps: straight out and bowed, both tabs clear of the end walls, the
 });
 
 test('both sizes: two flaps slowly, speeding up to full speed by the fifth, all the same way', () => {
+  const durations = (size) => STEPS_BY_SIZE[size].find((s) => s.id === 'flaps').timeline.find((a) => a.type === 'flaps').schedule.map((s) => s.insert + s.turn);
   for (const size of ['33', '200']) {
-    const step = STEPS_BY_SIZE[size].find((s) => s.id === 'flaps');
-    const { schedule } = step.timeline.find((a) => a.type === 'flaps');
-    const dur = schedule.map((s) => s.insert + s.turn);
+    const dur = durations(size);
     assert(near(dur[0], dur[1]), `${size}: the first two at one pace`);
     assert(dur[1] > dur[2] && dur[2] > dur[3] && dur[3] > dur[4], `${size}: speeding up`);
-    assert(dur.slice(FULL_SPEED_AT).every((d) => near(d, dur[FULL_SPEED_AT])), `${size}: full speed from the fifth`);
+    assert(dur[4] < dur[0] / 4);
     assert.equal(FULL_SPEED_AT, 4);
     assert.equal(SLOW_FLAPS, 2);
-    assert(dur[4] < dur[0] / 4);
   }
+  // The 33: full speed from the fifth to the end.
+  const d33 = durations('33');
+  assert(d33.slice(FULL_SPEED_AT).every((d) => near(d, d33[FULL_SPEED_AT])));
+  // The 200: quicker still from the tenth flap, then the last two slowing again.
+  const d200 = durations('200');
+  assert(d200.slice(FULL_SPEED_AT, WIDE_PACE.fastFrom).every((d) => near(d, WIDE_PACE.quick)), 'full speed from the fifth');
+  assert(d200.slice(WIDE_PACE.fastFrom, FLAPS - 2).every((d) => near(d, WIDE_PACE.fast)) && WIDE_PACE.fast < WIDE_PACE.quick, 'quicker from the tenth');
+  assert(WIDE_PACE.fastFrom === 9, 'the tenth flap is flap 9');
+  assert(d200[FLAPS - 2] > WIDE_PACE.quick && d200[FLAPS - 1] > d200[FLAPS - 2], 'the last two slow down');
 });
 
 test('Pause stops a step where it is and Play carries on; a finished step plays again', () => {

@@ -68,17 +68,23 @@ function plugAt(ref) {
 // The first two flaps go in slowly, at the pace to follow; from the third the flaps speed up, and from
 // the fifth on they all go in the same way at full speed.
 export const SLOW_FLAPS = 2, FULL_SPEED_AT = 4;
-/** How long flap k takes, from `slow` (the first two) to `quick` (the fifth on), in even ratios between. */
-export function flapDuration(k, slow, quick) {
+/**
+ * How long flap k takes, from `slow` (the first two) to `quick` (the fifth on), in even ratios between.
+ * Optionally quicker still (`fast`) from flap `fastFrom` (0-based), and slowing again over the last
+ * flaps (`last`, their times in order).
+ */
+export function flapDuration(k, slow, quick, { fast = quick, fastFrom = FLAPS, last = [] } = {}) {
+  if (k >= FLAPS - last.length) return last[k - (FLAPS - last.length)];
   if (k < SLOW_FLAPS) return slow;
+  if (k >= fastFrom) return fast;
   if (k >= FULL_SPEED_AT) return quick;
   return slow * (quick / slow) ** ((k - SLOW_FLAPS + 1) / (FULL_SPEED_AT - SLOW_FLAPS + 1));
 }
 /** A flap step's schedule: each flap's start, its time going in, and the drum's turn after it. */
-function flapTimes(slow, quick, insertShare) {
+function flapTimes(slow, quick, insertShare, more) {
   let t = 0.8;
   return Array.from({ length: FLAPS }, (_, k) => {
-    const dur = flapDuration(k, slow, quick);
+    const dur = flapDuration(k, slow, quick, more);
     const slot = { start: t, insert: dur * insertShare, turn: dur * (1 - insertShare) };
     t += dur;
     return slot;
@@ -334,7 +340,9 @@ export const WIDE_STAGES = { tab: 0, middle: 0.16, turn: 0.32, bow: 0.46, lower:
 const WIDE_START = START_STEPS;
 const wideName = (k) => GUIDE_FACES[200][k];
 // The first two flaps slowly, each in its stages, speeding up to full speed by the fifth.
-const WIDE_FLAP_TIMES = flapTimes(10, 0.5, 0.82);
+// From the tenth flap quicker still, and the last two slowing again so the drum filling up shows.
+export const WIDE_PACE = { slow: 10, quick: 0.5, fast: 0.22, fastFrom: 9, last: [2, 5] };
+const WIDE_FLAP_TIMES = flapTimes(WIDE_PACE.slow, WIDE_PACE.quick, 0.82, WIDE_PACE);
 /** When the first flap reaches a stage (seconds into the step). */
 const WIDE_STAGE_AT = (stage) => WIDE_FLAP_TIMES[0].start + WIDE_FLAP_TIMES[0].insert * WIDE_STAGES[stage];
 const WIDE_FLAPS_END = WIDE_FLAP_TIMES.at(-1).start + WIDE_FLAP_TIMES.at(-1).insert + WIDE_FLAP_TIMES.at(-1).turn;

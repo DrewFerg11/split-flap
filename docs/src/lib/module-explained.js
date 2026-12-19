@@ -4,9 +4,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildModule, ITEMS } from './module-model.js';
+import { buildModule, ITEMS, wireGeometry } from './module-model.js';
 import {
-  FLAPS, STEP, CPR, AFTER_HALL, PIN_R, REST, HALL_EDGE, EXPLODE, flapDirection, hallActive, shownIndex, explodeOffset,
+  FLAPS, STEP, CPR, AFTER_HALL, PIN_R, REST, HALL_EDGE, EXPLODE, flapDirection, hallActive, shownIndex, explodeOffset, wirePaths,
 } from './module-data.js';
 
 const tau = 2 * Math.PI;
@@ -32,7 +32,7 @@ const LABELS = [
   ['board', 'Module board', [-42, 12, 17], 'PY32F003 microcontroller, DRV8870 motor driver and RS-485 transceiver on a 32 × 54 mm board, drawn from its KiCad layout front and back. Its 5-pin header plugs into the next module’s board.'],
   ['slot', 'Access slot', [-47.9, -7.07, 31.37], 'Access slot: reach the programming header (J6) to flash the board in place, without taking the module apart.'],
   ['boardScrew', 'Board screw', [-48, 18.6, 17.6], 'One M3 screw through the back wall holds the board in its rails.'],
-  ['plate', 'Wall plate', [-53.8, -30, 20], 'Screwed to the wall; the enclosure’s rails slide down onto it.'],
+  ['plate', 'Wall plate', [-53.8, -30, 20], 'Screwed to the wall. Teeth along its two grooves grip the enclosure’s rails, each over half the plate’s length; slid sideways by half that, the rails sit in the open halves and the enclosure comes straight off.'],
 ];
 
 const VIEWS = {
@@ -187,11 +187,20 @@ export async function mountModule(root) {
     if (view.explode !== null) say('Exploded: every part pulled apart along the way it goes in.');
   }
 
+  let wiresKey = '';
   function layout() {
     for (const id of Object.keys(EXPLODE)) parts[id].position.set(...explodeOffset(id, explode));
     const drop = parts.plate.position.y; // the floor stays under the lowest part
     floor.position.y = -37.45 + (drop < -0.01 ? drop - 2 : 0);
-    parts.wires.visible = explode < 0.03;
+    // The cables stay plugged in: redrawn from the motor, the hall sensor and the board where they are.
+    const offsets = { motor: parts.motor.position.toArray(), hall: parts.hall.position.toArray(), board: parts.board.position.toArray() };
+    const key = JSON.stringify(offsets);
+    if (key !== wiresKey) {
+      wiresKey = key;
+      const meshes = parts.wires.children[0].children;
+      wirePaths({ offsets }).forEach((path, i) => { meshes[i].geometry.dispose(); meshes[i].geometry = wireGeometry(path); });
+      for (const plug of meshes.slice(-2)) plug.position.set(...offsets.board);
+    }
     spin.rotation.z = -alpha;
     flangeSpin.rotation.z = -alpha;
     // Every flap hangs from its pin; which way it lies depends on where the pin is, not on the drum.

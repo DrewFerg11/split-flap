@@ -23,7 +23,7 @@ export const REST = 0.5 * STEP;
 // `bandStep` along z so the bow can show.
 export const FLAP = {
   t: 0.48, tail: 1.12, length: 22.12, neck: 10.62, z0: 7.5, z1: 40.3, neckZ0: 9.4, neckZ1: 38.4,
-  bow: { z0: 7.9, z1: 39.9, anchor: 23.9 }, bandStep: 2,
+  bow: { z0: 7.9, z1: 39.9, anchor: 23.9, side: 1 }, bandStep: 2, // bows toward its back, away from the flap before it
 };
 
 // What is printed on a face. The split between the two halves of a character is at the flaps' tail ends,
@@ -215,11 +215,15 @@ export const FOOTPRINTS = [
 ];
 
 // Pulling the module apart, in assembly order reversed: each part makes one or two moves, each during
-// its own stretch of the slider, so the parts come out one after another the way they go in (the board
-// slides out of its rails, then lifts clear so it isn't hidden behind the drum).
+// its own stretch of the slider, so the parts come out one after another the way they go in. The wall
+// plate's teeth hold the enclosure's rails over half its length, so it slides half a plate's length to
+// the motor side to free them, comes back clear of the enclosure, and goes behind the drum on the far
+// side. The board slides out of its rails to the motor side, as it went in, then lifts clear; its cables
+// stay plugged in to the motor and the hall sensor.
+export const PLATE_RELEASE = 21; // mm the wall plate slides to free the rails from its teeth
 export const EXPLODE = {
-  plate: [[[-26, 0, 0], [0.0, 0.2]], [[0, -84, 0], [0.18, 0.4]]],
-  boardScrew: [[[-24, 0, 0], [0.06, 0.3]]],
+  plate: [[[0, 0, -PLATE_RELEASE], [0.0, 0.1]], [[-14, 0, 0], [0.1, 0.18]], [[0, 0, 125], [0.18, 0.42]]],
+  boardScrew: [[[-24, 0, 0], [0.2, 0.36]]],
   tabScrews: [[[0, 24, 0], [0.04, 0.24]]],
   tabScrewBottom: [[[0, -24, 0], [0.04, 0.24]]],
   retainerScrews: [[[0, 0, -40], [0.1, 0.34]]],
@@ -228,7 +232,7 @@ export const EXPLODE = {
   retainer: [[[0, 0, -26], [0.16, 0.42]]],
   motor: [[[0, 0, -62], [0.26, 0.58]]],
   hall: [[[0, 0, -30], [0.3, 0.52]], [[0, -12, 0], [0.5, 0.62]]],
-  board: [[[0, 0, 50], [0.34, 0.58]], [[-2, 44, 0], [0.56, 0.74]]],
+  board: [[[0, 0, -80], [0.36, 0.6]], [[0, 30, 0], [0.6, 0.74]]],
   rotor: [[[0, 0, 92], [0.44, 0.82]]],
   cap: [[[0, 0, 34], [0.64, 0.84]]],
   capScrews: [[[0, 0, 44], [0.6, 0.82]]],
@@ -263,6 +267,9 @@ export const SIZES = {
 };
 
 /** The wide drum (z along the axis, r from it), at the 200's length. */
+// The magnet's pocket (both sizes): Ø3.1, 1.4 deep from the motor-side face; it doesn't go through.
+export const MAGNET_POCKET = { r: 1.55, depth: 1.4 };
+
 export const WIDE = {
   // drum-near: the disc with the pin holes and the magnet (as on the 33's drum-flange), then a tube.
   nearDisc: [7.3, 9.1],
@@ -275,7 +282,8 @@ export const WIDE = {
   // The joint: drum-far's keyed square spigot through the drum-ring into drum-near's square socket.
   socket: { z0: 94.35, z1: 106.8, half: 6.55 },
   spigot: { z0: 94.8, z1: 108.4, half: 6.5, hollow: 4.5, chamfer: 2 },
-  ring: { z0: 106.8, z1: 108.4, r: 22.3, keyR: 20.66 },
+  // The drum-ring: a slot for each flap's knuckle, open to the rim, with an eye (r 0.9) at the pin circle.
+  ring: { z0: 106.8, z1: 108.4, r: 22.3, keyR: 20.66, eye: 0.9, mouth: 0.75 },
   // drum-far: the far disc, with a hole for the end cap's peg, and the hub round it.
   farDisc: [206.1, 207.9],
   farHub: { z0: 194.1, r: 3.25, outer: 4.75, hole: 3.51 },
@@ -293,7 +301,7 @@ export const WIDE_FLAP = {
   // At the ring the hinge edge steps back to the knuckle (0.6 from the tail), and a slot clears the ring.
   knuckle: { z0: 106.3, z1: 108.9, edge: 0.47, slot: [0.65, 8.5] },
   // Only its far half bows (from the drum-ring), its far tab drawing in toward the ring.
-  bow: { z0: 107.6, z1: 207.6, anchor: 107.6 }, bandStep: 4,
+  bow: { z0: 107.6, z1: 207.6, anchor: 107.6, side: -1 }, bandStep: 4,
 };
 // Name faces: League Gothic, 32 mm cap height, up to 187.7 mm wide (longer names are squeezed sideways).
 export const WIDE_FACE = { letter: 32, band: 3.25, maxWidth: 187.7 };
