@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildModule, wireGeometry, wireMaterial, plugGeometry } from './module-model.js';
-import { STEP, PIN_R, GUIDE_FACES, wirePaths } from './module-data.js';
+import { buildModule, wireGeometry, wireMaterial, plugGeometry, showFaces, restingFaces, inEnclosureColour } from './module-model.js';
+import { STEP, PIN_R, FLAPS, GUIDE_FACES, shownIndex, wirePaths } from './module-data.js';
 import { STEPS_BY_SIZE, PART_IDS, CLAMP, CLAMP_FACES, evaluate, flapPose, wideFlapPose, clampJaws, createPlayback, cameraAt } from './assembly-steps.js';
 
 const FLY = 0.8; // seconds for the camera to move to a step's view
@@ -62,6 +62,7 @@ export async function mountAssembly(root) {
   scene.add(floor);
 
   const model = await buildModule({ size, faces: GUIDE_FACES[size] });
+  inEnclosureColour(model.materials); // before the highlight copies below, so they share it
   scene.add(model.root);
   const { root: moduleRoot, parts, spin, flaps, flangeSpin, ringSpin, magnet } = model;
 
@@ -311,6 +312,10 @@ export async function mountAssembly(root) {
     });
     flaps.instanceMatrix.needsUpdate = true;
     if (lift) { lift.needsUpdate = true; liftDir.needsUpdate = true; }
+    // Once the flaps are at rest only the faces that can show keep their printing (see restingFaces), so
+    // none peeks out from behind; while the drum is being filled every face shows, as the flaps lie loose.
+    const faces = restingFaces(shownIndex(alpha)), loose = state.flapSettle < 1;
+    showFaces(flaps, (k) => loose || faces.front(k), (k) => loose || faces.back(k));
     setGlue('glueDrum', state.props.glueDrum);
     setGlue('glueMagnet', state.props.glueMagnet);
     setClamp(state.props.clamp);

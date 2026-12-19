@@ -534,8 +534,9 @@ export const ITEMS = ['', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?\'-:/&', .
 // Each size's flaps: their shape, what is printed on them, and the atlas they are drawn into (one cell per
 // face, in the face's proportions: 33 x 22 mm on the 33, 200 x 22 on the wide flaps).
 const FLAP_SETS = {
-  33: { flap: FLAP, face: FACE, items: ITEMS, cols: 8, rows: 13, cellW: 256, cellH: 172 },
-  wide: { flap: WIDE_FLAP, face: WIDE_FACE, items: WIDE_ITEMS, cols: 4, rows: 26, cellW: 1024, cellH: 113 },
+  // One row more than the faces need, for a plain black cell after them (see showBacks).
+  33: { flap: FLAP, face: FACE, items: ITEMS, cols: 8, rows: 14, cellW: 256, cellH: 172 },
+  wide: { flap: WIDE_FLAP, face: WIDE_FACE, items: WIDE_ITEMS, cols: 4, rows: 27, cellW: 1024, cellH: 113 },
 };
 /** Atlas cell for flap k's front (top half of character k) or back (bottom half of character k + 1). */
 const cellOf = (set, k, back) => { const i = back ? FLAPS + k : k; return [(i % set.cols) / set.cols, 1 - (Math.floor(i / set.cols) + 1) / set.rows]; };
@@ -582,6 +583,7 @@ async function flapAtlas(set) {
     ctx.restore();
   };
   items.forEach((item, k) => { draw(k, item, false); draw(FLAPS + k, items[(k + 1) % FLAPS], true); });
+  draw(2 * FLAPS, '', false); // the plain cell
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
@@ -770,20 +772,32 @@ async function buildFlaps(m, set = FLAP_SETS[33]) {
 }
 
 /**
- * Which flaps show their printed backs: those for which `shown(k)` is true keep theirs; the rest show a
- * plain black back (the blank flap's), so the printing of flaps hanging behind the showing one never
- * peeks out below it. Needs a blank ('') among the faces.
+ * Which flaps show their printing: `front(k)` and `back(k)` say whether flap k's front and back keep
+ * theirs; the rest are plain black (the atlas's plain cell), so the printing of flaps standing behind the
+ * showing one, or hanging behind the one under it, never peeks out.
  */
-export function showBacks(flaps, shown) {
-  const set = flaps.userData.flapSet, blank = set.items.indexOf('');
-  if (blank < 0) return;
-  const attr = flaps.geometry.getAttribute('aBack'), plain = cellOf(set, blank, false);
-  let changed = false;
-  for (let k = 0; k < FLAPS; k++) {
-    const [u, v] = shown(k) ? cellOf(set, k, true) : plain;
-    if (attr.getX(k) !== u || attr.getY(k) !== v) { attr.setXY(k, u, v); changed = true; }
+export function showFaces(flaps, front, back) {
+  const set = flaps.userData.flapSet, plain = cellOf(set, FLAPS, true); // cell 2 x FLAPS
+  for (const [name, shown, isBack] of [['aFront', front, false], ['aBack', back, true]]) {
+    const attr = flaps.geometry.getAttribute(name);
+    let changed = false;
+    for (let k = 0; k < FLAPS; k++) {
+      const [u, v] = shown(k) ? cellOf(set, k, isBack) : plain;
+      if (attr.getX(k) !== u || attr.getY(k) !== v) { attr.setXY(k, u, v); changed = true; }
+    }
+    if (changed) attr.needsUpdate = true;
   }
-  if (changed) attr.needsUpdate = true;
+}
+/** At rest, the faces that show: the showing flap s's front and the next one's, and the backs of the
+ * flap hanging under s and of s itself (as it falls). */
+export const restingFaces = (s) => ({
+  front: (k) => k === s || k === (s + 1) % FLAPS,
+  back: (k) => k === s || k === (s + FLAPS - 1) % FLAPS,
+});
+
+/** Show the drum (with its flange or drum-near and drum-ring), the retainer and the wall plate in the enclosure's colour. */
+export function inEnclosureColour(materials) {
+  for (const id of ['plate', 'drum', 'flange', 'retainer']) materials[id].color.copy(materials.enclosure.color);
 }
 
 // ---- N20 gear motor with its encoder ---------------------------------------------------------------
