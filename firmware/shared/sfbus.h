@@ -34,7 +34,7 @@ enum Cmd : uint8_t {
   C_GET,        // -> int32 settings[K_COUNT]
   C_ZERO,       // zero the encoder count (forgets home)
   C_TEST,       // motor/encoder self-test, result in Status.stop
-  C_IDENT,      // blink the LED fast for 3 s
+  C_IDENT,      // blink the LED fast for 3 s; an idle module also jiggles its drum (forward, back to where it was)
   C_DISCOVER,   // addr 0, u8 seed: unplaced modules whose ENUM_IN is high answer with Ping, each in its own slot
   C_ASSIGN,     // addr 0, AssignMsg: the module with that UID takes the address and answers Ping from it
   C_UNASSIGN,   // broadcast only: forget the address, drop ENUM_OUT (the host then enumerates again)
@@ -58,8 +58,8 @@ const uint8_t  ADDR_MAX    = 247;     // C_ASSIGN gives 1..ADDR_MAX; a module re
 const uint8_t  DISCOVER_SLOTS = 8;
 const uint32_t SLOT_US     = 2000;   // a 29-byte Ping reply takes 1.16 ms at 250 kbaud, 8N1
 
-enum Mode : uint8_t { M_IDLE, M_DRIVE, M_HOMING, M_MOVE, M_SETTLE, M_TEST };
-static const char *const MODE_NAMES[] = { "idle", "drive", "homing", "move", "settle", "test" };
+enum Mode : uint8_t { M_IDLE, M_DRIVE, M_HOMING, M_MOVE, M_SETTLE, M_TEST, M_IDENT };
+static const char *const MODE_NAMES[] = { "idle", "drive", "homing", "move", "settle", "test", "identify" };
 
 enum Flag : uint8_t {
   F_HOMED = 1,   // hall zero known
