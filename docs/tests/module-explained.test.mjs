@@ -52,7 +52,7 @@ test('module model: parts sit assembled at 0 and come out by the end of the slid
   const w = EXPLODES[200];
   assert(explodeOffset('drumFlange', 1, w)[2] + 7.3 > 216, 'drum-near clear of the far end');
   for (const id of ['drumFlange', 'drumRing']) assert(explodeOffset(id, 1, w)[1] - 22.3 > 43, `${id} above the flaps`);
-  assert(explodeOffset('drumFar', 1, w)[1] - 22.3 > 43, 'drum-far above the flaps');
+  assert(explodeOffset('drum', 1, w)[1] - 22.3 > 43, 'drum-far above the flaps');
   assert.equal(explodeOffset('rotor', 1, w)[1], 0, 'the flaps stay down');
   const cap = explodeOffset('endCap', 1, w);
   assert(cap[1] === 0 && cap[2] + 208.4 > 207.6 + explodeOffset('rotor', 1, w)[2] + 20, 'the end cap level, past the flaps');

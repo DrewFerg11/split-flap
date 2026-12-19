@@ -119,10 +119,10 @@ export async function mountModule(root) {
   const { parts, spin, flaps, flangeSpin, ringSpin, materials } = model;
   inEnclosureColour(materials);
   if (wide) parts.plate.visible = false; // the 200 mm module has no wall plate
-  // Pulled apart, the 200 mm drum-far lifts off its flaps: it moves in its own group inside the rotor.
-  const drumFar = new THREE.Group();
-  if (wide) { parts.rotor.add(drumFar); drumFar.add(spin); }
-  const placed = (id) => (id === 'drumFar' ? drumFar : parts[id]);
+  // Pulled apart, the drum (drum-far on the 200 mm) leaves its flaps: it moves in its own group in the rotor.
+  const drum = new THREE.Group();
+  parts.rotor.add(drum); drum.add(spin);
+  const placed = (id) => (id === 'drum' ? drum : parts[id]);
 
   // A soft shadow on an invisible floor under the module.
   const floorMat = new THREE.ShadowMaterial({ opacity: 0.35, depthWrite: false });
@@ -198,15 +198,15 @@ export async function mountModule(root) {
     const aspect = camera.aspect || 4 / 3;
     const e = explode * explode * (3 - 2 * explode);
     // Assembled, the 33 mm module is about 100 across (the 200 mm one 250 long); pulled apart, the parts
-    // span about 250 along the axis (700 on the 200, its drum lifted above the flaps) but less up and down.
-    const width = wide ? 250 + 560 * e : 112 + 150 * e, height = wide ? 120 + 130 * e : 112 + 104 * e;
+    // span about 300 along the axis (700 on the 200, its drum lifted above the flaps) but less up and down.
+    const width = wide ? 250 + 560 * e : 112 + 200 * e, height = wide ? 120 + 130 * e : 112 + 104 * e;
     const vFov = THREE.MathUtils.degToRad(camera.fov);
     const fitH = height / 2 / Math.tan(vFov / 2);
     const fitW = width / 2 / (Math.tan(vFov / 2) * aspect);
     return Math.max(fitH, fitW);
   }
   // The model's centre drifts as parts move apart (the drum goes further than the motor), so aim between.
-  const centre = () => { const e = explode * explode * (3 - 2 * explode); return new THREE.Vector3((wide ? -120 : -14) * e, (wide ? 25 : -20) * e, -6 * e); };
+  const centre = () => { const e = explode * explode * (3 - 2 * explode); return new THREE.Vector3((wide ? -120 : -36) * e, (wide ? 25 : -20) * e, -6 * e); };
 
   function setView(name, animate = !reduced.matches) {
     const view = VIEWS[name];
@@ -273,7 +273,7 @@ export async function mountModule(root) {
     // Each label sits out from the model's centre past its part, then overlapping labels push apart.
     const items = SHOWN_LABELS.map(([id, , at], i) => {
       point.set(...at);
-      (wide && id === 'rotor' ? drumFar : parts[partOf(id)]).localToWorld(point);
+      (id === 'rotor' ? drum : parts[partOf(id)]).localToWorld(point);
       const [x, y] = toScreen(point, w, h);
       const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy) || 1;
       const reach = (narrow ? 26 : 46) + 0.12 * d;

@@ -237,19 +237,22 @@ export const EXPLODE = {
   rotor: [[[0, 0, 72], [0.44, 0.82]]],
   cap: [[[0, 0, 34], [0.64, 0.84]]],
   drumFlange: [[[0, 0, 40], [0.6, 0.84]]],
+  // Then the drum goes on out past its flaps, which stay where they came out (`drum` moves it within the
+  // rotor). Its far hub reaches z 41; the flaps end at 40.3, so 50 clears them with a gap.
+  drum: [[[0, 0, 50], [0.82, 0.96]]],
 };
 
 // The 200 mm module comes apart the same way at the motor end; at the far end the end cap and its screws
 // come off first and go, level, past where the flaps' far end will be. Then the drum and its flaps slide
 // out of the far end; the drum lifts clear above the flaps (they hang below, turning as if it were still
-// there) and comes apart into its three parts: drum-near, the drum-ring and drum-far. `drumFar` moves
+// there) and comes apart into its three parts: drum-near, the drum-ring and drum-far. `drum` moves
 // drum-far within the rotor, so the flaps stay put. It has no wall plate.
 export const WIDE_OUT = 240; // mm the drum and flaps slide out of the far end
 export const DRUM_LIFT = 80; // mm the drum rises: its bottom (r 22.3) clears the flaps' tips (r ≈ 43)
 export const DRUM_SPLIT = 30; // mm drum-near and drum-far each draw away from the drum-ring
 const CAP_OUT = 280; // mm the end cap goes: past the flaps' far end (207.6 + WIDE_OUT), level
 export const EXPLODE_WIDE = (() => {
-  const { plate, rotor, drumFlange, ...motorEnd } = EXPLODE;
+  const { plate, rotor, drumFlange, drum, ...motorEnd } = EXPLODE;
   const out = [[0, 0, WIDE_OUT], [0.44, 0.78]], lift = [[0, DRUM_LIFT, 0], [0.78, 0.9]], split = [0.88, 1];
   return {
     ...motorEnd,
@@ -257,7 +260,7 @@ export const EXPLODE_WIDE = (() => {
     endCapScrewBottom: [[[0, -24, 0], [0.0, 0.16]], [[0, 0, CAP_OUT], [0.24, 0.44]]],
     endCap: [[[0, 0, 30], [0.1, 0.24]], [[0, 0, CAP_OUT - 30], [0.24, 0.44]]],
     rotor: [out],
-    drumFar: [lift, [[0, 0, DRUM_SPLIT], split]],
+    drum: [lift, [[0, 0, DRUM_SPLIT], split]],
     drumRing: [out, lift],
     drumFlange: [out, lift, [[0, 0, -DRUM_SPLIT], split]],
   };
