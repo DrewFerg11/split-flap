@@ -412,7 +412,9 @@ async function readUpdate(loadFields = false) {
       const option = document.createElement("option");
       option.value = app.project;
       const base = app.project !== "controller" && app.controllerVersion ? ` · controller ${app.controllerVersion}` : "";
-      option.textContent = `${app.name} ${app.version}${app.prerelease ? " (pre-release)" : ""}${base}${app.running ? " · running" : ""}`;
+      // The plain controller firmware is listed too: installing it is how an app is removed.
+      const name = app.project === "controller" ? "No app: controller only" : app.name;
+      option.textContent = `${name} ${app.version}${app.prerelease ? " (pre-release)" : ""}${base}${app.running ? " · running" : ""}`;
       return option;
     }));
     const other = apps.find((app) => !app.running);
