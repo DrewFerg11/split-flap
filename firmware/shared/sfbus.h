@@ -34,7 +34,7 @@ enum Cmd : uint8_t {
   C_GET,        // -> int32 settings[K_COUNT]
   C_ZERO,       // zero the encoder count (forgets home)
   C_TEST,       // motor/encoder self-test, result in Status.stop
-  C_IDENT,      // blink the LED fast for 3 s; an idle module also jiggles its drum (forward, back to where it was)
+  C_IDENT,      // blink the LED fast for 3 s; an idle module also turns its drum once, slowly (same flap after)
   C_DISCOVER,   // addr 0, u8 seed: unplaced modules whose ENUM_IN is high answer with Ping, each in its own slot
   C_ASSIGN,     // addr 0, AssignMsg: the module with that UID takes the address and answers Ping from it
   C_UNASSIGN,   // broadcast only: forget the address, drop ENUM_OUT (the host then enumerates again)

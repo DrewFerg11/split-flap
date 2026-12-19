@@ -75,17 +75,7 @@ static uint32_t milliamps = 0, peakmA = 0, overSince = 0;
 static int      testStage = 0;
 static uint32_t testT0 = 0;
 static int32_t  testC0 = 0, testC1 = 0;
-// Identify jiggle: forward a third of a flap, back to just ahead of the start, three times. It never ends
-// behind where it started, so no flap is pulled back, and the count stays exact, so a homed module stays homed.
-enum JiggleStage { J_FORWARD, J_PAUSE_OUT, J_BACK, J_PAUSE_IN };
-static JiggleStage jiggleStage = J_FORWARD;
-static int32_t  jiggleStart = 0, jiggleReach = 0;
-static int      jiggleLeft = 0;
-static uint32_t jiggleT0 = 0;
-static const int      JIGGLE_TIMES = 3;
-static const int32_t  JIGGLE_MARGIN = 12;      // counts: stop the way back this far ahead of the start
-static const uint32_t JIGGLE_STEP_MS = 400;    // a stage that takes longer (a stall) ends the jiggle
-static const uint32_t JIGGLE_PAUSE_MS = 90;
+
 
 static volatile bool     hallHit = false;
 static volatile int32_t  hallRaw = 0;
@@ -316,16 +306,12 @@ static void handle(const Frame &f) {
       break;
     case C_IDENT:
       identUntil = millis() + 3000;
-      if (mode == M_IDLE) {                    // never interrupt a move: then it only blinks
-        jiggleStart = enc();
-        jiggleReach = cfg[K_CPR] / (cfg[K_FLAPS] > 0 ? cfg[K_FLAPS] : 1) / 3;
-        if (jiggleReach < JIGGLE_MARGIN * 3) jiggleReach = JIGGLE_MARGIN * 3;
-        jiggleLeft = JIGGLE_TIMES;
-        jiggleStage = J_FORWARD;
-        jiggleT0 = millis();
-        stopReason = R_NONE;
-        mode = M_IDENT;
-        setDuty(cfg[K_HOME]);
+      // One slow forward drum revolution: every flap goes past and the same flap shows again, so the display
+      // and the homed count are unchanged. Never interrupts a move: then it only blinks.
+      if (mode == M_IDLE) {
+        target = motion::countAdd(enc(), cfg[K_CPR]);
+        targetFlap = 255;
+        startMotion(M_IDENT, cfg[K_HOME]);
       }
       break;
     default: return;
@@ -349,27 +335,6 @@ static void testStep(uint32_t now) {
     int32_t fwd = motion::countDiff(testC1, testC0), back = motion::countDiff(c2, testC1);
     lastErr = fwd; aux = back;
     stopReason = motion::testVerdict(fwd, back);
-  }
-}
-
-static void jiggleStep(int32_t c, uint32_t now) {
-  const int32_t from = motion::countDiff(c, jiggleStart);
-  const uint32_t t = now - jiggleT0;
-  switch (jiggleStage) {
-    case J_FORWARD:
-      if (from >= jiggleReach || t > JIGGLE_STEP_MS) { brake(); jiggleStage = J_PAUSE_OUT; jiggleT0 = now; }
-      break;
-    case J_PAUSE_OUT:
-      if (t >= JIGGLE_PAUSE_MS) { setDuty(-cfg[K_HOME]); jiggleStage = J_BACK; jiggleT0 = now; }
-      break;
-    case J_BACK:
-      if (from <= JIGGLE_MARGIN || t > JIGGLE_STEP_MS) { brake(); jiggleStage = J_PAUSE_IN; jiggleT0 = now; }
-      break;
-    case J_PAUSE_IN:
-      if (t < JIGGLE_PAUSE_MS) break;
-      if (--jiggleLeft > 0 && from > 0) { setDuty(cfg[K_HOME]); jiggleStage = J_FORWARD; jiggleT0 = now; }
-      else settle(S_STOP, now);                // done (or it slipped behind the start: stop there)
-      break;
   }
 }
 
@@ -401,7 +366,7 @@ void loop() {
     adcMs = now;
     uint32_t mA = hw::adcRead() * 10000u / 4095u;   // 12-bit, 3.3 V / 0.33 ohm full scale
     milliamps = (milliamps * 3 + mA) / 4;
-    bool running = mode == M_DRIVE || mode == M_MOVE || mode == M_HOMING;
+    bool running = mode == M_DRIVE || mode == M_MOVE || mode == M_HOMING || mode == M_IDENT;
     if (running && milliamps > peakmA) peakmA = milliamps;
     if (running && cfg[K_ILIM] > 0 && milliamps > (uint32_t)cfg[K_ILIM]) {
       if (!overSince) overSince = now;
@@ -443,11 +408,14 @@ void loop() {
   } else if (mode == M_TEST) {
     testStep(now);
   } else if (mode == M_IDENT) {
-    jiggleStep(c, now);
+    // Homing duty, ramped up like homing. Stops at the brake lead without learning from it: the lead is tuned
+    // for moves at the fast duty.
+    if (motion::countDiff(target, c) <= cfg[K_LEAD]) settle(S_STOP, now);
+    else if (const int duty = rampUpDuty(cfg[K_HOME], now); duty != dutyPct) setDuty(duty);
   }
 
   // stall watchdog
-  if (mode == M_DRIVE || mode == M_MOVE || mode == M_HOMING) {
+  if (mode == M_DRIVE || mode == M_MOVE || mode == M_HOMING || mode == M_IDENT) {
     if (c != lastSeenCount) { lastSeenCount = c; lastMoveMs = now; }
     else if (now - moveStartMs > 400 && now - lastMoveMs > (uint32_t)cfg[K_STALL]) stopNow(R_STALL);
   }
