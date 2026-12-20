@@ -351,7 +351,7 @@ function buildEnclosure(m, extra = 0) {
   // Far rim, open across the window, and the corner blocks the lugs grow from.
   // (A wide module's far end is the same, moved out by `extra`.)
   const dz = extra;
-  add(prism([[22, 34], [-47.9, 34], [-47.9, -40.4], [22, -40.4], [22, -35.6], [21.6, -35.6], [21.1, -36.1], [21.1, -39.4], [-46.9, -39.4], [-46.9, 33], [21.1, 33], [21.1, 21.5], [22, 21.5]], 41 + dz, 42 + dz, [], 0.15));
+  add(prism([[22, 34], [-47.9, 34], [-47.9, -40.4], [22, -40.4], [22, -35.6], [21.6, -35.6], [21.1, -36.1], [21.1, -39.4], [-46.9, -39.4], [-46.9, 33], [21.1, 33], [21.1, 21.5], [22, 21.5]], 41 + dz, 42 + dz)); // square-edged: flush with the body, no seam
   for (const [b] of LUGS) add(prism(b, 41 + dz, 42 + dz));
   // Lugs: each corner block carries on as a solid lug (z 42–49) that slides into the next module's pocket,
   // with a Ø2.5 pilot hole straight through it, top to bottom, for the tab screw.
