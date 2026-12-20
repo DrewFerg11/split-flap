@@ -518,7 +518,10 @@ async function showPage() {
   }
   if (activePage() === "app") {
     element("app-advanced").hidden = !statusInfo.appSettings;
-    job("/api/app/log").then(() => { element("app-log").hidden = false; }).catch(() => { element("app-log").hidden = true; });
+    job("/api/app/log").then((reply) => {
+      element("app-log").hidden = false;
+      if (element("app-log").open) readAppLog(reply);   // still open from an earlier visit: show the fresh rows
+    }).catch(() => { element("app-log").hidden = true; });
     await readControls();
   }
 }
@@ -746,8 +749,8 @@ setInterval(() => {
 // typing is dropped.
 element("app-json").addEventListener("input", () => { element("app-json").dataset.edited = "1"; });
 // An app's log (/api/app/log), when it has one: shown under Match log, loaded when opened.
-async function readAppLog() {
-  const reply = await job("/api/app/log");
+async function readAppLog(given) {
+  const reply = given || await job("/api/app/log");
   const lines = reply.data?.log || [];
   element("app-log-lines").replaceChildren(...(lines.length ? lines.map((line) => {
     const item = node("li", ` ${line.text}`);

@@ -292,7 +292,10 @@ bool merge(Data &data, const Matches &incoming, time_t now, const char *source) 
     });
     if (existing == data.matches.end()) {
       next.minuteAt = now;
-      if (next.cardsSeen && inPlay(next)) logBaseline(data, next, now, source);   // first seen on ESPN
+      // First seen on ESPN: in play, its counts are the baseline (logged); before kick-off or after full time
+      // the baseline waits for its first in-play ESPN reading, which logs it.
+      if (next.cardsSeen && inPlay(next)) logBaseline(data, next, now, source);
+      else next.cardsSeen = false;
       data.matches.push_back(next);
       changed = true;
       continue;

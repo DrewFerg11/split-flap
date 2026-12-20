@@ -456,6 +456,22 @@ static void test_live_view() {
     espnZero.cardsSeen = true;
     merge(zero, {espnZero}, now + MINUTE, "ESPN");
     TEST_ASSERT_TRUE(zero.log.back().text.find("yellow cards 0-0 when first seen") != std::string::npos);
+    Data early;                                               // first seen on ESPN before kick-off
+    Match scheduledEspn = live[1];
+    scheduledEspn.cardsSeen = true;
+    merge(early, {scheduledEspn}, now - HOUR, "ESPN");
+    TEST_ASSERT_FALSE(early.matches[0].cardsSeen);            // no baseline yet, nothing logged
+    TEST_ASSERT_EQUAL(0, early.log.size());
+    scheduledEspn.phase = Phase::firstHalf;
+    scheduledEspn.minute = 5;
+    scheduledEspn.homeGoals = scheduledEspn.awayGoals = 0;
+    scheduledEspn.homeYellows = 1;
+    merge(early, {scheduledEspn}, now, "ESPN");               // first in-play reading: the logged baseline
+    TEST_ASSERT_TRUE(early.matches[0].cardsSeen);
+    bool baseline = false;
+    for (const auto &line : early.log) baseline |= line.text.find("yellow cards 1-0 when first seen") != std::string::npos;
+    TEST_ASSERT_TRUE(baseline);
+    TEST_ASSERT_EQUAL(0, early.yellows.size());
     Data inserted;                                            // a game first seen on ESPN
     merge(inserted, {espnGame}, now, "ESPN");
     TEST_ASSERT_TRUE(inserted.log.back().text.find("when first seen (ESPN; not flashed)") != std::string::npos);
