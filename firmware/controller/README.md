@@ -99,6 +99,11 @@ a placement can't be placed (check its ENUM wiring); the check then waits twice 
 10 minutes, until the bus is quiet again.
 
 The Modules page lists modules in board order (row, then column; modules without a cell after them).
+The **Cycle** panel on the Modules page is a bench test: it homes every module, then steps them all together
+by the chosen number of flaps, with the chosen pause after each step, until **Stop cycle** or **Stop all**,
+or a module stops short. The app stays paused afterwards. The console's `* cycle [n]` still steps one flap
+a second for n flaps.
+
 **Identify** blinks a module's LED for 3 seconds and, when it is idle, turns its drum once at the slow-zone duty
 (about 5 s), so every flap goes past and the same flap shows again.
 
@@ -331,6 +336,7 @@ write-only.
 | POST `/api/modules/scan`, `/api/modules/home-all` | Empty JSON object |
 | POST `/api/modules/place` | Empty JSON object. Places every module over the ENUM chain and homes those that are not homed; the job result gives `found`. |
 | POST `/api/modules/{address}/map` | `{"row":2,"column":1,"uid":"…"}` binds a module's UID to that `board.json` cell (as the console's `map`). With `uid`, the module with that UID is bound wherever it answers now and the address in the path is not used; without it, whichever module answers at the address. The job result has `restartRequired`. |
+| POST `/api/modules/cycle` | `{"step":1,"intervalMs":1000}` homes every module, pauses the app, then steps all modules together by `step` flaps (1 to 51), `intervalMs` after each step ends, until stopped. `{"stop":true}` stops it (so does Stop all). `/api/status` reports `cycling`. |
 | POST `/api/restart` | Empty JSON object. Restarts the controller about half a second after replying; refused while a module update runs. |
 | GET or PUT `/api/modules/{address}/settings` | GET queues a read. PUT accepts an object of key/value edits such as `{"fast":40}`. |
 | GET or PUT `/api/board` | Read or replace `board.json`. Restart after replacing it to load the layout in the app. |
