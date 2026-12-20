@@ -128,6 +128,10 @@ static void test_espn_scoreboard() {
   TEST_ASSERT_EQUAL(91, games[0].minute);  // 90'+1'
   TEST_ASSERT_EQUAL(1, games[0].awayReds);
   TEST_ASSERT_EQUAL(0, games[0].homeReds);
+  // Yellow cards survive the production filter (espnFilter): Coventry's 30' booking.
+  TEST_ASSERT_EQUAL(0, games[1].homeYellows);
+  TEST_ASSERT_EQUAL(1, games[1].awayYellows);
+  TEST_ASSERT_TRUE(games[1].cardsSeen);
   TEST_ASSERT_EQUAL(int(Phase::halfTime), int(games[1].phase));
   TEST_ASSERT_EQUAL(int(Phase::firstHalf), int(games[2].phase));  // STATUS_IN_PROGRESS in period 1
   TEST_ASSERT_EQUAL(int(Phase::scheduled), int(games[3].phase));
@@ -432,6 +436,29 @@ static void test_live_view() {
     espn.awayYellows = 2;
     mergeCards(logged, {espn}, now + 4 * MINUTE);
     TEST_ASSERT_TRUE(logged.log.back().text.find("when first seen (ESPN; not flashed)") != std::string::npos);
+    // On the ESPN scores fallback the first counts are the same silent baseline, logged as such, even at 0-0;
+    // later changes are ordinary lines.
+    Data fallback;
+    Match first = game;
+    merge(fallback, {first}, now, "premierleague.com");
+    Match espnGame = first;
+    espnGame.cardsSeen = true;
+    espnGame.awayYellows = 2;
+    merge(fallback, {espnGame}, now + MINUTE, "ESPN");
+    TEST_ASSERT_TRUE(fallback.log.back().text.find("yellow cards 0-2 when first seen (ESPN; not flashed)") != std::string::npos);
+    TEST_ASSERT_EQUAL(0, fallback.yellows.size());
+    espnGame.awayYellows = 3;
+    merge(fallback, {espnGame}, now + 2 * MINUTE, "ESPN");
+    TEST_ASSERT_TRUE(fallback.log.back().text.find("yellow cards 0-2 -> 0-3 (ESPN)") != std::string::npos);
+    Data zero;
+    merge(zero, {first}, now, "premierleague.com");
+    Match espnZero = first;
+    espnZero.cardsSeen = true;
+    merge(zero, {espnZero}, now + MINUTE, "ESPN");
+    TEST_ASSERT_TRUE(zero.log.back().text.find("yellow cards 0-0 when first seen") != std::string::npos);
+    Data inserted;                                            // a game first seen on ESPN
+    merge(inserted, {espnGame}, now, "ESPN");
+    TEST_ASSERT_TRUE(inserted.log.back().text.find("when first seen (ESPN; not flashed)") != std::string::npos);
     for (int i = 0; i < 150; ++i) {
       game.homeGoals = i % 2;
       merge(logged, {game}, now + 5 * MINUTE + i, "ESPN");

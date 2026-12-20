@@ -259,6 +259,12 @@ static std::string scorePair(int home, int away) {
   return side(home) + "-" + side(away);
 }
 
+// A game's first ESPN yellow counts: taken as a baseline, without flashing (both merge paths).
+static void logBaseline(Data &data, const Match &game, time_t now, const char *source) {
+  addLog(data, now, gameLabel(game) + ": yellow cards " + scorePair(game.homeYellows, game.awayYellows) +
+                        " when first seen (" + (*source ? source : "ESPN") + "; not flashed)");
+}
+
 // A log line for what changed in a game that the display shows (not the minute ticking on).
 static void logChange(Data &data, const Match &before, const Match &after, time_t now, const char *source) {
   std::string what;
@@ -268,9 +274,10 @@ static void logChange(Data &data, const Match &before, const Match &after, time_
     add("score " + scorePair(before.homeGoals, before.awayGoals) + " -> " + scorePair(after.homeGoals, after.awayGoals));
   if (after.homeReds != before.homeReds || after.awayReds != before.awayReds)
     add("red cards " + scorePair(before.homeReds, before.awayReds) + " -> " + scorePair(after.homeReds, after.awayReds));
-  if (after.homeYellows != before.homeYellows || after.awayYellows != before.awayYellows)
+  if (before.cardsSeen && (after.homeYellows != before.homeYellows || after.awayYellows != before.awayYellows))
     add("yellow cards " + scorePair(before.homeYellows, before.awayYellows) + " -> " +
         scorePair(after.homeYellows, after.awayYellows));
+  if (!before.cardsSeen && after.cardsSeen) logBaseline(data, after, now, source);
   if (what.empty()) return;
   const std::string minute = after.minute >= 0 ? " " + std::to_string(after.minute) + "'" : "";
   addLog(data, now, gameLabel(after) + minute + ": " + what + (*source ? std::string(" (") + source + ")" : ""));
@@ -285,6 +292,7 @@ bool merge(Data &data, const Matches &incoming, time_t now, const char *source) 
     });
     if (existing == data.matches.end()) {
       next.minuteAt = now;
+      if (next.cardsSeen && inPlay(next)) logBaseline(data, next, now, source);   // first seen on ESPN
       data.matches.push_back(next);
       changed = true;
       continue;
@@ -373,8 +381,7 @@ bool mergeCards(Data &data, const Matches &incoming, time_t now, const char *sou
       existing->homeYellows = std::max(existing->homeYellows, next.homeYellows);
       existing->awayYellows = std::max(existing->awayYellows, next.awayYellows);
       existing->cardsSeen = true;
-      addLog(data, now, gameLabel(*existing) + ": yellow cards " + scorePair(existing->homeYellows, existing->awayYellows) +
-                            " when first seen (" + source + "; not flashed)");
+      logBaseline(data, *existing, now, source);
       changed = true;
       continue;
     }
