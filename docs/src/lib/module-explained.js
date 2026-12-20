@@ -217,7 +217,7 @@ export async function mountModule(root) {
     // Assembled, the 33 mm module is about 100 across (the 200 mm one 250 long); pulled apart, the parts
     // span about 300 along the axis (700 on the 200, its drum lifted above the flaps) but less up and down.
     // Two modules leave room for the next one to slide on from JOIN_GAP away.
-    const width = pair ? 112 + PITCH + JOIN_GAP : wide ? 250 + 560 * e : 112 + 200 * e;
+    const width = pair ? 112 + PITCH + JOIN_GAP : wide ? 250 + 560 * e : 112 + 250 * e;
     const height = pair ? 118 : wide ? 120 + 130 * e : 112 + 104 * e;
     const vFov = THREE.MathUtils.degToRad(camera.fov);
     const fitH = height / 2 / Math.tan(vFov / 2);
@@ -227,7 +227,7 @@ export async function mountModule(root) {
   // The model's centre drifts as parts move apart (the drum goes further than the motor), so aim between.
   const centre = () => {
     if (pair) return new THREE.Vector3(-(PITCH + JOIN_GAP) / 2, 0, 0);
-    const e = explode * explode * (3 - 2 * explode); return new THREE.Vector3((wide ? -120 : -36) * e, (wide ? 25 : -20) * e, -6 * e); };
+    const e = explode * explode * (3 - 2 * explode); return new THREE.Vector3((wide ? -120 : -20) * e, (wide ? 25 : 2) * e, -6 * e); };
 
   function setView(name, animate = !reduced.matches) {
     const view = VIEWS[name];
