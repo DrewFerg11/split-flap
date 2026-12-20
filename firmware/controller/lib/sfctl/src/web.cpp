@@ -67,6 +67,9 @@ struct Job {
   uint32_t id = 0;
   uint8_t address = 0, flap = 0;
   uint16_t row = 0, column = 0;  // Kind::map: the cell to bind the module's UID to
+  int step = 1;                   // Action::cycle: flaps per step
+  uint32_t interval = 1000;       // Action::cycle: ms between steps
+  bool stop = false;              // Action::cycle: stop the cycle instead
   String uid;                     // map / moduleErase / module actions: the module the caller saw at address (empty = whoever is there)
   Action action = Action::invalid;
   String content;
@@ -251,6 +254,7 @@ esp_err_t statusPage(httpd_req_t *request, const Snapshot &current) {
   const auto now = network::clock();
   doc["firmware"] = "controller";
   doc["build"] = SFCTL_VERSION;
+  doc["cycling"] = sfctl::cycling();
   doc["project"] = SFCTL_PROJECT;
   doc["controllerVersion"] = SFCTL_CONTROLLER_BASE;
   doc["board"] = SFCTL_BOARD;
@@ -731,7 +735,8 @@ esp_err_t writeRoute(httpd_req_t *request) {
       work->uid = doc["uid"] | "";
     } else if (!isPut) {
       work->action = parseAction(part);
-      if (work->action == Action::scan || work->action == Action::homeAll || work->action == Action::place)
+      if (work->action == Action::scan || work->action == Action::homeAll || work->action == Action::place ||
+          work->action == Action::cycle)
         work->action = Action::invalid;
       if (work->action == Action::flap) {
         if (!doc["flap"].is<uint8_t>() || doc["flap"].as<uint8_t>() >= 64) return error(request, "Invalid flap");
@@ -745,6 +750,18 @@ esp_err_t writeRoute(httpd_req_t *request) {
     work->action = Action::scan;
   } else if (!isPut && !strcmp(path, "/api/modules/place")) {
     work->action = Action::place;
+  } else if (!isPut && !strcmp(path, "/api/modules/cycle")) {
+    work->action = Action::cycle;
+    // A malformed stop must not fall through to starting the cycle.
+    if (!doc["stop"].isUnbound() && !doc["stop"].is<bool>()) return error(request, "Expected stop as true or false");
+    work->stop = doc["stop"] | false;
+    if (!work->stop) {
+      if ((!doc["step"].isUnbound() && !doc["step"].is<int>()) ||
+          (!doc["intervalMs"].isUnbound() && !doc["intervalMs"].is<uint32_t>()))
+        return error(request, "Expected step and intervalMs as numbers");
+      work->step = doc["step"] | 1;
+      work->interval = doc["intervalMs"] | 1000u;
+    }
   } else if (!isPut && !strcmp(path, "/api/modules/home-all")) {
     work->action = Action::homeAll;
   } else if (isPut && !strcmp(path, "/api/board")) {
@@ -936,6 +953,13 @@ const char *takeAction(const Job &work, JsonObject result) {
   }
   if (work.action == Action::place) {
     result["found"] = sfctl::placeModules();
+    return nullptr;
+  }
+  if (work.action == Action::cycle) {
+    if (work.stop) {
+      if (!sfctl::stopCycle()) return "Cycle cancelled, but the stop command couldn't be sent; use Stop all";
+    } else if (const char *why = sfctl::startCycle(work.step, work.interval)) return why;
+    result["cycling"] = sfctl::cycling();
     return nullptr;
   }
   if (work.action == Action::homeAll) {
