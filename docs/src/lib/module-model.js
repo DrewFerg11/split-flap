@@ -1,7 +1,7 @@
 // The parts of one 33 mm module, built from simple shapes at the design's dimensions (see
 // module-data.js for the coordinates). Each part is its own group so it can be pulled apart and picked.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Brush, Evaluator, SUBTRACTION } from 'three-bvh-csg';
 import { FLAP, FACE, FLAPS, PIN_R, REST, STEP, BOARD, FOOTPRINTS, HALL, MAGNET_AT_REST, MARK_AT, SLOT, CONNECTORS, faceLayout, boardYZ, wirePaths, MAGNET_POCKET,
   SIZES, WIDE, WIDE_KEY_AT, WIDE_FLAP, WIDE_FACE, WIDE_ITEMS } from './module-data.js';
@@ -88,11 +88,23 @@ function drill(group, holes) {
   evaluator.attributes = ['position', 'normal'];
   const up = new THREE.Vector3(0, 1, 0);
   const cutters = holes.map(({ at, axis, sink, sinkDepth, bore, depth }) => {
-    // Along +y first: a little proud of the face, the countersink, then the bore.
+    // One closed solid turned about +y from its profile: a cap a little proud of the face, the countersink
+    // down to the bore, the bore, and its end. (CSG needs a single watertight brush, not overlapping ones.)
     const proud = 0.4, slope = (sink - bore) / sinkDepth;
-    const cone = new THREE.CylinderGeometry(sink + proud * slope, bore, sinkDepth + proud, 32).translate(0, (proud - sinkDepth) / 2, 0);
-    const shaft = new THREE.CylinderGeometry(bore, bore, depth, 32).translate(0, -depth / 2, 0);
-    const geometry = mergeGeometries([cone, shaft].map((c) => { c.deleteAttribute('uv'); return c; }));
+    const profile = [[0, proud], [sink + proud * slope, proud], [bore, -sinkDepth], [bore, -depth], [0, -depth]].reverse()
+      .map(([r, y]) => new THREE.Vector2(r, y));
+    let geometry = new THREE.LatheGeometry(profile, 32);
+    geometry.deleteAttribute('uv');
+    geometry.deleteAttribute('normal');
+    geometry = mergeVertices(geometry); // weld the seam and the axis points, so the solid is closed
+    // The lathe's triangles that met at the axis collapse to lines when welded: drop them.
+    const index = [...geometry.index.array].reduce((keep, v, i, all) => {
+      if (i % 3 === 0 && all[i] !== all[i + 1] && all[i + 1] !== all[i + 2] && all[i] !== all[i + 2]) keep.push(all[i], all[i + 1], all[i + 2]);
+      return keep;
+    }, []);
+    geometry.setIndex(index);
+    geometry = geometry.toNonIndexed();
+    geometry.computeVertexNormals();
     geometry.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, new THREE.Vector3(...axis).negate()));
     geometry.translate(...at);
     geometry.computeBoundingBox();

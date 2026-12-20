@@ -24,15 +24,22 @@ const port = Number(arg('port', '4417'));
 const vertical = process.argv.includes('--vertical'); // 1080 × 1920 for phones (rendered at --scale, then scaled to that)
 const url = `http://localhost:${port}/split-flap/guide/module/?film${vertical ? '&vertical' : ''}`;
 
-// Astro runs one preview per project: use one already serving on --port, or start one.
+// Astro runs one preview per project: use one already serving on --port (left running), or start one and
+// stop it, with everything it started, when done. On POSIX it leads its own process group, so the whole
+// group is signalled; on Windows taskkill /T takes the tree.
 const up = async () => { try { return (await fetch(url)).ok; } catch { return false; } };
-const server = (await up()) ? null : spawn(`npx astro preview --port ${port}`, { cwd: docs, shell: true, stdio: 'ignore' });
-const stop = () => {
-  if (!server) return;
-  if (process.platform === 'win32') spawn('taskkill', ['/pid', String(server.pid), '/T', '/F'], { stdio: 'ignore' }); else server.kill();
-};
+const win = process.platform === 'win32';
+const server = (await up()) ? null : spawn(win ? `npx astro preview --port ${port}` : 'npx', win ? [] : ['astro', 'preview', '--port', String(port)],
+  { cwd: docs, shell: win, detached: !win, stdio: 'ignore' });
+const serverExited = server && new Promise((r) => { server.once('exit', r); server.once('error', r); });
+async function stop() {
+  if (!server || server.exitCode !== null) return;
+  if (win) spawn('taskkill', ['/pid', String(server.pid), '/T', '/F'], { stdio: 'ignore' });
+  else try { process.kill(-server.pid, 'SIGTERM'); } catch { /* already gone */ }
+  await Promise.race([serverExited, new Promise((r) => setTimeout(r, 5000))]);
+}
 
-let browser;
+let browser, ffmpeg, encoded;
 try {
   for (let i = 0; ; i++) {
     if (await up()) break;
@@ -43,7 +50,9 @@ try {
   const page = await browser.newPage({ viewport: vertical ? { width: 1080, height: 1920 } : { width: 1920, height: 1080 }, deviceScaleFactor: scale });
   page.on('pageerror', (e) => console.error('page error:', e.message));
   await page.goto(url);
-  await page.locator('[data-module-explained][data-size="33"]').scrollIntoViewIfNeeded();
+  // Bring the viewer near the screen so it mounts (it loads lazily). Plain DOM scrolling: film mode hides the
+  // page around the stage, so a visibility-checked scroll could wait on a hidden element.
+  await page.evaluate(() => document.querySelector('[data-module-explained][data-size="33"]')?.scrollIntoView());
   await page.waitForFunction(() => window.mxFilm?.ready, null, { timeout: 180_000 });
   const { frames, fps } = await page.evaluate(() => ({ frames: window.mxFilm.frames, fps: window.mxFilm.fps }));
   await mkdir(dirname(out), { recursive: true });
@@ -61,24 +70,33 @@ try {
       }
     }
   } else {
-    const ffmpeg = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'png', '-framerate', String(fps), '-i', '-',
+    ffmpeg = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'png', '-framerate', String(fps), '-i', '-',
       ...(vertical ? ['-vf', 'scale=1080:1920:flags=lanczos'] : []), '-c:v', 'libx264', '-preset', 'slow', '-crf', '15', '-pix_fmt', 'yuv420p', '-r', String(fps), '-movflags', '+faststart', out],
     { stdio: ['pipe', 'inherit', 'inherit'] });
+    // Its completion and errors are handled from the start: a missing ffmpeg or a closed pipe rejects
+    // encoded instead of being thrown as unhandled.
+    encoded = new Promise((res, rej) => {
+      ffmpeg.once('error', rej);
+      ffmpeg.once('close', (code) => (code === 0 ? res() : rej(new Error(`ffmpeg exited with ${code}`))));
+    });
+    encoded.catch(() => {});
+    ffmpeg.stdin.on('error', () => {}); // seen as encoded failing
     const started = Date.now();
     for (let i = 0; i < frames; i++) {
       await page.evaluate((n) => window.mxFilm.frame(n), i);
-      if (!ffmpeg.stdin.write(await page.screenshot({ type: 'png' }))) await once(ffmpeg.stdin, 'drain');
+      if (!ffmpeg.stdin.write(await page.screenshot({ type: 'png' }))) await Promise.race([once(ffmpeg.stdin, 'drain'), encoded]);
       if (i % fps === 0 || i === frames - 1) {
         const left = ((Date.now() - started) / (i + 1)) * (frames - i - 1) / 1000;
         process.stdout.write(`\rframe ${i + 1} of ${frames}, about ${Math.ceil(left / 60)} min left   `);
       }
     }
     ffmpeg.stdin.end();
-    const [code] = await once(ffmpeg, 'close');
-    if (code !== 0) throw new Error(`ffmpeg exited with ${code}`);
+    await encoded;
     console.log(`\n${out}`);
   }
 } finally {
+  // On any failure part way, stop the encoder too, so nothing is left waiting for more frames.
+  if (ffmpeg && ffmpeg.exitCode === null && !ffmpeg.killed) { ffmpeg.stdin.destroy(); ffmpeg.kill(); await encoded?.catch(() => {}); }
   await browser?.close();
-  stop();
+  await stop();
 }

@@ -285,11 +285,23 @@ export async function mountModule(root) {
     return b;
   }
   const sliderEnds = root.querySelectorAll('.mx-slider > span');
+  // The latest choice wins: a Two modules click still loading the second module is dropped if One module is
+  // chosen meanwhile. A failed load goes back to one module and can be tried again.
+  let pairRequest = 0;
   async function setPair(on) {
+    const request = ++pairRequest;
     root.querySelectorAll('[data-modules]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.modules === '2') === on)));
     if (on && !next) {
       say('Loading the second module…');
-      next = await (nextLoading ||= loadNext());
+      try {
+        next = await (nextLoading ||= loadNext());
+      } catch (error) {
+        nextLoading = null;
+        console.error(error);
+        if (request === pairRequest) { setPair(false); say('The second module didn’t load. Try Two modules again.'); }
+        return;
+      }
+      if (request !== pairRequest) return;
     }
     pair = on;
     explode = 0;
