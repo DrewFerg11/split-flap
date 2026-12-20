@@ -125,14 +125,14 @@ def jack():
         ("(size 3.5 3.5)\n\t\t(drill oval 1 3)", "(size 3.5 4.3)\n\t\t(drill oval 1 3.5)"),
         ("(size 3 3.5)\n\t\t(drill oval 1 3)", "(size 3 4.3)\n\t\t(drill oval 1 3.5)"),
         ("(size 3.5 3.5)\n\t\t(drill oval 3 1)", "(size 4.3 3.5)\n\t\t(drill oval 3.5 1)")],
-        drop=lambda x0, y0, x1, y1: min(x0, x1) < -13.0 or max(x0, x1) > 0.85, solid=True)
+        drop=lambda x0, y0, x1, y1: min(x0, x1) < -13.0 or max(x0, x1) > 0.85)     # thermal spokes (hole fill)
 
 
 def terminal():
     """DORABO DB125-2.54-5P (C918123) on the Phoenix MPT 2.54 pattern, holes 1.20 per its drawing (MPT: 1.1)."""
     return stock_copy("TerminalBlock_Phoenix", "TerminalBlock_Phoenix_MPT-0,5-5-2.54_1x05_P2.54mm_Horizontal",
                       "TerminalBlock_DB125-2.54-5P", [("(drill 1.1)", "(drill 1.2)")],
-                      drop_poly="(xy 0.44 3.83)", solid=True)
+                      drop_poly="(xy 0.44 3.83)")             # thermal spokes on the ground pin (hole fill)
 
 
 def wroom():

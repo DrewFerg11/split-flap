@@ -1,6 +1,6 @@
 # Split-flap controller-mini v0.1 — Design document
 
-**Status (2026-12-20): six review rounds applied (§13): four layers (solid GND and +3V3 planes), the USB ESD array
+**Status (2026-12-20): seven review rounds applied (§13): four layers (solid GND and +3V3 planes), the USB ESD array
 at the connector, round 6's assembly fixes (no via in or against a pad, thermal reliefs, J2's slots, the stackup in
 the files).** DRC clean (0 / 0 / parity 0), fab outputs in `fab/`.
 Board 57 × 37 mm with rail grooves and an antenna guard; the module switch is an eFuse (§5.3).** The plan and the reasons for a
@@ -165,7 +165,8 @@ Keep the inductor and the switch node ≥ 10 mm from the antenna.
 * **VBUS:** a unidirectional TVS to GND with **breakdown ≥ 6 V** (SMF5.0A / PESD5V0S1BA class; USB-C VBUS may sit at
   up to 5.5 V), hot-plug insurance only; the fee-free listing at quote.
 * **D+ / D−:** 22 Ω series each at the module, then an **SRV05-4** `C7420376` array **right under the connector's
-  data pins** (so an ESD strike is clamped before it travels along the board), its rail pin on **3V3** (the rail pin
+  data pins**, both lines passing through their clamp pins on the way to the module (so an ESD strike is clamped
+  before it travels along the board), its rail pin on **3V3** (the rail pin
   must never see VBUS: through a steering diode it would pump 3V3 to ~4.3 V, past the WROOM's 3.6 V limit); **100 nF
   at the array's rail pin**. The pair runs over the unbroken In1.Cu ground plane (§9).
 * **CC1 / CC2:** 5.1 k to GND each (a sink).
@@ -262,10 +263,10 @@ as Standard-only with X-ray inspection required. Quote it that way.
   does the rest, and `maze.py` adds any last connection directly to the routed board (a grid router that keeps clear of
   every other net; it also ties isolated GND pour islands to the main plane, and `--join` reconnects a split net);
   `maze_tie.py` routes a GND tie out of a pocket before a route that would otherwise cut it off. Routed lengths on
-  this revision (4 layers): USB D− 50 mm (2 vias) and D+ 60 mm (3 vias) from the ESD array to the series
-  resistors, ~60 ps apart (a full-speed bit is 83 ns); the resistors now sit with their module-side pad up, so the
-  module-to-resistor runs are 2.6 / 2.8 mm straight; RS485_RX 33 mm (2 vias); IMON 19 mm (4 vias, C21 at the pin);
-  BOOT 46 mm; MOD_EN 42 mm; VIN_SENSE 28 mm (2 vias). Fine at 250 kbaud and USB full speed. ILM 4.3 mm and the
+  this revision (4 layers): USB D− 48 mm (2 vias) and D+ 51 mm (4 vias) in total, D+ in line through U4 pin 1 (in
+  from the connector to a via beside the pin, out of the pin down and west under C17); the resistors now sit with their module-side pad up, so the
+  module-to-resistor runs are 2.6 / 2.8 mm straight; RS485_RX 33 mm (2 vias); IMON 18 mm (2 vias, C21 at the pin);
+  BOOT 48 mm; MOD_EN 44 mm; VIN_SENSE 35 mm (2 vias). Fine at 250 kbaud and USB full speed. ILM 4.3 mm and the
   buck's FB (4.8 mm) and SW (6.6 mm) stay top-layer with no vias.
 * **Vias and pads:** no via sits in or within 0.2 mm of any SMD pad (its hole would wick the joint's solder;
   `stitch.py` and `maze.py` both keep the gap, and the drawn vias were checked the same way).
@@ -433,6 +434,15 @@ Settled through the design reviews, so they aren't re-opened without new informa
   * R19/R20 turned so D+/D− go straight from the module (D− had taken two vias and left an antipad slot in In1).
   * TP6 fed by a via off the terminal trunk (a 25 mm back-layer loop before); D1's ground strapped 1 mm with two
     plane vias; C21's label; §9's backbone text.
+* **Round 7 (AI1, AI2; no blocker):**
+  * J1/J3's footprints dropped their solid zone override, so their ground pins get the thermal spokes round 6
+    meant them to have.
+  * U2 pin 1 has its own GND via again (0.5 mm, under the package); U2, C8 and C17 are solid to the pour.
+  * D+ through its clamp pin (it had hung on a 15.7 mm stub off the connector-side via).
+  * D1's ground: a 1 mm strap straight down to two plane vias (the round-6 strap passed 0.05 mm from J1's pin and
+    the router dropped it).
+  * JP1 turned 180° and U5 pin 5 given a fixed GND via, which untangled the RS-485 lines around U5.
+  * `maze.py` keeps vias 0.25 mm off its own net's pads; labels nudged clear of C7/C14/SW1.
 * **Not changed (round 6):** routing USB as a coupled 90 Ω pair over GND end to end (AI1 S2): the IN and OUT trunks
   split the top layer, so the pair must cross on the back (over the +3V3 plane, tied to GND by the decoupling) in any
   case; at full speed with a solid plane under every segment that is fine (AI2 L5).

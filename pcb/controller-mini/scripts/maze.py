@@ -107,7 +107,7 @@ def masks(board, net, w):
     trk = {L: dilate(raw[L], CLR + w / 2 + G * 0.75) | dilate(~inside, EDGE + w / 2 + G) for L in LAYERS}
     via_ok = ~(dilate(raw[LAYERS[0]], CLR + VIA_D / 2 + G * 0.75) | dilate(raw[LAYERS[1]], CLR + VIA_D / 2 + G * 0.75)
                | dilate(holes, 0.25 + VIA_DRILL / 2 + G) | dilate(~inside, EDGE + VIA_D / 2 + G)
-               | dilate(own, 0.2 + VIA_D / 2 + G * 0.75))
+               | dilate(own, 0.25 + VIA_D / 2 + G * 0.75))
     return trk, via_ok
 
 

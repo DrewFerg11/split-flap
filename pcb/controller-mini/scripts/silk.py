@@ -18,7 +18,7 @@ from gen_board import OX, OY, B_TERM_PIN1 as TERM_PIN1, B_TP_POS as TP_POS  # no
 # same way; everything else goes through the automatic search below
 PINNED = {
     # ESP row under the module: alternate above / below (the parts are 1.6 mm apart, a label is ~1.8 mm wide)
-    "C14": (6.5, 24.0, 90), "R13": (12.1, 21.6, 0), "C15": (10.5, 26.15, 0), "C16": (13.7, 26.15, 0),
+    "C14": (6.5, 24.0, 90), "R13": (12.1, 21.6, 0), "C15": (10.5, 25.95, 0), "C16": (13.7, 25.95, 0),
     "R15": (17.4, 21.6, 0), "D3": (20.4, 23.75, 90), "R20": (23.73, 21.6, 0), "R19": (26.5, 23.75, 90),
     # the column right of the module: names to the right, D5's above R24, R18's in the gap above it
     "R14": (32.0, 3.2, 0), "R26": (32.0, 4.8, 0), "R25": (32.0, 6.4, 0), "D5": (32.0, 8.45, 0),
@@ -34,7 +34,7 @@ PINNED = {
     "C20": (40.85, 24.6, 90), "C3": (33.0, 27.3, 0), "R5": (33.0, 31.5, 0), "R4": (37.2, 30.35, 90),
     "C4": (40.75, 28.6, 90),
     # buck: the only free spots are under C11 and beside C7; the rest are packed (see HIDE)
-    "C11": (15.5, 33.25, 0), "C7": (22.6, 34.4, 0), "C21": (21.5, 25.95, 0),
+    "C11": (15.3, 33.25, 0), "C7": (22.6, 34.4, 0), "C21": (21.5, 25.95, 0),
     # USB
     "C17": (52.25, 17.15, 0), "D4": (54.4, 19.0, 0), "R21": (48.4, 21.9, 90), "R22": (52.4, 21.9, 90),
 }

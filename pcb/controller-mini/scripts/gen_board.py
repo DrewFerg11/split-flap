@@ -48,6 +48,9 @@ JACK_PIN1 = (LW + 0.2 - 13.7, LH - 4.9)
 NOTCH = (LW, 16.7)                         # half-round R 1.7 in the right edge (the module board's notch)
 NOTCH_R, NOTCH_KEEPOUT = 1.7, 3.2
 
+# The buck's input loop (U2's GND pin, C8's GND pad): solid to the pour, not spokes
+SOLID = {"U2", "C8", "C17"}        # C17: D+ runs beside its GND pad, no room for two spokes
+
 # Parts allowed past the board edge (connector faces, the antenna)
 OVERHANG = {"J1", "J2", "J3"}
 
@@ -145,7 +148,7 @@ place("C18", 32.40, 7.00, 0)
 place("R27", 28.00, 15.70, 90)
 place("R28", 29.60, 15.70, 90)
 place("R29", 31.20, 15.70, 90)
-place("JP1", 33.30, 15.60, 90)
+place("JP1", 33.30, 15.60, 270)             # TERM_B pad up beside R29's, the B pad down, away from U5
 # USB: CC resistors and the ESD array (with its rail cap) under the connector
 place("R21", 42.60, 20.40, 90)             # CC pull-downs below the TVS
 place("R22", 44.20, 20.40, 90)
@@ -369,9 +372,11 @@ def power_trunks(board, netinfo):
     d1 = pad_xy(board, "D1", "1")
     trunk(board, netinfo, "+12V_IN", [d1, (d1[0], BOT_Y)], TRUNK_W)          # the input TVS straight onto the trunk
     d1k = pad_xy(board, "D1", "2")                                             # its ground: 1 mm and two plane vias
-    trunk(board, netinfo, "GND", [d1k, (d1k[0] + 1.8, d1k[1])], TRUNK_W)      # vias 0.2 mm clear of the SMA pad
-    for dy in (-0.5, 0.5):
-        via(board, netinfo, "GND", d1k[0] + 1.8, d1k[1] + dy)
+    s_end = (d1k[0], d1k[1] + 1.55)                  # straight down, away from J1's 12 V pin, to two plane vias
+    trunk(board, netinfo, "GND", [d1k, s_end], TRUNK_W)
+    for dx in (-0.65, 0.65):
+        trunk(board, netinfo, "GND", [s_end, (s_end[0] + dx, s_end[1])], 0.6)
+        via(board, netinfo, "GND", s_end[0] + dx, s_end[1])
     c1 = pad_xy(board, "C1", "1")
     trunk(board, netinfo, "+12V_IN", [c1, (IN_X, c1[1]), (IN_X, in_y)], TRUNK_W)   # C1 sits above the IN run
     efuse_escapes(board, netinfo)
@@ -449,6 +454,9 @@ def hand_links(board, netinfo):
     c9a, c9b, bt = pad_xy(board, "C9", "1"), pad_xy(board, "C9", "2"), pad_xy(board, "U2", "6")
     trunk(board, netinfo, "/BUCK_SW", [c9b, (l1a[0], c9b[1]), (l1a[0], l1a[1] - 1.2)], 0.6)
     trunk(board, netinfo, "/BUCK_BOOT", [bt, (c9a[0], bt[1]), c9a], 0.25)
+    g1 = pad_xy(board, "U2", "1")                    # GND pin: its own plane via under the package, beside the pin
+    trunk(board, netinfo, "GND", [g1, (g1[0] + 1.14, g1[1])], 0.4)
+    via(board, netinfo, "GND", g1[0] + 1.14, g1[1], d=0.5)      # 0.5 mm: 0.2 mm clear of pins 1 and 6
     # feedback: R10/R9/C10's FB pads on one short column, joined to pin 4; their 3V3 ends on a column on the right
     fb, r10, r9, c10 = pad_xy(board, "U2", "4"), pad_xy(board, "R10", "1"), pad_xy(board, "R9", "2"), pad_xy(board, "C10", "2")
     trunk(board, netinfo, "/BUCK_FB", [fb, r10, r9, c10], 0.25)
@@ -464,6 +472,9 @@ def hand_links(board, netinfo):
     trunk(board, netinfo, "+3V3", [p2, v2], 0.5)
     u5, u4 = pad_xy(board, "U5", "8"), pad_xy(board, "U4", "5")
     trunk(board, netinfo, "+3V3", [u5, v3], 0.4)
+    g5 = pad_xy(board, "U5", "5")                    # U5's GND pin: its plane via just below the pin, clear of JP1
+    trunk(board, netinfo, "GND", [g5, (g5[0] + 0.43, g5[1] + 0.9)], 0.3)
+    via(board, netinfo, "GND", g5[0] + 0.43, g5[1] + 0.9)
     trunk(board, netinfo, "+3V3", [u4, v4], 0.4)
     c17 = pad_xy(board, "C17", "1")                  # the array's rail cap, up beside U4 to the same via
     trunk(board, netinfo, "+3V3", [c17, (v4[0], c17[1] - 0.75), v4], 0.4)
@@ -491,7 +502,7 @@ def usb_links(board, netinfo):
     # D-: A7 / B7 joined on the right, down the top layer between the shell tabs into U4 pin 3
     u43 = pad_xy(board, "U4", "3")
     trunk(board, netinfo, "/USB_CDN", [a7, (xr, a7[1]), (xr, b7[1]), b7], w)
-    trunk(board, netinfo, "/USB_CDN", [(xr, a7[1]), (u43[0] - 0.44, a7[1]), (u43[0] - 0.44, u43[1] - 0.3)], 0.25)
+    trunk(board, netinfo, "/USB_CDN", [(xr, a7[1]), (u43[0] - 0.44, a7[1]), (u43[0] - 0.44, u43[1] - 0.1)], 0.25)  # ends in the pad
     # D+: B6 / A6 joined on the left, a via beside the join, the back layer under the pins and down between the tabs,
     # a via below U4 pin 1
     u41 = pad_xy(board, "U4", "1")
@@ -499,10 +510,15 @@ def usb_links(board, netinfo):
     p_via = (xl - 0.6, a7[1])
     trunk(board, netinfo, "/USB_CDP", [(xl, p_via[1]), p_via], w)
     via(board, netinfo, "/USB_CDP", *p_via)
-    p_drop = (u41[0] + 0.56, u41[1] + 0.95)
-    trunk(board, netinfo, "/USB_CDP", [p_via, (p_drop[0], p_via[1]), p_drop], 0.25, B)
+    p_drop = (u41[0] + 1.26, u41[1])             # right of pin 1, 0.3 mm clear of it
+    trunk(board, netinfo, "/USB_CDP", [p_via, (p_drop[0] - 0.3, p_via[1]), (p_drop[0] - 0.3, p_drop[1] - 0.55), p_drop],
+          0.25, B)                                 # x 52.7: clear of the front shell slot
     via(board, netinfo, "/USB_CDP", *p_drop)
-    trunk(board, netinfo, "/USB_CDP", [p_drop, (u41[0] + 0.26, u41[1] + 0.05)], 0.25)
+    trunk(board, netinfo, "/USB_CDP", [p_drop, u41], 0.25)
+    # ... and on from pin 1 towards the module (the clamp in line): down, west under C17, to a via clear of VBUS
+    p_out = (u41[0] - 8.44, u41[1] + 2.4)
+    trunk(board, netinfo, "/USB_CDP", [u41, (u41[0], p_out[1]), p_out], 0.25)
+    via(board, netinfo, "/USB_CDP", *p_out)
     # CC1 (A5, under D-'s join): a via just right of the pin, then down the back between D- and D+ to R21
     a5, r21 = pad_xy(board, "J2", "A5"), pad_xy(board, "R21", "1")
     c_via, c_end = (xr + 0.45, a5[1]), (r21[0], r21[1] + 1.025)
@@ -520,7 +536,7 @@ def usb_links(board, netinfo):
     trunk(board, netinfo, "VBUS", [(xv, va2[1]), (xv - 0.655, va2[1] + 0.65), (xv - 0.655, va1[1] - 0.65),
                                    (xv, va1[1])], 0.3, B)
     d4 = pad_xy(board, "D4", "1")
-    v_up = (xv, d4[1] - 0.9)
+    v_up = (xv, d4[1] - 0.45)                    # below D+'s run west to the module
     trunk(board, netinfo, "VBUS", [(xv, va1[1]), v_up], 0.3, B)
     via(board, netinfo, "VBUS", *v_up)
     trunk(board, netinfo, "VBUS", [v_up, d4], 0.3)
@@ -595,6 +611,8 @@ def build():
         else:
             m.SetPosition(V(x, y))
         m.Value().SetLayer(pcbnew.B_Fab if side == "B" else pcbnew.F_Fab)
+        if ref in SOLID:
+            m.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
 
     autoplace(board)
     power_trunks(board, netinfo)
