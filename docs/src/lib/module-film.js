@@ -43,8 +43,10 @@ const KEYS = [
   [5, -120, 24, ['plate', 'tabScrews', 'tabScrewBottom', 'enclosure'], 0.85],
   [8, -165, 30, ['plate', 'tabScrews', 'tabScrewBottom', 'retainerScrews', 'enclosure'], 0.9],
   [10.5, -225, 22, ['retainer', 'retainerScrews', 'enclosure', 'motor'], 0.85],
-  [13.5, -260, 26, ['motor', 'hall', 'retainer', 'board'], 1.05],
-  [16.5, -300, 36, ['board', 'wires', 'motor', 'hall'], 1.1],
+  // From the front and a little low, so the retainer bar (out past the motor) doesn't hide the hall sensor.
+  [13.5, -292, 12, ['motor', 'hall', 'board'], 1.05],
+  [15, -298, 8, ['hall', 'motor'], 0.7],
+  [16.5, -312, 30, ['board', 'wires', 'motor', 'hall'], 1.1],
   [19.5, -345, 24, ['rotor', 'drumFlange', 'cap', 'enclosure'], 0.9],
   [22, -385, 22, ['rotor', 'nuts', 'drumFlange', 'cap'], 0.9],
   [24.5, -390, 20, EXPLODED, 0.85],
