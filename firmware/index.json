@@ -328,6 +328,25 @@
     "premier-league": {
       "versions": [
         {
+          "version": "0.1.0-rc.3",
+          "prerelease": true,
+          "released": "2026-12-20",
+          "release_url": "https://github.com/DrewFerg11/split-flap/releases/tag/app/premier-league/v0.1.0-rc.3",
+          "controller": "0.1.0-rc.6",
+          "envs": {
+            "controller": {
+              "name": "Controller board (ESP32-S3 N16R8)",
+              "url": "firmware/premier-league/0.1.0-rc.3/controller/firmware.bin",
+              "size": 1601360,
+              "sha256": "eb4030b74d3300674a5de04ad8eeb51d36f65a202086a0b4a52782e1cdda6ce2",
+              "chip": "ESP32-S3",
+              "project": "premier-league",
+              "manifest": "firmware/premier-league/0.1.0-rc.3/controller/manifest.json",
+              "ota": "firmware/premier-league/0.1.0-rc.3/controller/firmware.bin"
+            }
+          }
+        },
+        {
           "version": "0.1.0-rc.2",
           "prerelease": true,
           "released": "2026-12-18",
