@@ -10,6 +10,7 @@
 // Needs Google Chrome and ffmpeg on the PATH.
 import { chromium } from 'playwright-core';
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -40,8 +41,8 @@ async function stop() {
 }
 
 // The video is encoded to a temporary file beside `out` and renamed over it only once ffmpeg succeeds, so a
-// failed run leaves the last good video as it was.
-const partial = `${out}.partial`;
+// failed run leaves the last good video as it was. Each run has its own, so two runs never share one.
+const partial = `${out}.${process.pid}-${randomUUID().slice(0, 8)}.partial`;
 let browser, ffmpeg, encoded, done = false;
 try {
   for (let i = 0; ; i++) {
