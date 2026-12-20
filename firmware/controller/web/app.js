@@ -363,17 +363,12 @@ function sendImage(file) {
 }
 
 // Each cell offers its own drum's flaps (from board.json, so whatever app is installed); choosing one moves the
-// module showing that cell there. The app would undo a manual move, so the first one pauses it.
-let testPaused = false;
-
+// module showing that cell there. The app would undo a manual move, so every move pauses it first (it may have
+// been resumed on the App page since the last one).
 async function moveCell(module, flap, label) {
-  if (!testPaused) {
-    await api("/api/controls/pause", "POST", { value: "ON" });
-    testPaused = true;
-    notice("App paused so it doesn't undo your test moves. Untick Pause updates on the App page to resume.");
-  }
+  await api("/api/controls/pause", "POST", { value: "ON" });
   await job(`/api/modules/${module.address}/flap`, "POST", { flap });
-  notice(`Row ${module.row}, column ${module.column}: ${label}`);
+  notice(`Row ${module.row}, column ${module.column}: ${label}. The app is paused; untick Pause updates on the App page to resume.`);
 }
 
 function renderLayout(board, modules = []) {

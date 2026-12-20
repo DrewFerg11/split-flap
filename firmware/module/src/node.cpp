@@ -44,6 +44,7 @@ using hw::millis;
 static const uint32_t REPLY_DELAY_US = 500;    // let the host turn its transceiver round
 static const uint32_t SETTLE_MS     = 200;
 static const uint32_t DRIVE_MAX_MS  = 10000;
+static const uint32_t IDENT_MAX_MS  = 20000;   // an identify turn takes ~5 s; past this it stops whatever the encoder says
 static const uint32_t ILIM_HOLD_MS  = 250;
 
 template <typename T> static T clampTo(T v, T lo, T hi) { return v < lo ? lo : (v > hi ? hi : v); }
@@ -409,8 +410,10 @@ void loop() {
     testStep(now);
   } else if (mode == M_IDENT) {
     // The slow-zone duty throughout. Stops at the brake lead without learning from it: the lead is tuned for
-    // moves at the fast duty.
-    if (motion::countDiff(target, c) <= cfg[K_LEAD]) settle(S_STOP, now);
+    // moves at the fast duty. The time limit holds even if the count runs the wrong way (swapped encoder
+    // phases), which neither the target nor the stall watchdog would catch.
+    if (now - moveStartMs > IDENT_MAX_MS) stopNow(R_TIMEOUT);
+    else if (motion::countDiff(target, c) <= cfg[K_LEAD]) settle(S_STOP, now);
   }
 
   // stall watchdog

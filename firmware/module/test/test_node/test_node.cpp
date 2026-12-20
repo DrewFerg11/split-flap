@@ -445,6 +445,34 @@ void test_identify_blinks_the_led_fast() {
   w.tx.clear();
 }
 
+void test_identify_turns_the_drum_once_and_stops() {
+  place(3);
+  const int32_t start = w.encoder;
+  send(3, C_IDENT);
+  run(5);
+  TEST_ASSERT_EQUAL_UINT8(M_IDENT, mode);
+  runUntilIdle(30000);
+  TEST_ASSERT_EQUAL_UINT8(M_IDLE, mode);
+  const int32_t turned = w.encoder - start;   // one revolution, within the brake lead and a little coasting
+  TEST_ASSERT_INT_WITHIN(150, cfg[K_CPR], turned);
+  w.tx.clear();
+}
+
+void test_identify_stops_on_time_when_the_count_runs_backwards() {
+  place(3);
+  w.countsPerSecondAtFull = -4000;            // swapped encoder phases: driving forward counts down
+  send(3, C_IDENT);
+  run(5);
+  TEST_ASSERT_EQUAL_UINT8(M_IDENT, mode);
+  runUntilIdle(30000);
+  TEST_ASSERT_EQUAL_UINT8(M_IDLE, mode);
+  TEST_ASSERT_EQUAL_UINT8(R_TIMEOUT, stopReason);
+  TEST_ASSERT_EQUAL_UINT32(0, w.pwm[1]);
+  TEST_ASSERT_EQUAL_UINT32(0, w.pwm[2]);
+  w.countsPerSecondAtFull = 4000;
+  w.tx.clear();
+}
+
 int main(int, char **) {
   UNITY_BEGIN();
   RUN_TEST(test_boot_leaves_the_motor_coasting_and_enum_out_low);
@@ -469,6 +497,8 @@ int main(int, char **) {
   RUN_TEST(test_drive_stops_by_itself_after_the_time_limit);
   RUN_TEST(test_stop_command_brakes_then_coasts);
   RUN_TEST(test_identify_blinks_the_led_fast);
+  RUN_TEST(test_identify_turns_the_drum_once_and_stops);
+  RUN_TEST(test_identify_stops_on_time_when_the_count_runs_backwards);
   RUN_TEST(test_homing_ends_on_the_blank_by_default);   // last: its long move leaves the hall-noise timer running
   return UNITY_END();
 }

@@ -50,6 +50,7 @@ struct Data {
   bool tableLive = false;
   std::vector<Standing> standings;
   Matches matches;            // by kickoff
+  std::vector<Event> yellows;  // recent yellow cards, apart from 'events' so they don't push goals out of the log
   std::vector<Event> events;  // oldest first
 };
 

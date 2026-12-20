@@ -220,8 +220,13 @@ void PremierLeague::registerEntities() {
   options["help"] = "Live mode: one game in progress, or every game a page at a time. The list follows the games "
                     "being played.";
   ha.add(Type::select, "epl_game", "Live game", [this] {
+    // What the board shows: a saved game that is no longer live has dropped out of the choices, and the
+    // renderer shows every game, so report All games (the same rule as the renderer, liveGameHome).
     std::lock_guard<std::mutex> guard(lock);
-    return std::string(profile.game[0] ? profile.game : ALL_GAMES);
+    const auto clock = runtime->clock();
+    if (!profile.game[0] || !published || !liveGameHome(*published, clock.synced ? clock.epoch : 0, profile.game))
+      return std::string(ALL_GAMES);
+    return std::string(profile.game);
   }, [setOption](const std::string &game) { setOption("game", game == ALL_GAMES ? "" : game); },
   options.as<JsonObjectConst>());
   ha.dynamicOptions("epl_game", [this] {
@@ -278,7 +283,8 @@ Fetch PremierLeague::get(const char *url, Feed feed, Data &cache, time_t now, bo
   table.week = cache.week;
   table.season = cache.season;
   const auto result = fetch(url, feed, table, games);
-  if (result.retrySeconds) pausedUntil = std::max(pausedUntil, now + time_t(result.retrySeconds));
+  // A rate limit on the optional ESPN cards request backs off that request only (nextCards), not every feed.
+  if (result.retrySeconds && feed != Feed::espnCards) pausedUntil = std::max(pausedUntil, now + time_t(result.retrySeconds));
   if (!result.ok) {
     if (!result.refreshing) Serial.printf("EPL: %s %s\n", result.stale ? "stale copy from" : "fetch failed:", url);
     return result;
@@ -390,7 +396,7 @@ bool PremierLeague::poll(Data &cache, time_t now) {
   if (window && !espn && now >= nextCards) {
     snprintf(url, sizeof url, "%s/site/v2/sports/soccer/eng.1/scoreboard", ESPN);
     const auto result = get(url, Feed::espnCards, cache, now, &changed);
-    nextCards = now + (result.ok ? CARDS_SECONDS : RETRY_SECONDS);
+    nextCards = now + std::max<time_t>(result.ok ? CARDS_SECONDS : RETRY_SECONDS, time_t(result.retrySeconds));
   }
   return changed;
 }

@@ -348,6 +348,14 @@ static void test_live_view() {
   TEST_ASSERT_EQUAL_STRING("1ST HALF", board[1][0].c_str());
   board = render(data, {Mode::live, Stat::points, 0, 0, now + 2 * MINUTE + FLASH_SECONDS}, 21);
   assertRow(board[3], "NEWCASTLE", "", "0");
+  // Yellow cards have their own list: a flood of them leaves the goal and red-card history alone.
+  const size_t history = data.events.size();
+  for (int i = 2; i <= 40; ++i) {
+    cards[0].awayYellows = i;
+    mergeCards(data, cards, now + 3 * MINUTE + i);
+  }
+  TEST_ASSERT_EQUAL(history, data.events.size());
+  TEST_ASSERT_LESS_OR_EQUAL(24, data.yellows.size());   // capped like the event log
   // A red card: RED CARD flashes on the status row, and the club's free left digit shows the red flap
   // for the rest of the game.
   live[0].minute = 41;

@@ -35,8 +35,11 @@ bool forward(const Match &current, const Match &next) {
 }
 
 void record(Data &data, EventKind kind, const Match &game, uint16_t team, int minute, time_t now) {
-  data.events.push_back({kind, game.home, game.away, team, minute, now});
-  if (data.events.size() > MAX_EVENTS) data.events.erase(data.events.begin());
+  // Yellow cards only flash on a club's row: they keep their own short list, so a busy matchday's yellows
+  // can't push a game's goals and red cards out of its event log.
+  auto &list = kind == EventKind::yellowCard ? data.yellows : data.events;
+  list.push_back({kind, game.home, game.away, team, minute, now});
+  if (list.size() > MAX_EVENTS) list.erase(list.begin());
 }
 
 // Events come from changes in the counts, not from a source's event list: a revised or re-issued event
@@ -69,8 +72,8 @@ const Event *flashing(const Data &data, const Match &game, time_t now) {
 
 // A yellow card for this club in this game within the flash time.
 bool yellowFor(const Data &data, const Match &game, uint16_t team, time_t now) {
-  return std::any_of(data.events.begin(), data.events.end(), [&](const Event &event) {
-    return event.kind == EventKind::yellowCard && event.home == game.home && event.away == game.away &&
+  return std::any_of(data.yellows.begin(), data.yellows.end(), [&](const Event &event) {
+    return event.home == game.home && event.away == game.away &&
            event.team == team && now - event.at < time_t(FLASH_SECONDS);
   });
 }
