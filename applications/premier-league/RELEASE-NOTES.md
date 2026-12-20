@@ -1,20 +1,21 @@
 +++
 # Notes for this release. The release tag's version must match.
-version = "0.1.0-rc.2"
+version = "0.1.0-rc.3"
 status = "Release candidate"
-status_details = ["second release candidate", "the controller board (ESP32-S3) is the only supported target"]
-prerelease_note = "a release candidate with the controller's rc.5 features (App page, Check now, Find modules, web UI in the firmware). Checked against live data on a bench board; not yet run on a full display."
+status_details = ["third release candidate", "the controller board (ESP32-S3) is the only supported target"]
+prerelease_note = "a release candidate with live-match refinements and the controller's rc.6 features. Checked against live data on a 3-row bench board; not yet run on a full display."
 
 [tested_with]
-"Module firmware" = "fw/module/v0.1.0-rc.1"
+"Module firmware" = "fw/module/v0.1.0-rc.2"
 "Controller board" = "pcb/controller/v0.1"
 
 [bringup]
 "Install over USB from the web installer" = "pending"
 "Switch apps from the Update page (controller ↔ this app)" = "pending"
 "TLS to premierleague.com's backend and ESPN on the ESP32" = "pending"
-"Table, results and fixtures from live data" = "pending"
-"Live matchday: scores, minute, GOAL! / RED CARD flashes, auto mode" = "pending"
+"Table, results and fixtures from live data" = "pass"
+"Live matchday: scores, minute, GOAL! flashes, full time (checked against ESPN for a second half)" = "pass"
+"Red and yellow card flaps, minute counting between updates" = "pending"
 "Fallback to ESPN when premierleague.com fails" = "pending"
 "Home Assistant entities" = "pending"
 +++
@@ -37,14 +38,16 @@ are in the [app firmware README](https://github.com/DrewFerg11/split-flap/blob/m
 
 ## Changes in this candidate
 
-The app picks up everything in controller firmware v0.1.0-rc.5:
-
-- An **App page** with the app's settings as controls: mode, table stat and highlight team as
-  drop-downs, and the data source, games live and last update as readings. **Pause updates** on the same
-  page stops the app moving modules while you work on them.
-- **Check now** on the Update page, **Find modules** and **Assign to cell** on the Modules page, and
-  hot-plug placement.
-- The web UI is compiled into the firmware, so it updates with every install over Wi-Fi.
+- **Header row** setting: off when row 1 has club drums like the other rows, so every row shows a club.
+- **Today's game:** pick one of today's games (finished, in play or still to come) to show on its own, or
+  All games.
+- **Minute:** counts on with the clock between feed updates (at most 3 minutes ahead of the feed).
+  **Minute updates** can step it every 5 or 10 minutes; goals, cards and status changes show at once.
+- **Cards:** a club with a red card shows the red flap on its free left digit for the rest of the game; a
+  yellow card shows the yellow flap there for 30 seconds. Yellow counts come from ESPN's scoreboard (every
+  30 s in a live window); bookings made before the controller was watching don't flash.
+- The App page title reads Premier League, and each control has help text.
+- Built on controller firmware v0.1.0-rc.6.
 
 ## Known issues
 
