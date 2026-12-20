@@ -407,6 +407,37 @@ static void test_live_view() {
     merge(same, {espn}, now + 30);
     TEST_ASSERT_EQUAL(1, same.yellows.size());
   }
+  // The match log: each change to half, score or cards is a line naming the feed; a baseline says it didn't flash;
+  // the log keeps the newest MAX_LOG lines.
+  {
+    Data logged;
+    Match game = live[1];
+    game.phase = Phase::firstHalf;
+    game.minute = 10;
+    game.homeGoals = game.awayGoals = 0;
+    merge(logged, {game}, now);
+    TEST_ASSERT_EQUAL(0, logged.log.size());                  // a new game: nothing changed yet
+    game.minute = 41;
+    game.awayReds = 1;
+    merge(logged, {game}, now + MINUTE, "premierleague.com");
+    TEST_ASSERT_EQUAL(1, logged.log.size());
+    TEST_ASSERT_TRUE(logged.log.back().text.find("41': red cards 0-0 -> 0-1 (premierleague.com)") != std::string::npos);
+    game.minute = 42;
+    merge(logged, {game}, now + 2 * MINUTE, "premierleague.com");
+    TEST_ASSERT_EQUAL(1, logged.log.size());                  // the minute alone isn't logged
+    game.awayReds = 0;                                        // rescinded by VAR
+    merge(logged, {game}, now + 3 * MINUTE, "premierleague.com");
+    TEST_ASSERT_TRUE(logged.log.back().text.find("red cards 0-1 -> 0-0") != std::string::npos);
+    Match espn = game;
+    espn.awayYellows = 2;
+    mergeCards(logged, {espn}, now + 4 * MINUTE);
+    TEST_ASSERT_TRUE(logged.log.back().text.find("when first seen (ESPN; not flashed)") != std::string::npos);
+    for (int i = 0; i < 150; ++i) {
+      game.homeGoals = i % 2;
+      merge(logged, {game}, now + 5 * MINUTE + i, "ESPN");
+    }
+    TEST_ASSERT_EQUAL(MAX_LOG, logged.log.size());
+  }
   // Yellow cards have their own list: a flood of them leaves the goal and red-card history alone.
   const size_t history = data.events.size();
   for (int i = 2; i <= 40; ++i) {
