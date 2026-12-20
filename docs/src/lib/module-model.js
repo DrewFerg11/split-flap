@@ -2,6 +2,7 @@
 // module-data.js for the coordinates). Each part is its own group so it can be pulled apart and picked.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Brush, Evaluator, SUBTRACTION } from 'three-bvh-csg';
 import { FLAP, FACE, FLAPS, PIN_R, REST, STEP, BOARD, FOOTPRINTS, HALL, MAGNET_AT_REST, MARK_AT, SLOT, CONNECTORS, faceLayout, boardYZ, wirePaths, MAGNET_POCKET,
   SIZES, WIDE, WIDE_KEY_AT, WIDE_FLAP, WIDE_FACE, WIDE_ITEMS } from './module-data.js';
 import ART from './module-board-art.js';
@@ -75,6 +76,42 @@ function zCyl(r, z0, z1, inner = 0, segments = 40) {
   return g;
 }
 const boxGeo = (x0, y0, z0, x1, y1, z1) => new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+/**
+ * Cut countersunk screw holes into a group's meshes (the parts are extruded along z, so a hole across them
+ * can't be part of an outline). Each hole: the face point it opens at, the axis into the part (a unit
+ * vector along x or y), the countersink's radius at the face and its depth, the bore's radius and how far
+ * it goes. Only meshes the hole reaches are cut.
+ */
+function drill(group, holes) {
+  const evaluator = new Evaluator();
+  evaluator.useGroups = false;
+  evaluator.attributes = ['position', 'normal'];
+  const up = new THREE.Vector3(0, 1, 0);
+  const cutters = holes.map(({ at, axis, sink, sinkDepth, bore, depth }) => {
+    // Along +y first: a little proud of the face, the countersink, then the bore.
+    const proud = 0.4, slope = (sink - bore) / sinkDepth;
+    const cone = new THREE.CylinderGeometry(sink + proud * slope, bore, sinkDepth + proud, 32).translate(0, (proud - sinkDepth) / 2, 0);
+    const shaft = new THREE.CylinderGeometry(bore, bore, depth, 32).translate(0, -depth / 2, 0);
+    const geometry = mergeGeometries([cone, shaft].map((c) => { c.deleteAttribute('uv'); return c; }));
+    geometry.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, new THREE.Vector3(...axis).negate()));
+    geometry.translate(...at);
+    geometry.computeBoundingBox();
+    return geometry;
+  });
+  group.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh) return;
+    o.geometry.computeBoundingBox();
+    const hits = cutters.filter((c) => c.boundingBox.intersectsBox(o.geometry.boundingBox));
+    if (!hits.length) return;
+    const base = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    if (base.hasAttribute('uv')) base.deleteAttribute('uv');
+    let brush = new Brush(base);
+    for (const c of hits) brush = evaluator.evaluate(brush, new Brush(c), SUBTRACTION);
+    o.geometry.dispose();
+    o.geometry = brush.geometry;
+  });
+}
+
 const mesh = (geometry, material, shadows = true) => {
   const m = new THREE.Mesh(geometry, material);
   m.castShadow = shadows;
@@ -285,14 +322,6 @@ function buildEnclosure(m, extra = 0) {
   add(prism(OUTER, 2, 3.5, [WALL_OPENING, ...POCKETS, ...screwHoles]));
   add(prism(OUTER, 3.5, 5.8, [WALL_OPENING, ...POCKETS, ...SCREW_AT.map(trap)]));
   add(prism(OUTER, 5.8, 6.8, [BAY, MOTOR_POCKET, HALL_POCKET, ...POCKETS, ...SCREW_AT.map(trap)]));
-  // Countersunk holes for the tab screws that lock the previous module's lugs in this wall's pockets: two
-  // in the top, one in the bottom.
-  for (const [x, y, dir] of TAB_SCREWS) {
-    const hole = new THREE.CylinderGeometry(3.0, 1.7, 1.7, 24);
-    if (dir > 0) hole.rotateX(Math.PI); // from below
-    hole.translate(x, y + dir * 0.84, 4.5); // its wide end flush with the face
-    g.add(mesh(hole, m.hole, false));
-  }
   // Two ribs keep the hall sensor's three leads apart in their channel; they start under the retainer's
   // arm (z 1.65), which covers them.
   add(prism(rect(-22, -15.2, -13.7, -14.2), 1.65, 5.8));
@@ -335,12 +364,6 @@ function buildEnclosure(m, extra = 0) {
     add(prism(lower, 1.1 + z, 21 + z, [], 0.15));
     add(prism(upper, 22 + z, 42 + z, [], 0.15));
   }
-  // The countersunk hole in the back wall for the board screw (a wide module has a second at the far end).
-  for (const z of extra ? [BOARD_SCREW.z, BOARD_SCREW.z + extra] : [BOARD_SCREW.z]) {
-    const hole = new THREE.CylinderGeometry(3.0, 1.25, 1.75, 24).rotateZ(Math.PI / 2); // wide end toward -x
-    hole.translate(-47.9 + 0.87, BOARD_SCREW.y, z);
-    g.add(mesh(hole, m.hole, false));
-  }
   // "v1.0" engraved in the bottom face near the back.
   const canvas = document.createElement('canvas');
   canvas.width = 256; canvas.height = 96;
@@ -356,6 +379,14 @@ function buildEnclosure(m, extra = 0) {
   label.rotation.set(Math.PI / 2, 0, Math.PI / 2); // face down, reading along the module's width
   label.position.set(-42.5, -40.42, 20.5);
   g.add(label);
+  // Countersunk holes: the tab screws that lock the previous module's lugs in this wall's pockets (two in
+  // the top, one in the bottom, Ø3.4 into the pocket), and the board screw in the back wall (a wide module
+  // has a second at the far end).
+  drill(g, [
+    ...TAB_SCREWS.map(([x, y, dir]) => ({ at: [x, y, 4.5], axis: [0, dir, 0], sink: 3.0, sinkDepth: 1.7, bore: 1.7, depth: 4 })),
+    ...(extra ? [BOARD_SCREW.z, BOARD_SCREW.z + extra] : [BOARD_SCREW.z]).map((z) => (
+      { at: [-47.9, BOARD_SCREW.y, z], axis: [1, 0, 0], sink: 3.0, sinkDepth: 1.75, bore: 1.25, depth: 3 })),
+  ]);
   return g;
 }
 // ---- drum, flange, socket cap -------------------------------------------------------------------
@@ -507,12 +538,7 @@ function buildEndCap(m, extra) {
   add(prism(OUTER, pocketsTo, z1, [], 0.15));
   add(zCyl(peg.r, peg.z0, z0 + 0.5, 0, 32));
   // Countersunk holes for the three tab screws, two in the top and one in the bottom, over the lugs.
-  for (const [x, y, dir] of TAB_SCREWS) {
-    const hole = new THREE.CylinderGeometry(3.0, 1.7, 1.7, 24);
-    if (dir > 0) hole.rotateX(Math.PI); // from below
-    hole.translate(x, y + dir * 0.84, 41 + extra + 4.5); // its wide end flush with the face
-    g.add(mesh(hole, m.hole, false));
-  }
+  drill(g, TAB_SCREWS.map(([x, y, dir]) => ({ at: [x, y, 41 + extra + 4.5], axis: [0, dir, 0], sink: 3.0, sinkDepth: 1.7, bore: 1.7, depth: 4 })));
   return g;
 }
 
