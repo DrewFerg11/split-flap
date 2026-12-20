@@ -225,6 +225,7 @@ JsonDocument espnFilter(bool standings) {
     game["competitors"][0]["score"] = true;
     game["competitors"][0]["team"]["id"] = true;
     game["details"][0]["redCard"] = true;
+    game["details"][0]["yellowCard"] = true;   // yellow-card flaps (readEspnMatches counts them)
     game["details"][0]["team"]["id"] = true;
   }
   return filter;

@@ -70,6 +70,11 @@ On the web UI's **App** page (as controls, or under **Settings JSON**), or as Ho
 The same page shows `source` (the feed in use), `updated` and `gamesLive`, also published to Home
 Assistant as sensors.
 
+**Match log** on the App page (`GET /api/app/log`, newest first) lists what the app saw change in each game:
+the half, the score, red cards and yellow cards, with the minute and the feed that reported it, and a line
+when a game's yellow counts were first seen (taken without flashing). The minute ticking on isn't logged. It
+is kept in memory only: the last 100 lines, and a restart starts it empty.
+
 ## Data
 
 From [data-sources.md](../data-sources.md), including its live test on 2026-12-09:

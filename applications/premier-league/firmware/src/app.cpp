@@ -174,6 +174,21 @@ void PremierLeague::settings(JsonObject out) {
 }
 
 bool PremierLeague::webRequest(const char *route, bool write, JsonObjectConst input, JsonObject output) {
+  if (!strcmp(route, "log") && !write) {   // the match log, newest first
+    std::shared_ptr<const Data> data;
+    {
+      std::lock_guard<std::mutex> guard(lock);
+      data = published;
+    }
+    auto lines = output["log"].to<JsonArray>();
+    if (data)
+      for (auto line = data->log.rbegin(); line != data->log.rend(); ++line) {
+        auto item = lines.add<JsonObject>();
+        item["at"] = timestamp(line->at);
+        item["text"] = line->text;
+      }
+    return true;
+  }
   if (strcmp(route, "settings") || (write && !configure(input))) return false;
   settings(output);
   return true;
@@ -290,7 +305,7 @@ Fetch PremierLeague::get(const char *url, Feed feed, Data &cache, time_t now, bo
     return result;
   }
   if (feed == Feed::espnCards) {
-    *changed |= mergeCards(cache, games, now);
+    *changed |= mergeCards(cache, games, now, "ESPN");
     return result;
   }
   if (feed == Feed::pulseStandings || feed == Feed::espnStandings) {
@@ -302,7 +317,7 @@ Fetch PremierLeague::get(const char *url, Feed feed, Data &cache, time_t now, bo
   } else {
     const auto whistles = std::count_if(cache.matches.begin(), cache.matches.end(),
                                         [](const Match &match) { return match.phase == Phase::fullTime; });
-    *changed |= merge(cache, games, now);
+    *changed |= merge(cache, games, now, feed == Feed::pulseMatches ? "premierleague.com" : "ESPN");
     // A full-time whistle moves the table and the results: fetch both soon.
     if (std::count_if(cache.matches.begin(), cache.matches.end(),
                       [](const Match &match) { return match.phase == Phase::fullTime; }) > whistles)

@@ -249,7 +249,41 @@ std::vector<Row> fixturesView(const Data &data, const View &view, size_t body, u
 
 }  // namespace
 
-bool merge(Data &data, const Matches &incoming, time_t now) {
+static void addLog(Data &data, time_t now, std::string text) {
+  data.log.push_back({now, std::move(text)});
+  if (data.log.size() > MAX_LOG) data.log.erase(data.log.begin());
+}
+
+static std::string scorePair(int home, int away) {
+  auto side = [](int value) { return value < 0 ? std::string("-") : std::to_string(value); };
+  return side(home) + "-" + side(away);
+}
+
+// A game's first ESPN yellow counts: taken as a baseline, without flashing (both merge paths).
+static void logBaseline(Data &data, const Match &game, time_t now, const char *source) {
+  addLog(data, now, gameLabel(game) + ": yellow cards " + scorePair(game.homeYellows, game.awayYellows) +
+                        " when first seen (" + (*source ? source : "ESPN") + "; not flashed)");
+}
+
+// A log line for what changed in a game that the display shows (not the minute ticking on).
+static void logChange(Data &data, const Match &before, const Match &after, time_t now, const char *source) {
+  std::string what;
+  auto add = [&](const std::string &part) { what += (what.empty() ? "" : "; ") + part; };
+  if (after.phase != before.phase) add(std::string(phaseName(before.phase)) + " -> " + phaseName(after.phase));
+  if (after.homeGoals != before.homeGoals || after.awayGoals != before.awayGoals)
+    add("score " + scorePair(before.homeGoals, before.awayGoals) + " -> " + scorePair(after.homeGoals, after.awayGoals));
+  if (after.homeReds != before.homeReds || after.awayReds != before.awayReds)
+    add("red cards " + scorePair(before.homeReds, before.awayReds) + " -> " + scorePair(after.homeReds, after.awayReds));
+  if (before.cardsSeen && (after.homeYellows != before.homeYellows || after.awayYellows != before.awayYellows))
+    add("yellow cards " + scorePair(before.homeYellows, before.awayYellows) + " -> " +
+        scorePair(after.homeYellows, after.awayYellows));
+  if (!before.cardsSeen && after.cardsSeen) logBaseline(data, after, now, source);
+  if (what.empty()) return;
+  const std::string minute = after.minute >= 0 ? " " + std::to_string(after.minute) + "'" : "";
+  addLog(data, now, gameLabel(after) + minute + ": " + what + (*source ? std::string(" (") + source + ")" : ""));
+}
+
+bool merge(Data &data, const Matches &incoming, time_t now, const char *source) {
   bool changed = false;
   for (Match next : incoming) {
     if (next.phase == Phase::unknown) continue;
@@ -258,6 +292,10 @@ bool merge(Data &data, const Matches &incoming, time_t now) {
     });
     if (existing == data.matches.end()) {
       next.minuteAt = now;
+      // First seen on ESPN: in play, its counts are the baseline (logged); before kick-off or after full time
+      // the baseline waits for its first in-play ESPN reading, which logs it.
+      if (next.cardsSeen && inPlay(next)) logBaseline(data, next, now, source);
+      else next.cardsSeen = false;
       data.matches.push_back(next);
       changed = true;
       continue;
@@ -266,10 +304,12 @@ bool merge(Data &data, const Matches &incoming, time_t now) {
     if (next.phase == existing->phase && next.minute < 0) next.minute = existing->minute;
     next.homeYellows = std::max(next.homeYellows, existing->homeYellows);   // premierleague.com has none
     next.awayYellows = std::max(next.awayYellows, existing->awayYellows);
-    next.cardsSeen = next.cardsSeen || existing->cardsSeen;
+    // A baseline once taken is kept; a new one is only taken in play (as on insertion).
+    next.cardsSeen = existing->cardsSeen || (next.cardsSeen && inPlay(next));
     next.minuteAt = next.minute != existing->minute || next.phase != existing->phase ? now : existing->minuteAt;
     if (!next.week) next.week = existing->week;
     compare(data, *existing, next, now);
+    logChange(data, *existing, next, now, source);
     if (!sameMatch(*existing, next)) {
       *existing = next;
       changed = true;
@@ -332,7 +372,7 @@ uint16_t todaysGameHome(const Data &data, time_t now, const std::string &label) 
   return 0;
 }
 
-bool mergeCards(Data &data, const Matches &incoming, time_t now) {
+bool mergeCards(Data &data, const Matches &incoming, time_t now, const char *source) {
   bool changed = false;
   for (const auto &next : incoming) {
     const auto existing = std::find_if(data.matches.begin(), data.matches.end(), [&](const Match &match) {
@@ -341,14 +381,21 @@ bool mergeCards(Data &data, const Matches &incoming, time_t now) {
     if (existing == data.matches.end() || finished(*existing)) continue;
     // The first counts for a game are a baseline (after a restart mid-match, say): bookings made before
     // the controller was watching don't flash. Only later rises do.
+    if (!existing->cardsSeen && !inPlay(next)) continue;   // a baseline is only taken from an in-play reading
     if (!existing->cardsSeen) {
       existing->homeYellows = std::max(existing->homeYellows, next.homeYellows);
       existing->awayYellows = std::max(existing->awayYellows, next.awayYellows);
       existing->cardsSeen = true;
+      logBaseline(data, *existing, now, source);
       changed = true;
       continue;
     }
     const int minute = next.minute >= 0 ? next.minute : existing->minute;
+    if (next.homeYellows > existing->homeYellows || next.awayYellows > existing->awayYellows)
+      addLog(data, now, gameLabel(*existing) + " " + std::to_string(minute) + "': yellow cards " +
+                            scorePair(existing->homeYellows, existing->awayYellows) + " -> " +
+                            scorePair(std::max(existing->homeYellows, next.homeYellows),
+                                 std::max(existing->awayYellows, next.awayYellows)) + " (" + source + ")");
     if (next.homeYellows > existing->homeYellows) {
       record(data, EventKind::yellowCard, *existing, existing->home, minute, now);
       existing->homeYellows = next.homeYellows;

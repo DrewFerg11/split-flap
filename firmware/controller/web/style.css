@@ -70,3 +70,6 @@ select { font: inherit; min-width: 0; border: 1px solid #8c9b9e; border-radius: 
   header { align-items: start; flex-direction: column; }
   nav a { padding-inline: .25rem; }
 }
+.log { margin: .5rem 0 0; padding-left: 1.2rem; font-size: .9rem; }
+.log li { margin: .15rem 0; }
+.log small { display: inline; }

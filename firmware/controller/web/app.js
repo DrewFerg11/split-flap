@@ -519,6 +519,10 @@ async function showPage() {
   }
   if (activePage() === "app") {
     element("app-advanced").hidden = !statusInfo.appSettings;
+    job("/api/app/log").then((reply) => {
+      element("app-log").hidden = false;
+      if (element("app-log").open) readAppLog(reply);   // still open from an earlier visit: show the fresh rows
+    }).catch(() => { element("app-log").hidden = true; });
     await readControls();
   }
 }
@@ -763,6 +767,20 @@ setInterval(() => {
 // Settings JSON loads when opened, unless it holds unsaved edits; a load that finishes after the user started
 // typing is dropped.
 element("app-json").addEventListener("input", () => { element("app-json").dataset.edited = "1"; });
+// An app's log (/api/app/log), when it has one: shown under Match log, loaded when opened.
+async function readAppLog(given) {
+  const reply = given || await job("/api/app/log");
+  const lines = reply.data?.log || [];
+  element("app-log-lines").replaceChildren(...(lines.length ? lines.map((line) => {
+    const item = node("li", ` ${line.text}`);
+    item.prepend(node("small", new Date(line.at).toLocaleTimeString()));
+    return item;
+  }) : [node("li", "Nothing logged since the controller started.")]));
+}
+element("app-log").addEventListener("toggle", () => {
+  if (element("app-log").open) readAppLog().catch((error) => notice(error.message, true));
+});
+
 element("app-advanced").addEventListener("toggle", () => {
   const editor = element("app-json");
   if (!element("app-advanced").open || editor.dataset.edited) return;

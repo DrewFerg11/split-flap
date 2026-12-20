@@ -136,6 +136,11 @@
       <div id="app-controls" class="panel fields"></div>
       <h3>Display</h3>
       <div id="display-controls" class="panel fields"></div>
+      <details id="app-log" class="panel" hidden>
+        <summary>Match log</summary>
+        <p><small>What the app saw change in each game (half, score, cards) and from which feed, newest first. Kept in memory: the last 100 lines, cleared by a restart.</small></p>
+        <ol id="app-log-lines" class="log"></ol>
+      </details>
       <details id="app-advanced" class="panel" hidden>
         <summary>Settings JSON</summary>
         <form id="app-form">
