@@ -4,6 +4,24 @@
     "controller": {
       "versions": [
         {
+          "version": "0.1.0-rc.6",
+          "prerelease": true,
+          "released": "2026-12-20",
+          "release_url": "https://github.com/DrewFerg11/split-flap/releases/tag/fw/controller/v0.1.0-rc.6",
+          "envs": {
+            "controller": {
+              "name": "Controller board (ESP32-S3 N16R8)",
+              "url": "firmware/controller/0.1.0-rc.6/controller/firmware.bin",
+              "size": 1523088,
+              "sha256": "8bacc2994f99dd7de13da72c9768d93405d3b59a0bbf2e8f2618fbae66e30018",
+              "chip": "ESP32-S3",
+              "project": "controller",
+              "manifest": "firmware/controller/0.1.0-rc.6/controller/manifest.json",
+              "ota": "firmware/controller/0.1.0-rc.6/controller/firmware.bin"
+            }
+          }
+        },
+        {
           "version": "0.1.0-rc.5",
           "prerelease": true,
           "released": "2026-12-18",
