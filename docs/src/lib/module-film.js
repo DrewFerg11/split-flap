@@ -1,11 +1,12 @@
 // The 33 mm module film, rendered frame by frame by scripts/record-film.mjs: the module assembled, pulled
 // apart with the camera going round to each group of parts as it comes out, rewound, then joined to a
-// second module. The flaps flip all the way through. Each frame is set from its time; the camera eases
+// second module, and at the end a wall of 27 modules spelling BUILD ME!. The flaps flip all the way through. Each frame is set from its time; the camera eases
 // from frame to frame, so the frames are taken in order.
-import { STEP } from './module-data.js';
+import { STEP, PITCH } from './module-data.js';
+import { ITEMS } from './module-model.js';
 
 export const FPS = 60;
-const END = 45.6;
+const END = 53.5;
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const smooth = (x) => { const u = clamp01(x); return u * u * (3 - 2 * u); };
@@ -31,12 +32,33 @@ function alphaAt(t) {
   return STEP * (n + (f < 0.5 ? 2 * f * f : 1 - (-2 * f + 2) ** 2 / 2));
 }
 
+// The finale: 3 rows of 9 modules, touching, BUILD ME! between two mirrored rainbow stripes. The two joined
+// modules are the first two of the middle row; they change to the character drum (blank, A–Z, 0–9, signs,
+// colours) while small in frame, mid-flip. The rest slide in, the middle row from the right, the top row
+// down from above, the bottom row up from below. All flip in time until CUE, then each runs on (forward
+// only, at RUN flaps a second) to its own face, so they land one after another, and the wall holds.
+const ROW_PITCH = 74.4; // enclosure height, y -40.4 to 34
+const STRIPE = ['red', 'orange', 'yellow', 'green', 'blue', 'green', 'yellow', 'orange', 'red'].map((c) => 'c:' + c);
+const WALL_ROWS = [STRIPE, [...'BUILD ME!'].map((ch) => (ch === ' ' ? '' : ch)), STRIPE]; // top to bottom
+const SWAP_AT = 40.36; // mid-flip (the step at 40.2 s): the character drum on the first two, the joint's glow off
+const SLIDE = 0.9, SLIDE_FROM = 130;
+const slideStart = (r, c) => (r === 1 ? 40.6 + 0.22 * (c - 2) : r === 0 ? 41.9 + 0.18 * c : 42.3 + 0.18 * c);
+const CUE = 45, RUN = 22, N0 = Math.round(CUE / 0.6); // CUE falls on a step (75 x 0.6 s)
+function finalAlpha(t, target) {
+  if (t < CUE) return alphaAt(t);
+  let d = (((target - N0) % 52) + 52) % 52;
+  if (d < 12) d += 52; // every module turns a good way
+  const tau = t - CUE, ramp = 0.3;
+  const run = tau < ramp ? (RUN * tau * tau) / (2 * ramp) : RUN * (tau - ramp / 2);
+  return STEP * (N0 + Math.min(d, run));
+}
+
 // Camera keys: [time, azimuth (0 = front, 90 = motor side), elevation, what to frame, zoom (1 = fits it)].
 // The azimuth keeps turning one way, so the camera goes once round the module as it comes apart.
 // EXPLODED, HOME and JOINED are fixed boxes (worked out once: pulled apart, assembled, two joined), so the
 // camera holds steady while the parts rush back together and while the next module comes in.
 // HEADER looks straight along the gap between the modules to the boards at the back.
-const ALL = 'all', PAIR = 'pair', HEADER = 'header', JOINT_TOP = 'jointTop', EXPLODED = 'exploded', HOME = 'home', JOINED = 'joined';
+const ALL = 'all', PAIR = 'pair', HEADER = 'header', JOINT_TOP = 'jointTop', EXPLODED = 'exploded', HOME = 'home', JOINED = 'joined', WALL = 'wall';
 const KEYS = [
   [0, -58, 12, ALL, 1.05],
   [3, -38, 18, ALL, 0.95],
@@ -58,8 +80,9 @@ const KEYS = [
   [37, -366, 18, JOINED, 0.95],
   [38.4, -385, 44, JOINT_TOP, 1.3],
   [40, -392, 20, JOINED, 1],
-  [42.4, -360, 6, JOINED, 0.92],
-  [END, -360, 6, JOINED, 0.92],
+  [42.6, -372, 12, WALL, 1.4],
+  [46, -362, 6, WALL, 1.28],
+  [END, -360, 5, WALL, 1.28],
 ];
 
 // Captions: [from, to, text, smaller line].
@@ -73,7 +96,7 @@ const CAPTIONS = [
   [30, 33, 'The next module slides on'],
   [33.2, 36.3, 'The 5-pin header', 'its pins go into the next board’s socket as the lugs go home'],
   [37.4, 39.7, 'Three M3 tab screws'],
-  [40.4, 45.2, 'Two modules, one row'],
+  [48.2, 53.2, 'Modular by design'],
 ];
 
 const STYLE = `
@@ -141,6 +164,49 @@ export async function startFilm(rig) {
   settle({ explode: 1, pair: false, join: 0 }); fixed[EXPLODED] = frameOf(ALL);
   settle({ explode: 0, pair: false, join: 0 }); fixed[HOME] = frameOf(ALL);
   settle({ explode: 0, pair: true, join: 1 }); fixed[JOINED] = frameOf(PAIR);
+  // The wall: nine modules wide from the second module (one pitch left of this one), three rows high.
+  fixed[WALL] = { centre: fixed[HOME].centre.clone().add(new THREE.Vector3(PITCH * 3, 0, 0)), radius: 1.08 * Math.max(1.5 * ROW_PITCH, (9 * PITCH + 12) / 2 / (16 / 9)) };
+
+  // The finale's modules: copies of one module with the character drum, each with its own flaps' faces.
+  // Inside each, the parts nobody can see are left out, except on the right-hand end, whose motor wall shows.
+  const chars = await rig.makeModule();
+  const numberFaces = [rig.model.flaps, next.flaps].map((f) => ({ f, material: f.material, set: f.userData.flapSet }));
+  const wall = [];
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 9; c++) {
+      const target = ITEMS.indexOf(WALL_ROWS[r][c]);
+      if (r === 1 && c < 2) { wall.push({ mdl: c === 0 ? next : rig.model, target, fixed: true }); continue; }
+      const root = chars.root.clone();
+      const rotor = root.children.find((o) => o.name === 'rotor');
+      const flaps = rotor.children.find((o) => o.isInstancedMesh);
+      flaps.geometry = flaps.geometry.clone();
+      const mdl = { flaps, spin: rotor.children.find((o) => !o.isInstancedMesh), flangeSpin: root.children.find((o) => o.name === 'drumFlange').children[0] };
+      if (c < 8) for (const o of root.children) if (['board', 'wires', 'motor', 'hall', 'nuts', 'boardScrew'].includes(o.name)) o.visible = false;
+      const holder = new THREE.Group();
+      holder.add(root);
+      holder.visible = false;
+      rig.scene.add(holder);
+      wall.push({ mdl, holder, r, c, target });
+    }
+  }
+  function placeWall(t) {
+    const chars0 = chars.flaps;
+    for (const { f, material, set } of numberFaces) {
+      f.material = t < SWAP_AT ? material : [chars0.material[0], chars0.material[1], material[2]];
+      f.userData.flapSet = t < SWAP_AT ? set : chars0.userData.flapSet;
+    }
+    for (const w of wall) {
+      if (w.fixed) { if (t >= CUE) rig.pose(w.mdl, finalAlpha(t, w.target)); continue; }
+      const t0 = slideStart(w.r, w.c);
+      w.holder.visible = t >= t0;
+      if (!w.holder.visible) continue;
+      const out = SLIDE_FROM * (1 - smooth((t - t0) / SLIDE));
+      w.holder.position.set(PITCH * (w.c - 1) + (w.r === 1 ? out : 0), ROW_PITCH * (1 - w.r) + (w.r === 0 ? out : w.r === 2 ? -out : 0), 0);
+      rig.pose(w.mdl, finalAlpha(t, w.target));
+    }
+    // The floor's shadow goes down under the bottom row as the wall builds.
+    rig.floor.position.y = -37.45 - ROW_PITCH * smooth(span(t, SWAP_AT, 42.6));
+  }
   // Catmull-Rom through the keys' numbers, so the camera never stops at a key; from the join on, a key
   // repeated holds the camera still, and it eases into and out of the hold.
   const curve = (i, u, col) => {
@@ -192,8 +258,9 @@ export async function startFilm(rig) {
     frame(i, draw = true) {
       const t = i / FPS;
       gapNow = gapAt(t);
-      rig.set({ explode: explodeAt(t), alpha: alphaAt(t), pair: t >= PAIR_AT, gap: gapNow, join: t < 36.5 ? 0 : joinAt(t) });
+      rig.set({ explode: explodeAt(t), alpha: alphaAt(t), pair: t >= PAIR_AT, gap: gapNow, join: t < 36.5 ? 0 : joinAt(t), jointLit: t < SWAP_AT });
       rig.place();
+      placeWall(t);
       camera.parent?.updateMatrixWorld();
       parts.enclosure.parent.updateMatrixWorld(true);
       next.holder.updateMatrixWorld(true);

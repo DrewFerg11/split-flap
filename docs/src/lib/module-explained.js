@@ -203,6 +203,7 @@ export async function mountModule(root) {
   let fly = null; // camera transition
   // Two modules: the next one in the row joins this one's far side; the slider then joins them.
   let pair = false, join = 1, joining = false, next = null, nextLoading = null, joinGap = JOIN_GAP;
+  let jointLit = true; // the film turns the joint's glow off once the modules are joined
 
   const say = (text) => { status.textContent = text; };
   // The flaps travel with the drum; the access slot is part of the enclosure.
@@ -244,19 +245,19 @@ export async function mountModule(root) {
   // pin is, not on the drum.
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
   const zAxis = new THREE.Vector3(0, 0, 1);
-  function poseDrum(mdl) {
-    mdl.spin.rotation.z = -alpha;
-    mdl.flangeSpin.rotation.z = -alpha;
-    if (mdl.ringSpin) mdl.ringSpin.rotation.z = -alpha;
+  function poseDrum(mdl, a = alpha) {
+    mdl.spin.rotation.z = -a;
+    mdl.flangeSpin.rotation.z = -a;
+    if (mdl.ringSpin) mdl.ringSpin.rotation.z = -a;
     for (let k = 0; k < FLAPS; k++) {
-      const theta = REST + k * STEP - alpha;
+      const theta = REST + k * STEP - a;
       p.set(PIN_R * Math.cos(theta), PIN_R * Math.sin(theta), 0);
       q.setFromAxisAngle(zAxis, flapDirection(theta));
       mdl.flaps.setMatrixAt(k, m4.compose(p, q, one));
     }
     mdl.flaps.instanceMatrix.needsUpdate = true;
     // Only the faces that can show keep their printing (see restingFaces), so none peeks out from behind.
-    const faces = restingFaces(shownIndex(alpha));
+    const faces = restingFaces(shownIndex(a));
     showFaces(mdl.flaps, faces.front, faces.back);
   }
 
@@ -271,12 +272,13 @@ export async function mountModule(root) {
       const swap = (mat) => { const c = mat.clone(); b.enclosureMaterials.push(c); return c; };
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
     });
-    for (const { o, lit } of glow(named(b.parts.board, 'J1'), PINS)) o.material = lit;
+    b.joint = glow(named(b.parts.board, 'J1'), PINS);
     const pockets = new THREE.Mesh(pocketLinings(), materials.enclosure);
     pockets.name = 'pockets';
     b.parts.enclosure.add(pockets);
     // Double-sided, so the pocket's walls light inside it, not only its rim.
-    for (const { o, lit } of glow([pockets], TABS)) { lit.side = THREE.DoubleSide; o.material = lit; }
+    b.joint.push(...glow([pockets], TABS).map((g) => { g.lit.side = THREE.DoubleSide; return g; }));
+    b.pockets = pockets;
     b.holder = new THREE.Group();
     b.holder.add(b.root);
     scene.add(b.holder);
@@ -329,7 +331,7 @@ export async function mountModule(root) {
     parts.enclosure.visible = enclosureMode !== 'hidden';
     for (const mat of partMaterials.enclosure) clear(mat);
     parts.enclosure.traverse((o) => { if (o.isMesh) o.castShadow = !see; });
-    for (const { o, plain, lit } of joint) o.material = pair ? lit : plain;
+    for (const { o, plain, lit } of joint) o.material = pair && jointLit ? lit : plain;
     if (next) {
       // The next module, PITCH along the axis (to the left), slides on and then gets its tab screws.
       next.holder.visible = pair;
@@ -338,6 +340,8 @@ export async function mountModule(root) {
       next.parts.tabScrews.position.y = out;
       next.parts.tabScrewBottom.position.y = -out;
       poseDrum(next);
+      for (const { o, plain, lit } of next.joint) o.material = jointLit ? lit : plain;
+      next.pockets.visible = jointLit;
       next.parts.enclosure.visible = enclosureMode !== 'hidden';
       for (const mat of next.enclosureMaterials) clear(mat);
       next.parts.enclosure.traverse((o) => { if (o.isMesh) o.castShadow = !see; });
@@ -614,8 +618,12 @@ export async function mountModule(root) {
         if ('pair' in s) pair = s.pair;
         if ('join' in s) join = s.join;
         if ('gap' in s) joinGap = s.gap;
+        if ('jointLit' in s) jointLit = s.jointLit;
       },
       loadNext: async () => (next = await (nextLoading ||= loadNext())),
+      // A module with the real character drum (blank, A–Z, 0–9, signs, colours), for the film's finale.
+      makeModule: async () => { const c = await buildModule({ size }); inEnclosureColour(c.materials); return c; },
+      model, scene, pose: poseDrum,
       place: layout,
       draw: () => renderer.render(scene, camera),
       resize,
