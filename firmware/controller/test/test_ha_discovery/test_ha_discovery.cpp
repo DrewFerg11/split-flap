@@ -16,6 +16,7 @@ static void test_discovery_types() {
     const bool writable = i >= 2;
     JsonDocument options, actual, expected;
     options["icon"] = "mdi:train";
+    options["help"] = "shown on the web page only";
     discover(actual.to<JsonObject>(), types[i], device, "example", "Example", readable, writable,
              options.as<JsonObjectConst>());
     deserializeJson(expected, R"({

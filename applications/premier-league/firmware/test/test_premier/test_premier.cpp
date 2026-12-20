@@ -1,4 +1,5 @@
 #include <unity.h>
+#include <algorithm>
 
 #include <cstdlib>
 #include <fstream>
@@ -292,6 +293,13 @@ static void test_table_view() {
   board = render(data, {Mode::table, Stat::points, 0, 3, 0}, 6, &pages);
   TEST_ASSERT_EQUAL(4, pages);
   TEST_ASSERT_EQUAL_STRING(flapName(data.standings[15].team), board[1][0].c_str());
+  // Without a header row every row is a club: 3 rows show 3 clubs, and 20 clubs take 7 pages.
+  View clubs{Mode::table, Stat::points, 0, 0, 0};
+  clubs.header = false;
+  board = render(data, clubs, 3, &pages);
+  TEST_ASSERT_EQUAL(7, pages);
+  TEST_ASSERT_EQUAL_STRING(flapName(data.standings[0].team), board[0][0].c_str());
+  TEST_ASSERT_EQUAL_STRING(flapName(data.standings[2].team), board[2][0].c_str());
 }
 
 static void test_live_view() {
@@ -322,6 +330,102 @@ static void test_live_view() {
   // The flash ends and the status row goes back to the half and minute.
   board = render(data, {Mode::automatic, Stat::points, 0, 0, now + FLASH_SECONDS}, 21);
   assertRow(board[1], "1ST HALF", "3", "0");
+  // Today's game lists every game today, in play or still to come, and choosing one shows just it.
+  const auto choices = todaysGameLabels(data, now);
+  TEST_ASSERT_EQUAL(5, choices.size());
+  TEST_ASSERT_EQUAL_STRING("BRENTFORD v NEWCASTLE", choices[0].c_str());
+  const uint16_t later = todaysGameHome(data, now, choices[1]);
+  TEST_ASSERT_EQUAL(live[1].home, later);
+  View one{Mode::live, Stat::points, 0, 0, now};
+  one.game = later;
+  board = render(data, one, 21);
+  assertRow(board[1], "KICK OFF", "15", ":00");
+  assertRow(board[2], "BOURNEMOUTH", "", "");
+  TEST_ASSERT_EQUAL(0, todaysGameHome(data, now + 24 * HOUR, choices[0]));   // not a game tomorrow
+  // Between feed updates the minute counts on with the clock, at most MINUTE_LEAD ahead, and can move in steps.
+  const Match &first = *std::find_if(data.matches.begin(), data.matches.end(),
+                                     [&](const Match &m) { return m.home == live[0].home && m.away == live[0].away; });
+  TEST_ASSERT_EQUAL(30, shownMinute(first, now + 59, 1));
+  TEST_ASSERT_EQUAL(32, shownMinute(first, now + 150, 1));
+  TEST_ASSERT_EQUAL(30 + MINUTE_LEAD, shownMinute(first, now + 3600, 1));
+  TEST_ASSERT_EQUAL(30, shownMinute(first, now + 150, 5));
+  // A yellow card (ESPN's count) shows the yellow flap on the club's free left digit for FLASH_SECONDS,
+  // without a status-row flash; a repeat of the same count adds nothing.
+  // The first ESPN snapshot is a baseline: started mid-match with bookings already made, nothing flashes.
+  Matches cards{live[0]};
+  cards[0].homeYellows = 2;
+  TEST_ASSERT_TRUE(mergeCards(data, cards, now + MINUTE));
+  board = render(data, {Mode::live, Stat::points, 0, 0, now + MINUTE + 5}, 21);
+  assertRow(board[2], "BRENTFORD", "", "1");
+  TEST_ASSERT_EQUAL(0, data.yellows.size());
+  cards[0].awayYellows = 1;                   // a new booking after the baseline flashes
+  TEST_ASSERT_TRUE(mergeCards(data, cards, now + 2 * MINUTE));
+  TEST_ASSERT_FALSE(mergeCards(data, cards, now + 3 * MINUTE));
+  board = render(data, {Mode::live, Stat::points, 0, 0, now + 2 * MINUTE + 5}, 21);
+  assertRow(board[3], "NEWCASTLE", "c:yellow", "0");
+  TEST_ASSERT_EQUAL_STRING("1ST HALF", board[1][0].c_str());
+  board = render(data, {Mode::live, Stat::points, 0, 0, now + 2 * MINUTE + FLASH_SECONDS}, 21);
+  assertRow(board[3], "NEWCASTLE", "", "0");
+  // One rule for both ESPN paths: premierleague.com -> ESPN fallback -> premierleague.com again. The
+  // fallback's first counts are a baseline too, premierleague.com's games (no yellows) keep them, and the
+  // next booking flashes once.
+  {
+    Data fallback;
+    merge(fallback, {live[1]}, now);                       // a premierleague.com game, no yellows
+    Match espn = live[1];
+    espn.phase = Phase::firstHalf;
+    espn.minute = 10;
+    espn.homeGoals = espn.awayGoals = 0;
+    espn.homeYellows = 2;
+    espn.cardsSeen = true;
+    merge(fallback, {espn}, now + MINUTE);                 // ESPN scores: baseline, no flash
+    TEST_ASSERT_EQUAL(0, fallback.yellows.size());
+    Match pulse = espn;
+    pulse.homeYellows = 0;
+    pulse.cardsSeen = false;
+    pulse.minute = 12;
+    merge(fallback, {pulse}, now + 2 * MINUTE);            // back on premierleague.com: counts kept
+    TEST_ASSERT_EQUAL(0, fallback.yellows.size());
+    espn.homeYellows = 3;
+    TEST_ASSERT_TRUE(mergeCards(fallback, {espn}, now + 3 * MINUTE));
+    TEST_ASSERT_EQUAL(1, fallback.yellows.size());
+  }
+  // A fallback snapshot identical to the cached game but for the ESPN baseline (zero bookings) still sets it,
+  // so the first booking afterwards flashes.
+  {
+    Data same;
+    Match pulse = live[1];
+    pulse.phase = Phase::firstHalf;
+    pulse.minute = 10;
+    pulse.homeGoals = pulse.awayGoals = 0;
+    merge(same, {pulse}, now);
+    Match espn = pulse;
+    espn.cardsSeen = true;                                 // otherwise identical, zero yellows
+    merge(same, {espn}, now + 15);
+    TEST_ASSERT_TRUE(same.matches[0].cardsSeen);
+    espn.awayYellows = 1;
+    merge(same, {espn}, now + 30);
+    TEST_ASSERT_EQUAL(1, same.yellows.size());
+  }
+  // Yellow cards have their own list: a flood of them leaves the goal and red-card history alone.
+  const size_t history = data.events.size();
+  for (int i = 2; i <= 40; ++i) {
+    cards[0].awayYellows = i;
+    mergeCards(data, cards, now + 3 * MINUTE + i);
+  }
+  TEST_ASSERT_EQUAL(history, data.events.size());
+  TEST_ASSERT_LESS_OR_EQUAL(24, data.yellows.size());   // capped like the event log
+  // A red card: RED CARD flashes on the status row, and the club's free left digit shows the red flap
+  // for the rest of the game.
+  live[0].minute = 41;
+  live[0].awayReds = 1;
+  merge(data, live, now + 11 * MINUTE);
+  board = render(data, {Mode::live, Stat::points, 0, 0, now + 11 * MINUTE}, 21);
+  assertRow(board[1], "RED CARD", "4", "1");
+  assertRow(board[3], "NEWCASTLE", "c:red", "0");
+  board = render(data, {Mode::live, Stat::points, 0, 0, now + 11 * MINUTE + FLASH_SECONDS}, 21);
+  assertRow(board[1], "1ST HALF", "4", "1");
+  assertRow(board[3], "NEWCASTLE", "c:red", "0");
   // A board too short for every game pages through them.
   render(data, {Mode::live, Stat::points, 0, 0, now}, 7, &pages);
   TEST_ASSERT_EQUAL(3, pages);
@@ -335,9 +439,10 @@ static void test_single_game_event_log() {
   merge(data, {game(Phase::secondHalf, 58, 1, 1, 0, 1)}, SAT_1230 + 75 * MINUTE);
   merge(data, {game(Phase::secondHalf, 64, 2, 1, 0, 1)}, SAT_1230 + 81 * MINUTE);
   const auto board = render(data, {Mode::live, Stat::points, 0, 0, SAT_1230 + 90 * MINUTE}, 21);
-  assertRow(board[1], "2ND HALF", "6", "4");
+  // The feed said 64' nine minutes before this render: the display counts on, at most MINUTE_LEAD ahead.
+  assertRow(board[1], "2ND HALF", "6", "7");
   assertRow(board[2], "LIVERPOOL", "", "2");
-  assertRow(board[3], "ARSENAL", "", "1");
+  assertRow(board[3], "ARSENAL", "c:red", "1");   // their red card stays on the free left digit
   assertRow(board[4], "|divider", "|divider", "|divider");
   assertRow(board[5], "GOAL!", "2", "3");
   assertRow(board[6], "LIVERPOOL", "", "");

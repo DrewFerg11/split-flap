@@ -55,7 +55,7 @@ static void printStatus(uint8_t addr, const Status &s) {
   if (s.flags & F_HOMED) snprintf(flap, sizeof flap, "flap %5.2f", s.flapX100 / 100.0f);
   else                   snprintf(flap, sizeof flap, "not homed ");
   Console.printf("[%u] %-6s %s  count %7ld  duty %4d%%  I %4u mA (peak %u)  hall %s  enum %d%s\n",
-                addr, s.mode < 6 ? MODE_NAMES[s.mode] : "?", flap, (long)s.count, s.duty, s.mA, s.peakmA,
+                addr, s.mode < sizeof MODE_NAMES / sizeof MODE_NAMES[0] ? MODE_NAMES[s.mode] : "?", flap, (long)s.count, s.duty, s.mA, s.peakmA,
                 (s.flags & F_HALL) ? "MAGNET" : "-", (s.flags & F_ENUM) ? 1 : 0,
                 (s.flags & F_FRESH) ? "  [default settings]" : "");
 }
@@ -269,8 +269,7 @@ static void handle(const std::string &raw) {
       Console.println("usage: map <address> <row> <column>");
       return;
     }
-    Frame reply;
-    if (!sfctl::request(address, C_IDENT, reply)) { Console.println("No module reply"); return; }
+    // mapModule() pings the module for its UID; no identify here, since identify turns the drum.
     const char *failure = sfctl::web::mapModule(address, row, column);
     Console.println(failure ? failure : "UID mapping saved; restart to apply");
     return;

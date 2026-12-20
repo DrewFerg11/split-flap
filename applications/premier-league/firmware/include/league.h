@@ -30,10 +30,13 @@ struct Match {
   int minute = -1;              // total minute including stoppage time; -1 when unknown
   int homeGoals = -1, awayGoals = -1;
   int homeReds = 0, awayReds = 0;
+  int homeYellows = 0, awayYellows = 0;  // ESPN only: premierleague.com's match list has no yellow cards
+  bool cardsSeen = false;                // the first ESPN yellow counts arrived (a baseline: they don't flash)
+  time_t minuteAt = 0;                   // when 'minute' last changed; the display counts on from it
 };
 using Matches = std::vector<Match>;
 
-enum class EventKind : uint8_t { goal, noGoal, redCard };
+enum class EventKind : uint8_t { goal, noGoal, redCard, yellowCard };
 struct Event {
   EventKind kind;
   uint16_t home, away;  // the game
@@ -48,6 +51,7 @@ struct Data {
   bool tableLive = false;
   std::vector<Standing> standings;
   Matches matches;            // by kickoff
+  std::vector<Event> yellows;  // recent yellow cards, apart from 'events' so they don't push goals out of the log
   std::vector<Event> events;  // oldest first
 };
 
@@ -86,11 +90,25 @@ struct View {
   uint16_t highlight = 0;  // premierleague.com team ID, 0 for none
   unsigned page = 0;
   time_t now = 0;
+  bool header = true;      // false: row 1 has club drums like the rest, and every row shows a club
+  uint16_t game = 0;       // live mode: only today's game with this home club (0, or none today: every game)
+  int minuteStep = 1;      // live mode: the minute shown moves in steps of this many minutes (1, 5, 10)
 };
 // Every row of the board for one page; 'pages' receives the page count of the view shown.
 std::vector<Row> render(const Data &data, const View &view, uint16_t rows, unsigned *pages = nullptr);
 std::array<std::string, 2> digits(int value);
 bool onDrum(const std::string &item, bool header, unsigned column);
+// Today's games as "HOME v AWAY" (flap names), finished, in play and to come, and the home club of the one with
+// that label (0: no such game today).
+std::vector<std::string> todaysGameLabels(const Data &data, time_t now);
+uint16_t todaysGameHome(const Data &data, time_t now, const std::string &label);
+// Yellow-card counts from ESPN for games already known (premierleague.com's match list has none). A rise
+// records a yellow-card event. Returns true when anything changed.
+bool mergeCards(Data &data, const Matches &incoming, time_t now);
+// The minute shown for a game in play: the feed's minute, counted on with the clock between updates (at most
+// MINUTE_LEAD ahead of the feed), in steps of 'step' minutes. -1 when unknown.
+int shownMinute(const Match &game, time_t now, int step);
+inline constexpr int MINUTE_LEAD = 3;
 
 inline constexpr unsigned FLASH_SECONDS = 30;  // how long GOAL!, NO GOAL and RED CARD stay on a status row
 

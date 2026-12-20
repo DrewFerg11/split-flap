@@ -35,6 +35,8 @@ struct Entity {
   JsonDocument options;
   std::string lastState;
   bool published = false;
+  Entities::OptionsGetter optionsGet;   // dynamic select choices
+  bool rediscover = false;              // options changed: publish its discovery again
 };
 struct Profile {
   char host[128] = "";
@@ -69,10 +71,24 @@ bool writable(const Entity &entity) {
 
 void refreshValues() {
   std::vector<std::string> next(registry.size());
-  for (size_t i = 0; i < registry.size(); ++i)
+  std::vector<std::vector<std::string>> choices(registry.size());
+  for (size_t i = 0; i < registry.size(); ++i) {
     if (registry[i].get && registry[i].type != Type::update) next[i] = registry[i].get();
-  std::lock_guard<std::mutex> guard(valuesLock);
+    if (registry[i].optionsGet) choices[i] = registry[i].optionsGet();
+  }
+  std::lock_guard<std::mutex> guard(valuesLock);   // controls() and command() read options under it
   values.swap(next);
+  for (size_t i = 0; i < registry.size(); ++i) {
+    auto &entity = registry[i];
+    if (!entity.optionsGet || choices[i].empty()) continue;
+    auto current = entity.options["options"].as<JsonArrayConst>();
+    bool same = current.size() == choices[i].size();
+    for (size_t k = 0; same && k < choices[i].size(); ++k) same = choices[i][k] == (current[k] | "");
+    if (same) continue;
+    auto list = entity.options["options"].to<JsonArray>();
+    for (const auto &choice : choices[i]) list.add(choice);
+    entity.rediscover = true;
+  }
 }
 
 template<typename Item>
@@ -307,6 +323,12 @@ bool Entities::add(Type type, const char *id, const char *name, Getter get, Sett
   return true;
 }
 
+bool Entities::dynamicOptions(const char *id, OptionsGetter get) {
+  for (auto &entity : registry)
+    if (entity.id == id && entity.type == Type::select) { entity.optionsGet = std::move(get); return true; }
+  return false;
+}
+
 void addControllerEntities(Runtime &runtime) {
   auto &entities = runtime.ha();
   entities.add(Type::sensor, "status", "Status", [] { return mode; });
@@ -367,8 +389,11 @@ void addControllerEntities(Runtime &runtime) {
     serializeJson(document, result);
     return result;
   }, [](const std::string &command) { if (command == "INSTALL") ota::install(); });
-  entities.add(Type::button, "home", "Home all");
-  entities.add(Type::button, "stop", "Stop all");
+  options.clear();
+  options["help"] = "Turns every module to its home flap.";
+  entities.add(Type::button, "home", "Home all", {}, {}, options.as<JsonObjectConst>());
+  options["help"] = "Stops every module where it is.";
+  entities.add(Type::button, "stop", "Stop all", {}, {}, options.as<JsonObjectConst>());
   options.clear();
   options["entity_category"] = "config";
   entities.add(Type::button, "scan", "Scan", {}, {}, options.as<JsonObjectConst>());
@@ -377,10 +402,13 @@ void addControllerEntities(Runtime &runtime) {
     size_t count = 0;
     if (const char *why = modulefw::queueOutdated(count)) Console.printf("Update modules: %s\n", why);
   }, options.as<JsonObjectConst>());
+  options.clear();
+  options["help"] = "Stops the app moving modules, for testing by hand. Cleared by a restart.";
   entities.add(Type::toggle, "pause", "Pause updates",
-               [&runtime] { return runtime.automaticUpdatesPaused() ? "ON" : "OFF"; });
+               [&runtime] { return runtime.automaticUpdatesPaused() ? "ON" : "OFF"; }, {}, options.as<JsonObjectConst>());
   options.clear();
   options["max"] = 255;
+  options["help"] = "Spells text from row 1, column 1, wrapping at the row's end. Characters not on a drum are skipped.";
   entities.add(Type::text, "text", "Display text", {}, {}, options.as<JsonObjectConst>());
   device.id = id;
   appFirst = registry.size();
@@ -514,6 +542,16 @@ bool serviceConsole(Runtime &runtime, bool &stopCycle) {
     if (publish(discoveryTopic(entity.type, device.id, entity.id), std::move(payload))) ++nextDiscovery;
     return interrupts;
   }
+  for (auto &entity : registry) {   // a select whose choices changed
+    if (!entity.rediscover) continue;
+    JsonDocument document;
+    discover(document.to<JsonObject>(), entity.type, device, entity.id, entity.name,
+             bool(entity.get), writable(entity), entity.options.as<JsonObjectConst>());
+    std::string payload;
+    serializeJson(document, payload);
+    if (publish(discoveryTopic(entity.type, device.id, entity.id), std::move(payload))) entity.rediscover = false;
+    return interrupts;
+  }
   static uint32_t lastState = 0;
   if (now - lastState < 50) return interrupts;
   lastState = now;
@@ -557,7 +595,7 @@ void controls(JsonObject output) {
     item["writable"] = writable(entity);
     if (entity.get && i < values.size()) item["value"] = values[i];
     const auto options = entity.options.as<JsonObjectConst>();
-    for (const char *key : {"options", "min", "max", "step", "unit_of_measurement", "device_class"})
+    for (const char *key : {"options", "min", "max", "step", "unit_of_measurement", "device_class", "help"})
       if (!options[key].isNull()) item[key] = options[key];
   }
 }
@@ -566,6 +604,7 @@ const char *command(const std::string &id, const std::string &value) {
   const auto entity = std::find_if(registry.begin(), registry.end(), [&](const Entity &e) { return e.id == id; });
   if (entity == registry.end() || entity->type == Type::update) return "No such control";
   if (!writable(*entity)) return "This control is read-only";
+  std::unique_lock<std::mutex> guard(valuesLock);   // dynamic options change on the console task
   const auto options = entity->options.as<JsonObjectConst>();
   switch (entity->type) {
     case Type::button:
@@ -597,6 +636,7 @@ const char *command(const std::string &id, const std::string &value) {
     default:
       break;
   }
+  guard.unlock();
   const bool toDisplay = id == "text";
   if (toDisplay && !busPowered()) return "Display off";
   if (!enqueue(toDisplay ? display : commands, new Command{id, value})) return "Controller busy, try again";

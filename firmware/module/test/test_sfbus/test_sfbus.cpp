@@ -140,7 +140,7 @@ static void test_gap_of_exactly_gap_ms_is_kept() {
 }
 
 static void test_name_tables_match_enums() {
-  TEST_ASSERT_EQUAL(M_TEST + 1, sizeof MODE_NAMES / sizeof MODE_NAMES[0]);
+  TEST_ASSERT_EQUAL(M_IDENT + 1, sizeof MODE_NAMES / sizeof MODE_NAMES[0]);
   TEST_ASSERT_EQUAL(T_BACKWARDS + 1, sizeof STOP_NAMES / sizeof STOP_NAMES[0]);
   for (int k = 0; k < K_COUNT; k++) {
     TEST_ASSERT_NOT_NULL(KEY_NAMES[k]);

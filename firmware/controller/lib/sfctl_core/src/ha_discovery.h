@@ -41,6 +41,7 @@ struct Device {
 inline void discover(JsonObject out, Type type, const Device &device, const std::string &object,
                      const std::string &name, bool readable, bool writable, JsonObjectConst options = {}) {
   out.set(options);
+  out.remove("help");   // the web page's one-line explanation; not a Home Assistant discovery field
   const std::string base = baseTopic(device.id);
   out["name"] = name;
   out["unique_id"] = device.id + "_" + object;

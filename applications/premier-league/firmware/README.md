@@ -37,6 +37,11 @@ After that, the controller's daily update check follows this app's releases.
 | **fixtures** | FIXTURES | the day, then home with the kick-off time and away |
 | **auto** (default) | | **live** from 15 minutes before a kick-off until about half an hour after the last whistle, otherwise **table** |
 
+* The minute counts on with the clock between feed updates (at most 3 minutes ahead of the feed, which
+  corrects it). **Minute updates** can move it in steps of 5 or 10 minutes instead.
+* A club with a red card shows the red flap on its free left digit for the rest of the game; a yellow card
+  shows the yellow flap there for 30 seconds. premierleague.com's match list has no yellow cards, so in a
+  live window the app reads them from ESPN's scoreboard every 30 seconds.
 * Goals, goals ruled out and red cards flash GOAL!, NO GOAL or RED CARD and the minute on the
   game's status row for 30 seconds. They come from changes in the score and red-card counts, so a
   revised or re-issued event can't flash twice. The single-game event log lists the events the
@@ -58,6 +63,9 @@ On the web UI's **App** page (as controls, or under **Settings JSON**), or as Ho
 | `stat` | `points`, `gd`, `gf`, `ga`, `played` | Premier League table stat |
 | `highlight` | a club as printed on its flap, or `""` | Highlight team |
 | `paused` | `true` stops the app moving modules | Pause updates (controller) |
+| `header` | `true` (row 1 has the header drums), `false` (row 1 has club drums: every row shows a club) | Header row |
+| `game` | one of today's games as `"HOME v AWAY"` (finished, in play or to come), or `""` for every game in the live window | Today's game (lists today's games) |
+| `minuteStep` | `1`, `5`, `10` | Minute updates |
 
 The same page shows `source` (the feed in use), `updated` and `gamesLive`, also published to Home
 Assistant as sensors.

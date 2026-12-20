@@ -44,6 +44,7 @@ using hw::millis;
 static const uint32_t REPLY_DELAY_US = 500;    // let the host turn its transceiver round
 static const uint32_t SETTLE_MS     = 200;
 static const uint32_t DRIVE_MAX_MS  = 10000;
+static const uint32_t IDENT_MAX_MS  = 20000;   // an identify turn takes ~5 s; past this it stops whatever the encoder says
 static const uint32_t ILIM_HOLD_MS  = 250;
 
 template <typename T> static T clampTo(T v, T lo, T hi) { return v < lo ? lo : (v > hi ? hi : v); }
@@ -75,6 +76,7 @@ static uint32_t milliamps = 0, peakmA = 0, overSince = 0;
 static int      testStage = 0;
 static uint32_t testT0 = 0;
 static int32_t  testC0 = 0, testC1 = 0;
+
 
 static volatile bool     hallHit = false;
 static volatile int32_t  hallRaw = 0;
@@ -303,7 +305,25 @@ static void handle(const Frame &f) {
     case C_TEST:
       if (mode == M_IDLE) { mode = M_TEST; testStage = 1; testT0 = millis(); testC0 = enc(); stopReason = R_NONE; setDuty(30); }
       break;
-    case C_IDENT: identUntil = millis() + 3000; break;
+    case C_IDENT:
+      identUntil = millis() + 3000;
+      // One forward drum revolution at the slow-zone duty: every flap goes past and the same flap shows again, so the display
+      // and the homed count are unchanged. Never interrupts a move: then it only blinks.
+      if (mode == M_IDLE) {
+        // Homed: the calibrated position of the flap showing now, one revolution on, so repeated turns can't
+        // add up stopping errors. Not homed: one revolution from here.
+        if (homed) {
+          const int flap = motion::wrapFlap((int)lroundf(currentFlap()), cfg[K_FLAPS]);
+          target = motion::flapTarget(hallZero, cfg[K_FOFF], cfg[K_CPR], cfg[K_FLAPS], 0, flap,
+                                      motion::countAdd(enc(), cfg[K_CPR] / 2));
+          targetFlap = flap;
+        } else {
+          target = motion::countAdd(enc(), cfg[K_CPR]);
+          targetFlap = 255;
+        }
+        startMotion(M_IDENT, cfg[K_SLOW]);
+      }
+      break;
     default: return;
   }
   if (mine) replyStatus(f.cmd);
@@ -356,7 +376,7 @@ void loop() {
     adcMs = now;
     uint32_t mA = hw::adcRead() * 10000u / 4095u;   // 12-bit, 3.3 V / 0.33 ohm full scale
     milliamps = (milliamps * 3 + mA) / 4;
-    bool running = mode == M_DRIVE || mode == M_MOVE || mode == M_HOMING;
+    bool running = mode == M_DRIVE || mode == M_MOVE || mode == M_HOMING || mode == M_IDENT;
     if (running && milliamps > peakmA) peakmA = milliamps;
     if (running && cfg[K_ILIM] > 0 && milliamps > (uint32_t)cfg[K_ILIM]) {
       if (!overSince) overSince = now;
@@ -397,10 +417,18 @@ void loop() {
     if (now - moveStartMs > DRIVE_MAX_MS) stopNow(R_TIMEOUT);
   } else if (mode == M_TEST) {
     testStep(now);
+  } else if (mode == M_IDENT) {
+    // The slow-zone duty throughout. Stops at the brake lead without learning from it: the lead is tuned for
+    // moves at the fast duty. The time limit holds even if the count runs the wrong way (swapped encoder
+    // phases), which neither the target nor the stall watchdog would catch.
+    // The brake lead is learnt at the fast duty; the drum runs on less at the slow duty, so scale it down.
+    const int32_t lead = cfg[K_FAST] > 0 ? cfg[K_LEAD] * cfg[K_SLOW] / cfg[K_FAST] : cfg[K_LEAD];
+    if (now - moveStartMs > IDENT_MAX_MS) stopNow(R_TIMEOUT);
+    else if (motion::countDiff(target, c) <= lead) settle(S_STOP, now);
   }
 
   // stall watchdog
-  if (mode == M_DRIVE || mode == M_MOVE || mode == M_HOMING) {
+  if (mode == M_DRIVE || mode == M_MOVE || mode == M_HOMING || mode == M_IDENT) {
     if (c != lastSeenCount) { lastSeenCount = c; lastMoveMs = now; }
     else if (now - moveStartMs > 400 && now - lastMoveMs > (uint32_t)cfg[K_STALL]) stopNow(R_STALL);
   }

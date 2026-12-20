@@ -4,7 +4,8 @@
 
 namespace epl {
 
-enum class Feed : uint8_t { pulseStandings, pulseMatches, espnStandings, espnMatches };
+// espnCards: the ESPN scoreboard read only for yellow cards, next to premierleague.com's games.
+enum class Feed : uint8_t { pulseStandings, pulseMatches, espnStandings, espnMatches, espnCards };
 
 struct Fetch {
   bool ok = false;

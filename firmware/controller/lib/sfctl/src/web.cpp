@@ -18,6 +18,7 @@
 #include <freertos/queue.h>
 #include <array>
 #include <atomic>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <utility>
@@ -66,7 +67,7 @@ struct Job {
   uint32_t id = 0;
   uint8_t address = 0, flap = 0;
   uint16_t row = 0, column = 0;  // Kind::map: the cell to bind the module's UID to
-  String uid;                     // Kind::map / moduleErase: the module the caller saw at address (empty = whoever is there)
+  String uid;                     // map / moduleErase / module actions: the module the caller saw at address (empty = whoever is there)
   Action action = Action::invalid;
   String content;
   String path;
@@ -266,6 +267,7 @@ esp_err_t statusPage(httpd_req_t *request, const Snapshot &current) {
   if (now.synced) doc["epoch"] = now.epoch;
   if (app) {
     doc["app"] = app->name();
+    doc["appTitle"] = app->title();
     doc["appSettings"] = app->hasWebSettings();
     doc["appStarterBoard"] = app->starterBoard() != nullptr;
   }
@@ -281,9 +283,14 @@ String modulesJson(const Snapshot &current, const String &board) {
   JsonDocument layout, doc;
   deserializeJson(layout, board);
   JsonObjectConst cells[MAX_ADDR + 1];
+  // "enum": "right" in board.json: the ENUM chain enters each row at its last column, so position 1 is there.
+  const bool fromRight = layout["enum"] == "right";
+  std::map<unsigned, unsigned> lastColumn;   // row -> its highest column
   for (JsonObjectConst cell : layout["cells"].as<JsonArrayConst>()) {
     const auto address = cell["address"].as<unsigned>();
     if (address && address <= MAX_ADDR && cell["uid"].isUnbound()) cells[address] = cell;
+    auto &last = lastColumn[cell["row"].as<unsigned>()];
+    last = std::max(last, cell["column"].as<unsigned>());
   }
   auto list = doc.to<JsonArray>();
   for (int a = 1; a <= MAX_ADDR; ++a) {
@@ -306,7 +313,11 @@ String modulesJson(const Snapshot &current, const String &board) {
     addPosition(item, position);
     if (module.enumPosition >= 0) {
       item["enumPosition"] = module.enumPosition + 1;
-      if (!mapped.isNull()) item["enumMismatch"] = mapped["column"].as<unsigned>() != unsigned(module.enumPosition + 1);
+      if (!mapped.isNull()) {
+        const unsigned column = mapped["column"], row = mapped["row"];
+        const unsigned expected = fromRight ? lastColumn[row] + 1 - column : column;
+        item["enumMismatch"] = expected != unsigned(module.enumPosition + 1);
+      }
     }
     if (module.hasUid) {
       char uid[27];
@@ -726,6 +737,9 @@ esp_err_t writeRoute(httpd_req_t *request) {
         if (!doc["flap"].is<uint8_t>() || doc["flap"].as<uint8_t>() >= 64) return error(request, "Invalid flap");
         work->flap = doc["flap"];
       }
+      // Optional: the module the caller saw at this address. Checked when the job runs (sameModule).
+      if (!doc["uid"].isUnbound() && !doc["uid"].is<const char *>()) return error(request, "Expected uid as a string");
+      work->uid = doc["uid"] | "";
     }
   } else if (!isPut && !strcmp(path, "/api/modules/scan")) {
     work->action = Action::scan;
@@ -932,6 +946,8 @@ const char *takeAction(const Job &work, JsonObject result) {
     return nullptr;
   }
   const auto address = work.address;
+  // Placement may have given the address to another module since the caller looked: act only on that one.
+  if (const char *why = sameModule(address, work.uid)) return why;
   if (work.action != Action::stop && !sfctl::restoreIfReset(address)) return "Saved module settings are pending";
   Status status{};
   uint8_t command = C_IDENT;

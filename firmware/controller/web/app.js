@@ -83,7 +83,7 @@ async function readStatus() {
   element("connection").textContent = s.wifi ? `${s.hostname}.local · ${s.ip}` : "Wi-Fi offline";
   element("unlock").hidden = !s.adminEnabled;
   element("app-link").hidden = !s.app;
-  element("app-title").textContent = s.app ? `App: ${s.app}` : "App";
+  element("app-title").textContent = s.appTitle || s.app || "App";
   const uptime = Math.floor(s.uptimeMs / 1000);
   const facts = [
     ["Firmware", s.project && s.project !== "controller" ? `${s.project} ${s.build} · controller ${s.controllerVersion}`
@@ -147,6 +147,7 @@ function assignTools(m) {
 
 // Module firmware versions are numeric: major, minor, patch and release candidate in one byte each (255 = final).
 function versionText(version) {
+  if (version > 0 && version < 0x100) return `dev ${version}`;   // 0.0.0-rc.N: a development build
   const release = `${version >>> 24}.${(version >>> 16) & 255}.${(version >>> 8) & 255}`;
   const candidate = version & 255;
   return `${release}${candidate === 255 ? "" : `-rc.${candidate}`}`;
@@ -185,6 +186,12 @@ function moduleFirmware(module) {
 }
 
 function renderModules(modules) {
+  // Board order: by row, then column; modules without a cell after them, by address.
+  const place = (m) => [m.row ?? Infinity, m.column ?? Infinity, m.address];
+  modules = modules.slice().sort((a, b) => {
+    const [x, y] = [place(a), place(b)];
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+  });
   const rows = modules.map((m) => {
     const row = node("tr");
     const seen = m.lastSeenMsAgo === undefined ? "—" : `${Math.floor(m.lastSeenMsAgo / 1000)}s ago`;
@@ -355,7 +362,16 @@ function sendImage(file) {
   });
 }
 
-function renderLayout(board) {
+// Each cell offers its own drum's flaps (from board.json, so whatever app is installed); choosing one moves the
+// module showing that cell there. The app would undo a manual move, so every move pauses it first (it may have
+// been resumed on the App page since the last one).
+async function moveCell(module, flap, label) {
+  await api("/api/controls/pause", "POST", { value: "ON" });
+  await job(`/api/modules/${module.address}/flap`, "POST", { flap, uid: module.uid ?? undefined });
+  notice(`Row ${module.row}, column ${module.column}: ${label}. The app is paused; untick Pause updates on the App page to resume.`);
+}
+
+function renderLayout(board, modules = []) {
   const rows = new Map();
   const cells = (board.cells || []).slice().sort((a, b) => a.row - b.row || a.column - b.column);
   for (const cell of cells) {
@@ -367,7 +383,17 @@ function renderLayout(board) {
     }
     const tile = node("div", `Col ${cell.column} · ${cell.drum}`);
     tile.className = "cell";
-    tile.append(node("small", `Module ${cell.address}`));
+    const module = modules.find((m) => m.known && m.row === cell.row && m.column === cell.column);
+    const items = board.drums?.[cell.drum] || [];
+    const picker = node("select");
+    picker.setAttribute("aria-label", `Flap for row ${cell.row}, column ${cell.column}`);
+    items.forEach((item, flap) => picker.append(new Option(`${flap} · ${item === "" ? "(blank)" : item}`, flap)));
+    if (module && module.flap !== undefined && items.length) picker.value = String(Math.round(module.flap) % items.length);
+    picker.disabled = !module || !module.homed || !items.length;
+    picker.addEventListener("change", () => action(picker, () =>
+      moveCell(module, Number(picker.value), picker.selectedOptions[0].textContent)));
+    tile.append(picker, node("small", module ? `Module ${module.address}${module.homed ? "" : " · not homed"}`
+      : `Module ${cell.address ?? "?"} · not found`));
     rows.get(cell.row).append(tile);
   }
   element("grid").replaceChildren(...(rows.size ? rows.values() : [node("p", "No board layout is configured.")]));
@@ -386,13 +412,22 @@ async function readUpdate(loadFields = false) {
   element("install-update").disabled = update.busy || !update.available;
   element("check-update").disabled = update.busy || update.checking || !update.enabled;
   const percent = update.total ? Math.floor(100 * update.received / update.total) : 0;
-  const checked = update.lastCheck ? ` · last checked ${new Date(update.lastCheck * 1000).toLocaleString()}` : "";
+  // Installed and available side by side, so an offered version can be compared with what runs now.
+  const development = update.version.startsWith("dev-");
+  const app = update.project !== "controller";
+  element("version-installed").textContent = development ? `${update.project} · development build`
+    : `${update.project} ${update.version}`;
+  element("version-installed-note").textContent = [development ? update.version : "",
+    app && update.controllerVersion ? `controller ${update.controllerVersion}` : ""].filter(Boolean).join(" · ");
+  element("version-available").textContent = update.available ? `${update.project} ${update.available}`
+    : !update.enabled ? "Checks are off" : update.lastCheck ? "Up to date" : "Not checked yet";
+  element("version-available-note").textContent = [
+    update.available && development ? "a development build counts as older than any release" : "",
+    update.lastCheck ? `last checked ${new Date(update.lastCheck * 1000).toLocaleString()}` : ""].filter(Boolean).join(" · ");
   element("module-catalog").textContent = update.moduleImages || "";
   element("update-state").textContent = update.error || (
     update.busy && update.total ? `Updating firmware · ${percent}%`
-      : update.busy || update.checking ? "Checking firmware catalog…"
-        : update.available ? `Version ${update.available} is available.` : `Installed ${update.version}${
-          update.project !== "controller" && update.controllerVersion ? ` · controller ${update.controllerVersion}` : ""}${checked}`);
+      : update.busy || update.checking ? "Checking firmware catalog…" : "");
   if (loadFields) element("app-picker").elements.prereleases.checked = update.prereleases;
   const choice = element("app-choice");
   const apps = update.apps || [];
@@ -403,7 +438,9 @@ async function readUpdate(loadFields = false) {
       const option = document.createElement("option");
       option.value = app.project;
       const base = app.project !== "controller" && app.controllerVersion ? ` · controller ${app.controllerVersion}` : "";
-      option.textContent = `${app.name} ${app.version}${app.prerelease ? " (pre-release)" : ""}${base}${app.running ? " · running" : ""}`;
+      // The plain controller firmware is listed too: installing it is how an app is removed.
+      const name = app.project === "controller" ? "No app: controller only" : app.name;
+      option.textContent = `${name} ${app.version}${app.prerelease ? " (pre-release)" : ""}${base}${app.running ? " · running" : ""}`;
       return option;
     }));
     const other = apps.find((app) => !app.running);
@@ -465,7 +502,7 @@ async function showPage() {
   }
   if (activePage() === "layout") {
     const board = await api("/api/board");
-    renderLayout(board);
+    renderLayout(board, await api("/api/modules"));
     element("board-json").value = JSON.stringify(board, null, 2);
     element("starter-board").hidden = !statusInfo.appStarterBoard;
   }
@@ -567,6 +604,16 @@ function controlElement(control) {
   return form;
 }
 
+// A control with the one-line explanation its entity carries ("help"), shown under it.
+function withHelp(control) {
+  const item = controlElement(control);
+  if (!control.help) return item;
+  const box = node("div");
+  box.className = "control";
+  box.append(item, node("small", control.help));
+  return box;
+}
+
 async function readControls() {
   const { controls } = await api("/api/controls");
   const app = controls.filter((control) => control.group === "app");
@@ -574,9 +621,9 @@ async function readControls() {
   const layout = JSON.stringify([...app, ...display].map(({ value, ...definition }) => definition));
   if (layout !== controlsShown) {
     controlsShown = layout;
-    element("app-controls").replaceChildren(...app.map(controlElement));
+    element("app-controls").replaceChildren(...app.map(withHelp));
     element("app-controls").hidden = !app.length;
-    element("display-controls").replaceChildren(...display.map(controlElement));
+    element("display-controls").replaceChildren(...display.map(withHelp));
   }
   for (const control of [...app, ...display]) {
     const target = document.querySelector(`[data-control="${control.id}"]`);
@@ -662,14 +709,14 @@ bindForm("module-settings", async (form) => {
 bindForm("board-form", async () => {
   const board = JSON.parse(element("board-json").value);
   await job("/api/board", "PUT", board);
-  renderLayout(board);
+  renderLayout(board, await api("/api/modules"));
   notice("Layout saved. Restart the controller to load it in the app.");
 });
 element("starter-board").addEventListener("click", (event) => action(event.currentTarget, async () => {
   if (!confirm("Load the app's starter layout into the editor? Unsaved changes to the board JSON are discarded.")) return;
   const board = await api("/api/board/starter");
   element("board-json").value = JSON.stringify(board, null, 2);
-  renderLayout(board);
+  renderLayout(board);   // not saved yet: shown without modules, so nothing moves from an unsaved layout
   notice("The app's starter layout is loaded below, not saved. It replaces any module IDs mapped here: save it, then restart.");
 }));
 bindForm("network-form", async (form) => {

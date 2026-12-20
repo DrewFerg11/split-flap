@@ -98,6 +98,10 @@ the controller places all the modules again and homes the new one. A module that
 a placement can't be placed (check its ENUM wiring); the check then waits twice as long each time, up to
 10 minutes, until the bus is quiet again.
 
+The Modules page lists modules in board order (row, then column; modules without a cell after them).
+**Identify** blinks a module's LED for 3 seconds and, when it is idle, turns its drum once at the slow-zone duty
+(about 5 s), so every flap goes past and the same flap shows again.
+
 Placement can give modules different addresses, most often where several rows share the ENUM wire and two
 modules sit at the same position. Bind each layout cell to its module's UID (**Assign to cell** on the
 Modules page, or `map`) so the display and the module settings follow the module, not the address.
@@ -161,6 +165,10 @@ firmware version 3. To measure the longest Arduino loop tick on the bench, build
 Apps use `/board.json` on LittleFS. Rows and columns are one-based. The highest configured row
 and column give the display dimensions. Gaps are allowed. Each cell names a drum and a unique
 module address in the range supported by the controller build.
+
+`"enum": "right"` at the top level says the ENUM chain enters each row at its last column (a board fed
+from the right). The Modules page then expects position 1 there and only flags a module whose chain
+position doesn't match its cell. Without it, the chain is taken to start at column 1.
 
 ```json
 {
@@ -319,7 +327,7 @@ write-only.
 |---|---|
 | GET `/api/status` | Build, uptime, Wi-Fi, clock, bus health and maximum JSON request size in bytes |
 | GET `/api/modules` | Address, UID when known, layout position, last status and saved-settings marker |
-| POST `/api/modules/{address}/{action}` | Use `identify`, `home`, `test`, `stop`, `forget` or `flap`. Send `{"flap":3}` for a flap move or `{}` for other actions. |
+| POST `/api/modules/{address}/{action}` | Use `identify`, `home`, `test`, `stop`, `forget` or `flap`. Send `{"flap":3}` for a flap move or `{}` for other actions. Add `"uid":"…"` to act only if that module still answers at the address (the Layout page's pickers do). |
 | POST `/api/modules/scan`, `/api/modules/home-all` | Empty JSON object |
 | POST `/api/modules/place` | Empty JSON object. Places every module over the ENUM chain and homes those that are not homed; the job result gives `found`. |
 | POST `/api/modules/{address}/map` | `{"row":2,"column":1,"uid":"…"}` binds a module's UID to that `board.json` cell (as the console's `map`). With `uid`, the module with that UID is bound wherever it answers now and the address in the path is not used; without it, whichever module answers at the address. The job result has `restartRequired`. |
@@ -359,7 +367,13 @@ The **App** page appears when an app is running. It is built from the entities t
 Home Assistant (see [Home Assistant MQTT](#home-assistant-mqtt)): a select becomes a drop-down, a switch a
 checkbox, a button a button, a number or text an input, and sensors show their latest value. Below them, the
 controller's Pause updates, Home all, Stop all and Display text. An app needs no web code for this page, and
-the page and Home Assistant always offer the same controls. The values refresh every 2 seconds.
+the page and Home Assistant always offer the same controls. The values refresh every 2 seconds. An entity's
+options may carry `"help"`: a one-line explanation shown under the control and left out of Home Assistant
+discovery. The page title is `App::title()` (the app's name by default).
+
+The **Layout** page draws the board with a drop-down in each cell: the flaps of that cell's drum, from
+`board.json`. Choosing one moves the module in that cell there (found by row and column, so a UID-bound cell
+follows its module), for testing; the first manual move pauses the app.
 
 An app can also offer its raw settings under **Settings JSON** with `App::hasWebSettings()` and implement
 `App::webRequest(route, write, input, output)`. The `settings` route supplies the app's JSON settings
@@ -402,9 +416,11 @@ The device identifier uses the last three bytes of the Wi-Fi MAC, such as `split
 
 Discovery configs live under `homeassistant/<component>/<device-id>/<entity>/config`. The controller republishes them on broker reconnect and when Home Assistant publishes `online` to `homeassistant/status`.
 
-The device exposes controller status, modules found, modules with errors, bus timeouts per minute, Wi-Fi signal, firmware, Home all, Stop all, Scan, Pause updates and Display text. Display text starts in the first configured row and column and wraps at the layout width. The row command starts at row 1, column 1. A value absent from its cell’s drum is skipped. Display text is a command-only entity. MQTT command payloads up to 4,096 bytes are accepted, including fragmented messages. Larger payloads are ignored. Pause updates suspends automatic application ticks while manual commands remain available. Bus commands wait during calibration. Use the serial console’s `x` to stop an active calibration. **Outdated modules** counts modules with a bootloader that run an older version than the newest image the controller holds for their chip and board revision; the firmware attributes list each module's application and bootloader versions, chip, revision and whether it is out of date. **Update modules** (a configuration button) installs the newest held image on each of them, as the web UI's "Update outdated" does.
+The device exposes controller status, modules found, modules with errors, bus timeouts per minute, Wi-Fi signal, firmware, Home all, Stop all, Scan, Pause updates and Display text. Display text starts in the first configured row and column and wraps at the layout width. The row command starts at row 1, column 1. A value absent from its cell’s drum is skipped. Display text is a command-only entity. MQTT command payloads up to 4,096 bytes are accepted, including fragmented messages. Larger payloads are ignored. Pause updates suspends automatic application ticks while manual commands remain available. Bus commands wait during calibration. Use the serial console’s `x` to stop an active calibration. **Outdated modules** counts modules with a bootloader that run an older version than the newest image the controller holds for their chip and board revision; the firmware attributes list each module's application and bootloader versions, chip, revision and whether it is out of date. **Update modules** (a configuration button) installs the newest held image on each of them, as the web UI's "Update outdated" does. A module application numbered below 0x100 (0.0.0-rc.N, shown as "dev N") is a development build: a release doesn't mark it out of date, so these buttons leave it alone; install a release from its Firmware panel.
 
-Register app entities in `App::begin()`. For example:
+Register app entities in `App::begin()`. A select whose choices change while running (the games being played,
+say) adds `runtime.ha().dynamicOptions(id, getter)`: the getter runs about once a second on the console task,
+and a changed list updates the App page and is sent to Home Assistant again. For example:
 
 ```cpp
 JsonDocument options;
@@ -425,9 +441,12 @@ The API supports sensors, binary sensors, selects, switches, buttons, numbers an
 
 On the **Update** page, enable daily checks to look for this project's firmware on GitHub Pages. Checks use the controller's synchronized clock. Stable releases are selected by default. Enable **Include pre-releases** to see v0.x and release candidates. Changes to the release channel apply at the next scheduled check. **Check now** runs a check straight away (daily checks must be enabled and the clock synchronized) and restarts the 24-hour interval from that moment; the page shows when the last check ran.
 
-Select **Install available update** to install a matching newer release, or use the **Firmware update** entity in Home Assistant. Automatic installation is off until enabled. Keep the controller powered while the image is transferred. The updater uses the embedded CA bundle for HTTPS and verifies the catalog's size and SHA-256 against the download. It also verifies the embedded project, board, chip and release version before switching boot slots.
+The page shows **Installed** (project and version; for an app, the controller release it is built on; a dev
+build says so) and **Available** (the version a check found, Up to date, Not checked yet or Checks are off)
+side by side. Select **Install available update** to install a matching newer release, or use the **Firmware update** entity in Home Assistant. Automatic installation is off until enabled. Keep the controller powered while the image is transferred. The updater uses the embedded CA bundle for HTTPS and verifies the catalog's size and SHA-256 against the download. It also verifies the embedded project, board, chip and release version before switching boot slots.
 
-To change apps, select **Find apps**, choose one and select **Install app**. The list comes from the same catalog: every app with a release for this board and chip, newest version first, including pre-releases (v0.x and release candidates) when that box is ticked. The running app is marked. The download is checked like an update (size, SHA-256, chip, board, version) and must also carry exactly the project chosen. Wi-Fi, MQTT, module settings and the layout stay. If the new app offers a starter layout, the **Layout** page shows **Use the app's starter layout**.
+To change apps, select **Find apps**, choose one and select **Install app**. **No app: controller only** is
+the controller firmware on its own: installing it removes the running app. The list comes from the same catalog: every app with a release for this board and chip, newest version first, including pre-releases (v0.x and release candidates) when that box is ticked. The running app is marked. The download is checked like an update (size, SHA-256, chip, board, version) and must also carry exactly the project chosen. Wi-Fi, MQTT, module settings and the layout stay. If the new app offers a starter layout, the **Layout** page shows **Use the app's starter layout**.
 
 For offline updates, select the raw application `firmware.bin` in **Upload and install**. Use the controller's own binary for the current board. **Replace the current app** allows a different project built for that board. The upload checks the image header, board, chip and inactive slot size. The web server streams it directly into the inactive slot and the upload control shows transfer progress. A bundled USB install image is a different artifact.
 

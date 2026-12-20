@@ -17,7 +17,8 @@ const char *const DIVIDER = "|divider";
 bool sameMatch(const Match &a, const Match &b) {
   return a.home == b.home && a.away == b.away && a.kickoff == b.kickoff && a.week == b.week && a.phase == b.phase &&
          a.minute == b.minute && a.homeGoals == b.homeGoals && a.awayGoals == b.awayGoals &&
-         a.homeReds == b.homeReds && a.awayReds == b.awayReds;
+         a.homeReds == b.homeReds && a.awayReds == b.awayReds && a.homeYellows == b.homeYellows &&
+         a.awayYellows == b.awayYellows && a.cardsSeen == b.cardsSeen;   // a baseline alone must be kept
 }
 
 bool scheduled(const Match &match) { return match.phase == Phase::scheduled; }
@@ -34,8 +35,11 @@ bool forward(const Match &current, const Match &next) {
 }
 
 void record(Data &data, EventKind kind, const Match &game, uint16_t team, int minute, time_t now) {
-  data.events.push_back({kind, game.home, game.away, team, minute, now});
-  if (data.events.size() > MAX_EVENTS) data.events.erase(data.events.begin());
+  // Yellow cards only flash on a club's row: they keep their own short list, so a busy matchday's yellows
+  // can't push a game's goals and red cards out of its event log.
+  auto &list = kind == EventKind::yellowCard ? data.yellows : data.events;
+  list.push_back({kind, game.home, game.away, team, minute, now});
+  if (list.size() > MAX_EVENTS) list.erase(list.begin());
 }
 
 // Events come from changes in the counts, not from a source's event list: a revised or re-issued event
@@ -51,13 +55,31 @@ void compare(Data &data, const Match &before, const Match &after, time_t now) {
     record(data, after.awayGoals > awayBefore ? EventKind::goal : EventKind::noGoal, after, after.away, minute, now);
   if (after.homeReds > before.homeReds) record(data, EventKind::redCard, after, after.home, minute, now);
   if (after.awayReds > before.awayReds) record(data, EventKind::redCard, after, after.away, minute, now);
+  // Yellow counts flash only against an earlier ESPN baseline: the first counts for a game (on the scores
+  // fallback or the cards-only request alike) are taken silently, as mergeCards() does.
+  if (before.cardsSeen && after.homeYellows > before.homeYellows)
+    record(data, EventKind::yellowCard, after, after.home, minute, now);
+  if (before.cardsSeen && after.awayYellows > before.awayYellows)
+    record(data, EventKind::yellowCard, after, after.away, minute, now);
 }
+
+// A yellow card has no status flap: it shows on the club's row instead (yellowFor).
+bool onStatusRow(EventKind kind) { return kind != EventKind::yellowCard; }
 
 const Event *flashing(const Data &data, const Match &game, time_t now) {
   for (auto event = data.events.rbegin(); event != data.events.rend(); ++event)
-    if (event->home == game.home && event->away == game.away && now - event->at < time_t(FLASH_SECONDS))
+    if (event->home == game.home && event->away == game.away && now - event->at < time_t(FLASH_SECONDS) &&
+        onStatusRow(event->kind))
       return &*event;
   return nullptr;
+}
+
+// A yellow card for this club in this game within the flash time.
+bool yellowFor(const Data &data, const Match &game, uint16_t team, time_t now) {
+  return std::any_of(data.yellows.begin(), data.yellows.end(), [&](const Event &event) {
+    return event.home == game.home && event.away == game.away &&
+           event.team == team && now - event.at < time_t(FLASH_SECONDS);
+  });
 }
 
 const char *eventName(EventKind kind) {
@@ -140,22 +162,42 @@ std::vector<Row> tableView(const Data &data, const View &view, size_t body, unsi
   return paginate(blocks, body, view.page, pages);
 }
 
+std::string gameLabel(const Match &game) { return std::string(flapName(game.home)) + " v " + flapName(game.away); }
+
 std::vector<Row> liveView(const Data &data, const View &view, size_t body, unsigned *pages) {
-  const auto games = liveGames(data, view.now);
+  auto games = liveGames(data, view.now);
+  // One chosen game of today's, whatever its state (kick-off time, live, full time); otherwise every game in
+  // the live window, a page each.
+  if (view.game) {
+    const auto chosen = std::find_if(data.matches.begin(), data.matches.end(), [&](const Match &match) {
+      return match.home == view.game && localDay(match.kickoff) == localDay(view.now);
+    });
+    if (chosen != data.matches.end()) games = {&*chosen};
+  }
   std::vector<std::vector<Row>> blocks;
   for (const auto *game : games) {
+    const int minute = shownMinute(*game, view.now, view.minuteStep);
     Row status = row(phaseName(game->phase), scheduled(*game) ? kickoffTime(game->kickoff) :
-                     inPlay(*game) && game->minute >= 0 && game->phase != Phase::halfTime ? digits(game->minute) :
+                     inPlay(*game) && minute >= 0 && game->phase != Phase::halfTime ? digits(minute) :
                      std::array<std::string, 2>{});
     if (const Event *event = flashing(data, *game, view.now))
       status = row(eventName(event->kind), event->minute >= 0 ? digits(event->minute) : std::array<std::string, 2>{});
-    blocks.push_back({status, club(game->home, game->homeGoals), club(game->away, game->awayGoals)});
+    // A club with a red card shows the red flap on its free left digit for the rest of the game; a yellow
+    // card shows the yellow flap there for FLASH_SECONDS.
+    auto side = [&](uint16_t team, int goals, int reds) {
+      Row line = club(team, goals);
+      if (line[1].empty() && reds > 0) line[1] = "c:red";
+      else if (line[1].empty() && yellowFor(data, *game, team, view.now)) line[1] = "c:yellow";
+      return line;
+    };
+    blocks.push_back({status, side(game->home, game->homeGoals, game->homeReds),
+                      side(game->away, game->awayGoals, game->awayReds)});
   }
   // One game: the spare rows carry its event log, two rows per event, newest kept when they don't all fit.
   if (games.size() == 1 && body > 4) {
     std::vector<Row> log;
     for (const auto &event : data.events) {
-      if (event.home != games[0]->home || event.away != games[0]->away) continue;
+      if (event.home != games[0]->home || event.away != games[0]->away || !onStatusRow(event.kind)) continue;
       log.push_back(row(eventName(event.kind), event.minute >= 0 ? digits(event.minute) : std::array<std::string, 2>{}));
       log.push_back(club(event.team));
     }
@@ -215,12 +257,17 @@ bool merge(Data &data, const Matches &incoming, time_t now) {
       return match.home == next.home && match.away == next.away;
     });
     if (existing == data.matches.end()) {
+      next.minuteAt = now;
       data.matches.push_back(next);
       changed = true;
       continue;
     }
     if (!forward(*existing, next)) continue;
     if (next.phase == existing->phase && next.minute < 0) next.minute = existing->minute;
+    next.homeYellows = std::max(next.homeYellows, existing->homeYellows);   // premierleague.com has none
+    next.awayYellows = std::max(next.awayYellows, existing->awayYellows);
+    next.cardsSeen = next.cardsSeen || existing->cardsSeen;
+    next.minuteAt = next.minute != existing->minute || next.phase != existing->phase ? now : existing->minuteAt;
     if (!next.week) next.week = existing->week;
     compare(data, *existing, next, now);
     if (!sameMatch(*existing, next)) {
@@ -271,31 +318,89 @@ std::array<std::string, 2> digits(int value) {
   return {value < 10 ? "" : std::to_string(value / 10), std::to_string(value % 10)};
 }
 
+// Today's games (the controller's local day), in kick-off order: finished, in play and still to come.
+std::vector<std::string> todaysGameLabels(const Data &data, time_t now) {
+  std::vector<std::string> labels;
+  for (const auto &match : data.matches)
+    if (localDay(match.kickoff) == localDay(now)) labels.push_back(gameLabel(match));
+  return labels;
+}
+
+uint16_t todaysGameHome(const Data &data, time_t now, const std::string &label) {
+  for (const auto &match : data.matches)
+    if (localDay(match.kickoff) == localDay(now) && gameLabel(match) == label) return match.home;
+  return 0;
+}
+
+bool mergeCards(Data &data, const Matches &incoming, time_t now) {
+  bool changed = false;
+  for (const auto &next : incoming) {
+    const auto existing = std::find_if(data.matches.begin(), data.matches.end(), [&](const Match &match) {
+      return match.home == next.home && match.away == next.away;
+    });
+    if (existing == data.matches.end() || finished(*existing)) continue;
+    // The first counts for a game are a baseline (after a restart mid-match, say): bookings made before
+    // the controller was watching don't flash. Only later rises do.
+    if (!existing->cardsSeen) {
+      existing->homeYellows = std::max(existing->homeYellows, next.homeYellows);
+      existing->awayYellows = std::max(existing->awayYellows, next.awayYellows);
+      existing->cardsSeen = true;
+      changed = true;
+      continue;
+    }
+    const int minute = next.minute >= 0 ? next.minute : existing->minute;
+    if (next.homeYellows > existing->homeYellows) {
+      record(data, EventKind::yellowCard, *existing, existing->home, minute, now);
+      existing->homeYellows = next.homeYellows;
+      changed = true;
+    }
+    if (next.awayYellows > existing->awayYellows) {
+      record(data, EventKind::yellowCard, *existing, existing->away, minute, now);
+      existing->awayYellows = next.awayYellows;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+int shownMinute(const Match &game, time_t now, int step) {
+  if (game.minute < 0) return -1;
+  int minute = game.minute;
+  const bool running = game.phase == Phase::firstHalf || game.phase == Phase::secondHalf ||
+                       game.phase == Phase::extraTime;
+  if (running && game.minuteAt && now > game.minuteAt)
+    minute += int(std::min<time_t>((now - game.minuteAt) / 60, MINUTE_LEAD));
+  return step > 1 ? minute / step * step : minute;
+}
+
 std::vector<Row> render(const Data &data, const View &view, uint16_t rows, unsigned *pages) {
   if (pages) *pages = 1;
   std::vector<Row> board(rows);
   if (!rows) return board;
-  const size_t body = rows - 1u;
+  const size_t top = view.header ? 1u : 0u;   // the header row, when the board has one
+  const size_t body = rows - top;
+  Row title;                                   // the header text; dropped when there is no header row
   const auto mode = displayMode(view.mode, data, view.now);
   std::vector<Row> content;
   switch (mode) {
     case Mode::live:
-      board[0] = {"LIVE", "", ""};
+      title = {"LIVE", "", ""};
       content = liveView(data, view, body, pages);
       break;
     case Mode::results:
-      board[0] = {"RESULTS", "", ""};
+      title = {"RESULTS", "", ""};
       content = resultsView(data, view, body, pages);
       break;
     case Mode::fixtures:
-      board[0] = {"FIXTURES", "", ""};
+      title = {"FIXTURES", "", ""};
       content = fixturesView(data, view, body, pages);
       break;
     default:
-      content = tableView(data, view, body, pages, board[0]);
+      content = tableView(data, view, body, pages, title);
       break;
   }
-  std::copy_n(content.begin(), std::min(content.size(), body), board.begin() + 1);
+  if (top) board[0] = title;
+  std::copy_n(content.begin(), std::min(content.size(), body), board.begin() + top);
   return board;
 }
 

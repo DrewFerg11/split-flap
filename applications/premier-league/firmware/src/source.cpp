@@ -96,7 +96,8 @@ Fetch fetch(const char *url, Feed feed, Data &table, Matches &games) {
           case Feed::pulseStandings: result.ok = readPulseStandings(root, table); break;
           case Feed::pulseMatches: result.ok = readPulseMatches(root, games); break;
           case Feed::espnStandings: result.ok = readEspnStandings(root, table); break;
-          case Feed::espnMatches: result.ok = readEspnMatches(root, games); break;
+          case Feed::espnMatches:
+          case Feed::espnCards: result.ok = readEspnMatches(root, games); break;
         }
       }
     } else if (code == 429) {

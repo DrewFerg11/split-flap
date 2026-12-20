@@ -89,6 +89,7 @@
     </section>
     <section id="layout" hidden>
       <h2>Board layout</h2>
+      <p>Choose a flap in any cell to move its module there, for testing. The app is paused while you do.</p>
       <div id="grid"></div>
       <form id="board-form" class="panel">
         <label>Board JSON<textarea id="board-json" spellcheck="false" rows="10"></textarea></label>
@@ -139,6 +140,10 @@
     </section>
     <section id="update" hidden>
       <h2>Firmware update</h2>
+      <dl class="metrics">
+        <div><dt>Installed</dt><dd id="version-installed">—</dd><small id="version-installed-note"></small></div>
+        <div><dt>Available</dt><dd id="version-available">—</dd><small id="version-available-note"></small></div>
+      </dl>
       <p id="update-state" aria-live="polite"></p>
       <p id="module-catalog"></p>
       <form id="update-policy" class="panel fields">
@@ -149,9 +154,10 @@
       </form>
       <div class="actions"><button id="check-update" type="button" disabled>Check now</button><button id="install-update" type="button" disabled>Install available update</button></div>
       <form id="app-picker" class="panel">
-        <p>Install a different app from the release catalog. Wi-Fi, MQTT, module settings and the layout stay.</p>
+        <p>Install a different app from the release catalog, or <strong>No app</strong> for the controller firmware on
+          its own (the running app is removed). Wi-Fi, MQTT, module settings and the layout stay.</p>
         <div class="fields">
-          <label>App <select name="project" id="app-choice" disabled></select></label>
+          <label>App (or none) <select name="project" id="app-choice" disabled></select></label>
           <label class="check"><input name="prereleases" type="checkbox"> Include pre-releases</label>
         </div>
         <div class="actions"><button id="list-apps" type="button">Find apps</button><button type="submit" disabled>Install app</button></div>
