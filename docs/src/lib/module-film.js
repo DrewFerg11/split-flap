@@ -44,9 +44,8 @@ const KEYS = [
   [8, -165, 30, ['plate', 'tabScrews', 'tabScrewBottom', 'retainerScrews', 'enclosure'], 0.9],
   [10.5, -225, 22, ['retainer', 'retainerScrews', 'enclosure', 'motor'], 0.85],
   // From the front and a little low, so the retainer bar (out past the motor) doesn't hide the hall sensor.
-  [13.5, -292, 12, ['motor', 'hall', 'board'], 1.05],
-  [15, -298, 8, ['hall', 'motor'], 0.7],
-  [16.5, -312, 30, ['board', 'wires', 'motor', 'hall'], 1.1],
+  [13.5, -300, 14, ['motor', 'hall', 'board', 'wires'], 1.15],
+  [16.5, -322, 18, ['board', 'wires', 'motor', 'hall'], 1.1],
   [19.5, -345, 24, ['rotor', 'drumFlange', 'cap', 'enclosure'], 0.9],
   [22, -385, 22, ['rotor', 'nuts', 'drumFlange', 'cap'], 0.9],
   [24.5, -390, 20, EXPLODED, 0.85],
@@ -67,8 +66,8 @@ const KEYS = [
 const CAPTIONS = [
   [0.4, 2.8, 'Split-flap module', '33 mm'],
   [4, 7.8, 'Wall plate and tab screws'],
-  [9, 12.5, 'Retainer bar, screws and motor'],
-  [13, 16.5, 'Hall sensor and module board'],
+  [9, 12.5, 'Retainer bar and screws'],
+  [13, 16.5, 'Motor, hall sensor and module board'],
   [17.5, 22, 'Drum, flaps and drum-flange'],
   [23.5, 26.2, 'Every part, pulled apart'],
   [30, 33, 'The next module slides on'],
