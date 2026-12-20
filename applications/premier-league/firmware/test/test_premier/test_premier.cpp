@@ -390,6 +390,23 @@ static void test_live_view() {
     TEST_ASSERT_TRUE(mergeCards(fallback, {espn}, now + 3 * MINUTE));
     TEST_ASSERT_EQUAL(1, fallback.yellows.size());
   }
+  // A fallback snapshot identical to the cached game but for the ESPN baseline (zero bookings) still sets it,
+  // so the first booking afterwards flashes.
+  {
+    Data same;
+    Match pulse = live[1];
+    pulse.phase = Phase::firstHalf;
+    pulse.minute = 10;
+    pulse.homeGoals = pulse.awayGoals = 0;
+    merge(same, {pulse}, now);
+    Match espn = pulse;
+    espn.cardsSeen = true;                                 // otherwise identical, zero yellows
+    merge(same, {espn}, now + 15);
+    TEST_ASSERT_TRUE(same.matches[0].cardsSeen);
+    espn.awayYellows = 1;
+    merge(same, {espn}, now + 30);
+    TEST_ASSERT_EQUAL(1, same.yellows.size());
+  }
   // Yellow cards have their own list: a flood of them leaves the goal and red-card history alone.
   const size_t history = data.events.size();
   for (int i = 2; i <= 40; ++i) {

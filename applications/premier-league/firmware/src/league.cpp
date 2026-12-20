@@ -18,7 +18,7 @@ bool sameMatch(const Match &a, const Match &b) {
   return a.home == b.home && a.away == b.away && a.kickoff == b.kickoff && a.week == b.week && a.phase == b.phase &&
          a.minute == b.minute && a.homeGoals == b.homeGoals && a.awayGoals == b.awayGoals &&
          a.homeReds == b.homeReds && a.awayReds == b.awayReds && a.homeYellows == b.homeYellows &&
-         a.awayYellows == b.awayYellows;
+         a.awayYellows == b.awayYellows && a.cardsSeen == b.cardsSeen;   // a baseline alone must be kept
 }
 
 bool scheduled(const Match &match) { return match.phase == Phase::scheduled; }
