@@ -117,6 +117,109 @@
     "module": {
       "versions": [
         {
+          "version": "0.1.0-rc.2",
+          "prerelease": true,
+          "released": "2026-12-20",
+          "release_url": "https://github.com/DrewFerg11/split-flap/releases/tag/fw/module/v0.1.0-rc.2",
+          "images": {
+            "node-stm32": {
+              "name": "Module node",
+              "url": "firmware/module/0.1.0-rc.2/node-stm32/firmware.bin",
+              "size": 23712,
+              "sha256": "ec1c08582610737b7706b67e061911c4cb277d898c14ac3ed395877de293b14c",
+              "chip": "STM32G031",
+              "project": "module",
+              "revision": "v0.2",
+              "crc32": "ff414a6d",
+              "firmware_version": 5
+            },
+            "node-py32": {
+              "name": "Module node (PY32)",
+              "url": "firmware/module/0.1.0-rc.2/node-py32/firmware.bin",
+              "size": 14204,
+              "sha256": "b32c2bf16fc0c1e271c7eb19d0c43db58fb02d0f6c8af37f70419cf53244a382",
+              "chip": "PY32F003",
+              "project": "module",
+              "revision": "v0.3",
+              "crc32": "589b2e45",
+              "firmware_version": 5
+            },
+            "bridge-stm32": {
+              "name": "Bench bridge",
+              "url": "firmware/module/0.1.0-rc.2/bridge-stm32/firmware.bin",
+              "size": 6688,
+              "sha256": "24495da7bfd84934a2f2bdef97939c53b9d789e17b813231f76d5ea309dd4b01",
+              "chip": "STM32G031",
+              "project": "module",
+              "revision": "v0.2",
+              "crc32": "658725bb",
+              "firmware_version": 5
+            },
+            "app-stm32": {
+              "name": "Module application with bootloader",
+              "url": "firmware/module/0.1.0-rc.2/app-stm32/firmware.bin",
+              "size": 23772,
+              "sha256": "e490306c4069d1574204adfb7e36a74397eb94324305cae7a581e08596d36e4e",
+              "chip": "STM32G031",
+              "project": "module",
+              "revision": "v0.2",
+              "crc32": "2f5431b6",
+              "firmware_version": 5,
+              "update": {
+                "url": "firmware/module/0.1.0-rc.2/app-stm32/application.sfp",
+                "size": 23792,
+                "sha256": "54773b959bf771d151cd3f2674f8bc7d0fb2e6136b9cb92d223e44afd1296334",
+                "version": 65538,
+                "chip_id": 1126,
+                "revision_id": 2,
+                "swd_bootloader": "firmware/module/0.1.0-rc.2/boot-stm32/firmware.bin"
+              }
+            },
+            "boot-stm32": {
+              "name": "Module bootloader (SWD)",
+              "url": "firmware/module/0.1.0-rc.2/boot-stm32/firmware.bin",
+              "size": 7876,
+              "sha256": "21cac08c26db417a290e6e43d5d1de2590c79b9a263b877c28e670fc1d0b72b2",
+              "chip": "STM32G031",
+              "project": "module",
+              "revision": "v0.2",
+              "crc32": "6fcfc45b",
+              "firmware_version": 5
+            },
+            "app-py32": {
+              "name": "Module application with bootloader (PY32)",
+              "url": "firmware/module/0.1.0-rc.2/app-py32/firmware.bin",
+              "size": 14300,
+              "sha256": "1b73ffe5ac12f69054bbf1feb40141f4fdf6a568edb4af7d449e951392f2cbd5",
+              "chip": "PY32F003",
+              "project": "module",
+              "revision": "v0.3",
+              "crc32": "8ecb6664",
+              "firmware_version": 5,
+              "update": {
+                "url": "firmware/module/0.1.0-rc.2/app-py32/application.sfp",
+                "size": 14320,
+                "sha256": "5185157926355019a4f9fbd5830dd0c54fbb304bdb8b33daaacba1e1c65a348d",
+                "version": 65538,
+                "chip_id": 4096,
+                "revision_id": 3,
+                "swd_bootloader": "firmware/module/0.1.0-rc.2/boot-py32/firmware.bin"
+              }
+            },
+            "boot-py32": {
+              "name": "Module bootloader (PY32, SWD)",
+              "url": "firmware/module/0.1.0-rc.2/boot-py32/firmware.bin",
+              "size": 5292,
+              "sha256": "5c2b98c35279ef1b9555abb6114a967ebe7ed260293494f219cb20d99609dc9c",
+              "chip": "PY32F003",
+              "project": "module",
+              "revision": "v0.3",
+              "crc32": "7e46f79c",
+              "firmware_version": 5
+            }
+          }
+        },
+        {
           "version": "0.1.0-rc.1",
           "prerelease": true,
           "released": "2026-12-12",
