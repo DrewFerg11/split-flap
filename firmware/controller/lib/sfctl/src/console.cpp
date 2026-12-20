@@ -171,14 +171,19 @@ const char *startCycle(int step, uint32_t intervalMs) {
   // display commit in progress.)
   if (cycleRuntime) cycleRuntime->pauseAutomaticUpdates(true);
 #endif
-  Frame reply;
-  if (!restoreIfReset(ADDR_BCAST) || !request(ADDR_BCAST, C_HOME, reply)) return "Could not send home";
-  follow(ADDR_BCAST);                              // the first step waits until every module has homed
+  // Home each module with an acknowledged, addressed command: a module that missed a broadcast could
+  // otherwise pass on a stale status from an earlier home.
+  for (int a = 1; a <= MAX_ADDR; ++a) {
+    if (!known(a)) continue;
+    Status ack;
+    if (!getStatus(a, ack, C_HOME)) return "A module didn't acknowledge home; try again";
+    followModule(a);                               // the first step waits until every module has homed
+  }
   cycleAddr = ADDR_BCAST;
   cycleFlaps = flaps;
   cycleStep = step;
   cycleGap = intervalMs;
-  cycleNext = step % flaps;                        // homing ends on flap 0
+  cycleNext = 0;                                   // set from where the modules settle after homing
   cycleLeft = CYCLE_FOREVER;
   cycleFailed = cycleInFlight = false;
   cycleHoming = true;                              // the first step waits for every module to home
@@ -543,8 +548,22 @@ static void serviceMotion(uint32_t now, uint8_t addr, const Status &status) {
   // The web cycle's opening home: every module must have homed before the first step.
   if (cycleAddr == ADDR_BCAST && cycleLeft > 0 && cycleHoming && !cycleBusy()) {
     cycleHoming = false;
-    if (cycleFailed) { Console.println("[*] a module didn't home, cycle stopped"); cycleLeft = 0; }
-    else cycleAt = now + cycleGap;
+    // Homing ends on each module's rest flap: every module must have settled on the same one, which the first
+    // step then counts from (one absolute target can't step different starting flaps by the same amount).
+    int settled = -1;
+    for (int a = 1; a <= MAX_ADDR && !cycleFailed; ++a) {
+      const auto *item = sfctl::module(a);
+      if (!item || !item->known) continue;
+      if (!item->hasStatus || !(item->status.flags & F_HOMED)) { cycleFailed = true; break; }
+      const int flap = (int)(lroundf(item->status.flapX100 / 100.0f) % cycleFlaps);
+      if (settled >= 0 && flap != settled) {
+        Console.println("[*] the modules finished homing on different flaps (rest settings differ), cycle stopped");
+        cycleFailed = true;
+      }
+      settled = flap;
+    }
+    if (cycleFailed || settled < 0) { Console.println("[*] a module didn't home, cycle stopped"); cycleLeft = 0; }
+    else { cycleNext = (settled + cycleStep) % cycleFlaps; cycleAt = now + cycleGap; }
   }
   if (cycleAddr == ADDR_BCAST && cycleLeft > 0 && cycleInFlight && !cycleBusy()) {
     cycleInFlight = false;
