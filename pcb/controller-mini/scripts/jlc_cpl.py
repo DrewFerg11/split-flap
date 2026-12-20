@@ -9,7 +9,7 @@
      U4 SRV05-4 SOT-23-6                              +270 (as U2)
      U3 ESP32-S3-WROOM-1, J2 USB-C, U1 TPS259474L (RPW), SW1 TS-1088, J1 jack, J3 terminal    0
    ALWAYS check pin 1 / polarity / orientation of every part in JLC's preview before paying, with the placements
-   overlaid on the pads. Polarised parts by name: U1 pin 1 north-east, U4 pin 1 north-west, D2 (SS14, SMA) and
+   overlaid on the pads. Polarised parts by name: U1 pin 1 north-east, U4 pin 1 south-east (turned 180), D2 (SS14, SMA) and
    D4 (SMF5.0A, SOD-123F) cathode left, D3 (LED) cathode up (towards the module), D5 (BAT54S) as above;
    D1 (SMAJ15CA) is bidirectional.
 2. Position: for through-hole parts KiCad's origin is pin 1, but JLC centres its model on the CPL

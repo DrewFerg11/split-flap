@@ -34,7 +34,7 @@ PINNED = {
     "C20": (40.85, 24.6, 90), "C3": (33.0, 27.3, 0), "R5": (33.0, 31.5, 0), "R4": (37.2, 30.35, 90),
     "C4": (40.75, 28.6, 90),
     # buck: the only free spots are under C11 and beside C7; the rest are packed (see HIDE)
-    "C11": (15.5, 33.25, 0), "C7": (22.6, 34.4, 0), "C21": (22.2, 26.1, 0),
+    "C11": (15.5, 33.25, 0), "C7": (22.6, 34.4, 0), "C21": (21.5, 25.95, 0),
     # USB
     "C17": (52.25, 17.15, 0), "D4": (54.4, 19.0, 0), "R21": (48.4, 21.9, 90), "R22": (52.4, 21.9, 90),
 }
@@ -55,6 +55,9 @@ for _k, _n in enumerate(PIN_NAMES):
     _dx = {0: 0.3, 1: -0.3}.get(_k, 0.0)
     LABELS.append((_n, TERM_PIN1[0] - _k * 2.54 + _dx, TERM_PIN1[1] + 4.0, 0.8, 0, BOT))
 for _r, _n in TP_NAMES.items():
+    if _r == "TP6":                          # beside the terminal's 12 V pin: name to the left of the pad
+        LABELS.append((_n, TP_POS[_r][0] - 3.9, TP_POS[_r][1], 0.8, 0, BOT))
+        continue
     LABELS.append((_n, TP_POS[_r][0], TP_POS[_r][1] + (-1.75 if _r == "TP5" else 1.75), 0.8, 0, BOT))
 LABELS += [(t, x + OX, y + OY, sz, a, ly, *more) for t, x, y, sz, a, ly, *more in [     # layout frame (gen_board.py)
     # back side (mirrored): name, maker, the USB rule beside the port, the jack

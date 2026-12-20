@@ -52,7 +52,7 @@ def rpw0010a():
            f'\n\t(tags "VQFN-HR RPW0010A TPS25947")\n')
     out += text("Reference", "REF**", 0, -2.0, "F.SilkS")
     out += text("Value", name, 0, 2.0, "F.Fab", size=0.5)
-    out += '\t(attr smd)\n'
+    out += '\t(zone_connect 2)\n\t(attr smd)\n'          # solid: 0.25 mm pins, no room for spokes
     out += rect(-1.0, -1.0, 1.0, 1.0, "F.Fab", 0.1)
     out += line(-1.0, -0.6, -0.6, -1.0, "F.Fab", 0.1)
     out += rect(-1.45, -1.45, 1.45, 1.45, "F.CrtYd", 0.05)
@@ -151,9 +151,11 @@ def d_sma_edge():
 
 
 def usbc():
-    """HRO TYPE-C-31-M-12 with the silk past the mouth (beyond the board edge) dropped."""
+    """HRO TYPE-C-31-M-12 with the silk past the mouth (beyond the board edge) dropped, and the two front shell
+    slots at HRO's recommended 0.6 x 1.4 mm (KiCad's stock footprint has 0.6 x 1.2; the rear pair matches)."""
     return stock_copy("Connector_USB", "USB_C_Receptacle_HRO_TYPE-C-31-M-12", "USB_C_HRO_TYPE-C-31-M-12",
-                      [], drop=lambda x0, y0, x1, y1: max(y0, y1) > 3.7)
+                      [("(size 1 1.6)", "(size 1 1.8)"), ("(drill oval 0.6 1.2)", "(drill oval 0.6 1.4)")],
+                      drop=lambda x0, y0, x1, y1: max(y0, y1) > 3.7)
 
 
 if __name__ == "__main__":

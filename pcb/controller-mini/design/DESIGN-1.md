@@ -1,7 +1,8 @@
 # Split-flap controller-mini v0.1 — Design document
 
-**Status (2026-12-20): five review rounds applied (§13); now four layers (solid GND and +3V3 planes) with the USB
-ESD array at the connector, re-routed: it needs review round 6. DRC clean (0 / 0 / parity 0), fab outputs in `fab/`.
+**Status (2026-12-20): six review rounds applied (§13): four layers (solid GND and +3V3 planes), the USB ESD array
+at the connector, round 6's assembly fixes (no via in or against a pad, thermal reliefs, J2's slots, the stackup in
+the files).** DRC clean (0 / 0 / parity 0), fab outputs in `fab/`.
 Board 57 × 37 mm with rail grooves and an antenna guard; the module switch is an eFuse (§5.3).** The plan and the reasons for a
 third board are in [`../../CONTROLLER-LINEUP.md`](../../CONTROLLER-LINEUP.md) (§7 is this board's brief). Ordered
 together with controller-direct; each board still runs its own bring-up (§11) before any shared bench work. What the
@@ -168,8 +169,11 @@ Keep the inductor and the switch node ≥ 10 mm from the antenna.
   must never see VBUS: through a steering diode it would pump 3V3 to ~4.3 V, past the WROOM's 3.6 V limit); **100 nF
   at the array's rail pin**. The pair runs over the unbroken In1.Cu ground plane (§9).
 * **CC1 / CC2:** 5.1 k to GND each (a sink).
-* **Connector:** HRO **TYPE-C-31-M-12** `C165948`, 16-pin; check its drawing (shell stakes, setback) against the
-  footprint; shell to GND.
+* **Connector:** HRO **TYPE-C-31-M-12** `C165948`, 16-pin; shell to GND. The footprint is KiCad's, with the two
+  front shell slots widened to HRO's 0.6 × 1.4 mm (KiCad's: 1.2); the rear slots and the pegs match the drawing.
+  HRO's recommended layout puts the board edge ~1.3 mm nearer the pins than here (the shell would stand proud of the
+  edge); as laid out the shell front sits ~0.35 mm inside the edge. The cap's USB opening follows the board; confirm
+  plug seating at the fit check.
 * **Flashing needs 12 V in.** Running from USB alone was dropped: the TPS54202 needs 4.5 V minimum, and USB through a
   diode gives ~4.3–4.7 V. Silk beside the port: **"12 V REQUIRED FOR USB"**.
 * **Accepted for v0.1 (a prototype compromise):** two data-line paths remain. With 12 V on and the cable to a
@@ -252,15 +256,24 @@ as Standard-only with X-ray inspection required. Quote it that way.
     divider's low-current output runs up to the ESP.
   * **USB** under the connector.
 * **Routing:** the power paths are drawn by `gen_board.py` and locked (the IN and OUT trunks, the eFuse's pin
-  escapes, the buck's switching loop, the polyfuse to the divider, and a +3V3 backbone on the back layer from the
-  buck to the module, RS-485 and the USB ESD array); MOD_SENSE runs the length of the board on the back. Freerouting
+  escapes, the buck's switching loop, the polyfuse to the divider, the +3V3 drops into the In2 plane at the buck,
+  the module, RS-485 and the USB ESD array, and the USB-C corner); MOD_SENSE runs the length of the board on the
+  back. Freerouting
   does the rest, and `maze.py` adds any last connection directly to the routed board (a grid router that keeps clear of
   every other net; it also ties isolated GND pour islands to the main plane, and `--join` reconnects a split net);
   `maze_tie.py` routes a GND tie out of a pocket before a route that would otherwise cut it off. Routed lengths on
-  this revision (4 layers): USB D− 54 mm and D+ 53 mm from the ESD array to the module (4 vias each, 0.5 mm
-  apart in length), over the GND plane; RS485_RX 32.5 mm (2 vias); IMON 16 mm (2 vias, C21 at the pin); BOOT
-  40 mm; MOD_EN 46 mm; VIN_SENSE 20 mm (2 vias). Fine at 250 kbaud and USB full speed. ILM 4.3 mm and the buck's FB
-  (4.8 mm) and SW (6.9 mm) stay top-layer with no vias.
+  this revision (4 layers): USB D− 50 mm (2 vias) and D+ 60 mm (3 vias) from the ESD array to the series
+  resistors, ~60 ps apart (a full-speed bit is 83 ns); the resistors now sit with their module-side pad up, so the
+  module-to-resistor runs are 2.6 / 2.8 mm straight; RS485_RX 33 mm (2 vias); IMON 19 mm (4 vias, C21 at the pin);
+  BOOT 46 mm; MOD_EN 42 mm; VIN_SENSE 28 mm (2 vias). Fine at 250 kbaud and USB full speed. ILM 4.3 mm and the
+  buck's FB (4.8 mm) and SW (6.6 mm) stay top-layer with no vias.
+* **Vias and pads:** no via sits in or within 0.2 mm of any SMD pad (its hole would wick the joint's solder;
+  `stitch.py` and `maze.py` both keep the gap, and the drawn vias were checked the same way).
+* **Plane and pour connections:** the outer GND pours join the pads with thermal spokes (0.3 mm gap, 0.4 mm spokes),
+  so the 0603s reflow evenly and the through-hole ground pins of J1/J3 aren't heat-sunk; U1 and the module are solid
+  by their footprints. The inner planes join vias solidly and through-hole pins with spokes.
+* **Stackup in the files:** the board file carries JLC04161H-7628 (35 / 15.2 / 15.2 / 35 µm copper; 0.2104 / 1.065 /
+  0.2104 mm dielectric), so the Gerber job file matches the order.
 * **The USB-C corner is drawn** (`gen_board.py`'s `usb_links`): the data pins are interleaved, so D− (A7/B7) is
   joined right of the pins under the connector body and runs down between the shell tabs into U4 pin 3; D+ (B6/A6)
   is joined left of the pins, crosses under them on the back and comes up beside U4 pin 1 (U4 turned 180°); CC1
@@ -409,6 +422,20 @@ Settled through the design reviews, so they aren't re-opened without new informa
   * The antenna keep-out runs to the bottom edge on every layer (the pour had filled the bottom rail band there).
   * D3's polarity in §15 (cathode up, towards the module); clearer silk around D5, U4 and C7; SW1/SW2 BOM comment.
   * J2's 3D model (`part-models/`), so the STEP shows the USB-C for the cap fit check.
+* **Round 6 (the 4-layer board):** no blocker (AI1, AI2). Fixed:
+  * Five vias inside pads and nine against pad edges moved (the router's and `maze.py`'s, and four drawn ones);
+    both tools now keep vias ≥ 0.2 mm from any SMD pad.
+  * Thermal reliefs on the pours and on through-hole pins in the planes (J1/J3 ground pins were solid on three
+    layers).
+  * U4 pin 1 is south-east after its 180° turn (§15, `jlc_cpl.py`).
+  * J2's front shell slots to HRO's 0.6 × 1.4 mm; its STEP registered to the slots (it was 1.05 mm off).
+  * The stackup written into the board file (the Gerber job had reported 0.48 mm dielectrics).
+  * R19/R20 turned so D+/D− go straight from the module (D− had taken two vias and left an antipad slot in In1).
+  * TP6 fed by a via off the terminal trunk (a 25 mm back-layer loop before); D1's ground strapped 1 mm with two
+    plane vias; C21's label; §9's backbone text.
+* **Not changed (round 6):** routing USB as a coupled 90 Ω pair over GND end to end (AI1 S2): the IN and OUT trunks
+  split the top layer, so the pair must cross on the back (over the +3V3 plane, tied to GND by the decoupling) in any
+  case; at full speed with a solid plane under every segment that is fine (AI2 L5).
 * **Not changed (round 5):**
   * No 1 nF on OVLO: with USB D± moved off U1's corner and a solid ground plane under it, the 36 k node has nothing
     left to pick up; TI's application circuit has none.
@@ -430,7 +457,7 @@ Settled through the design reviews, so they aren't re-opened without new informa
 ## 15. Open questions and before ordering
 
 1. JLC preview, with the placements overlaid on the pads: every part's rotation on this board is new except U2, U5,
-   D5 (`jlc_cpl.py`). Check U1 pin 1 (north-east), U4 pin 1 (north-west), the polarised diodes **D2 and D4** (cathode
+   D5 (`jlc_cpl.py`). Check U1 pin 1 (north-east), U4 pin 1 (south-east, after its 180° turn), the polarised diodes **D2 and D4** (cathode
    left), **D3** (LED, cathode up, towards the module), U3's antenna end (left), J1 and J2 facing right, J3's wire
    entry up, SW1 and
    SW2. D1 is bidirectional. Quote as Standard PCBA with the order notes (§8).

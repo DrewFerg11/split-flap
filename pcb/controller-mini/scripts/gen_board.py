@@ -15,7 +15,7 @@ and keepout() convert. The WROOM-1 sits top left with its antenna over the guard
 (wires enter from above; the top rail stops short of it); USB-C, the notch and the barrel jack on the right (back)
 edge; the eFuse, buck and USB protection between them; RS-485 and the ESP's support parts under the module's bus pins.
 """
-import math, os, subprocess, sys, tempfile
+import math, os, re, subprocess, sys, tempfile
 import pcbnew
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -124,8 +124,8 @@ place("C16", 6.70, 22.25, 270)
 place("R15", 10.40, 22.25, 270)
 place("D3", 12.00, 22.25, 270)
 place("C21", 15.15, 22.25, 270)             # 1 nF at GPIO8 (IMON): filters the long IMON run at the ADC pin
-place("R20", 16.73, 22.25, 270)
-place("R19", 18.33, 22.25, 270)
+place("R20", 16.73, 22.25, 90)             # pad 2 (USB_DN) up, at the module pin
+place("R19", 18.33, 22.25, 90)
 # right of the module: one column, all horizontal: BOOT pull-up, ENUM (R26 series, R25 pull-down, D5 clamp),
 # then the VIN, MINI_ID and BOARD_ID parts beside their pins
 place("R14", 22.60, 1.70, 0)
@@ -179,7 +179,7 @@ WIDE_GAP = set()   # room to route the buck                            # extra c
 
 # test pads on the back, under the module and by F1 (net names on the back silk)
 TP_POS = {"TP1": (4.0, 16.2), "TP2": (6.6, 16.2), "TP3": (5.3, 4.2), "TP4": (8.0, 4.2), "TP5": (2.6, 13.4),
-          "TP6": (34.8, 9.0)}
+          "TP6": (36.8, 4.5)}
 for _r, (_x, _y) in TP_POS.items():
     place(_r, _x, _y, side="B")
 
@@ -189,7 +189,7 @@ def mm2(v):
 
 # ============================================================================ build helpers
 # KiCad 10 ships no model for these (part-models/README.md): footprint name -> z rotation of the EasyEDA model
-LOCAL_3D = {"Fuse_1812_4532Metric": None, "USB_C_HRO_TYPE-C-31-M-12": 180.0}
+LOCAL_3D = {"Fuse_1812_4532Metric": None, "USB_C_HRO_TYPE-C-31-M-12": (180.0, -1.05)}   # (z rotation, y offset)
 
 
 def set_local_model(m, name):
@@ -198,8 +198,9 @@ def set_local_model(m, name):
     new.m_Filename = f"${{KIPRJMOD}}/part-models/{name}.step"
     if old:
         new.m_Offset, new.m_Scale, new.m_Rotation = old[0].m_Offset, old[0].m_Scale, old[0].m_Rotation
-    if LOCAL_3D[name] is not None:            # pins on the pads, mouth to the board edge
-        new.m_Offset, new.m_Rotation = pcbnew.VECTOR3D(0, 0, 0), pcbnew.VECTOR3D(0, 0, LOCAL_3D[name])
+    if LOCAL_3D[name] is not None:            # registered to the shell slots (the model's tabs in the slots)
+        rz, oy = LOCAL_3D[name]
+        new.m_Offset, new.m_Rotation = pcbnew.VECTOR3D(0, oy, 0), pcbnew.VECTOR3D(0, 0, rz)
     new.m_Show = True
     m.Models().clear()
     m.Add3DModel(new)
@@ -367,6 +368,10 @@ def power_trunks(board, netinfo):
     trunk(board, netinfo, "+12V_MOD", [(out_x1 + 1.0, out_y), (OUT_X, out_y), (OUT_X, f1[1]), f1], TRUNK_W)
     d1 = pad_xy(board, "D1", "1")
     trunk(board, netinfo, "+12V_IN", [d1, (d1[0], BOT_Y)], TRUNK_W)          # the input TVS straight onto the trunk
+    d1k = pad_xy(board, "D1", "2")                                             # its ground: 1 mm and two plane vias
+    trunk(board, netinfo, "GND", [d1k, (d1k[0] + 1.8, d1k[1])], TRUNK_W)      # vias 0.2 mm clear of the SMA pad
+    for dy in (-0.5, 0.5):
+        via(board, netinfo, "GND", d1k[0] + 1.8, d1k[1] + dy)
     c1 = pad_xy(board, "C1", "1")
     trunk(board, netinfo, "+12V_IN", [c1, (IN_X, c1[1]), (IN_X, in_y)], TRUNK_W)   # C1 sits above the IN run
     efuse_escapes(board, netinfo)
@@ -393,8 +398,8 @@ def efuse_escapes(board, netinfo):
     # GND (pin 4, top-left corner): up from its foot, left to a via clear of R1 and the IN trunk
     c19 = pad_xy(board, "C19", "2")
     trunk(board, netinfo, "GND", [(ex - 0.7, top + 0.3), (ex - 0.7, top - 0.4), (ex - 2.1, top - 0.4), c19], w)
-    trunk(board, netinfo, "GND", [c19, (c19[0], c19[1] - 0.85)], 0.3)
-    via(board, netinfo, "GND", c19[0], c19[1] - 0.85)
+    trunk(board, netinfo, "GND", [c19, (c19[0], c19[1] - 0.95)], 0.3)
+    via(board, netinfo, "GND", c19[0], c19[1] - 0.95)
     # DVDT (pin 7, bottom-left corner): down from its foot, then into C3's pad 1
     c3 = pad_xy(board, "C3", "1")
     trunk(board, netinfo, "/DVDT", [(ex - 0.7, bot - 0.3), (ex - 0.7, bot + 0.4), c3], w)
@@ -425,7 +430,7 @@ def hand_links(board, netinfo):
     # MOD_SENSE: module pin 39 (top row, x 2.76) down to a via, along the top on B.Cu under the module and under the
     # terminal's body (clear of its pins at y 3.5), down to a via beside R7's pad 2
     p39 = pad_xy(board, "U3", "39")
-    va, vb = (p39[0], 2.85), (r7b[0] - 0.95, r7b[1])       # vb: beside R7's MOD_SENSE pad, right of the OUT trunk
+    va, vb = (p39[0], 2.85), (r7b[0] - 1.0, r7b[1])       # vb: beside R7's MOD_SENSE pad, right of the OUT trunk
     trunk(board, netinfo, "/MOD_SENSE", [p39, va], 0.25)
     via(board, netinfo, "/MOD_SENSE", *va)
     trunk(board, netinfo, "/MOD_SENSE", [va, (19.0, 2.85), (22.55, 6.4), (vb[0], 6.4), vb], 0.25, pcbnew.B_Cu)
@@ -453,16 +458,23 @@ def hand_links(board, netinfo):
     via(board, netinfo, "+3V3", c10a[0] - 0.475, c10a[1] - 0.95)
     # +3V3: the buck output, the module's supply pin, the RS-485 chip and the USB ESD array each drop straight into
     # the In2.Cu +3V3 plane through a via beside the pad (the router does the small parts' 3V3 the same way)
-    v1, v2, v3, v4 = (6.9, c11[1]), (2.76, 17.3), (33.4, 8.0), (41.35, 13.1)
+    v1, v2, v3, v4 = (6.9, c11[1]), (2.76, 17.3), (33.4, 8.0), (41.30, 13.1)
     trunk(board, netinfo, "+3V3", [c11, v1], 0.6)
     p2 = pad_xy(board, "U3", "2")
     trunk(board, netinfo, "+3V3", [p2, v2], 0.5)
     u5, u4 = pad_xy(board, "U5", "8"), pad_xy(board, "U4", "5")
     trunk(board, netinfo, "+3V3", [u5, v3], 0.4)
     trunk(board, netinfo, "+3V3", [u4, v4], 0.4)
+    c17 = pad_xy(board, "C17", "1")                  # the array's rail cap, up beside U4 to the same via
+    trunk(board, netinfo, "+3V3", [c17, (v4[0], c17[1] - 0.75), v4], 0.4)
     for v in (v1, v2, v3, v4):
         via(board, netinfo, "+3V3", *v)
     trunk(board, netinfo, "+3V3", [v2, pad_xy(board, "TP5", "1")], 0.5, pcbnew.B_Cu)
+    # TP6 (+12V_OUT, back): a via on the terminal feed and a short back-layer stub
+    tp6 = pad_xy(board, "TP6", "1")
+    j31 = pad_xy(board, "J3", "1")
+    via(board, netinfo, "+12V_OUT", j31[0], tp6[1])
+    trunk(board, netinfo, "+12V_OUT", [(j31[0], tp6[1]), tp6], 0.4, pcbnew.B_Cu)
     usb_links(board, netinfo)
 
 
@@ -594,15 +606,48 @@ def build():
     keepout(board, "top rail", box(-OX, -OY, LW, 0.0), fills=True)
     keepout(board, "bottom rail", box(-OX, LH, LW, LH + OY), fills=True)
     rect = box(-OX + 0.3, -OY + 0.3, LW - 0.3, LH + OY - 0.3)
-    for layer in (pcbnew.B_Cu, pcbnew.F_Cu):     # solid: the eFuse's and the module's GND pads are too small for spokes
-        zone(board, netinfo, "GND", layer, rect, full=True).SetMinThickness(mm(0.25))
-    zone(board, netinfo, "GND", pcbnew.In1_Cu, rect, full=True, name="GND plane")        # the unbroken reference
-    zone(board, netinfo, "+3V3", pcbnew.In2_Cu, rect, full=True, name="3V3 plane")
+    # outer pours: thermal spokes (no tombstoning on the 0603s, no heat-sunk through-hole pins); U1 and the module
+    # are solid by their footprints. Inner planes: solid to SMD-free vias, spokes on through-hole pins.
+    for layer in (pcbnew.B_Cu, pcbnew.F_Cu):
+        zone(board, netinfo, "GND", layer, rect).SetMinThickness(mm(0.25))
+    for net, layer, nm in (("GND", pcbnew.In1_Cu, "GND plane"), ("+3V3", pcbnew.In2_Cu, "3V3 plane")):
+        zone(board, netinfo, net, layer, rect, name=nm).SetPadConnection(pcbnew.ZONE_CONNECTION_THT_THERMAL)
     board.GetDesignSettings().SetAuxOrigin(pcbnew.VECTOR2I(0, 0))   # board corner: Gerbers, drill and CPL share one frame
     board.GetDesignSettings().SetGridOrigin(pcbnew.VECTOR2I(0, 0))
     pcbnew.SaveBoard(PCB, board)
+    write_stackup(PCB)
     subprocess.run(["python", os.path.join(HERE, "gen_project.py")], check=False, capture_output=True)
     return board
+
+
+STACKUP = """\t\t(stackup
+\t\t\t(layer "F.SilkS" (type "Top Silk Screen"))
+\t\t\t(layer "F.Paste" (type "Top Solder Paste"))
+\t\t\t(layer "F.Mask" (type "Top Solder Mask") (thickness 0.01))
+\t\t\t(layer "F.Cu" (type "copper") (thickness 0.035))
+\t\t\t(layer "dielectric 1" (type "prepreg") (thickness 0.2104) (material "7628") (epsilon_r 4.4) (loss_tangent 0.02))
+\t\t\t(layer "In1.Cu" (type "copper") (thickness 0.0152))
+\t\t\t(layer "dielectric 2" (type "core") (thickness 1.065) (material "FR4") (epsilon_r 4.6) (loss_tangent 0.02))
+\t\t\t(layer "In2.Cu" (type "copper") (thickness 0.0152))
+\t\t\t(layer "dielectric 3" (type "prepreg") (thickness 0.2104) (material "7628") (epsilon_r 4.4) (loss_tangent 0.02))
+\t\t\t(layer "B.Cu" (type "copper") (thickness 0.035))
+\t\t\t(layer "B.Mask" (type "Bottom Solder Mask") (thickness 0.01))
+\t\t\t(layer "B.Paste" (type "Bottom Solder Paste"))
+\t\t\t(layer "B.SilkS" (type "Bottom Silk Screen"))
+\t\t\t(copper_finish "HAL lead-free")
+\t\t\t(dielectric_constraints no)
+\t\t)
+"""
+
+
+def write_stackup(path):
+    """JLC04161H-7628 (1.6 mm: 1 oz outer, 0.5 oz inner, 0.2104 mm prepreg, 1.065 mm core) into the board file's
+    setup, and the inner layers typed as power planes, so the Gerber job file and the DSN export carry them."""
+    t = open(path, encoding="utf-8").read()
+    t = re.sub(r"\t\t\(stackup\n.*?\n\t\t\)\n", "", t, flags=re.S)
+    t = t.replace("\t(setup\n", "\t(setup\n" + STACKUP, 1)
+    t = t.replace('(4 "In1.Cu" signal)', '(4 "In1.Cu" power)').replace('(6 "In2.Cu" signal)', '(6 "In2.Cu" power)')
+    open(path, "w", encoding="utf-8").write(t)
 
 
 if __name__ == "__main__":

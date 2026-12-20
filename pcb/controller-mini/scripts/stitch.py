@@ -61,6 +61,11 @@ def clear(x, y, r, obs, own_net="GND"):
         return False
     for o in obs:
         if o[5] == own_net:
+            # a via never sits on or against a pad, even its own: its hole would wick solder from the joint
+            if o[0] == "box":
+                _, x0, y0, x1, y1 = o[:5]
+                if math.hypot(max(x0 - x, 0, x - x1), max(y0 - y, 0, y - y1)) < r + 0.2:
+                    return False
             continue
         if o[0] == "box":
             _, x0, y0, x1, y1 = o[:5]
