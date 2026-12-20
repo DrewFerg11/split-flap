@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildModule, wireGeometry, showFaces, restingFaces, inEnclosureColour } from './module-model.js';
+import { buildModule, pocketLinings, wireGeometry, showFaces, restingFaces, inEnclosureColour } from './module-model.js';
 import {
   FLAPS, STEP, CPR, AFTER_HALL, PIN_R, REST, HALL_EDGE, EXPLODES, WIDE, GUIDE_FACES, PITCH, JOIN_GAP, TAB_OUT, JOIN, stage, flapDirection, hallActive, shownIndex, explodeOffset, wirePaths,
 } from './module-data.js';
@@ -148,20 +148,22 @@ export async function mountModule(root) {
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
     });
   }
-  // Where two modules join, lit while two are shown: this module's lugs and its J2 socket, and the next
-  // module's J1 header, which reaches through its motor wall into that socket.
+  // Where two modules join, lit while two are shown: in orange, this module's lugs and the next module's
+  // motor-wall pockets they go into; in blue, the next module's J1 header, which reaches through its motor
+  // wall, and this board's J2 socket it plugs into.
+  const TABS = '#ff9a1f', PINS = '#2fb8ff';
   const named = (obj, name) => { const out = []; obj.traverse((o) => { if (o.name === name) o.traverse((c) => { if (c.isMesh) out.push(c); }); }); return out; };
-  const glow = (meshes) => meshes.map((o) => {
+  const glow = (meshes, colour) => meshes.map((o) => {
     const light = (mat) => {
       const c = mat.clone();
-      c.emissive?.set('#ff9a1f');
+      c.emissive?.set(colour);
       c.emissiveIntensity = 0.85;
       c.transparent = false; c.opacity = 1; c.depthWrite = true;
       return c;
     };
     return { o, plain: o.material, lit: Array.isArray(o.material) ? o.material.map(light) : light(o.material) };
   });
-  const joint = glow([...named(parts.enclosure, 'lug'), ...named(parts.board, 'J2')]);
+  const joint = [...glow(named(parts.enclosure, 'lug'), TABS), ...glow(named(parts.board, 'J2'), PINS)];
   const hallMaterial = partMaterials.hall.find((mat) => mat.color.getHexString() === materials.hall.color.getHexString());
 
   const camera = new THREE.PerspectiveCamera(28, 4 / 3, 5, 3000);
@@ -270,7 +272,11 @@ export async function mountModule(root) {
       const swap = (mat) => { const c = mat.clone(); b.enclosureMaterials.push(c); return c; };
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
     });
-    for (const { o, lit } of glow(named(b.parts.board, 'J1'))) o.material = lit;
+    for (const { o, lit } of glow(named(b.parts.board, 'J1'), PINS)) o.material = lit;
+    const pockets = new THREE.Mesh(pocketLinings(), materials.enclosure);
+    pockets.name = 'pockets';
+    b.parts.enclosure.add(pockets);
+    for (const { o, lit } of glow([pockets], TABS)) o.material = lit;
     b.holder = new THREE.Group();
     b.holder.add(b.root);
     scene.add(b.holder);

@@ -107,7 +107,7 @@ function screwGeometries(bin, m, length, { wood = false } = {}) {
   bin.add(m.steel, new THREE.CylinderGeometry(1.5, 3.0, 1.7, 28).translate(0, 0.85, 0));
   const shank = new THREE.CylinderGeometry(1.45, 1.45, length - 1.7 - (wood ? 2 : 0), 20).translate(0, 1.7 + (length - 1.7 - (wood ? 2 : 0)) / 2, 0);
   bin.add(m.steel, shank);
-  if (wood) bin.add(m.steel, new THREE.ConeGeometry(1.45, 2, 20).rotateX(Math.PI).translate(0, length - 1, 0));
+  if (wood) bin.add(m.steel, new THREE.ConeGeometry(1.45, 2, 20).translate(0, length - 1, 0)); // the point, away from the head
   // thread crests
   for (let y = 2.4; y < length - (wood ? 2.2 : 0.6); y += 0.5) {
     bin.add(m.steel, new THREE.TorusGeometry(1.48, 0.12, 4, 20).rotateX(Math.PI / 2).translate(0, y, 0));
@@ -183,6 +183,17 @@ const POCKETS = [
   rect(-46.2, 23.9, -37.2, 32.4),
   [[-28.4, -38.7], [-11, -38.7], [-11, -36.7], [-12.5, -35.6], [-14.2, -34], [-16.7, -31.2], [-24.6, -31.2]],
 ];
+/**
+ * Thin linings of the motor wall's three lug pockets (z 0–6.8), each a little proud of the pocket's
+ * walls, so a viewer can light the pockets where two modules join.
+ */
+export function pocketLinings() {
+  const grow = (poly, d) => {
+    const cx = poly.reduce((s, [x]) => s + x, 0) / poly.length, cy = poly.reduce((s, [, y]) => s + y, 0) / poly.length;
+    return poly.map(([x, y]) => { const l = Math.hypot(x - cx, y - cy) || 1; return [x + ((x - cx) / l) * d, y + ((y - cy) / l) * d]; });
+  };
+  return mergeGeometries(POCKETS.map((p) => prism(grow(p, 0.5), -0.03, 6.8, [grow(p, -0.06)])));
+}
 const OUTER = rect(-47.9, -40.4, 22, 34);
 // The retainer bar's two screws, and the hex traps for their nuts on the wall's inside face: 5.7 across
 // the flats (flats level, corners toward front and back), from z 3.5 to the inside face at z 6.8.
