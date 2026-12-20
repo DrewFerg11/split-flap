@@ -1098,6 +1098,8 @@ export const PLATE = {
     [[-48.53, -37.25], [-51.25, -37.25], [-51.25, -20.3], [-48.53, -20.3], [-47.95, -19.72], [-47.95, -6.6], [-53.75, -6.6], [-53.75, -40.4], [-47.95, -40.4], [-47.95, -37.83]],
   ],
 };
+// The plate's two wall screws: [y, z], heads in the face toward the enclosure.
+const PLATE_SCREWS = [[3.5, 30], [-8.5, 10]];
 function buildPlate(m) {
   const g = new THREE.Group();
   // Slab behind the enclosure, the module's full length, with the two grooves (see PLATE); a key at the
@@ -1108,6 +1110,8 @@ function buildPlate(m) {
   g.add(mesh(prism(PLATE.latch, PLATE.split, 38.9), m.plate));
   for (const part of PLATE.farEnd) g.add(mesh(prism(part, 38.9, 42), m.plate));
   g.add(mesh(boxGeo(-53.8, -6.5, -1.9, -48, 1.5, 1.1), m.plate));
+  // Countersunk holes right through the plate for its two wall screws (see PLATE_SCREWS).
+  drill(g, PLATE_SCREWS.map(([y, z]) => ({ at: [-47.95, y, z], axis: [-1, 0, 0], sink: 3.0, sinkDepth: 1.7, bore: 1.7, depth: 8 })));
   return g;
 }
 
@@ -1187,7 +1191,7 @@ export async function buildModule({ size = '33', faces } = {}) {
     parts.endCapScrewBottom = part('endCapScrewBottom', tabScrewsAt(TAB_SCREWS.filter(([, , dir]) => dir > 0)));
   }
   // Wall plate screws travel with the plate.
-  parts.plate.add(screws(m, [[[-48, 3.5, 30], [-1, 0, 0]], [[-48, -8.5, 10], [-1, 0, 0]]], 18, { wood: true }));
+  parts.plate.add(screws(m, PLATE_SCREWS.map(([y, z]) => [[-48, y, z], [-1, 0, 0]]), 18, { wood: true }));
   // Rotor: the drum turns; the flaps hang from its pins but lie according to gravity, so they sit beside it.
   const spin = extra ? buildWideFar(m) : buildDrum(m);
   // `faces` (52 texts, flap 0 first) replaces what the size's flaps normally show.
