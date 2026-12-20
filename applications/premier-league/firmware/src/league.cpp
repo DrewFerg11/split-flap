@@ -55,8 +55,12 @@ void compare(Data &data, const Match &before, const Match &after, time_t now) {
     record(data, after.awayGoals > awayBefore ? EventKind::goal : EventKind::noGoal, after, after.away, minute, now);
   if (after.homeReds > before.homeReds) record(data, EventKind::redCard, after, after.home, minute, now);
   if (after.awayReds > before.awayReds) record(data, EventKind::redCard, after, after.away, minute, now);
-  if (after.homeYellows > before.homeYellows) record(data, EventKind::yellowCard, after, after.home, minute, now);
-  if (after.awayYellows > before.awayYellows) record(data, EventKind::yellowCard, after, after.away, minute, now);
+  // Yellow counts flash only against an earlier ESPN baseline: the first counts for a game (on the scores
+  // fallback or the cards-only request alike) are taken silently, as mergeCards() does.
+  if (before.cardsSeen && after.homeYellows > before.homeYellows)
+    record(data, EventKind::yellowCard, after, after.home, minute, now);
+  if (before.cardsSeen && after.awayYellows > before.awayYellows)
+    record(data, EventKind::yellowCard, after, after.away, minute, now);
 }
 
 // A yellow card has no status flap: it shows on the club's row instead (yellowFor).

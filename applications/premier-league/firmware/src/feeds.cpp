@@ -282,6 +282,7 @@ bool readEspnMatches(JsonObjectConst response, Matches &out) {
       else if (yellow && id == home) ++game.homeYellows;
       else if (yellow && id == away) ++game.awayYellows;
     }
+    game.cardsSeen = true;   // ESPN carries the yellow counts (premierleague.com's games don't)
     game.home = fromEspn(home);
     game.away = fromEspn(away);
     if (!game.home || !game.away) continue;  // a club the name drum doesn't carry

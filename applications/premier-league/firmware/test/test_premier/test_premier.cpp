@@ -366,6 +366,30 @@ static void test_live_view() {
   TEST_ASSERT_EQUAL_STRING("1ST HALF", board[1][0].c_str());
   board = render(data, {Mode::live, Stat::points, 0, 0, now + 2 * MINUTE + FLASH_SECONDS}, 21);
   assertRow(board[3], "NEWCASTLE", "", "0");
+  // One rule for both ESPN paths: premierleague.com -> ESPN fallback -> premierleague.com again. The
+  // fallback's first counts are a baseline too, premierleague.com's games (no yellows) keep them, and the
+  // next booking flashes once.
+  {
+    Data fallback;
+    merge(fallback, {live[1]}, now);                       // a premierleague.com game, no yellows
+    Match espn = live[1];
+    espn.phase = Phase::firstHalf;
+    espn.minute = 10;
+    espn.homeGoals = espn.awayGoals = 0;
+    espn.homeYellows = 2;
+    espn.cardsSeen = true;
+    merge(fallback, {espn}, now + MINUTE);                 // ESPN scores: baseline, no flash
+    TEST_ASSERT_EQUAL(0, fallback.yellows.size());
+    Match pulse = espn;
+    pulse.homeYellows = 0;
+    pulse.cardsSeen = false;
+    pulse.minute = 12;
+    merge(fallback, {pulse}, now + 2 * MINUTE);            // back on premierleague.com: counts kept
+    TEST_ASSERT_EQUAL(0, fallback.yellows.size());
+    espn.homeYellows = 3;
+    TEST_ASSERT_TRUE(mergeCards(fallback, {espn}, now + 3 * MINUTE));
+    TEST_ASSERT_EQUAL(1, fallback.yellows.size());
+  }
   // Yellow cards have their own list: a flood of them leaves the goal and red-card history alone.
   const size_t history = data.events.size();
   for (int i = 2; i <= 40; ++i) {
