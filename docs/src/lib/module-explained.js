@@ -149,9 +149,9 @@ export async function mountModule(root) {
     });
   }
   // Where two modules join, lit while two are shown: in orange, this module's lugs and the next module's
-  // motor-wall pockets they go into; in blue, the next module's J1 header, which reaches through its motor
+  // motor-wall pockets they go into; in red, the next module's J1 header, which reaches through its motor
   // wall, and this board's J2 socket it plugs into.
-  const TABS = '#ff9a1f', PINS = '#2fb8ff';
+  const TABS = '#ff9a1f', PINS = '#ff3b3b';
   const named = (obj, name) => { const out = []; obj.traverse((o) => { if (o.name === name) o.traverse((c) => { if (c.isMesh) out.push(c); }); }); return out; };
   const glow = (meshes, colour) => meshes.map((o) => {
     const light = (mat) => {
