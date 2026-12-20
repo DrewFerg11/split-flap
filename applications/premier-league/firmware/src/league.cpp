@@ -381,6 +381,7 @@ bool mergeCards(Data &data, const Matches &incoming, time_t now, const char *sou
     if (existing == data.matches.end() || finished(*existing)) continue;
     // The first counts for a game are a baseline (after a restart mid-match, say): bookings made before
     // the controller was watching don't flash. Only later rises do.
+    if (!existing->cardsSeen && !inPlay(next)) continue;   // a baseline is only taken from an in-play reading
     if (!existing->cardsSeen) {
       existing->homeYellows = std::max(existing->homeYellows, next.homeYellows);
       existing->awayYellows = std::max(existing->awayYellows, next.awayYellows);

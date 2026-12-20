@@ -475,6 +475,26 @@ static void test_live_view() {
     for (const auto &line : early.log) baseline |= line.text.find("yellow cards 1-0 when first seen") != std::string::npos;
     TEST_ASSERT_TRUE(baseline);
     TEST_ASSERT_EQUAL(0, early.yellows.size());
+    {                                                         // the cards-only request before kick-off
+      Data cardsOnly;
+      Match game2 = live[1];                                  // premierleague.com: scheduled
+      merge(cardsOnly, {game2}, now - HOUR, "premierleague.com");
+      Match espnCards = game2;
+      espnCards.cardsSeen = true;
+      TEST_ASSERT_FALSE(mergeCards(cardsOnly, {espnCards}, now - 10 * MINUTE));   // scheduled 0-0: no baseline
+      TEST_ASSERT_FALSE(cardsOnly.matches[0].cardsSeen);
+      game2.phase = espnCards.phase = Phase::firstHalf;
+      game2.minute = espnCards.minute = 3;
+      game2.homeGoals = game2.awayGoals = espnCards.homeGoals = espnCards.awayGoals = 0;
+      merge(cardsOnly, {game2}, now, "premierleague.com");
+      espnCards.homeYellows = 1;
+      TEST_ASSERT_TRUE(mergeCards(cardsOnly, {espnCards}, now + 30));      // first live reading 1-0: baseline
+      TEST_ASSERT_EQUAL(0, cardsOnly.yellows.size());
+      TEST_ASSERT_TRUE(cardsOnly.log.back().text.find("yellow cards 1-0 when first seen") != std::string::npos);
+      espnCards.homeYellows = 2;
+      TEST_ASSERT_TRUE(mergeCards(cardsOnly, {espnCards}, now + 60));      // a later rise flashes
+      TEST_ASSERT_EQUAL(1, cardsOnly.yellows.size());
+    }
     Data inserted;                                            // a game first seen on ESPN
     merge(inserted, {espnGame}, now, "ESPN");
     TEST_ASSERT_TRUE(inserted.log.back().text.find("when first seen (ESPN; not flashed)") != std::string::npos);
