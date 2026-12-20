@@ -112,10 +112,11 @@ int probeUnplaced();
 int placeModules();
 // Console task: the flap cycle (web UI and API). startCycle() homes every module, pauses the app, then steps
 // all modules by 'step' flaps, 'intervalMs' after each step ends, until stopCycle(), Stop all or a module
-// stopping short. Returns why it couldn't start, or nullptr.
+// stopping short. Every drum must have the same number of flaps, more than 'step'. The first step waits until
+// every module has homed; a failed home ends the cycle. Returns why it couldn't start, or nullptr.
 const char *startCycle(int step, uint32_t intervalMs);
-void stopCycle();
-bool cycling();
+bool stopCycle();   // false when the stop command couldn't be sent
+bool cycling();     // safe from any task
 
 // Status (or any command answered by a Status). A module reporting F_FRESH has reset to its compiled
 // defaults: its saved settings are pushed back and the status re-read.

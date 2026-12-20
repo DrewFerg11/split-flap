@@ -954,8 +954,9 @@ const char *takeAction(const Job &work, JsonObject result) {
     return nullptr;
   }
   if (work.action == Action::cycle) {
-    if (work.stop) sfctl::stopCycle();
-    else if (const char *why = sfctl::startCycle(work.step, work.interval)) return why;
+    if (work.stop) {
+      if (!sfctl::stopCycle()) return "Cycle cancelled, but the stop command couldn't be sent; use Stop all";
+    } else if (const char *why = sfctl::startCycle(work.step, work.interval)) return why;
     result["cycling"] = sfctl::cycling();
     return nullptr;
   }

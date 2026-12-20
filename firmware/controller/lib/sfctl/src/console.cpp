@@ -46,7 +46,11 @@ static int      cycleStep = 1;                 // flaps per step
 static uint32_t cycleGap = 1000;               // ms between one step ending and the next starting
 static const int CYCLE_FOREVER = INT32_MAX;    // the web UI's cycle: until stopped
 static uint32_t cycleAt = 0;
-static sfctl::Runtime *cycleRuntime = nullptr; // to pause the app while a cycle runs
+static bool     cycleHoming = false;           // the web cycle's opening home is still running
+static std::atomic<bool> cycleRunning{false};  // cycleLeft > 0, for the web task (cycling())
+#ifndef SFCTL_COOPERATIVE
+static sfctl::Runtime *cycleRuntime = nullptr; // to pause the app while a web cycle runs
+#endif
 static bool     cycleInFlight = false;
 static bool     manualActivity = false;
 static bool     cycleFailed = false;           // cycleAddr == ADDR_BCAST: some module stopped short
@@ -150,14 +154,24 @@ namespace sfctl {
 const char *startCycle(int step, uint32_t intervalMs) {
   if (step < 1 || step > 51 || intervalMs > 600000) return "Step 1 to 51 flaps, interval up to 600 s";
   if (!busPowered()) return "Display off";
-  int first = 0;
-  for (int a = 1; a <= MAX_ADDR && !first; ++a) if (known(a)) first = a;
-  if (!first) return "No modules found";
-  int32_t v[K_COUNT];
-  const int flaps = getCfg(first, v) && v[K_FLAPS] > 1 ? v[K_FLAPS] : 52;
+  // Every module gets the same absolute flap, so every drum must have the same number of flaps.
+  int flaps = 0, count = 0;
+  for (int a = 1; a <= MAX_ADDR; ++a) {
+    if (!known(a)) continue;
+    int32_t v[K_COUNT];
+    if (!restoreIfReset(a) || !getCfg(a, v)) return "A module didn't answer; try again";
+    if (v[K_FLAPS] < 2) return "A module reports no flaps";
+    if (flaps && v[K_FLAPS] != flaps) return "The drums have different numbers of flaps";
+    flaps = v[K_FLAPS];
+    ++count;
+  }
+  if (!count) return "No modules found";
+  if (step >= flaps) return "Flaps per step must be less than the flaps on a drum";
+#ifndef SFCTL_COOPERATIVE
   // The app would fight the cycle. (A web or console request is manual activity, which also cancels the
   // display commit in progress.)
   if (cycleRuntime) cycleRuntime->pauseAutomaticUpdates(true);
+#endif
   Frame reply;
   if (!restoreIfReset(ADDR_BCAST) || !request(ADDR_BCAST, C_HOME, reply)) return "Could not send home";
   follow(ADDR_BCAST);                              // the first step waits until every module has homed
@@ -168,20 +182,22 @@ const char *startCycle(int step, uint32_t intervalMs) {
   cycleNext = step % flaps;                        // homing ends on flap 0
   cycleLeft = CYCLE_FOREVER;
   cycleFailed = cycleInFlight = false;
-  cycleAt = millis() + intervalMs;
+  cycleHoming = true;                              // the first step waits for every module to home
+  cycleRunning.store(true);
   Console.printf("[*] cycle: home, then %d flap%s every step, %lu ms apart (x or Stop all stops)\n", step,
                  step == 1 ? "" : "s", (unsigned long)intervalMs);
   return nullptr;
 }
 
-void stopCycle() {
+bool stopCycle() {
   cycleLeft = 0;
-  cycleInFlight = false;
+  cycleInFlight = cycleHoming = false;
+  cycleRunning.store(false);
   Frame reply;
-  request(ADDR_BCAST, C_STOP, reply);
+  return request(ADDR_BCAST, C_STOP, reply);    // false: the stop didn't go out
 }
 
-bool cycling() { return cycleLeft > 0; }
+bool cycling() { return cycleRunning.load(); }   // any task
 
 int placeModules() {
   const int count = place();
@@ -429,7 +445,7 @@ static void handle(const std::string &raw) {
   }
   else { Console.printf("unknown command '%s' (? for help)\n", cmd.c_str()); return; }
 
-  if (cmd == "x") { cycleLeft = 0; cycleInFlight = false; }
+  if (cmd == "x") { cycleLeft = 0; cycleInFlight = cycleHoming = false; }
   if (bcast) {
     sfctl::request(addr, c, f, payload, n);
     Console.printf("[*] sent %s\n", cmd.c_str());
@@ -519,12 +535,19 @@ static void serviceMotion(uint32_t now, uint8_t addr, const Status &status) {
     else if (cycleAddr == ADDR_BCAST) cycleFailed = true;
   }
 
+  // The web cycle's opening home: every module must have homed before the first step.
+  if (cycleAddr == ADDR_BCAST && cycleLeft > 0 && cycleHoming && !cycleBusy()) {
+    cycleHoming = false;
+    if (cycleFailed) { Console.println("[*] a module didn't home, cycle stopped"); cycleLeft = 0; }
+    else cycleAt = now + cycleGap;
+  }
   if (cycleAddr == ADDR_BCAST && cycleLeft > 0 && cycleInFlight && !cycleBusy()) {
     cycleInFlight = false;
     if (cycleFailed) { Console.println("[*] a module stopped short, cycle stopped"); cycleLeft = 0; }
     else if (--cycleLeft > 0) cycleAt = now + cycleGap;
   }
-  if (cycleLeft <= 0 || cycleInFlight || cycleBusy() || (int32_t)(now - cycleAt) < 0) return;
+  cycleRunning.store(cycleLeft > 0);
+  if (cycleLeft <= 0 || cycleHoming || cycleInFlight || cycleBusy() || (int32_t)(now - cycleAt) < 0) return;
 
   const uint8_t flap = cycleNext;
   cycleNext = (cycleNext + cycleStep) % cycleFlaps;
@@ -633,7 +656,9 @@ namespace sfctl {
 
 void runConsole(void *context) {
   auto &runtime = *static_cast<Runtime *>(context);
+#ifndef SFCTL_COOPERATIVE
   cycleRuntime = &runtime;
+#endif
   bool placePending = true, homePending = false;
   uint32_t placedPower = busPowerGeneration(), homedLosses = 0, retryHomeAt = 0;
   // Hot-plug check: while nothing moves, a discover round every PROBE_MS finds a module waiting for an address.
@@ -711,7 +736,7 @@ void runConsole(void *context) {
         panelAction(carrier::nextAction());
         bool stopCycle = false;
         if (ha::serviceConsole(runtime, stopCycle)) manualActivity = true;
-        if (stopCycle) { cycleLeft = 0; cycleInFlight = false; }
+        if (stopCycle) { cycleLeft = 0; cycleInFlight = cycleHoming = false; }
         if (web::serviceConsole()) manualActivity = true;
       }
     }
