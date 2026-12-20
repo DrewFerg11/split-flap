@@ -4,6 +4,7 @@
 //   npm run build
 //   npm run film -- --out C:/Videos/module-33.mp4            (3840 × 2160, 60 fps)
 //   npm run film -- --out stills/module.mp4 --stills 5,12,30   (PNGs at those seconds, no video)
+//   --vertical renders the tall cut for phones (1080 × 1920, wall of 4 rows by 5).
 //   --scale 1 renders 1920 × 1080, faster. --port uses a preview already running there (e.g. 4402).
 //
 // Needs Google Chrome and ffmpeg on the PATH.
@@ -20,7 +21,8 @@ const out = resolve(arg('out', 'module-33.mp4'));
 const scale = Number(arg('scale', '2'));
 const stills = arg('stills', '').split(',').filter(Boolean).map(Number);
 const port = Number(arg('port', '4417'));
-const url = `http://localhost:${port}/split-flap/guide/module/?film`;
+const vertical = process.argv.includes('--vertical'); // 1080 × 1920 for phones (rendered at --scale, then scaled to that)
+const url = `http://localhost:${port}/split-flap/guide/module/?film${vertical ? '&vertical' : ''}`;
 
 // Astro runs one preview per project: use one already serving on --port, or start one.
 const up = async () => { try { return (await fetch(url)).ok; } catch { return false; } };
@@ -38,7 +40,7 @@ try {
     await new Promise((r) => setTimeout(r, 500));
   }
   browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11'] });
-  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: scale });
+  const page = await browser.newPage({ viewport: vertical ? { width: 1080, height: 1920 } : { width: 1920, height: 1080 }, deviceScaleFactor: scale });
   page.on('pageerror', (e) => console.error('page error:', e.message));
   await page.goto(url);
   await page.locator('[data-module-explained][data-size="33"]').scrollIntoViewIfNeeded();
@@ -60,7 +62,7 @@ try {
     }
   } else {
     const ffmpeg = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'png', '-framerate', String(fps), '-i', '-',
-      '-c:v', 'libx264', '-preset', 'slow', '-crf', '15', '-pix_fmt', 'yuv420p', '-r', String(fps), '-movflags', '+faststart', out],
+      ...(vertical ? ['-vf', 'scale=1080:1920:flags=lanczos'] : []), '-c:v', 'libx264', '-preset', 'slow', '-crf', '15', '-pix_fmt', 'yuv420p', '-r', String(fps), '-movflags', '+faststart', out],
     { stdio: ['pipe', 'inherit', 'inherit'] });
     const started = Date.now();
     for (let i = 0; i < frames; i++) {

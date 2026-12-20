@@ -32,17 +32,24 @@ function alphaAt(t) {
   return STEP * (n + (f < 0.5 ? 2 * f * f : 1 - (-2 * f + 2) ** 2 / 2));
 }
 
-// The finale: 3 rows of 9 modules, touching, BUILD ME! between two mirrored rainbow stripes. The two joined
-// modules are the first two of the middle row; they change to the character drum (blank, A–Z, 0–9, signs,
-// colours) while small in frame, mid-flip. The rest slide in, the middle row from the right, the top row
-// down from above, the bottom row up from below. All flip in time until CUE, then each runs on (forward
-// only, at RUN flaps a second) to its own face, so they land one after another, and the wall holds.
+// The finale: a wall of modules, rows touching, BUILD ME! between two mirrored rainbow stripes: 3 rows of 9
+// for the wide film, 4 rows of 5 (BUILD over ME!) for the tall one (?film&vertical, for phones). The two
+// joined modules are the first two of the second row; they change to the character drum (blank, A–Z, 0–9,
+// signs, colours) while small in frame, mid-flip. The rest slide in: the top row down from above, the
+// bottom row up from below, the rows between from the right. All flip in time until CUE, then each runs
+// on (forward only, at RUN flaps a second) to its own face, so they land one after another, and the wall holds.
 const ROW_PITCH = 74.4; // enclosure height, y -40.4 to 34
-const STRIPE = ['red', 'orange', 'yellow', 'green', 'blue', 'green', 'yellow', 'orange', 'red'].map((c) => 'c:' + c);
-const WALL_ROWS = [STRIPE, [...'BUILD ME!'].map((ch) => (ch === ' ' ? '' : ch)), STRIPE]; // top to bottom
+const VERTICAL = new URLSearchParams(location.search).has('vertical');
+const colours = (...c) => c.map((x) => 'c:' + x);
+const text = (s) => [...s].map((ch) => (ch === ' ' ? '' : ch));
+const WALL_ROWS = VERTICAL
+  ? [colours('red', 'orange', 'yellow', 'orange', 'red'), text('BUILD'), text(' ME! '), colours('red', 'orange', 'yellow', 'orange', 'red')]
+  : [colours('red', 'orange', 'yellow', 'green', 'blue', 'green', 'yellow', 'orange', 'red'), text('BUILD ME!'),
+    colours('red', 'orange', 'yellow', 'green', 'blue', 'green', 'yellow', 'orange', 'red')]; // top to bottom
+const COLS = WALL_ROWS[0].length, ROWS = WALL_ROWS.length;
 const SWAP_AT = 40.36; // mid-flip (the step at 40.2 s): the character drum on the first two, the joint's glow off
 const SLIDE = 0.9, SLIDE_FROM = 130;
-const slideStart = (r, c) => (r === 1 ? 40.6 + 0.22 * (c - 2) : r === 0 ? 41.9 + 0.18 * c : 42.3 + 0.18 * c);
+const slideStart = (r, c) => (r === 1 ? 40.6 + 0.22 * (c - 2) : r === 0 ? 41.9 + 0.18 * c : r === ROWS - 1 ? 42.3 + 0.18 * c : 41.2 + 0.2 * c);
 const CUE = 45, RUN = 22, N0 = Math.round(CUE / 0.6); // CUE falls on a step (75 x 0.6 s)
 function finalAlpha(t, target) {
   if (t < CUE) return alphaAt(t);
@@ -112,6 +119,9 @@ body * { visibility: hidden; }
 }
 .mx-film-caption strong { display: block; font-size: 3.1vh; font-weight: 600; letter-spacing: 0.02em; }
 .mx-film-caption span { display: block; margin-top: 0.7vh; font-size: 1.9vh; color: #b9c0cc; letter-spacing: 0.04em; }
+.mx-film-tall .mx-film-caption { bottom: 24vh; left: 7vw; right: 7vw; }
+.mx-film-tall .mx-film-caption strong { font-size: 5.4vw; }
+.mx-film-tall .mx-film-caption span { font-size: 3.4vw; }
 .mx-film-caption::before {
   content: ''; position: absolute; left: -1.6vw; top: 0.4vh; bottom: 0.4vh; width: 0.28vh; border-radius: 1px; background: #ff9a1f;
 }
@@ -140,6 +150,9 @@ export async function startFilm(rig) {
 
   const next = await rig.loadNext();
   rig.resize();
+  // A tall frame gets a wider lens, so its width sees about what the wide frame's height does.
+  const aspect = stageEl.clientWidth / stageEl.clientHeight;
+  if (aspect < 1) { camera.fov = 46; camera.updateProjectionMatrix(); document.body.classList.add('mx-film-tall'); }
   let gapNow = START_GAP;
 
   const box = new THREE.Box3(), tmp = new THREE.Box3(), sphere = new THREE.Sphere();
@@ -161,16 +174,21 @@ export async function startFilm(rig) {
   settle({ explode: 1, pair: false, join: 0 }); fixed[EXPLODED] = frameOf(ALL);
   settle({ explode: 0, pair: false, join: 0 }); fixed[HOME] = frameOf(ALL);
   settle({ explode: 0, pair: true, join: 1 }); fixed[JOINED] = frameOf(PAIR);
-  // The wall: nine modules wide from the second module (one pitch left of this one), three rows high.
-  fixed[WALL] = { centre: fixed[HOME].centre.clone().add(new THREE.Vector3(PITCH * 3, 0, 0)), radius: 1.08 * Math.max(1.5 * ROW_PITCH, (9 * PITCH + 12) / 2 / (16 / 9)) };
+  // The wall: COLS modules wide from the second module (one pitch left of this one), ROWS high from the row
+  // above this one. Its half width and height, and the radius that fits it in the frame.
+  const halfW = (COLS * PITCH + 12) / 2, halfH = (ROWS * ROW_PITCH) / 2;
+  fixed[WALL] = {
+    centre: fixed[HOME].centre.clone().add(new THREE.Vector3(PITCH * ((COLS - 1) / 2 - 1), ROW_PITCH * (1 - (ROWS - 1) / 2), 0)),
+    radius: 1.08 * (aspect >= 1 ? Math.max(halfH, halfW / aspect) : Math.max(halfW, halfH * aspect)),
+  };
 
   // The finale's modules: copies of one module with the character drum, each with its own flaps' faces.
   // Inside each, the parts nobody can see are left out, except on the right-hand end, whose motor wall shows.
   const chars = await rig.makeModule();
   const numberFaces = [rig.model.flaps, next.flaps].map((f) => ({ f, material: f.material, set: f.userData.flapSet }));
   const wall = [];
-  for (let r = 0; r < 3; r++) {
-    for (let c = 0; c < 9; c++) {
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
       const target = ITEMS.indexOf(WALL_ROWS[r][c]);
       if (r === 1 && c < 2) { wall.push({ mdl: c === 0 ? next : rig.model, target, fixed: true }); continue; }
       const root = chars.root.clone();
@@ -178,7 +196,7 @@ export async function startFilm(rig) {
       const flaps = rotor.children.find((o) => o.isInstancedMesh);
       flaps.geometry = flaps.geometry.clone();
       const mdl = { flaps, spin: rotor.children.find((o) => !o.isInstancedMesh), flangeSpin: root.children.find((o) => o.name === 'drumFlange').children[0] };
-      if (c < 8) for (const o of root.children) if (['board', 'wires', 'motor', 'hall', 'nuts', 'boardScrew'].includes(o.name)) o.visible = false;
+      if (c < COLS - 1) for (const o of root.children) if (['board', 'wires', 'motor', 'hall', 'nuts', 'boardScrew'].includes(o.name)) o.visible = false;
       const holder = new THREE.Group();
       holder.add(root);
       holder.visible = false;
@@ -198,11 +216,12 @@ export async function startFilm(rig) {
       w.holder.visible = t >= t0;
       if (!w.holder.visible) continue;
       const out = SLIDE_FROM * (1 - smooth((t - t0) / SLIDE));
-      w.holder.position.set(PITCH * (w.c - 1) + (w.r === 1 ? out : 0), ROW_PITCH * (1 - w.r) + (w.r === 0 ? out : w.r === 2 ? -out : 0), 0);
+      const fromSide = w.r > 0 && w.r < ROWS - 1;
+      w.holder.position.set(PITCH * (w.c - 1) + (fromSide ? out : 0), ROW_PITCH * (1 - w.r) + (w.r === 0 ? out : w.r === ROWS - 1 ? -out : 0), 0);
       rig.pose(w.mdl, finalAlpha(t, w.target));
     }
     // The floor's shadow goes down under the bottom row as the wall builds.
-    rig.floor.position.y = -37.45 - ROW_PITCH * smooth(span(t, SWAP_AT, 42.6));
+    rig.floor.position.y = -37.45 - ROW_PITCH * (ROWS - 2) * smooth(span(t, SWAP_AT, 42.6));
   }
   // Catmull-Rom through the keys' numbers, so the camera never stops at a key; from the join on, a key
   // repeated holds the camera still, and it eases into and out of the hold.
@@ -227,10 +246,18 @@ export async function startFilm(rig) {
       const k = 1 - Math.exp(-dt / 0.45);
       eased = { centre: eased.centre.lerp(want.centre, k), radius: THREE.MathUtils.lerp(eased.radius, want.radius, k) };
     }
-    const dist = eased.radius / Math.sin(THREE.MathUtils.degToRad(camera.fov) / 2);
+    // Fit to the narrower of the frame's two angles (the width, on a tall frame).
+    const half = Math.min(THREE.MathUtils.degToRad(camera.fov) / 2, Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * aspect));
+    const dist = eased.radius / Math.sin(half);
     const dir = new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
     camera.position.copy(eased.centre).addScaledVector(dir, dist);
     camera.lookAt(eased.centre);
+    // On a tall frame the picture sits high, clear of the captions below it, until the wall builds (no caption).
+    if (aspect < 1) {
+      const lift = 0.26 * (1 - smooth(span(t, 40.4, 42.6)));
+      if (lift > 0.001) camera.setViewOffset(1000, 1000 / aspect * (1 + lift), 0, (1000 / aspect) * lift, 1000, 1000 / aspect);
+      else camera.clearViewOffset();
+    }
     camera.near = Math.max(5, dist * 0.05);
     camera.far = dist * 10;
     camera.updateProjectionMatrix();
