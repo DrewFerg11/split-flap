@@ -64,7 +64,7 @@ On the web UI's **App** page (as controls, or under **Settings JSON**), or as Ho
 | `highlight` | a club as printed on its flap, or `""` | Highlight team |
 | `paused` | `true` stops the app moving modules | Pause updates (controller) |
 | `header` | `true` (row 1 has the header drums), `false` (row 1 has club drums: every row shows a club) | Header row |
-| `game` | a live game as `"HOME v AWAY"`, or `""` for every game | Live game (lists the games being played) |
+| `game` | one of today's games as `"HOME v AWAY"` (finished, in play or to come), or `""` for every game in the live window | Today's game (lists today's games) |
 | `minuteStep` | `1`, `5`, `10` | Minute updates |
 
 The same page shows `source` (the feed in use), `updated` and `gamesLive`, also published to Home

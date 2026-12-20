@@ -269,8 +269,7 @@ static void handle(const std::string &raw) {
       Console.println("usage: map <address> <row> <column>");
       return;
     }
-    Frame reply;
-    if (!sfctl::request(address, C_IDENT, reply)) { Console.println("No module reply"); return; }
+    // mapModule() pings the module for its UID; no identify here, since identify turns the drum.
     const char *failure = sfctl::web::mapModule(address, row, column);
     Console.println(failure ? failure : "UID mapping saved; restart to apply");
     return;

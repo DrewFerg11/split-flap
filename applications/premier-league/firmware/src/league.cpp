@@ -162,10 +162,14 @@ std::string gameLabel(const Match &game) { return std::string(flapName(game.home
 
 std::vector<Row> liveView(const Data &data, const View &view, size_t body, unsigned *pages) {
   auto games = liveGames(data, view.now);
-  // One chosen game, while it is live; otherwise every live game, a page each.
-  const auto chosen = std::find_if(games.begin(), games.end(),
-                                   [&](const Match *game) { return game->home == view.game && inPlay(*game); });
-  if (view.game && chosen != games.end()) games = {*chosen};
+  // One chosen game of today's, whatever its state (kick-off time, live, full time); otherwise every game in
+  // the live window, a page each.
+  if (view.game) {
+    const auto chosen = std::find_if(data.matches.begin(), data.matches.end(), [&](const Match &match) {
+      return match.home == view.game && localDay(match.kickoff) == localDay(view.now);
+    });
+    if (chosen != data.matches.end()) games = {&*chosen};
+  }
   std::vector<std::vector<Row>> blocks;
   for (const auto *game : games) {
     const int minute = shownMinute(*game, view.now, view.minuteStep);
@@ -258,6 +262,7 @@ bool merge(Data &data, const Matches &incoming, time_t now) {
     if (next.phase == existing->phase && next.minute < 0) next.minute = existing->minute;
     next.homeYellows = std::max(next.homeYellows, existing->homeYellows);   // premierleague.com has none
     next.awayYellows = std::max(next.awayYellows, existing->awayYellows);
+    next.cardsSeen = next.cardsSeen || existing->cardsSeen;
     next.minuteAt = next.minute != existing->minute || next.phase != existing->phase ? now : existing->minuteAt;
     if (!next.week) next.week = existing->week;
     compare(data, *existing, next, now);
@@ -309,18 +314,17 @@ std::array<std::string, 2> digits(int value) {
   return {value < 10 ? "" : std::to_string(value / 10), std::to_string(value % 10)};
 }
 
-// The Live game choices are games in play only (not the live view's wider window of upcoming and just-finished
-// games), so a finished choice falls back to every game.
-std::vector<std::string> liveGameLabels(const Data &data, time_t now) {
+// Today's games (the controller's local day), in kick-off order: finished, in play and still to come.
+std::vector<std::string> todaysGameLabels(const Data &data, time_t now) {
   std::vector<std::string> labels;
-  for (const auto *game : liveGames(data, now))
-    if (inPlay(*game)) labels.push_back(gameLabel(*game));
+  for (const auto &match : data.matches)
+    if (localDay(match.kickoff) == localDay(now)) labels.push_back(gameLabel(match));
   return labels;
 }
 
-uint16_t liveGameHome(const Data &data, time_t now, const std::string &label) {
-  for (const auto *game : liveGames(data, now))
-    if (inPlay(*game) && gameLabel(*game) == label) return game->home;
+uint16_t todaysGameHome(const Data &data, time_t now, const std::string &label) {
+  for (const auto &match : data.matches)
+    if (localDay(match.kickoff) == localDay(now) && gameLabel(match) == label) return match.home;
   return 0;
 }
 
@@ -331,6 +335,15 @@ bool mergeCards(Data &data, const Matches &incoming, time_t now) {
       return match.home == next.home && match.away == next.away;
     });
     if (existing == data.matches.end() || finished(*existing)) continue;
+    // The first counts for a game are a baseline (after a restart mid-match, say): bookings made before
+    // the controller was watching don't flash. Only later rises do.
+    if (!existing->cardsSeen) {
+      existing->homeYellows = std::max(existing->homeYellows, next.homeYellows);
+      existing->awayYellows = std::max(existing->awayYellows, next.awayYellows);
+      existing->cardsSeen = true;
+      changed = true;
+      continue;
+    }
     const int minute = next.minute >= 0 ? next.minute : existing->minute;
     if (next.homeYellows > existing->homeYellows) {
       record(data, EventKind::yellowCard, *existing, existing->home, minute, now);

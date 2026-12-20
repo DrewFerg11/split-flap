@@ -217,14 +217,14 @@ void PremierLeague::registerEntities() {
   options.as<JsonObjectConst>());
   options.clear();
   options["options"].to<JsonArray>().add(ALL_GAMES);
-  options["help"] = "Live mode: one game in progress, or every game a page at a time. The list follows the games "
-                    "being played.";
-  ha.add(Type::select, "epl_game", "Live game", [this] {
-    // What the board shows: a saved game that is no longer live has dropped out of the choices, and the
-    // renderer shows every game, so report All games (the same rule as the renderer, liveGameHome).
+  options["help"] = "Live mode: one of today's games, finished, in play or still to come, or every game in the "
+                    "live window a page at a time.";
+  ha.add(Type::select, "epl_game", "Today's game", [this] {
+    // What the board shows: a saved game that isn't today's has dropped out of the choices, and the renderer
+    // shows every game, so report All games (the same rule as the renderer, todaysGameHome).
     std::lock_guard<std::mutex> guard(lock);
     const auto clock = runtime->clock();
-    if (!profile.game[0] || !published || !liveGameHome(*published, clock.synced ? clock.epoch : 0, profile.game))
+    if (!profile.game[0] || !published || !todaysGameHome(*published, clock.synced ? clock.epoch : 0, profile.game))
       return std::string(ALL_GAMES);
     return std::string(profile.game);
   }, [setOption](const std::string &game) { setOption("game", game == ALL_GAMES ? "" : game); },
@@ -237,7 +237,7 @@ void PremierLeague::registerEntities() {
     const auto data = published;
     guard.unlock();
     const auto clock = runtime->clock();
-    for (auto &label : liveGameLabels(*data, clock.synced ? clock.epoch : 0)) games.push_back(std::move(label));
+    for (auto &label : todaysGameLabels(*data, clock.synced ? clock.epoch : 0)) games.push_back(std::move(label));
     return games;
   });
   options.clear();
@@ -459,7 +459,7 @@ void PremierLeague::loop() {
     else if (now - pageAt >= PAGE_MS) { ++page; pageAt = now; }
     unsigned pages = 1;
     frame = render(*data, {current.mode, current.stat, teamFor(current.highlight), page, epoch, current.header,
-                            current.game[0] ? liveGameHome(*data, epoch, current.game) : uint16_t(0),
+                            current.game[0] ? todaysGameHome(*data, epoch, current.game) : uint16_t(0),
                             int(current.minuteStep)}, rows, &pages);
     page %= pages;
     shownMode.store(unsigned(mode));

@@ -330,12 +330,18 @@ static void test_live_view() {
   // The flash ends and the status row goes back to the half and minute.
   board = render(data, {Mode::automatic, Stat::points, 0, 0, now + FLASH_SECONDS}, 21);
   assertRow(board[1], "1ST HALF", "3", "0");
-  // Live game lists games in play only: the four later kick-offs in the live view's window aren't choices,
-  // and a saved choice that isn't in play resolves to every game.
-  const auto choices = liveGameLabels(data, now);
-  TEST_ASSERT_EQUAL(1, choices.size());
+  // Today's game lists every game today, in play or still to come, and choosing one shows just it.
+  const auto choices = todaysGameLabels(data, now);
+  TEST_ASSERT_EQUAL(5, choices.size());
   TEST_ASSERT_EQUAL_STRING("BRENTFORD v NEWCASTLE", choices[0].c_str());
-  TEST_ASSERT_EQUAL(0, liveGameHome(data, now, "BOURNEMOUTH v " + std::string(flapName(live[1].away))));
+  const uint16_t later = todaysGameHome(data, now, choices[1]);
+  TEST_ASSERT_EQUAL(live[1].home, later);
+  View one{Mode::live, Stat::points, 0, 0, now};
+  one.game = later;
+  board = render(data, one, 21);
+  assertRow(board[1], "KICK OFF", "15", ":00");
+  assertRow(board[2], "BOURNEMOUTH", "", "");
+  TEST_ASSERT_EQUAL(0, todaysGameHome(data, now + 24 * HOUR, choices[0]));   // not a game tomorrow
   // Between feed updates the minute counts on with the clock, at most MINUTE_LEAD ahead, and can move in steps.
   const Match &first = *std::find_if(data.matches.begin(), data.matches.end(),
                                      [&](const Match &m) { return m.home == live[0].home && m.away == live[0].away; });
@@ -345,8 +351,14 @@ static void test_live_view() {
   TEST_ASSERT_EQUAL(30, shownMinute(first, now + 150, 5));
   // A yellow card (ESPN's count) shows the yellow flap on the club's free left digit for FLASH_SECONDS,
   // without a status-row flash; a repeat of the same count adds nothing.
+  // The first ESPN snapshot is a baseline: started mid-match with bookings already made, nothing flashes.
   Matches cards{live[0]};
-  cards[0].awayYellows = 1;
+  cards[0].homeYellows = 2;
+  TEST_ASSERT_TRUE(mergeCards(data, cards, now + MINUTE));
+  board = render(data, {Mode::live, Stat::points, 0, 0, now + MINUTE + 5}, 21);
+  assertRow(board[2], "BRENTFORD", "", "1");
+  TEST_ASSERT_EQUAL(0, data.yellows.size());
+  cards[0].awayYellows = 1;                   // a new booking after the baseline flashes
   TEST_ASSERT_TRUE(mergeCards(data, cards, now + 2 * MINUTE));
   TEST_ASSERT_FALSE(mergeCards(data, cards, now + 3 * MINUTE));
   board = render(data, {Mode::live, Stat::points, 0, 0, now + 2 * MINUTE + 5}, 21);
