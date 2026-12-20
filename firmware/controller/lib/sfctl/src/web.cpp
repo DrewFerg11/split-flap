@@ -752,6 +752,8 @@ esp_err_t writeRoute(httpd_req_t *request) {
     work->action = Action::place;
   } else if (!isPut && !strcmp(path, "/api/modules/cycle")) {
     work->action = Action::cycle;
+    // A malformed stop must not fall through to starting the cycle.
+    if (!doc["stop"].isUnbound() && !doc["stop"].is<bool>()) return error(request, "Expected stop as true or false");
     work->stop = doc["stop"] | false;
     if (!work->stop) {
       if ((!doc["step"].isUnbound() && !doc["step"].is<int>()) ||
