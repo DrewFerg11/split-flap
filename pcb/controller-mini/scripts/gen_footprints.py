@@ -44,7 +44,8 @@ def rpw0010a():
     Mask openings 1:1 with the copper (the board's 0 mm expansion; TI's NSMD window is 0 to +0.05): 0.20 mm dams
     over the 0.20 mm gaps, still 0.10 mm (JLC's 1 oz minimum pad spacing) if CAM adds 0.05 mm a side. An IN-OUT
     bridge would bypass the eFuse. Paste inside every opening: 82 % on the IN/OUT bars (TI's stencil example),
-    93 % on the other pads."""
+    93 % on the other pads (area; the L-shaped corner pads take -0.025 because KiCad scales a custom pad's ratio by
+    its 0.3 mm anchor, so -0.018 there gives 95 %)."""
     name = "Texas_RPW0010A_VQFN-HR-10_2x2mm_P0.45mm"
     out = (f'(footprint "{name}"\n\t(version 20260206)\n\t(generator "gen_footprints.py")\n\t(generator_version "10.0")'
            f'\n\t(layer "F.Cu")\n\t(descr "TI RPW0010A VQFN-HR 2x2 mm, 0.45 mm pitch (TPS25947), TI example land pattern")'
@@ -74,7 +75,7 @@ def rpw0010a():
         lx0, lx1 = sx * 0.6 - fx, sx * 0.85 - fx
         ly0, ly1 = sy * 0.55 - fy, sy * 1.2 - fy
         return (f'\t(pad "{num}" smd custom\n\t\t(at {f(fx)} {f(fy)})\n\t\t(size 0.3 0.3)'
-                f'\n\t\t(layers "F.Cu" "F.Mask" "F.Paste")\n\t\t(solder_paste_margin_ratio -0.018)\n\t\t(options\n\t\t\t(clearance outline)\n\t\t\t(anchor rect)\n\t\t)'
+                f'\n\t\t(layers "F.Cu" "F.Mask" "F.Paste")\n\t\t(solder_paste_margin_ratio -0.025)\n\t\t(options\n\t\t\t(clearance outline)\n\t\t\t(anchor rect)\n\t\t)'
                 f'\n\t\t(primitives\n\t\t\t(gr_rect\n\t\t\t\t(start {f(-0.3)} {f(-0.15)})\n\t\t\t\t(end {f(0.3)} {f(0.15)})'
                 f'\n\t\t\t\t(width 0)\n\t\t\t\t(fill yes)\n\t\t\t)'
                 f'\n\t\t\t(gr_rect\n\t\t\t\t(start {f(min(lx0, lx1))} {f(min(ly0, ly1))})\n\t\t\t\t(end {f(max(lx0, lx1))} {f(max(ly0, ly1))})'

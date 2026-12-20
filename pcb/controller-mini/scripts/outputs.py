@@ -55,11 +55,11 @@ if (_aux.x, _aux.y) != (0, 0):
 for f in os.listdir(GERB):
     os.remove(os.path.join(GERB, f))
 run("pcb", "export", "gerbers", "--output", GERB + os.sep,
-    "--layers", "F.Cu,B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts",
+    "--layers", "F.Cu,In1.Cu,In2.Cu,B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts",
     "--use-drill-file-origin", "--subtract-soldermask", PCB)
 run("pcb", "export", "drill", "--output", GERB + os.sep, "--format", "excellon", "--excellon-separate-th",
     "--excellon-units", "mm", "--drill-origin", "plot", "--generate-map", "--map-format", "gerberx2", PCB)
-NEED = ["-F_Cu.gtl", "-B_Cu.gbl", "-F_Paste.gtp", "-F_Silkscreen.gto", "-B_Silkscreen.gbo", "-F_Mask.gts", "-B_Mask.gbs",
+NEED = ["-F_Cu.gtl", "-In1_Cu.g1", "-In2_Cu.g2", "-B_Cu.gbl", "-F_Paste.gtp", "-F_Silkscreen.gto", "-B_Silkscreen.gbo", "-F_Mask.gts", "-B_Mask.gbs",
         "-Edge_Cuts.gm1", "-PTH.drl", "-NPTH.drl"]
 have = os.listdir(GERB)
 for suffix in NEED:

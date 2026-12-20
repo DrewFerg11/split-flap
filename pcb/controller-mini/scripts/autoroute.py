@@ -27,8 +27,8 @@ JOB_TIMEOUT = "00:06:00"   # Freerouting stops and writes its best SES (it ignor
 TIMEOUT = 600             # s per try: hard kill if it hangs anyway
 NO_B_CU = []          # B.Cu is mostly ground plane; signals may hop under, at a cost
 
-# F.Cu is the signal layer; B.Cu (ground plane) only for short hops. Long runs on B.Cu chop the plane into strips
-# and strand GND pockets; on the mini (50 x 32 mm) the top layer alone can't carry the signals, so B.Cu costs less.
+# 4 layers: F.Cu and B.Cu are signal layers over In1.Cu (GND plane) and In2.Cu (+3V3 plane); the planes are
+# never routed (layer_rule ... active off), Freerouting drops into them with vias.
 AUTOROUTE_SETTINGS = """
     (autoroute_settings
       (fanout off)
@@ -42,7 +42,9 @@ AUTOROUTE_SETTINGS = """
       (layer_rule F.Cu (active on) (preferred_direction horizontal)
         (preferred_direction_trace_costs 1.0) (against_preferred_direction_trace_costs 1.2))
       (layer_rule B.Cu (active on) (preferred_direction vertical)
-        (preferred_direction_trace_costs 2.0) (against_preferred_direction_trace_costs 3.0))
+        (preferred_direction_trace_costs 1.0) (against_preferred_direction_trace_costs 1.2))
+      (layer_rule In1.Cu (active off))
+      (layer_rule In2.Cu (active off))
     )"""
 
 
@@ -149,6 +151,8 @@ def main():
     text = open(dsn, encoding="utf-8").read()
     if POUR_NETS:
         text = strip_pour_nets(text)
+    for L in ("In1.Cu", "In2.Cu"):        # the inner planes: power layers, never a routing layer
+        text = re.sub(r"(\(layer " + re.escape(L) + r"\s*\(type )signal\)", r"\1power)", text)
     j = text.find("    (boundary", text.find("(structure"))     # right after the (layer ...) blocks
     text = text[:j] + AUTOROUTE_SETTINGS.strip("\n") + "\n" + text[j:]
     open(dsn, "w", encoding="utf-8").write(text)

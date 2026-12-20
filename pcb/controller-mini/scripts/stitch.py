@@ -88,15 +88,21 @@ def add_trk(board, net, a, b, w):
     board.Add(t)
 
 
-def fanout(board):
-    gnd = board.FindNet("GND")
+def fanout(board, netname="GND"):
+    """A via beside every top-side SMD pad of netname: GND into the pours and the In1.Cu plane, +3V3 into the
+    In2.Cu plane. +3V3 necks are 0.4 mm (the width audit's minimum); a pad a track of its net already leaves is
+    skipped for +3V3 (gen_board.py's locked drops)."""
+    gnd = board.FindNet(netname)
     n = 0
+    have = {(t.GetStart().x, t.GetStart().y) for t in board.GetTracks() if t.GetNetname() == netname} |            {(t.GetEnd().x, t.GetEnd().y) for t in board.GetTracks() if t.GetNetname() == netname}
     for fp in board.GetFootprints():
         if fp.IsFlipped():
             continue
         fc = fp.GetPosition()
         for p in fp.Pads():
-            if p.GetNetname() != "GND" or p.GetAttribute() != pcbnew.PAD_ATTRIB_SMD or not p.GetNumber():
+            if p.GetNetname() != netname or p.GetAttribute() != pcbnew.PAD_ATTRIB_SMD or not p.GetNumber():
+                continue
+            if netname != "GND" and (p.GetPosition().x, p.GetPosition().y) in have:
                 continue
             px, py = pcbnew.ToMM(p.GetPosition().x), pcbnew.ToMM(p.GetPosition().y)
             sx, sy = (pcbnew.ToMM(v) for v in (p.GetBoundingBox().GetWidth(), p.GetBoundingBox().GetHeight()))
@@ -104,15 +110,17 @@ def fanout(board):
             obs = obstacles(board)
             done = False
             tw = 0.2 if min(sx, sy) < 0.4 else 0.25 if min(sx, sy) < 0.6 else 0.4   # fine-pitch pads get a thin neck
+            if netname != "GND":
+                tw = 0.4
             for dist in (0.0, 0.4, 0.8, 1.2, 1.8):
                 for k in range(16):
                     a = out + (k // 2) * (1 if k % 2 else -1) * math.pi / 8
                     reach = max(sx, sy) / 2 + VIA_D / 2 + 0.15 + dist
                     x, y = px + reach * math.cos(a), py + reach * math.sin(a)
-                    if clear(x, y, VIA_D / 2, obs) and not near_via(board, x, y) and all(
+                    if clear(x, y, VIA_D / 2, obs, own_net=netname) and not near_via(board, x, y) and all(
                             seg_dist(ox, oy, px, py, x, y) > 0 for ox, oy in []):
                         # the joining track must also clear other nets
-                        ok = all(o[5] == "GND" or not o[6] or (o[0] == "box" and not _seg_hits_box(px, py, x, y, o, tw / 2)) or
+                        ok = all(o[5] == netname or not o[6] or (o[0] == "box" and not _seg_hits_box(px, py, x, y, o, tw / 2)) or
                                  (o[0] == "seg" and _seg_seg(px, py, x, y, o) >= o[8] + tw / 2 + CLR)
                                  for o in obs)
                         if ok:
@@ -187,7 +195,7 @@ def _frags(board):
     for z in board.Zones():
         if z.GetNetname() != "GND" or z.GetIsRuleArea():
             continue
-        for L, nm in ((pcbnew.F_Cu, "F"), (pcbnew.B_Cu, "B")):
+        for L, nm in ((pcbnew.F_Cu, "F"), (pcbnew.In1_Cu, "I1"), (pcbnew.B_Cu, "B")):
             if not z.IsOnLayer(L):
                 continue
             ps = z.GetFilledPolysList(L)
@@ -379,6 +387,8 @@ if __name__ == "__main__":
                 fill(b)
             if not n and not d:
                 break
+    elif "--fanout-3v3" in sys.argv:
+        print("+3V3 fan-out vias:", fanout(b, "+3V3"))
     else:
         print("GND fan-out vias:", fanout(b))
     pcbnew.SaveBoard(PCB, b)

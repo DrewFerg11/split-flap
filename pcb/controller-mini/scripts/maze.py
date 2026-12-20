@@ -338,6 +338,13 @@ def gnd_groups(board):
         hit = [i for i, (k, f) in enumerate(frags) if a.IsOnLayer(LAYERS[k]) and any(f.Contains(p) for p in pts)]
         for i in hit[1:]:
             parent[find(i)] = find(hit[0])
+    plane = [z for z in board.Zones() if z.GetNetname() == "GND" and not z.GetIsRuleArea() and z.IsOnLayer(pcbnew.In1_Cu)]
+    if plane:          # 4 layers: everything a GND via or plated pad touches is tied through the In1.Cu plane
+        tied = [i for i, (k, f) in enumerate(frags)
+                if any(a.GetClass() != "PCB_TRACK" and (a.GetClass() == "PCB_VIA" or a.HasHole()) and f.Contains(a.GetPosition())
+                       for a in anchors)]
+        for i in tied[1:]:
+            parent[find(i)] = find(tied[0])
     main = find(max(range(len(frags)), key=lambda i: frags[i][1].Area()))
     groups = {}
     for i in range(len(frags)):

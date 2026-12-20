@@ -93,8 +93,8 @@ place("F1", 37.00, 9.10, 0)                # pad 1 on the OUT trunk, pad 2 under
 place("U5", 30.20, 11.10, 0)
 place("U1", *EFUSE, 270)
 place("D1", 30.4, 31.8, 0)
-place("D4", 44.20, 13.00, 0)                # SMF5.0A on VBUS, right under the USB shell
-place("U4", 43.40, 20.20, 0)
+place("U4", 43.60, 13.10, 180)              # SRV05-4 ESD array right under the USB-C, data pins (1, 3) on the right
+place("D4", 44.20, 17.65, 0)                # SMF5.0A on VBUS, below it
 _ex, _ey = EFUSE
 place("R2", _ex + 0.225, _ey - 3.4, 90)       # OVLO bottom: pad 1 (OVLO) at the bottom, straight above pin 2
 place("R1", _ex - 1.4, _ey - 3.4, 270)        # OVLO top: pad 2 (OVLO) at the bottom, beside R2
@@ -108,9 +108,9 @@ place("C20", 32.40, 23.10, 90)               # OUT 2.2 uF 0805 standing on the O
 place("C5", 36.10, 20.90, 0)                 # +12V_MOD bulk: pad 1 overlaps the OUT trunk
 place("R6", 36.10, 18.30, 0)                 # discharge 2.2 k 0805 above C5: pad 1 overlaps the OUT trunk
 # MOD_SENSE divider in a row under F1: R7 pad 1 (+12V_OUT) up; the MOD_SENSE pads all along the bottom
-place("R7", 37.50, 14.10, 270)
-place("R8", 39.10, 14.10, 90)
-place("C6", 40.70, 14.10, 90)
+place("R7", 37.10, 14.10, 270)
+place("R8", 38.70, 14.10, 90)
+place("C6", 40.30, 14.10, 90)
 place("C11", 8.5, 28.6, 270)              # 3V3 output caps: C11 left of L1 (pad 1 at the top), C12 lying above L1
 place("C12", 11.0, 25.0, 0)                # (pad 1 = 3V3 on the left, over L1's 3V3 pad), clear of the buttons
 place("C7", 12.15, 32.7, 180)               # VIN bulk under L1, pad 1 (+12V_BUCK) on the right
@@ -123,6 +123,7 @@ place("R13", 5.10, 22.25, 270)
 place("C16", 6.70, 22.25, 270)
 place("R15", 10.40, 22.25, 270)
 place("D3", 12.00, 22.25, 270)
+place("C21", 15.15, 22.25, 270)             # 1 nF at GPIO8 (IMON): filters the long IMON run at the ADC pin
 place("R20", 16.73, 22.25, 270)
 place("R19", 18.33, 22.25, 270)
 # right of the module: one column, all horizontal: BOOT pull-up, ENUM (R26 series, R25 pull-down, D5 clamp),
@@ -131,7 +132,7 @@ place("R14", 22.60, 1.70, 0)
 place("R26", 22.60, 3.30, 0)
 place("R25", 22.60, 4.90, 0)
 place("D5", 22.60, 7.50, 0)
-place("R11", 22.60, 10.50, 0)
+place("R11", 22.55, 27.50, 90)              # VIN_SENSE 470 k top beside the buck, at its +12 V source (pad 1 down)
 place("R18", 22.60, 12.10, 0)
 place("R12", 22.60, 13.70, 0)
 place("C13", 22.60, 15.30, 0)
@@ -146,9 +147,9 @@ place("R28", 29.60, 15.70, 90)
 place("R29", 31.20, 15.70, 90)
 place("JP1", 33.30, 15.60, 90)
 # USB: CC resistors and the ESD array (with its rail cap) under the connector
-place("R21", 42.60, 16.40, 90)
-place("R22", 44.20, 16.40, 90)
-place("C17", 46.60, 20.20, 90)
+place("R21", 42.60, 20.40, 90)             # CC pull-downs below the TVS
+place("R22", 44.20, 20.40, 90)
+place("C17", 42.80, 15.65, 0)               # the ESD array's rail cap, under it
 
 AUTO = []                                  # every part has a fixed spot (above)
 AUTO_GAP = 0.08
@@ -187,7 +188,8 @@ def mm2(v):
 
 
 # ============================================================================ build helpers
-LOCAL_3D = {"Fuse_1812_4532Metric"}
+# KiCad 10 ships no model for these (part-models/README.md): footprint name -> z rotation of the EasyEDA model
+LOCAL_3D = {"Fuse_1812_4532Metric": None, "USB_C_HRO_TYPE-C-31-M-12": 180.0}
 
 
 def set_local_model(m, name):
@@ -196,6 +198,8 @@ def set_local_model(m, name):
     new.m_Filename = f"${{KIPRJMOD}}/part-models/{name}.step"
     if old:
         new.m_Offset, new.m_Scale, new.m_Rotation = old[0].m_Offset, old[0].m_Scale, old[0].m_Rotation
+    if LOCAL_3D[name] is not None:            # pins on the pads, mouth to the board edge
+        new.m_Offset, new.m_Rotation = pcbnew.VECTOR3D(0, 0, 0), pcbnew.VECTOR3D(0, 0, LOCAL_3D[name])
     new.m_Show = True
     m.Models().clear()
     m.Add3DModel(new)
@@ -361,6 +365,8 @@ def power_trunks(board, netinfo):
     trunk(board, netinfo, "+12V_IN", [(in_x0 - 0.7, in_y), (IN_X, in_y), (IN_X, BOT_Y), (j1[0], BOT_Y), j1], TRUNK_W)
     f1 = pad_xy(board, "F1", "1")
     trunk(board, netinfo, "+12V_MOD", [(out_x1 + 1.0, out_y), (OUT_X, out_y), (OUT_X, f1[1]), f1], TRUNK_W)
+    d1 = pad_xy(board, "D1", "1")
+    trunk(board, netinfo, "+12V_IN", [d1, (d1[0], BOT_Y)], TRUNK_W)          # the input TVS straight onto the trunk
     c1 = pad_xy(board, "C1", "1")
     trunk(board, netinfo, "+12V_IN", [c1, (IN_X, c1[1]), (IN_X, in_y)], TRUNK_W)   # C1 sits above the IN run
     efuse_escapes(board, netinfo)
@@ -442,29 +448,70 @@ def hand_links(board, netinfo):
     fb, r10, r9, c10 = pad_xy(board, "U2", "4"), pad_xy(board, "R10", "1"), pad_xy(board, "R9", "2"), pad_xy(board, "C10", "2")
     trunk(board, netinfo, "/BUCK_FB", [fb, r10, r9, c10], 0.25)
     trunk(board, netinfo, "+3V3", [pad_xy(board, "R9", "1"), pad_xy(board, "C10", "1")], 0.4)
-    # +3V3 backbone on B.Cu: buck output -> module pin 2 (and TP5) -> along under the module -> branches up to the
-    # RS-485 chip's supply pin and across to the USB ESD array's rail pin. The router only makes short local hops.
-    v1, v2, v3, v4 = (6.9, c11[1]), (2.76, 17.3), (33.4, 8.0), (45.6, 22.0)
+    c10a = pad_xy(board, "C10", "1")                 # their own drop into the +3V3 plane, above C10 (left of C1)
+    trunk(board, netinfo, "+3V3", [c10a, (c10a[0] - 0.475, c10a[1] - 0.95)], 0.4)
+    via(board, netinfo, "+3V3", c10a[0] - 0.475, c10a[1] - 0.95)
+    # +3V3: the buck output, the module's supply pin, the RS-485 chip and the USB ESD array each drop straight into
+    # the In2.Cu +3V3 plane through a via beside the pad (the router does the small parts' 3V3 the same way)
+    v1, v2, v3, v4 = (6.9, c11[1]), (2.76, 17.3), (33.4, 8.0), (41.35, 13.1)
     trunk(board, netinfo, "+3V3", [c11, v1], 0.6)
     p2 = pad_xy(board, "U3", "2")
     trunk(board, netinfo, "+3V3", [p2, v2], 0.5)
     u5, u4 = pad_xy(board, "U5", "8"), pad_xy(board, "U4", "5")
     trunk(board, netinfo, "+3V3", [u5, v3], 0.4)
-    trunk(board, netinfo, "+3V3", [u4, (v4[0], u4[1]), v4], 0.4)
+    trunk(board, netinfo, "+3V3", [u4, v4], 0.4)
     for v in (v1, v2, v3, v4):
         via(board, netinfo, "+3V3", *v)
-    B = pcbnew.B_Cu
-    trunk(board, netinfo, "+3V3", [v1, (6.9, 19.7), (4.7, 17.5), v2, (2.76, 14.6), (19.0, 14.6), (23.0, 16.5),
-                                   (42.0, 16.5), v4], 0.5, B)
-    trunk(board, netinfo, "+3V3", [(23.0, 16.5), (31.5, 8.0), v3], 0.5, B)
-    trunk(board, netinfo, "+3V3", [v2, pad_xy(board, "TP5", "1")], 0.5, B)
-    # USB-C VBUS: the two pad pairs (A4/B9 and A9/B4) sit either side of the data pins; join them on the back layer
+    trunk(board, netinfo, "+3V3", [v2, pad_xy(board, "TP5", "1")], 0.5, pcbnew.B_Cu)
+    usb_links(board, netinfo)
+
+
+def usb_links(board, netinfo):
+    """The USB-C corner, drawn. The data pins are interleaved at 0.5 mm (B6 D+, A7 D-, A6 D+, B7 D-), and the pins
+    below them (CC1, VBUS, GND) all leave to the left, so nothing can run down on the left. D- (A7/B7) is joined
+    right of the pins, under the connector body, and runs down the top layer between the shell tabs into U4 pin 3;
+    D+ (B6/A6) is joined left of the pins, crosses under them on the back, runs down between the tabs and comes up
+    beside U4 pin 1 (U4 turned 180 so both sit on its right). VBUS keeps its hop left of the pins (both pad pairs
+    joined on the back round D+'s via) and runs down the back to its TVS (D4)."""
+    B, w = pcbnew.B_Cu, 0.2                  # 0.2 mm between the 0.3 mm pins
+    a6, a7, b6, b7 = (pad_xy(board, "J2", n) for n in ("A6", "A7", "B6", "B7"))
+    xl, xr = a7[0] - 1.025, a7[0] + 1.145        # 0.2 / 0.32 mm clear of the pin ends, left and right
+    # D-: A7 / B7 joined on the right, down the top layer between the shell tabs into U4 pin 3
+    u43 = pad_xy(board, "U4", "3")
+    trunk(board, netinfo, "/USB_CDN", [a7, (xr, a7[1]), (xr, b7[1]), b7], w)
+    trunk(board, netinfo, "/USB_CDN", [(xr, a7[1]), (u43[0] - 0.44, a7[1]), (u43[0] - 0.44, u43[1] - 0.3)], 0.25)
+    # D+: B6 / A6 joined on the left, a via beside the join, the back layer under the pins and down between the tabs,
+    # a via below U4 pin 1
+    u41 = pad_xy(board, "U4", "1")
+    trunk(board, netinfo, "/USB_CDP", [b6, (xl, b6[1]), (xl, a6[1]), a6], w)
+    p_via = (xl - 0.6, a7[1])
+    trunk(board, netinfo, "/USB_CDP", [(xl, p_via[1]), p_via], w)
+    via(board, netinfo, "/USB_CDP", *p_via)
+    p_drop = (u41[0] + 0.56, u41[1] + 0.95)
+    trunk(board, netinfo, "/USB_CDP", [p_via, (p_drop[0], p_via[1]), p_drop], 0.25, B)
+    via(board, netinfo, "/USB_CDP", *p_drop)
+    trunk(board, netinfo, "/USB_CDP", [p_drop, (u41[0] + 0.26, u41[1] + 0.05)], 0.25)
+    # CC1 (A5, under D-'s join): a via just right of the pin, then down the back between D- and D+ to R21
+    a5, r21 = pad_xy(board, "J2", "A5"), pad_xy(board, "R21", "1")
+    c_via, c_end = (xr + 0.45, a5[1]), (r21[0], r21[1] + 1.025)
+    trunk(board, netinfo, "/USB_CC1", [a5, c_via], w)
+    via(board, netinfo, "/USB_CC1", *c_via)
+    trunk(board, netinfo, "/USB_CC1", [c_via, (xr + 1.15, c_via[1] + 0.7), (xr + 1.15, r21[1] - 1.3), c_end], 0.25, B)
+    via(board, netinfo, "/USB_CC1", *c_end)
+    trunk(board, netinfo, "/USB_CC1", [c_end, r21], 0.25)
+    # VBUS: the two pad pairs (A4/B9 and A9/B4) joined on the back left of D+'s via, then down the back to D4
     va1, va2 = pad_xy(board, "J2", "A4"), pad_xy(board, "J2", "B4")
     xv = va1[0] - 1.7
     for p_ in (va1, va2):
         trunk(board, netinfo, "VBUS", [p_, (xv, p_[1])], 0.3)
         via(board, netinfo, "VBUS", xv, p_[1])
-    trunk(board, netinfo, "VBUS", [(xv, va1[1]), (xv, va2[1])], 0.3, pcbnew.B_Cu)
+    trunk(board, netinfo, "VBUS", [(xv, va2[1]), (xv - 0.655, va2[1] + 0.65), (xv - 0.655, va1[1] - 0.65),
+                                   (xv, va1[1])], 0.3, B)
+    d4 = pad_xy(board, "D4", "1")
+    v_up = (xv, d4[1] - 0.9)
+    trunk(board, netinfo, "VBUS", [(xv, va1[1]), v_up], 0.3, B)
+    via(board, netinfo, "VBUS", *v_up)
+    trunk(board, netinfo, "VBUS", [v_up, d4], 0.3)
 
 
 # ---- board-frame copies of the layout constants, for check_place.py, silk.py and stitch.py
@@ -488,7 +535,7 @@ def build():
     fp_cache = {ref: load_fp(c["footprint"]) for ref, c in comps.items()}
 
     board = pcbnew.BOARD()
-    board.SetCopperLayerCount(2)
+    board.SetCopperLayerCount(4)               # F signal / In1 GND plane / In2 +3V3 plane / B signal
     tb = board.GetTitleBlock()
     tb.SetTitle("Split-flap controller-mini v0.1"); tb.SetRevision("0.1"); tb.SetDate("2026-12-18")
     tb.SetCompany("Split-Flap Display")
@@ -541,14 +588,16 @@ def build():
     power_trunks(board, netinfo)
     outline(board)
     keepout(board, "M3 notch", circle(NOTCH[0], NOTCH[1], NOTCH_KEEPOUT), fills=False)
-    # antenna guard: no copper under the antenna (layout x -7..0, the module's width) or within 5 mm below it
-    keepout(board, "antenna", box(-OX, -OY, 0.0, ANT_Y1), fills=False, pads=True)
+    # antenna guard: no copper anywhere in the strip left of the module (layout x -7..0), full height, every layer
+    keepout(board, "antenna", box(-OX, -OY, 0.0, LH + OY), fills=False, pads=True)
     # rail grooves: no tracks or vias (the GND pour may run through)
     keepout(board, "top rail", box(-OX, -OY, LW, 0.0), fills=True)
     keepout(board, "bottom rail", box(-OX, LH, LW, LH + OY), fills=True)
     rect = box(-OX + 0.3, -OY + 0.3, LW - 0.3, LH + OY - 0.3)
     for layer in (pcbnew.B_Cu, pcbnew.F_Cu):     # solid: the eFuse's and the module's GND pads are too small for spokes
         zone(board, netinfo, "GND", layer, rect, full=True).SetMinThickness(mm(0.25))
+    zone(board, netinfo, "GND", pcbnew.In1_Cu, rect, full=True, name="GND plane")        # the unbroken reference
+    zone(board, netinfo, "+3V3", pcbnew.In2_Cu, rect, full=True, name="3V3 plane")
     board.GetDesignSettings().SetAuxOrigin(pcbnew.VECTOR2I(0, 0))   # board corner: Gerbers, drill and CPL share one frame
     board.GetDesignSettings().SetGridOrigin(pcbnew.VECTOR2I(0, 0))
     pcbnew.SaveBoard(PCB, board)

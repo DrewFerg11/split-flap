@@ -21,22 +21,22 @@ PINNED = {
     "C14": (6.5, 24.0, 90), "R13": (12.1, 21.6, 0), "C15": (10.5, 26.15, 0), "C16": (13.7, 26.15, 0),
     "R15": (17.4, 21.6, 0), "D3": (20.4, 23.75, 90), "R20": (23.73, 21.6, 0), "R19": (26.5, 23.75, 90),
     # the column right of the module: names to the right, D5's above R24, R18's in the gap above it
-    "R24": (33.8, 8.45, 0), "R14": (32.0, 3.2, 0), "R26": (32.0, 4.8, 0), "R25": (32.0, 6.4, 0), "D5": (32.0, 8.45, 0),
+    "R14": (32.0, 3.2, 0), "R26": (32.0, 4.8, 0), "R25": (32.0, 6.4, 0), "D5": (32.0, 8.45, 0),
     "R18": (29.6, 12.0, 0), "C13": (32.0, 16.8, 0), "R16": (32.0, 18.4, 0), "R17": (32.0, 20.0, 0),
     # RS-485: the bias/termination row's names standing below it; C18 to the left of it
     "R27": (35.0, 19.75, 90), "R28": (36.6, 19.75, 90), "R29": (38.2, 19.75, 90), "JP1": (40.3, 19.9, 90),
     "C18": (37.0, 8.5, 0),
     # 12 V out: F1 above, the divider alternating above / below, R6 and C5 to the right
-    "F1": (44.0, 7.85, 0), "R7": (44.5, 13.35, 0), "R8": (46.1, 18.1, 90), "C6": (47.7, 13.35, 0),
+    "F1": (44.0, 7.85, 0), "R7": (44.1, 13.35, 0), "R8": (45.7, 18.1, 90), "C6": (47.3, 13.35, 0),
     "R6": (46.0, 19.8, 0), "C5": (46.6, 22.4, 0),
     # eFuse: R1 left and R3 right of their row, the side caps outboard, C3/R5/R4/C4 around the bottom row
     "R1": (32.75, 21.95, 90), "R3": (38.45, 21.95, 90), "C19": (30.9, 24.6, 90), "C1": (27.5, 24.6, 90),
     "C20": (40.85, 24.6, 90), "C3": (33.0, 27.3, 0), "R5": (33.0, 31.5, 0), "R4": (37.2, 30.35, 90),
     "C4": (40.75, 28.6, 90),
     # buck: the only free spots are under C11 and beside C7; the rest are packed (see HIDE)
-    "C11": (15.5, 33.25, 0), "C7": (15.2, 34.8, 0),
+    "C11": (15.5, 33.25, 0), "C7": (22.6, 34.4, 0), "C21": (22.2, 26.1, 0),
     # USB
-    "D4": (54.6, 14.5, 0), "R22": (52.8, 17.9, 90), "R21": (48.4, 18.05, 90), "C17": (54.85, 21.7, 90),
+    "C17": (52.25, 17.15, 0), "D4": (54.4, 19.0, 0), "R21": (48.4, 21.9, 90), "R22": (52.4, 21.9, 90),
 }
 # tried first, still collision-checked
 PREFER = {}
@@ -44,7 +44,7 @@ PREFER = {}
 HIDE = {f"TP{i}" for i in range(1, 7)} | {"J1", "J2", "J3"}   # connectors are self-evident; their refs landed on other parts
 HIDE |= {"SW1", "SW2"}            # named BOOT / RST on the silk instead
 # no room beside them (packed blocks): on the assembly drawing and in the iBOM only
-HIDE |= {"L1", "U2", "C8", "C9", "C10", "C12", "R9", "R10", "R12", "R2", "R23"}
+HIDE |= {"L1", "U2", "C8", "C9", "C10", "C12", "R9", "R10", "R12", "R2", "R23", "R24", "U4"}
 
 # Labels: (text, x, y, size, angle, layer)
 TOP, BOT = pcbnew.F_SilkS, pcbnew.B_SilkS
@@ -138,6 +138,7 @@ def main():
     for fp in sorted(fps, key=lambda f: (f.GetReference() not in PINNED,
                                          -rect(f.GetCourtyard(pcbnew.B_CrtYd if f.IsFlipped() else pcbnew.F_CrtYd).BBox())[2])):
         ref = fp.Reference()
+        fp.Value().SetVisible(False)          # values crowd the assembly drawing; the BOM and iBOM carry them
         if fp.GetReference() in HIDE:
             ref.SetVisible(False)
             continue

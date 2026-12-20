@@ -32,6 +32,7 @@ step("board", [KPY, "gen_board.py"])
 step("project", [sys.executable, "gen_project.py"])
 step("placement check", [KPY, "check_place.py"])
 step("GND fan-out", [KPY, "stitch.py"])
+step("3V3 fan-out", [KPY, "stitch.py", "--fanout-3v3"])     # every +3V3 pad drops into the In2.Cu plane
 out = step("autoroute", [KPY, "autoroute.py"] + os.environ.get("AUTOROUTE_SCHEDULE", "60 80 100 120").split())
 if out is None or "best: (0," not in out:        # only when the main pass left something open: a finish
     step("autoroute finish", [KPY, "autoroute.py", "--finish", "30", "40"])   # pass can import a worse route

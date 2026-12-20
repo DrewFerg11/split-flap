@@ -175,7 +175,7 @@ C0805 = "Capacitor_SMD:C_0805_2012Metric"
 LCSC = dict(r100k="C25803", r470k="C23178", r47k="C25819", r39k="C23153", r22k="C31850", r10k="C25804",
             r5k1="C23186", r4k7="C23162", r2k2_0805="C17520", r1k1="C22764", r1k="C21190", r390="C23151",
             r120="C22787", r22="C23345",
-            c100n="C14663", c10n="C57112", c4n7="C53987", c56p="C39148", c1u="C15849", c2u2_50="C377773", c10u50="C13585",
+            c100n="C14663", c10n="C57112", c4n7="C53987", c56p="C39148", c1n="C1588", c1u="C15849", c2u2_50="C377773", c10u50="C13585",
             c22u25="C12891")
 
 
@@ -212,6 +212,7 @@ C("C3", 165.1, 81.28, "DVDT", "GND", "10n", LCSC["c10n"])
 R("R4", 177.8, 81.28, "ILM", "GND", "1.1k 1%", LCSC["r1k1"])
 R("R5", 190.5, 68.58, "ILM", "IMON", "10k", LCSC["r10k"], horizontal=True)
 C("C4", 203.2, 81.28, "ITIMER", "GND", "4.7n", LCSC["c4n7"])
+C("C21", 210.82, 71.12, "IMON", "GND", "1n", LCSC["c1n"])      # at GPIO8: filters the long IMON run at the ADC pin
 C("C5", 165.1, 55.88, "+12V_MOD", "GND", "10u 50V", LCSC["c10u50"], fp=C1206)
 C("C19", 88.9, 63.5, "+12V_IN", "GND", "100n", LCSC["c100n"])        # at U1's IN bar (TI 8.4.1)
 C("C20", 190.5, 86.36, "+12V_MOD", "GND", "2.2u 50V", LCSC["c2u2_50"], fp=C0805)   # at U1's OUT bar (TI 8.4.1): > 1 uF left at 12 V bias
@@ -261,9 +262,9 @@ C("C15", 119.38, 129.54, "+3V3", "GND", "100n", LCSC["c100n"])
 R("R13", 106.68, 152.4, "+3V3", "ESP_EN", "10k", LCSC["r10k"])
 C("C16", 119.38, 165.1, "ESP_EN", "GND", "1u", LCSC["c1u"])
 R("R14", 132.08, 152.4, "+3V3", "BOOT", "10k", LCSC["r10k"])
-part("SW1", "Switch:SW_Push", 144.78, 167.64, {"1": "BOOT", "2": "GND"}, 90, value="BOOT",
+part("SW1", "Switch:SW_Push", 144.78, 167.64, {"1": "BOOT", "2": "GND"}, 90, value="BOOT TS-1088",
      fp="Button_Switch_SMD:SW_SPST_TS-1088-xR020", lcsc="C720477", ref_at=(148.59, 165.1), val_at=(148.59, 170.18))
-part("SW2", "Switch:SW_Push", 93.98, 167.64, {"1": "ESP_EN", "2": "GND"}, 90, value="RESET",
+part("SW2", "Switch:SW_Push", 93.98, 167.64, {"1": "ESP_EN", "2": "GND"}, 90, value="RESET TS-1088",
      fp="Button_Switch_SMD:SW_SPST_TS-1088-xR020", lcsc="C720477", ref_at=(97.79, 165.1), val_at=(97.79, 170.18))
 R("R15", 106.68, 190.5, "LED_STATUS", "LED_STATUS_A", "1k", LCSC["r1k"], horizontal=True)
 two("D3", "Device:LED", 127.0, 190.5, "GND", "LED_STATUS_A", "LED red STATUS", "LED_SMD:LED_0603_1608Metric", "C2286",

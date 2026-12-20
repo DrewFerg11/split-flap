@@ -10,7 +10,8 @@
      U3 ESP32-S3-WROOM-1, J2 USB-C, U1 TPS259474L (RPW), SW1 TS-1088, J1 jack, J3 terminal    0
    ALWAYS check pin 1 / polarity / orientation of every part in JLC's preview before paying, with the placements
    overlaid on the pads. Polarised parts by name: U1 pin 1 north-east, U4 pin 1 north-west, D2 (SS14, SMA) and
-   D4 (SMF5.0A, SOD-123F) cathode left, D3 (LED) cathode left, D5 (BAT54S) as above; D1 (SMAJ15CA) is bidirectional.
+   D4 (SMF5.0A, SOD-123F) cathode left, D3 (LED) cathode up (towards the module), D5 (BAT54S) as above;
+   D1 (SMAJ15CA) is bidirectional.
 2. Position: for through-hole parts KiCad's origin is pin 1, but JLC centres its model on the CPL
    point, so THT parts (footprint attribute through-hole: J1, J3) report the centre of their pad pattern. SMD parts
    with plated holes (U3's thermal vias, J2's shell pegs) keep their origin (outputs.py passes no THT pads for them).

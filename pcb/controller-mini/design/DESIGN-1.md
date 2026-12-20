@@ -1,7 +1,7 @@
 # Split-flap controller-mini v0.1 — Design document
 
-**Status (2026-12-19): four review rounds applied (§13), then the board re-placed on a grid and re-routed
-(§13, layout clean-up): it needs review round 5. DRC clean (0 / 0 / parity 0), fab outputs in `fab/`.
+**Status (2026-12-20): five review rounds applied (§13); now four layers (solid GND and +3V3 planes) with the USB
+ESD array at the connector, re-routed: it needs review round 6. DRC clean (0 / 0 / parity 0), fab outputs in `fab/`.
 Board 57 × 37 mm with rail grooves and an antenna guard; the module switch is an eFuse (§5.3).** The plan and the reasons for a
 third board are in [`../../CONTROLLER-LINEUP.md`](../../CONTROLLER-LINEUP.md) (§7 is this board's brief). Ordered
 together with controller-direct; each board still runs its own bring-up (§11) before any shared bench work. What the
@@ -55,7 +55,7 @@ ENUM scheme, 5-pin order and firmware image as the other two boards.
 | 3 | BOARD_ID | **4.7 k / 4.7 k divider from 3V3**: reads 1.34–1.61 V for any internal pull-down from 10 k to 100 k (typ. ~1.57 V), inside the lineup's mini band (1.2–1.8 V). Read only on the ADC (mid-rail is undefined as a digital input); log the band at boot |
 | 2 | MOD_EN | the eFuse's EN/UVLO, driven directly (3.3 V; EN rises at 1.20 V); 100 k pull-down holds the output off through boot. Output only |
 | 1 | MOD_SENSE | ADC (6 dB): **+12V_OUT** (after the polyfuse) × 47 k / (470 k + 47 k), 100 nF |
-| 8 | IMON | ADC (0 dB): the eFuse's ILM pin through 10 k: **0.2 V per amp** (1.1 k × 182 µA/A typ; TI's limits 165–200 µA/A = −9 / +10 %, calibrate on the bench); 0.6 V at the 3 A limit. A plain ADC input: never a pull or an output (the ILM bias sets the current limit) |
+| 8 | IMON | ADC (0 dB): the eFuse's ILM pin through 10 k: **0.2 V per amp** (1.1 k × 182 µA/A typ; TI's limits 165–200 µA/A = −9 / +10 %, calibrate on the bench); 0.6 V at the 3 A limit. A plain ADC input: never a pull or an output (the ILM bias sets the current limit). **C21 1 nF** at the pin (with R5's 10 k: ~16 kHz) filters the long IMON run |
 | 10 | VIN_SENSE | ADC (**11 dB**: linear to ~34 V at the input, so a wrong 15–19 V adapter reads as such): +12V_BUCK (after D2) × 47 k / (470 k + 47 k), 100 nF |
 | 11 | MINI_ID | **10 k pull-up to 3V3, mini only.** Read only when GPIO3 is in the mini band, with the internal pull-down on: mini is accepted only if it still reads high (positive check; direct leaves GPIO11 open, rail's expansion use of it is never read) |
 | 0 | BOOT | SMT button to GND, **10 k pull-up to 3V3** (R14, the strap). Long press after start-up = setup button, as on direct |
@@ -163,9 +163,10 @@ Keep the inductor and the switch node ≥ 10 mm from the antenna.
 
 * **VBUS:** a unidirectional TVS to GND with **breakdown ≥ 6 V** (SMF5.0A / PESD5V0S1BA class; USB-C VBUS may sit at
   up to 5.5 V), hot-plug insurance only; the fee-free listing at quote.
-* **D+ / D−:** 22 Ω series each, then an **SRV05-4** `C7420376` array with its rail pin on **3V3** (the rail pin must
-  never see VBUS: through a steering diode it would pump 3V3 to ~4.3 V, past the WROOM's 3.6 V limit); **100 nF at
-  the array's rail pin**.
+* **D+ / D−:** 22 Ω series each at the module, then an **SRV05-4** `C7420376` array **right under the connector's
+  data pins** (so an ESD strike is clamped before it travels along the board), its rail pin on **3V3** (the rail pin
+  must never see VBUS: through a steering diode it would pump 3V3 to ~4.3 V, past the WROOM's 3.6 V limit); **100 nF
+  at the array's rail pin**. The pair runs over the unbroken In1.Cu ground plane (§9).
 * **CC1 / CC2:** 5.1 k to GND each (a sink).
 * **Connector:** HRO **TYPE-C-31-M-12** `C165948`, 16-pin; check its drawing (shell stakes, setback) against the
   footprint; shell to GND.
@@ -209,7 +210,8 @@ as Standard-only with X-ray inspection required. Quote it that way.
 
 **Order notes** (U1, §5.3):
 
-* **1 oz copper, green mask**, stated on the order (the 0.10 mm dam rule is JLC's figure for 1 oz green).
+* **4 layers, 1.6 mm, JLC's standard stackup (JLC04161H-7628), 1 oz outer / 0.5 oz inner, green mask**, stated on
+  the order (the 0.10 mm dam rule is JLC's figure for 1 oz green outer copper).
 * **PCB Remark:** "U1 (TPS259474L, VQFN-HR 0.45 mm pitch): solder mask openings are drawn 1:1 with the copper by
   design. Please do not enlarge or modify the mask on U1; keep the 0.20 mm mask dams between all U1 pads, in
   particular between the two long IN/OUT pads. Paste apertures for U1 are intentionally reduced (82 % / 93 %); use as
@@ -255,19 +257,30 @@ as Standard-only with X-ray inspection required. Quote it that way.
   does the rest, and `maze.py` adds any last connection directly to the routed board (a grid router that keeps clear of
   every other net; it also ties isolated GND pour islands to the main plane, and `--join` reconnects a split net);
   `maze_tie.py` routes a GND tie out of a pocket before a route that would otherwise cut it off. Routed lengths on
-  this revision: USB D− 58 mm (3 vias) and D+ 50 mm (2 vias), ~0.05 ns of skew; RS485_RX 32.5 mm (2 vias); IMON
-  17 mm (4 vias); BOOT 46 mm; MOD_EN 50 mm; VIN_SENSE 23 mm (6 vias, high impedance, filtered by C13 at the pin).
-  Long but fine at 250 kbaud and USB full speed. The buck's FB (4.8 mm) and SW (6.6 mm) stay top-layer with no vias.
+  this revision (4 layers): USB D− 54 mm and D+ 53 mm from the ESD array to the module (4 vias each, 0.5 mm
+  apart in length), over the GND plane; RS485_RX 32.5 mm (2 vias); IMON 16 mm (2 vias, C21 at the pin); BOOT
+  40 mm; MOD_EN 46 mm; VIN_SENSE 20 mm (2 vias). Fine at 250 kbaud and USB full speed. ILM 4.3 mm and the buck's FB
+  (4.8 mm) and SW (6.9 mm) stay top-layer with no vias.
+* **The USB-C corner is drawn** (`gen_board.py`'s `usb_links`): the data pins are interleaved, so D− (A7/B7) is
+  joined right of the pins under the connector body and runs down between the shell tabs into U4 pin 3; D+ (B6/A6)
+  is joined left of the pins, crosses under them on the back and comes up beside U4 pin 1 (U4 turned 180°); CC1
+  takes a via right of its pin and the back layer down to R21; VBUS keeps its hop left of the pins and runs down
+  the back to D4.
 * **Silkscreen:** `silk.py` places references block by block (fixed spots, so each row or column reads the same
   way), then searches for the rest. References with no room beside them are left off the silk and stay on the
-  assembly drawing and in the iBOM: the buck block (L1, U2, C8, C9, C10, C12, R9, R10), R12, R23, R2; SW1/SW2 are
-  named BOOT and RST instead. "CONTROLLER-MINI v0.1" runs up the left edge in the antenna strip.
+  assembly drawing and in the iBOM: the buck block (L1, U2, C8, C9, C10, C12, R9, R10), R12, R23, R24, R2, U4;
+  SW1/SW2 are named BOOT and RST instead. Component values are left off the assembly drawing (the BOM carries them). "CONTROLLER-MINI v0.1" runs up the left edge in the antenna strip.
 * **Fab origin:** the aux and grid origins are the board's top-left corner, so the Gerbers, the drill file and the
   CPL share one frame; `outputs.py` refuses to export otherwise, and refuses unless DRC is 0 / 0 / 0.
 * **The committed `.kicad_pcb` is the source:** a re-run of `route_all.py` gives a different (equally checked)
   route.
-* **Copper:** 1 oz, power path ≥ 1.0 mm as pours; copper audit (narrowest cross-section jack → eFuse → polyfuse →
-  terminal, and the GND return), as on direct.
+* **Four layers** (decided 2026-12-19, after review round 5): F.Cu signals and power, **In1.Cu an unbroken GND
+  plane**, **In2.Cu a +3V3 plane**, B.Cu signals. Every signal has a solid reference plane next to it, the back
+  layer no longer doubles as the ground plane (round 5 found it sliced into strips, with the module's ground pad and
+  U5's GND reaching the rest through single vias), and +3V3 reaches every part through a via into its plane instead
+  of a back-layer backbone. The antenna keep-out covers all four layers, full height.
+* **Copper:** 1 oz outer, 0.5 oz inner; power path ≥ 1.0 mm on F.Cu; copper audit (narrowest cross-section jack →
+  eFuse → polyfuse → terminal, and the GND return), as on direct.
 
 ## 10. Firmware (with the direct profile)
 
@@ -345,7 +358,7 @@ Written together with the direct profile (lineup §6), on the critical path for 
 | USB ESD | SRV05-4 | `C7420376` | Preferred |
 | BOOT, RESET buttons | TS-1088 4 × 3 mm (×2) | `C720477` | Basic |
 | Cff | 56 pF C0G, fixed for v0.1 | `C39148` | check at quote (Preferred in August, Extended on JLC's page in December) |
-| Passives, LED | 0603 / 1206, as on direct | | Basic |
+| Passives, LED | 0603 / 1206, as on direct; C21 1 nF `C1588` | | Basic |
 | Jack, terminal | DC-005-5A `C381116`, DB125 `C918123` (direct's) | | through-hole, JLC-placed (§8) |
 
 About **7 charged Extended lines** (~$21 per order: the eFuse is one). The schematic pass prefers Basic and Preferred parts.
@@ -386,6 +399,21 @@ Settled through the design reviews, so they aren't re-opened without new informa
   on the front, then a full re-route. The reviewed power copper is unchanged (IN/OUT trunks and necks, the eFuse
   escapes, the buck loop and FB); ILM is a locked 4.3 mm top-layer track, D1 joins the IN trunk with a 1 mm link.
   The round-4 route measurements are out of date: review round 5 re-checks the routed board.
+* **Round 5 (the cleaned-up board), then four layers (Drew):** no blocker from the three reviews. Fixed:
+  * **Four layers** (§9): solid In1.Cu GND and In2.Cu +3V3 planes, which settles the back-plane findings (sliced
+    plane, the module's ground pad and U5 on single-via islands, the +3V3 backbone cutting the plane).
+  * **USB:** the SRV05-4 moved under the connector (§5.5), D4 and the CC resistors below it.
+  * **C21 1 nF at GPIO8** (IMON near the buck and USB).
+  * U1's corner pads' paste: −0.025 (KiCad scales a custom pad's ratio by its anchor), so all small pads plot at
+    ~93 % as §8 states.
+  * The antenna keep-out runs to the bottom edge on every layer (the pour had filled the bottom rail band there).
+  * D3's polarity in §15 (cathode up, towards the module); clearer silk around D5, U4 and C7; SW1/SW2 BOM comment.
+  * J2's 3D model (`part-models/`), so the STEP shows the USB-C for the cap fit check.
+* **Not changed (round 5):**
+  * No 1 nF on OVLO: with USB D± moved off U1's corner and a solid ground plane under it, the 36 k node has nothing
+    left to pick up; TI's application circuit has none.
+  * No extra cap at GPIO1 (MOD_SENSE): C6 (100 nF) already holds the divider's output at the source, and the run is
+    over the ground plane.
 
 ### Accepted risks
 
@@ -396,18 +424,14 @@ Settled through the design reviews, so they aren't re-opened without new informa
 
 ## 14. Later (v0.2)
 
-* Buck: C8 and U2's GND on one top pour (a short input loop), a Kelvin FB ground to U2 pin 1.
-* +3V3 backbone off the back ground plane across the right half.
-* 1 nF on OVLO; 1 nF at GPIO1 (MOD_SENSE).
-* D1 across the input trunk at the jack, with a direct via field.
-* Round 4's other v0.2 items (the GND cut under the backbone, a GND via at U5 pin 5, USB D± near U1) were measured on
-  the old route: re-check them in round 5.
 * Fit-check BOOT held + RESET tapped through one opening in the cap.
+* Bench-dependent only: scope IMON and the buck at row switching (§11); revisit the buck loop if it rings.
 
 ## 15. Open questions and before ordering
 
 1. JLC preview, with the placements overlaid on the pads: every part's rotation on this board is new except U2, U5,
    D5 (`jlc_cpl.py`). Check U1 pin 1 (north-east), U4 pin 1 (north-west), the polarised diodes **D2 and D4** (cathode
-   left), **D3** (LED, cathode left), U3's antenna end (left), J1 and J2 facing right, J3's wire entry up, SW1 and
+   left), **D3** (LED, cathode up, towards the module), U3's antenna end (left), J1 and J2 facing right, J3's wire
+   entry up, SW1 and
    SW2. D1 is bidirectional. Quote as Standard PCBA with the order notes (§8).
 2. The eFuse's thermal behaviour starting 12 modules repeatedly, and its trip time on a real short, on the bench (§11).
