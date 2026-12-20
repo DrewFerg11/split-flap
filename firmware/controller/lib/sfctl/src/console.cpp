@@ -45,6 +45,7 @@ static uint32_t cycleGap = 1000;               // ms between one step ending and
 static const int CYCLE_FOREVER = INT32_MAX;    // the web UI's cycle: until stopped
 static uint32_t cycleAt = 0;
 static bool     cycleHoming = false;           // the web cycle's opening home is still running
+static int      cycleTarget = -1;              // the flap the last all-module step sent
 static std::atomic<bool> cycleRunning{false};  // cycleLeft > 0, for the web task (cycling())
 #ifndef SFCTL_COOPERATIVE
 static sfctl::Runtime *cycleRuntime = nullptr; // to pause the app while a web cycle runs
@@ -521,9 +522,15 @@ static void serviceMotion(uint32_t now, uint8_t addr, const Status &status) {
       if (status.stop == R_DONE && --cycleLeft > 0) cycleAt = now + cycleGap;
       else cycleLeft = 0;
     }
-    // A move that stopped short ends an all-module cycle (its opening home ends R_HOMED or R_DONE).
-    if (cycleAddr == ADDR_BCAST && cycleLeft > 0 && status.stop != R_DONE && status.stop != R_HOMED)
-      cycleFailed = true;
+    // An all-module cycle needs every module to finish each step on that step's flap: a stale R_DONE (or the
+    // opening home's R_HOMED) from a module that missed the broadcast must not count. The home itself may
+    // end R_HOMED or R_DONE (on to its rest flap).
+    if (cycleAddr == ADDR_BCAST && cycleLeft > 0) {
+      const bool done = cycleHoming ? status.stop == R_DONE || status.stop == R_HOMED
+                                    : status.stop == R_DONE && (status.flags & F_HOMED) && cycleTarget >= 0 &&
+                                          lroundf(status.flapX100 / 100.0f) % cycleFlaps == cycleTarget;
+      if (!done) cycleFailed = true;
+    }
   }
   for (int a = 1; a <= MAX_ADDR; a++) {
     if (!following[a] || now - followStart[a] <= FOLLOW_MAX_MS) continue;
@@ -548,6 +555,7 @@ static void serviceMotion(uint32_t now, uint8_t addr, const Status &status) {
   if (cycleLeft <= 0 || cycleHoming || cycleInFlight || cycleBusy() || (int32_t)(now - cycleAt) < 0) return;
 
   const uint8_t flap = cycleNext;
+  cycleTarget = flap;
   cycleNext = (cycleNext + cycleStep) % cycleFlaps;
   bool sent;
   if (cycleAddr == ADDR_BCAST) {
