@@ -304,7 +304,8 @@ bool merge(Data &data, const Matches &incoming, time_t now, const char *source) 
     if (next.phase == existing->phase && next.minute < 0) next.minute = existing->minute;
     next.homeYellows = std::max(next.homeYellows, existing->homeYellows);   // premierleague.com has none
     next.awayYellows = std::max(next.awayYellows, existing->awayYellows);
-    next.cardsSeen = next.cardsSeen || existing->cardsSeen;
+    // A baseline once taken is kept; a new one is only taken in play (as on insertion).
+    next.cardsSeen = existing->cardsSeen || (next.cardsSeen && inPlay(next));
     next.minuteAt = next.minute != existing->minute || next.phase != existing->phase ? now : existing->minuteAt;
     if (!next.week) next.week = existing->week;
     compare(data, *existing, next, now);

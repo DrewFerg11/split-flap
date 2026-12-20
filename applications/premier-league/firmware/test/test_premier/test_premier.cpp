@@ -462,6 +462,9 @@ static void test_live_view() {
     merge(early, {scheduledEspn}, now - HOUR, "ESPN");
     TEST_ASSERT_FALSE(early.matches[0].cardsSeen);            // no baseline yet, nothing logged
     TEST_ASSERT_EQUAL(0, early.log.size());
+    merge(early, {scheduledEspn}, now - HOUR + 15, "ESPN");   // a second reading before kick-off: still none
+    TEST_ASSERT_FALSE(early.matches[0].cardsSeen);
+    TEST_ASSERT_EQUAL(0, early.log.size());
     scheduledEspn.phase = Phase::firstHalf;
     scheduledEspn.minute = 5;
     scheduledEspn.homeGoals = scheduledEspn.awayGoals = 0;
