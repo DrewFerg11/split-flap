@@ -275,7 +275,8 @@ export async function mountModule(root) {
     const pockets = new THREE.Mesh(pocketLinings(), materials.enclosure);
     pockets.name = 'pockets';
     b.parts.enclosure.add(pockets);
-    for (const { o, lit } of glow([pockets], TABS)) o.material = lit;
+    // Double-sided, so the pocket's walls light inside it, not only its rim.
+    for (const { o, lit } of glow([pockets], TABS)) { lit.side = THREE.DoubleSide; o.material = lit; }
     b.holder = new THREE.Group();
     b.holder.add(b.root);
     scene.add(b.holder);

@@ -4,7 +4,7 @@
 //   npm run build
 //   npm run film -- --out C:/Videos/module-33.mp4            (3840 × 2160, 60 fps)
 //   npm run film -- --out stills/module.mp4 --stills 5,12,30   (PNGs at those seconds, no video)
-//   --scale 1 renders 1920 × 1080, faster.
+//   --scale 1 renders 1920 × 1080, faster. --port uses a preview already running there (e.g. 4402).
 //
 // Needs Google Chrome and ffmpeg on the PATH.
 import { chromium } from 'playwright-core';
@@ -22,13 +22,18 @@ const stills = arg('stills', '').split(',').filter(Boolean).map(Number);
 const port = Number(arg('port', '4417'));
 const url = `http://localhost:${port}/split-flap/guide/module/?film`;
 
-const server = spawn(`npx astro preview --port ${port}`, { cwd: docs, shell: true, stdio: 'ignore' });
-const stop = () => { if (process.platform === 'win32') spawn('taskkill', ['/pid', String(server.pid), '/T', '/F'], { stdio: 'ignore' }); else server.kill(); };
+// Astro runs one preview per project: use one already serving on --port, or start one.
+const up = async () => { try { return (await fetch(url)).ok; } catch { return false; } };
+const server = (await up()) ? null : spawn(`npx astro preview --port ${port}`, { cwd: docs, shell: true, stdio: 'ignore' });
+const stop = () => {
+  if (!server) return;
+  if (process.platform === 'win32') spawn('taskkill', ['/pid', String(server.pid), '/T', '/F'], { stdio: 'ignore' }); else server.kill();
+};
 
 let browser;
 try {
   for (let i = 0; ; i++) {
-    try { if ((await fetch(url)).ok) break; } catch { /* not up yet */ }
+    if (await up()) break;
     if (i > 60) throw new Error(`no site at ${url}: run npm run build first`);
     await new Promise((r) => setTimeout(r, 500));
   }
