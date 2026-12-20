@@ -43,5 +43,6 @@ offered the release automatically; install it from that module's **Firmware** pa
 
 ## Known issues
 
-- Not yet run on a full row or the trunk; tested with up to three modules on the controller's bench port.
+- Not yet run on a full row or the trunk; tested with nine modules (6 STM32 + 3 PY32) on a three-row bench
+  prototype.
 - Current sense (ISEN) and jam detection are not enabled yet (#25).
