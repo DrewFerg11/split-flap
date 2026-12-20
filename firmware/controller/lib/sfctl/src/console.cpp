@@ -26,9 +26,7 @@
 #include "bench.h"
 #endif
 #include "version.h"
-#ifdef SFCTL_PROFILE_LOOP
-#include <atomic>
-#endif
+#include <atomic>   // cycleRunning; also the loop-time profile
 #include "console_parse.h"
 
 using namespace sfbus;
@@ -424,7 +422,7 @@ static void handle(const std::string &raw) {
         count++;
       }
       if (!count) { Console.println("no modules known (scan first)"); return; }
-      cycleAddr = ADDR_BCAST; cycleFailed = cycleInFlight = false;
+      cycleAddr = ADDR_BCAST; cycleFailed = cycleInFlight = cycleHoming = false;
       cycleStep = 1; cycleGap = 1000;
       cycleLeft = hasArg ? arg : cycleFlaps;
       cycleAt = millis();
@@ -435,7 +433,7 @@ static void handle(const std::string &raw) {
     int32_t v[K_COUNT];
     if (!sfctl::getCfg(addr, v) || !sfctl::getStatus(addr, s)) { Console.printf("[%u] no reply\n", addr); return; }
     if (!(s.flags & F_HOMED)) { Console.printf("[%u] not homed, run home first\n", addr); return; }
-    cycleAddr = addr; cycleFlaps = v[K_FLAPS]; cycleInFlight = false;
+    cycleAddr = addr; cycleFlaps = v[K_FLAPS]; cycleInFlight = cycleHoming = false;
     cycleStep = 1; cycleGap = 1000;
     cycleLeft = hasArg ? arg : cycleFlaps;
     cycleNext = (lroundf(s.flapX100 / 100.0f) + 1) % cycleFlaps;
