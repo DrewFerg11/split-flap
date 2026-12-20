@@ -4,15 +4,18 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildModule, ITEMS } from './module-model.js';
+import { buildModule, pocketLinings, wireGeometry, showFaces, restingFaces, inEnclosureColour } from './module-model.js';
 import {
-  FLAPS, STEP, CPR, AFTER_HALL, PIN_R, REST, HALL_EDGE, EXPLODE, flapDirection, hallActive, shownIndex, explodeOffset,
+  FLAPS, STEP, CPR, AFTER_HALL, PIN_R, REST, HALL_EDGE, EXPLODES, WIDE, GUIDE_FACES, PITCH, JOIN_GAP, TAB_OUT, JOIN, stage, flapDirection, hallActive, shownIndex, explodeOffset, wirePaths,
 } from './module-data.js';
 
 const tau = 2 * Math.PI;
 const wrap = (a) => ((a % tau) + tau) % tau;
 const label = (item) => (item === '' ? 'blank' : item.startsWith('c:') ? item.slice(2) : item);
-const PLAY = ['H', 'E', 'L', 'L', 'O', ''];
+// The flaps are numbered 1 to 52 as in the build steps (spelled out on the 200 mm module); Play turns to a
+// few of them, each reached by turning forward.
+const PLAY_AT = [7, 26, 3, 52, 1];
+const PLAY_SAYS = 'Turning to 7, 26, 3 and 52: each is reached by turning forward, so 3 after 26 goes nearly all the way round.';
 const SPEEDS = { slow: 1.5 * STEP, quick: 14 * STEP }; // radians per second
 
 // Labels: part, text, anchor (module coordinates, moves with the part), and one line on what it does.
@@ -21,7 +24,7 @@ const LABELS = [
   ['rotor', 'Drum', [0, -21, 40.7], 'Turns on the motor boss, driven by the motor shaft in its far hub; carries the flaps on 52 pins.'],
   ['flaps', '52 flaps', [21.5, 12, 30],'Each 0.48 mm flap shows the top half of one character on its front and the bottom half of the next on its back.'],
   ['drumFlange', 'Drum-flange and magnet', [0, 22, 8], 'Glued to the drum’s motor-side end (a key fits it one way only): the other 52 pin holes, a mark lined up with the drum’s, and a Ø3 × 1 mm magnet that marks one point per turn.'],
-  ['cap', 'Socket cap', [0, 9.3, 32], 'Glued onto the end of the motor boss inside the drum; two keys fit it one way. Two M1.6 × 4 screws hold it to the gearbox.'],
+  ['cap', 'Socket cap', [0, 9.3, 32], 'Glued onto the end of the motor boss inside the drum; two keys fit it one way.'],
   ['hall', 'Hall sensor', [-1.4, -14.9, 5.4], 'A3144 in a pocket in the motor wall. It switches as the magnet passes; its leads run back in a channel.'],
   ['motor', 'N20 motor and encoder', [0, 6, 14], '12 V gear motor on the drum axis, driving it directly. The magnetic encoder on its back shaft counts its turns.'],
   ['retainer', 'Retainer bar', [-9.5, 16.2, 1], 'Holds the motor in its slot. Its two arms close the motor’s wire slot and the hall leads’ channel from outside, and a block on its inside stands in the channel beside the hall sensor, keeping the leads in place.'],
@@ -32,8 +35,25 @@ const LABELS = [
   ['board', 'Module board', [-42, 12, 17], 'PY32F003 microcontroller, DRV8870 motor driver and RS-485 transceiver on a 32 × 54 mm board, drawn from its KiCad layout front and back. Its 5-pin header plugs into the next module’s board.'],
   ['slot', 'Access slot', [-47.9, -7.07, 31.37], 'Access slot: reach the programming header (J6) to flash the board in place, without taking the module apart.'],
   ['boardScrew', 'Board screw', [-48, 18.6, 17.6], 'One M3 screw through the back wall holds the board in its rails.'],
-  ['plate', 'Wall plate', [-53.8, -30, 20], 'Screwed to the wall; the enclosure’s rails slide down onto it.'],
+  ['plate', 'Wall plate', [-53.8, -30, 20], 'Screwed to the wall. Teeth along its two grooves grip the enclosure’s rails, each over half the plate’s length; slid sideways by half that, the rails sit in the open halves and the enclosure comes straight off.'],
 ];
+
+// The 200 mm module's own labels: its drum is three parts, the flaps are 200 wide, and an end cap closes
+// the far end. It has no wall plate.
+const WIDE_LABELS = (() => {
+  const only33 = ['plate', 'drumFlange', 'rotor', 'flaps'];
+  return [
+    ...LABELS.filter(([id]) => !only33.includes(id)).map((l) => (l[0] === 'enclosure'
+      ? ['enclosure', 'Enclosure', [8, 34, 108], 'One printed part: the 33 mm module’s motor wall and board bay, a hollow middle with a window in the back wall, and the far end with its lugs, 216 long.']
+      : l)),
+    ['rotor', 'Drum-far', [0, -21, WIDE.farDisc[1]], 'The far half of the drum: its keyed square spigot goes through the drum-ring into drum-near’s socket, and the far disc carries the other 52 pin holes.'],
+    ['flaps', '52 flaps', [21.5, 12, 108], 'Each 200 mm flap has a tab at each end and a knuckle at the middle that snaps into the drum-ring; the front shows the top half of one word, the back the bottom half of the next.'],
+    ['drumRing', 'Drum-ring', [0, 22.3, WIDE.ring.z1], 'Sits on drum-far’s spigot between the halves; a slot for each flap’s knuckle holds the flaps’ middles.'],
+    ['drumFlange', 'Drum-near and magnet', [0, 22, 8], 'The motor-side half of the drum: its disc has 52 pin holes, a mark and the Ø3 × 1 mm magnet; the motor shaft drives its D-bore hub.'],
+    ['endCap', 'End cap', [8, 34, WIDE.endCap.z1], 'Closes the far end: its pockets go over the lugs, its peg into drum-far’s hub, holding the drum’s far end in line.'],
+    ['endCapScrews', 'Tab screws', [17, 34.05, 212.5], 'Three M3 countersunk screws through the end cap into the lugs: two from the top, one from below.'],
+  ];
+})();
 
 const VIEWS = {
   threequarter: { dir: [-0.62, 0.42, 0.66], explode: null },
@@ -45,6 +65,10 @@ const VIEWS = {
 
 /** Mount the viewer in `root` (markup in ModuleExplained.astro). Returns a dispose function. */
 export async function mountModule(root) {
+  const size = root.dataset.size || '33', wide = size !== '33';
+  const EXPLODE = EXPLODES[size];
+  const ITEMS = GUIDE_FACES[size], PLAY = PLAY_AT.map((n) => ITEMS[n - 1]);
+  const SHOWN_LABELS = wide ? WIDE_LABELS : LABELS;
   const stageEl = root.querySelector('[data-stage]');
   const canvas = root.querySelector('canvas');
   const labelLayer = root.querySelector('[data-labels]');
@@ -77,9 +101,10 @@ export async function mountModule(root) {
   key.position.set(-90, 170, 120);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
-  key.shadow.camera.left = -170; key.shadow.camera.right = 170;
-  key.shadow.camera.top = 170; key.shadow.camera.bottom = -170;
-  key.shadow.camera.near = 10; key.shadow.camera.far = 600;
+  const reach = wide ? 340 : 170; // the 200 mm module is long, and pulls apart further
+  key.shadow.camera.left = -reach; key.shadow.camera.right = reach;
+  key.shadow.camera.top = reach; key.shadow.camera.bottom = -reach;
+  key.shadow.camera.near = 10; key.shadow.camera.far = 430 + reach;
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.4;
   key.shadow.radius = 5;
@@ -88,9 +113,15 @@ export async function mountModule(root) {
   rim.position.set(140, 60, -120);
   scene.add(rim);
 
-  const model = await buildModule();
+  const model = await buildModule({ size, faces: ITEMS });
   scene.add(model.root);
-  const { parts, spin, flaps, flangeSpin, materials } = model;
+  const { parts, spin, materials } = model;
+  inEnclosureColour(materials);
+  if (wide) parts.plate.visible = false; // the 200 mm module has no wall plate
+  // Pulled apart, the drum (drum-far on the 200 mm) leaves its flaps: it moves in its own group in the rotor.
+  const drum = new THREE.Group();
+  parts.rotor.add(drum); drum.add(spin);
+  const placed = (id) => (id === 'drum' ? drum : parts[id]);
 
   // A soft shadow on an invisible floor under the module.
   const floorMat = new THREE.ShadowMaterial({ opacity: 0.35, depthWrite: false });
@@ -117,25 +148,40 @@ export async function mountModule(root) {
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
     });
   }
+  // Where two modules join, lit while two are shown: in orange, this module's lugs and the next module's
+  // motor-wall pockets they go into; in red, the next module's J1 header, which reaches through its motor
+  // wall, and this board's J2 socket it plugs into.
+  const TABS = '#ff9a1f', PINS = '#ff3b3b';
+  const named = (obj, name) => { const out = []; obj.traverse((o) => { if (o.name === name) o.traverse((c) => { if (c.isMesh) out.push(c); }); }); return out; };
+  const glow = (meshes, colour) => meshes.map((o) => {
+    const light = (mat) => {
+      const c = mat.clone();
+      c.emissive?.set(colour);
+      c.emissiveIntensity = 0.85;
+      c.transparent = false; c.opacity = 1; c.depthWrite = true;
+      return c;
+    };
+    return { o, plain: o.material, lit: Array.isArray(o.material) ? o.material.map(light) : light(o.material) };
+  });
+  const joint = [...glow(named(parts.enclosure, 'lug'), TABS), ...glow(named(parts.board, 'J2'), PINS)];
   const hallMaterial = partMaterials.hall.find((mat) => mat.color.getHexString() === materials.hall.color.getHexString());
 
   const camera = new THREE.PerspectiveCamera(28, 4 / 3, 5, 3000);
   const controls = new OrbitControls(camera, canvas);
-  controls.enablePan = false;
-  // Zoom with ctrl/⌘ + scroll or a pinch; a plain scroll still scrolls the page.
+  controls.enablePan = true; // right-drag (or two fingers) moves the model; the views and steps re-centre it
+  controls.screenSpacePanning = true;
+  // The scroll wheel or a pinch over the model zooms it.
   controls.enableZoom = true;
-  controls.zoomSpeed = 0.3; // ctrl + wheel counts as a pinch, which three.js speeds up tenfold
+  controls.zoomSpeed = 1;
   controls.minDistance = 35;
   controls.maxDistance = 1200;
-  const onWheel = (event) => { if (!event.ctrlKey && !event.metaKey) event.stopPropagation(); };
-  stageEl.addEventListener('wheel', onWheel, { capture: true });
   controls.enableDamping = true;
   controls.dampingFactor = 0.12;
   controls.rotateSpeed = 0.8;
 
   // Labels and their leader lines.
   const SVG = 'http://www.w3.org/2000/svg';
-  const labelEls = LABELS.map(([id, text]) => {
+  const labelEls = SHOWN_LABELS.map(([id, text]) => {
     const el = document.createElement('button');
     el.type = 'button';
     el.className = 'mx-label';
@@ -155,26 +201,34 @@ export async function mountModule(root) {
   let playing = false, playIndex = 0, dwell = 0, homing = null;
   let enclosureMode = 'solid', hovered = null, selected = null;
   let fly = null; // camera transition
+  // Two modules: the next one in the row joins this one's far side; the slider then joins them.
+  let pair = false, join = 1, joining = false, next = null, nextLoading = null, joinGap = JOIN_GAP;
+  let jointLit = true; // the film turns the joint's glow off once the modules are joined
 
   const say = (text) => { status.textContent = text; };
   // The flaps travel with the drum; the access slot is part of the enclosure.
   const partOf = (id) => (id === 'flaps' ? 'rotor' : id === 'slot' ? 'enclosure' : id);
-  const labelOf = (id) => (id === 'tabScrewBottom' ? 'tabScrews' : id); // one label for all three tab screws
+  // One label for all three tab screws (at the motor wall, or the end cap's).
+  const labelOf = (id) => (id === 'tabScrewBottom' ? 'tabScrews' : id === 'endCapScrewBottom' ? 'endCapScrews' : id);
   const lit = (id, other) => other != null && (partOf(id) === partOf(other) || labelOf(id) === labelOf(other));
 
   function fitDistance() {
     const aspect = camera.aspect || 4 / 3;
     const e = explode * explode * (3 - 2 * explode);
-    // Assembled, the module is about 100 across; pulled apart, the parts span about 250 along the axis
-    // but much less up and down.
-    const width = 112 + 150 * e, height = 112 + 104 * e;
+    // Assembled, the 33 mm module is about 100 across (the 200 mm one 250 long); pulled apart, the parts
+    // span about 300 along the axis (700 on the 200, its drum lifted above the flaps) but less up and down.
+    // Two modules leave room for the next one to slide on from JOIN_GAP away.
+    const width = pair ? 112 + PITCH + JOIN_GAP : wide ? 250 + 560 * e : 112 + 250 * e;
+    const height = pair ? 118 : wide ? 120 + 130 * e : 112 + 104 * e;
     const vFov = THREE.MathUtils.degToRad(camera.fov);
     const fitH = height / 2 / Math.tan(vFov / 2);
     const fitW = width / 2 / (Math.tan(vFov / 2) * aspect);
     return Math.max(fitH, fitW);
   }
   // The model's centre drifts as parts move apart (the drum goes further than the motor), so aim between.
-  const centre = () => { const e = explode * explode * (3 - 2 * explode); return new THREE.Vector3(-14 * e, -20 * e, -6 * e); };
+  const centre = () => {
+    if (pair) return new THREE.Vector3(-(PITCH + JOIN_GAP) / 2, 0, 0);
+    const e = explode * explode * (3 - 2 * explode); return new THREE.Vector3((wide ? -120 : -20) * e, (wide ? 25 : 2) * e, -6 * e); };
 
   function setView(name, animate = !reduced.matches) {
     const view = VIEWS[name];
@@ -187,31 +241,123 @@ export async function mountModule(root) {
     if (view.explode !== null) say('Exploded: every part pulled apart along the way it goes in.');
   }
 
-  function layout() {
-    for (const id of Object.keys(EXPLODE)) parts[id].position.set(...explodeOffset(id, explode));
-    const drop = parts.plate.position.y; // the floor stays under the lowest part
-    floor.position.y = -37.45 + (drop < -0.01 ? drop - 2 : 0);
-    parts.wires.visible = explode < 0.03;
-    spin.rotation.z = -alpha;
-    flangeSpin.rotation.z = -alpha;
-    // Every flap hangs from its pin; which way it lies depends on where the pin is, not on the drum.
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
-    const zAxis = new THREE.Vector3(0, 0, 1);
+  // Turn a module's drum to alpha. Every flap hangs from its pin; which way it lies depends on where the
+  // pin is, not on the drum.
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+  const zAxis = new THREE.Vector3(0, 0, 1);
+  function poseDrum(mdl, a = alpha) {
+    mdl.spin.rotation.z = -a;
+    mdl.flangeSpin.rotation.z = -a;
+    if (mdl.ringSpin) mdl.ringSpin.rotation.z = -a;
     for (let k = 0; k < FLAPS; k++) {
-      const theta = REST + k * STEP - alpha;
+      const theta = REST + k * STEP - a;
       p.set(PIN_R * Math.cos(theta), PIN_R * Math.sin(theta), 0);
       q.setFromAxisAngle(zAxis, flapDirection(theta));
-      flaps.setMatrixAt(k, m.compose(p, q, one));
+      mdl.flaps.setMatrixAt(k, m4.compose(p, q, one));
     }
-    flaps.instanceMatrix.needsUpdate = true;
+    mdl.flaps.instanceMatrix.needsUpdate = true;
+    // Only the faces that can show keep their printing (see restingFaces), so none peeks out from behind.
+    const faces = restingFaces(shownIndex(a));
+    showFaces(mdl.flaps, faces.front, faces.back);
+  }
+
+  // The next module in the row: the same model again. Its enclosure gets its own materials for See-through.
+  async function loadNext() {
+    const b = await buildModule({ size, faces: ITEMS });
+    inEnclosureColour(b.materials);
+    // Its wall plate's key (z -1.9 to 1.1) sits in this plate's far-end notch (z 38.9 to 42), so the plates lock.
+    b.enclosureMaterials = [];
+    b.parts.enclosure.traverse((o) => {
+      if (!o.isMesh) return;
+      const swap = (mat) => { const c = mat.clone(); b.enclosureMaterials.push(c); return c; };
+      o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
+    });
+    b.joint = glow(named(b.parts.board, 'J1'), PINS);
+    const pockets = new THREE.Mesh(pocketLinings(), materials.enclosure);
+    pockets.name = 'pockets';
+    b.parts.enclosure.add(pockets);
+    // Double-sided, so the pocket's walls light inside it, not only its rim.
+    b.joint.push(...glow([pockets], TABS).map((g) => { g.lit.side = THREE.DoubleSide; return g; }));
+    b.pockets = pockets;
+    b.holder = new THREE.Group();
+    b.holder.add(b.root);
+    scene.add(b.holder);
+    return b;
+  }
+  const sliderEnds = root.querySelectorAll('.mx-slider > span');
+  // The latest choice wins: a Two modules click still loading the second module is dropped if One module is
+  // chosen meanwhile. A failed load goes back to one module and can be tried again.
+  let pairRequest = 0;
+  async function setPair(on) {
+    const request = ++pairRequest;
+    root.querySelectorAll('[data-modules]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.modules === '2') === on)));
+    if (on && !next) {
+      say('Loading the second module…');
+      try {
+        next = await (nextLoading ||= loadNext());
+      } catch (error) {
+        nextLoading = null;
+        console.error(error);
+        if (request === pairRequest) { setPair(false); say('The second module didn’t load. Try Two modules again.'); }
+        return;
+      }
+      if (request !== pairRequest) return;
+    }
+    pair = on;
+    explode = 0;
+    join = on ? 0 : 1;
+    joining = on && !reduced.matches;
+    if (on && reduced.matches) join = 1;
+    explodeInput.value = String(on ? join : 0);
+    explodeInput.setAttribute('aria-label', on ? 'Join the two modules' : 'Pull the module apart');
+    [sliderEnds[0].textContent, sliderEnds[1].textContent] = on ? ['Apart', 'Joined'] : ['Assembled', 'Exploded'];
+    root.querySelector('[data-view="exploded"]').disabled = on;
+    setView('threequarter');
+    say(on ? joinSays() : 'One module. Drag to turn it; use the slider or Exploded to pull it apart.');
+    dirty = true;
+  }
+  const joinSays = () => (join < JOIN.slide[1]
+    ? 'Joining (the joint lit in orange): the next module slides onto this one’s far side. This module’s three lugs go into its motor-wall pockets, this far rim over its stepped wall, and its 5-pin header (J1) plugs into this board’s socket (J2).'
+    : join < 1 ? 'Three M3 tab screws, two from the top and one from below, go through the next module’s motor-wall pockets into this module’s lugs (lit).'
+      : 'Joined: the two modules locked together by three tab screws. Next flap, Play and Home turn both drums.');
+
+  let wiresKey = '';
+  function layout() {
+    for (const id of Object.keys(EXPLODE)) placed(id).position.set(...explodeOffset(id, explode, EXPLODE));
+    const drop = parts.plate.position.y; // the floor stays under the lowest part
+    floor.position.y = -37.45 + (drop < -0.01 ? drop - 2 : 0);
+    // The cables stay plugged in: redrawn from the motor, the hall sensor and the board where they are.
+    const offsets = { motor: parts.motor.position.toArray(), hall: parts.hall.position.toArray(), board: parts.board.position.toArray() };
+    const key = JSON.stringify(offsets);
+    if (key !== wiresKey) {
+      wiresKey = key;
+      const meshes = parts.wires.children[0].children;
+      wirePaths({ offsets }).forEach((path, i) => { meshes[i].geometry.dispose(); meshes[i].geometry = wireGeometry(path); });
+      for (const plug of meshes.slice(-2)) plug.position.set(...offsets.board);
+    }
+    poseDrum(model);
     hallMaterial.emissive.set(hallActive(alpha) ? '#2bd46a' : '#000000');
     hallMaterial.emissiveIntensity = hallActive(alpha) ? 1.4 : 0;
     const see = enclosureMode === 'glass';
+    const clear = (mat) => { mat.transparent = see; mat.opacity = see ? 0.2 : 1; mat.depthWrite = !see; };
     parts.enclosure.visible = enclosureMode !== 'hidden';
-    for (const mat of partMaterials.enclosure) {
-      mat.transparent = see; mat.opacity = see ? 0.2 : 1; mat.depthWrite = !see;
-    }
+    for (const mat of partMaterials.enclosure) clear(mat);
     parts.enclosure.traverse((o) => { if (o.isMesh) o.castShadow = !see; });
+    for (const { o, plain, lit } of joint) o.material = pair && jointLit ? lit : plain;
+    if (next) {
+      // The next module, PITCH along the axis (to the left), slides on and then gets its tab screws.
+      next.holder.visible = pair;
+      next.holder.position.x = -(PITCH + joinGap * (1 - stage(join, JOIN.slide)));
+      const out = TAB_OUT * (1 - stage(join, JOIN.screws));
+      next.parts.tabScrews.position.y = out;
+      next.parts.tabScrewBottom.position.y = -out;
+      poseDrum(next);
+      for (const { o, plain, lit } of next.joint) o.material = jointLit ? lit : plain;
+      next.pockets.visible = jointLit;
+      next.parts.enclosure.visible = enclosureMode !== 'hidden';
+      for (const mat of next.enclosureMaterials) clear(mat);
+      next.parts.enclosure.traverse((o) => { if (o.isMesh) o.castShadow = !see; });
+    }
     for (const [id, mats] of Object.entries(partMaterials)) {
       const on = lit(id, hovered) || lit(id, selected);
       for (const mat of mats) if (mat !== hallMaterial && mat.emissive) { mat.emissive.set(on ? '#3a6bd6' : '#000000'); mat.emissiveIntensity = on ? 0.35 : 0; }
@@ -226,9 +372,9 @@ export async function mountModule(root) {
     const show = Math.max(0, Math.min(1, (explode - 0.6) / 0.3));
     const [cx, cy] = toScreen(controls.target.clone(), w, h);
     // Each label sits out from the model's centre past its part, then overlapping labels push apart.
-    const items = LABELS.map(([id, , at], i) => {
+    const items = SHOWN_LABELS.map(([id, , at], i) => {
       point.set(...at);
-      parts[partOf(id)].localToWorld(point);
+      (id === 'rotor' ? drum : parts[partOf(id)]).localToWorld(point);
       const [x, y] = toScreen(point, w, h);
       const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy) || 1;
       const reach = (narrow ? 26 : 46) + 0.12 * d;
@@ -277,7 +423,7 @@ export async function mountModule(root) {
   function updateReadout() {
     const k = shownIndex(alpha);
     const counts = Math.round((wrap(alpha) / tau) * CPR);
-    readout.textContent = `Showing ${label(ITEMS[k])} · flap ${k} of ${FLAPS} · encoder ${counts} of ${CPR} counts · hall ${hallActive(alpha) ? 'MAGNET' : '–'}`;
+    readout.textContent = `Showing ${label(ITEMS[k])} · flap ${k + 1} of ${FLAPS} · encoder ${counts} of ${CPR} counts · hall ${hallActive(alpha) ? 'MAGNET' : '–'}`;
   }
 
   // Forward-only: every move turns the drum the same way, never back.
@@ -304,7 +450,7 @@ export async function mountModule(root) {
     playIndex = 0;
     dwell = 0;
     goTo(ITEMS.indexOf(PLAY[0]));
-    say('Spelling HELLO: each letter is reached by turning forward, so E after H goes nearly all the way round.');
+    say(PLAY_SAYS);
   }
   function home() {
     stopPlay();
@@ -332,7 +478,7 @@ export async function mountModule(root) {
     return null;
   }
   const describe = (id) => {
-    const entry = LABELS.find(([lid]) => lid === labelOf(id));
+    const entry = SHOWN_LABELS.find(([lid]) => lid === labelOf(id));
     info.textContent = entry ? `${entry[1]}: ${entry[3]}` : 'Hover over or tap a part to see what it does.';
   };
   let downAt = null;
@@ -378,6 +524,14 @@ export async function mountModule(root) {
       dirty = true;
     }
     if (controls.update()) dirty = true;
+    if (joining) {
+      const was = joinSays();
+      join = Math.min(1, join + dt / 4.5);
+      explodeInput.value = String(join);
+      if (join >= 1) joining = false;
+      if (joinSays() !== was) say(joinSays());
+      dirty = true;
+    }
     if (alpha < goal - 1e-9) {
       const from = alpha;
       alpha = reduced.matches ? goal : Math.min(goal, alpha + SPEEDS[speed] * dt);
@@ -421,6 +575,7 @@ export async function mountModule(root) {
     const button = event.target.closest('button');
     if (!button) return;
     if (button.dataset.act) actions[button.dataset.act]();
+    if (button.dataset.modules) { setPair(button.dataset.modules === '2'); return; }
     if (button.dataset.speed) {
       speed = button.dataset.speed;
       root.querySelectorAll('[data-speed]').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
@@ -434,6 +589,13 @@ export async function mountModule(root) {
   };
   root.addEventListener('click', onClick);
   const onExplode = () => {
+    if (pair) {
+      join = Number(explodeInput.value);
+      joining = false;
+      say(joinSays());
+      dirty = true;
+      return;
+    }
     explode = Number(explodeInput.value);
     const dir = camera.position.clone().sub(controls.target).normalize();
     controls.target.copy(centre());
@@ -456,7 +618,29 @@ export async function mountModule(root) {
   updateReadout();
   describe(null);
   say('Assembled. Drag to turn the model; use the slider or Exploded to pull it apart.');
-  frame = requestAnimationFrame(tick);
+  // ?film hands the 33 mm viewer to the film (module-film.js), which sets every frame itself.
+  if (!wide && new URLSearchParams(location.search).has('film')) {
+    const { startFilm } = await import('./module-film.js');
+    controls.enabled = false;
+    window.mxFilm = await startFilm({
+      THREE, root, stageEl, camera, key, floor, parts,
+      set(s) {
+        if ('explode' in s) explode = s.explode;
+        if ('alpha' in s) alpha = s.alpha;
+        if ('pair' in s) pair = s.pair;
+        if ('join' in s) join = s.join;
+        if ('gap' in s) joinGap = s.gap;
+        if ('jointLit' in s) jointLit = s.jointLit;
+      },
+      loadNext: async () => (next = await (nextLoading ||= loadNext())),
+      // A module with the real character drum (blank, A–Z, 0–9, signs, colours), for the film's finale.
+      makeModule: async () => { const c = await buildModule({ size }); inEnclosureColour(c.materials); return c; },
+      model, scene, pose: poseDrum,
+      place: layout,
+      draw: () => renderer.render(scene, camera),
+      resize,
+    });
+  } else frame = requestAnimationFrame(tick);
 
   return () => {
     cancelAnimationFrame(frame);
@@ -464,7 +648,6 @@ export async function mountModule(root) {
     onView.disconnect();
     themeWatch.disconnect();
     controls.dispose();
-    stageEl.removeEventListener('wheel', onWheel, { capture: true });
     root.removeEventListener('click', onClick);
     explodeInput.removeEventListener('input', onExplode);
     canvas.removeEventListener('pointermove', onMove);

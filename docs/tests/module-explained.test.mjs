@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  FLAPS, STEP, CPR, AFTER_HALL, REST, HALL_EDGE, EXPLODE, BOARD, FOOTPRINTS, SLOT, FLAP, FACE,
+  FLAPS, STEP, CPR, AFTER_HALL, REST, HALL_EDGE, EXPLODE, EXPLODES, BOARD, FOOTPRINTS, SLOT, FLAP, FACE,
   flapDirection, hallActive, shownIndex, explodeOffset, boardYZ, faceLayout,
 } from '../src/lib/module-data.js';
 import art from '../src/lib/module-board-art.js';
@@ -38,13 +38,25 @@ test('module model: homing lands on the blank, with the firmware numbers', () =>
   assert.equal(shownIndex(STEP), 1);
 });
 
-test('module model: parts sit assembled at 0 and come out by the end of the slider', () => {
-  for (const id of Object.keys(EXPLODE)) {
-    assert.deepEqual(explodeOffset(id, 0), [0, 0, 0], id);
-    const end = explodeOffset(id, 1);
-    assert(Math.hypot(...end) > 10, id);
-    assert.deepEqual(explodeOffset(id, 1.5), end, `${id} holds still past the end`);
+test('module model: parts sit assembled at 0 and come out by the end of the slider, both sizes', () => {
+  for (const table of Object.values(EXPLODES)) {
+    for (const id of Object.keys(table)) {
+      assert.deepEqual(explodeOffset(id, 0, table), [0, 0, 0], id);
+      const end = explodeOffset(id, 1, table);
+      assert(Math.hypot(...end) > 10, id);
+      assert.deepEqual(explodeOffset(id, 1.5, table), end, `${id} holds still past the end`);
+    }
   }
+  // The 200 mm drum comes out clear of the far end (lugs to z 216) and lifts above its flaps (tips at
+  // r ≈ 43), which stay below; the end cap stays level, past the flaps' far end (z 207.6).
+  const w = EXPLODES[200];
+  assert(explodeOffset('drumFlange', 1, w)[2] + 7.3 > 216, 'drum-near clear of the far end');
+  for (const id of ['drumFlange', 'drumRing']) assert(explodeOffset(id, 1, w)[1] - 22.3 > 43, `${id} above the flaps`);
+  assert(explodeOffset('drum', 1, w)[1] - 22.3 > 43, 'drum-far above the flaps');
+  assert.equal(explodeOffset('rotor', 1, w)[1], 0, 'the flaps stay down');
+  const cap = explodeOffset('endCap', 1, w);
+  assert(cap[1] === 0 && cap[2] + 208.4 > 207.6 + explodeOffset('rotor', 1, w)[2] + 20, 'the end cap level, past the flaps');
+  assert(!('plate' in w), 'no wall plate on the 200 mm module');
 });
 
 test('module model: the access slot sits over the programming pads, which show on the board’s back', () => {

@@ -13,6 +13,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "verify": "node scripts/verify-site.mjs",
+    "film": "node scripts/record-film.mjs",
     "predev": "node scripts/prepare-flaps.mjs && node scripts/fetch-votes.mjs",
     "precheck": "node scripts/prepare-flaps.mjs && node scripts/fetch-votes.mjs",
     "pretest:demo": "node scripts/prepare-flaps.mjs",
@@ -24,10 +25,13 @@
     "@astrojs/starlight": "0.42.10",
     "astro": "7.4.7",
     "esp-web-tools": "10.5.2",
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "three-bvh-csg": "0.0.19",
+    "three-mesh-bvh": "0.10.1"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
+    "playwright-core": "1.66.1",
     "typescript": "6.0.3"
   }
 }

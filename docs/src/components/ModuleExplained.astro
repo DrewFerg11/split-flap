@@ -1,6 +1,11 @@
-<div class="mx not-content" data-module-explained>
+---
+interface Props { size?: '33' | '200' }
+const { size = '33' } = Astro.props;
+---
+
+<div class="mx not-content" data-module-explained data-size={size}>
   <div class="mx-stage" data-stage>
-    <canvas aria-label="A 3D model of one 33 mm split-flap module. Drag to turn it."></canvas>
+    <canvas aria-label={`A 3D model of one ${size} mm split-flap module. Drag to turn it.`}></canvas>
     <svg class="mx-leaders" data-leaders aria-hidden="true"></svg>
     <div class="mx-labels" data-labels aria-hidden="true"></div>
     <p class="mx-loading" data-loading>Loading the 3D model…</p>
@@ -15,6 +20,12 @@
         <button type="button" data-view="far" aria-pressed="false">Far side</button>
         <button type="button" data-view="exploded" aria-pressed="false">Exploded</button>
       </span>
+      {size === '33' && (
+        <span class="mx-group" role="group" aria-label="Modules">
+          <button type="button" data-modules="1" aria-pressed="true">One module</button>
+          <button type="button" data-modules="2" aria-pressed="false">Two modules</button>
+        </span>
+      )}
     </div>
     <label class="mx-slider">
       <span>Assembled</span>
