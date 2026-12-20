@@ -499,6 +499,7 @@ async function showPage() {
     await readImages();
     await readLayoutCells();
     await readModules();
+    await showCycle();
   }
   if (activePage() === "layout") {
     const board = await api("/api/board");
@@ -639,6 +640,24 @@ async function readControls() {
     } else target.value = control.value;
   }
 }
+
+// Flap cycle: home all, then step every module together until stopped.
+async function showCycle() {
+  const status = await api("/api/status");
+  element("cycle-state").textContent = status.cycling ? "Cycling. Stop cycle (or Stop all) ends it; the app stays paused."
+    : "Homes every module, then steps them all together until stopped. The app is paused while it runs.";
+}
+bindForm("cycle-form", async (form) => {
+  const step = Number(form.get("step")), intervalMs = Math.round(Number(form.get("interval")) * 1000);
+  await job("/api/modules/cycle", "POST", { step, intervalMs });
+  notice(`Cycle started: home, then ${step} flap${step === 1 ? "" : "s"} every ${intervalMs / 1000} s`);
+  await showCycle();
+});
+element("cycle-stop").addEventListener("click", () => action(element("cycle-stop"), async () => {
+  await job("/api/modules/cycle", "POST", { stop: true });
+  notice("Cycle stopped");
+  await showCycle();
+}));
 
 element("place").addEventListener("click", () => action(element("place"), async () => {
   notice("Finding modules…");

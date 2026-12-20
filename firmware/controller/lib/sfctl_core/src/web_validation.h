@@ -8,7 +8,7 @@
 namespace sfctl {
 namespace web {
 
-enum class Action : uint8_t { invalid, identify, home, test, flap, stop, scan, homeAll, place };
+enum class Action : uint8_t { invalid, identify, home, test, flap, stop, scan, homeAll, place, cycle };
 
 inline Action parseAction(const char *name) {
   if (!strcmp(name, "identify")) return Action::identify;
@@ -19,6 +19,7 @@ inline Action parseAction(const char *name) {
   if (!strcmp(name, "scan")) return Action::scan;
   if (!strcmp(name, "home-all")) return Action::homeAll;
   if (!strcmp(name, "place")) return Action::place;
+  if (!strcmp(name, "cycle")) return Action::cycle;
   return Action::invalid;
 }
 

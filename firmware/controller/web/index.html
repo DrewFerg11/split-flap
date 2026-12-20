@@ -46,6 +46,12 @@
         <h2>Modules</h2>
         <div class="actions"><button id="update-outdated" hidden>Update outdated</button><button id="place" title="Give every module on the ENUM chain an address, including ones plugged in since the last time, and home the new ones">Find modules</button><button id="scan" class="secondary" title="Ping the modules that already have an address">Refresh</button><button id="home-all">Home all</button></div>
       </div>
+      <form id="cycle-form" class="panel fields">
+        <label>Flaps per step <input name="step" type="number" min="1" max="51" value="1" required></label>
+        <label>Seconds between steps <input name="interval" type="number" min="0" max="600" step="0.1" value="1" required></label>
+        <div class="actions"><button type="submit" id="cycle-start">Start cycle</button><button type="button" id="cycle-stop">Stop cycle</button></div>
+        <small id="cycle-state">Homes every module, then steps them all together until stopped. The app is paused while it runs.</small>
+      </form>
       <p id="restart-note" class="panel" hidden>Cell assignment saved. <button id="restart" type="button">Restart controller</button> to apply it to the display.</p>
       <div class="table-wrap">
         <table>
