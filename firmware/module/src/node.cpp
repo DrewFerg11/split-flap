@@ -310,8 +310,17 @@ static void handle(const Frame &f) {
       // One forward drum revolution at the slow-zone duty: every flap goes past and the same flap shows again, so the display
       // and the homed count are unchanged. Never interrupts a move: then it only blinks.
       if (mode == M_IDLE) {
-        target = motion::countAdd(enc(), cfg[K_CPR]);
-        targetFlap = 255;
+        // Homed: the calibrated position of the flap showing now, one revolution on, so repeated turns can't
+        // add up stopping errors. Not homed: one revolution from here.
+        if (homed) {
+          const int flap = motion::wrapFlap((int)lroundf(currentFlap()), cfg[K_FLAPS]);
+          target = motion::flapTarget(hallZero, cfg[K_FOFF], cfg[K_CPR], cfg[K_FLAPS], 0, flap,
+                                      motion::countAdd(enc(), cfg[K_CPR] / 2));
+          targetFlap = flap;
+        } else {
+          target = motion::countAdd(enc(), cfg[K_CPR]);
+          targetFlap = 255;
+        }
         startMotion(M_IDENT, cfg[K_SLOW]);
       }
       break;
@@ -412,8 +421,10 @@ void loop() {
     // The slow-zone duty throughout. Stops at the brake lead without learning from it: the lead is tuned for
     // moves at the fast duty. The time limit holds even if the count runs the wrong way (swapped encoder
     // phases), which neither the target nor the stall watchdog would catch.
+    // The brake lead is learnt at the fast duty; the drum runs on less at the slow duty, so scale it down.
+    const int32_t lead = cfg[K_FAST] > 0 ? cfg[K_LEAD] * cfg[K_SLOW] / cfg[K_FAST] : cfg[K_LEAD];
     if (now - moveStartMs > IDENT_MAX_MS) stopNow(R_TIMEOUT);
-    else if (motion::countDiff(target, c) <= cfg[K_LEAD]) settle(S_STOP, now);
+    else if (motion::countDiff(target, c) <= lead) settle(S_STOP, now);
   }
 
   // stall watchdog

@@ -330,6 +330,12 @@ static void test_live_view() {
   // The flash ends and the status row goes back to the half and minute.
   board = render(data, {Mode::automatic, Stat::points, 0, 0, now + FLASH_SECONDS}, 21);
   assertRow(board[1], "1ST HALF", "3", "0");
+  // Live game lists games in play only: the four later kick-offs in the live view's window aren't choices,
+  // and a saved choice that isn't in play resolves to every game.
+  const auto choices = liveGameLabels(data, now);
+  TEST_ASSERT_EQUAL(1, choices.size());
+  TEST_ASSERT_EQUAL_STRING("BRENTFORD v NEWCASTLE", choices[0].c_str());
+  TEST_ASSERT_EQUAL(0, liveGameHome(data, now, "BOURNEMOUTH v " + std::string(flapName(live[1].away))));
   // Between feed updates the minute counts on with the clock, at most MINUTE_LEAD ahead, and can move in steps.
   const Match &first = *std::find_if(data.matches.begin(), data.matches.end(),
                                      [&](const Match &m) { return m.home == live[0].home && m.away == live[0].away; });

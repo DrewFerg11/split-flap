@@ -327,7 +327,7 @@ write-only.
 |---|---|
 | GET `/api/status` | Build, uptime, Wi-Fi, clock, bus health and maximum JSON request size in bytes |
 | GET `/api/modules` | Address, UID when known, layout position, last status and saved-settings marker |
-| POST `/api/modules/{address}/{action}` | Use `identify`, `home`, `test`, `stop`, `forget` or `flap`. Send `{"flap":3}` for a flap move or `{}` for other actions. |
+| POST `/api/modules/{address}/{action}` | Use `identify`, `home`, `test`, `stop`, `forget` or `flap`. Send `{"flap":3}` for a flap move or `{}` for other actions. Add `"uid":"…"` to act only if that module still answers at the address (the Layout page's pickers do). |
 | POST `/api/modules/scan`, `/api/modules/home-all` | Empty JSON object |
 | POST `/api/modules/place` | Empty JSON object. Places every module over the ENUM chain and homes those that are not homed; the job result gives `found`. |
 | POST `/api/modules/{address}/map` | `{"row":2,"column":1,"uid":"…"}` binds a module's UID to that `board.json` cell (as the console's `map`). With `uid`, the module with that UID is bound wherever it answers now and the address in the path is not used; without it, whichever module answers at the address. The job result has `restartRequired`. |

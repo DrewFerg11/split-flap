@@ -458,6 +458,31 @@ void test_identify_turns_the_drum_once_and_stops() {
   w.tx.clear();
 }
 
+void test_identify_turns_keep_a_homed_module_on_its_flap() {
+  place(3);
+  w.hallEdgeAt = 600;
+  w.countsPerSecondAtFull = 20000;
+  send(3, C_HOME);
+  run(5);
+  runUntilIdle(20000);                                // homed, resting on flap 0
+  const uint8_t flap = 7;
+  send(3, C_FLAP, &flap, 1);
+  run(5);
+  runUntilIdle(20000);
+  const int32_t shown = motion::countAdd(hallZero, cfg[K_FOFF] + lroundf(7 * motion::countsPerFlap(cfg[K_CPR], cfg[K_FLAPS])));
+  for (int turn = 0; turn < 3; ++turn) {             // each turn aims at flap 7's own position: no drift
+    send(3, C_IDENT);
+    run(5);
+    TEST_ASSERT_EQUAL_UINT8(M_IDENT, mode);
+    runUntilIdle(30000);
+    TEST_ASSERT_EQUAL_UINT8(M_IDLE, mode);
+    TEST_ASSERT_EQUAL_INT(7, (int)lroundf(currentFlap()) % cfg[K_FLAPS]);
+    const int32_t off = motion::countDiff(w.encoder, shown) % cfg[K_CPR];
+    TEST_ASSERT_INT_WITHIN(60, 0, off > cfg[K_CPR] / 2 ? off - cfg[K_CPR] : off < -cfg[K_CPR] / 2 ? off + cfg[K_CPR] : off);
+  }
+  w.tx.clear();
+}
+
 void test_identify_stops_on_time_when_the_count_runs_backwards() {
   place(3);
   w.countsPerSecondAtFull = -4000;            // swapped encoder phases: driving forward counts down
@@ -498,6 +523,7 @@ int main(int, char **) {
   RUN_TEST(test_stop_command_brakes_then_coasts);
   RUN_TEST(test_identify_blinks_the_led_fast);
   RUN_TEST(test_identify_turns_the_drum_once_and_stops);
+  RUN_TEST(test_identify_turns_keep_a_homed_module_on_its_flap);
   RUN_TEST(test_identify_stops_on_time_when_the_count_runs_backwards);
   RUN_TEST(test_homing_ends_on_the_blank_by_default);   // last: its long move leaves the hall-noise timer running
   return UNITY_END();

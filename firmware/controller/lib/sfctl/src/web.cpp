@@ -67,7 +67,7 @@ struct Job {
   uint32_t id = 0;
   uint8_t address = 0, flap = 0;
   uint16_t row = 0, column = 0;  // Kind::map: the cell to bind the module's UID to
-  String uid;                     // Kind::map / moduleErase: the module the caller saw at address (empty = whoever is there)
+  String uid;                     // map / moduleErase / module actions: the module the caller saw at address (empty = whoever is there)
   Action action = Action::invalid;
   String content;
   String path;
@@ -737,6 +737,9 @@ esp_err_t writeRoute(httpd_req_t *request) {
         if (!doc["flap"].is<uint8_t>() || doc["flap"].as<uint8_t>() >= 64) return error(request, "Invalid flap");
         work->flap = doc["flap"];
       }
+      // Optional: the module the caller saw at this address. Checked when the job runs (sameModule).
+      if (!doc["uid"].isUnbound() && !doc["uid"].is<const char *>()) return error(request, "Expected uid as a string");
+      work->uid = doc["uid"] | "";
     }
   } else if (!isPut && !strcmp(path, "/api/modules/scan")) {
     work->action = Action::scan;
@@ -943,6 +946,8 @@ const char *takeAction(const Job &work, JsonObject result) {
     return nullptr;
   }
   const auto address = work.address;
+  // Placement may have given the address to another module since the caller looked: act only on that one.
+  if (const char *why = sameModule(address, work.uid)) return why;
   if (work.action != Action::stop && !sfctl::restoreIfReset(address)) return "Saved module settings are pending";
   Status status{};
   uint8_t command = C_IDENT;

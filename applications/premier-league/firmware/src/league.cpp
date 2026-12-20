@@ -163,7 +163,8 @@ std::string gameLabel(const Match &game) { return std::string(flapName(game.home
 std::vector<Row> liveView(const Data &data, const View &view, size_t body, unsigned *pages) {
   auto games = liveGames(data, view.now);
   // One chosen game, while it is live; otherwise every live game, a page each.
-  const auto chosen = std::find_if(games.begin(), games.end(), [&](const Match *game) { return game->home == view.game; });
+  const auto chosen = std::find_if(games.begin(), games.end(),
+                                   [&](const Match *game) { return game->home == view.game && inPlay(*game); });
   if (view.game && chosen != games.end()) games = {*chosen};
   std::vector<std::vector<Row>> blocks;
   for (const auto *game : games) {
@@ -308,15 +309,18 @@ std::array<std::string, 2> digits(int value) {
   return {value < 10 ? "" : std::to_string(value / 10), std::to_string(value % 10)};
 }
 
+// The Live game choices are games in play only (not the live view's wider window of upcoming and just-finished
+// games), so a finished choice falls back to every game.
 std::vector<std::string> liveGameLabels(const Data &data, time_t now) {
   std::vector<std::string> labels;
-  for (const auto *game : liveGames(data, now)) labels.push_back(gameLabel(*game));
+  for (const auto *game : liveGames(data, now))
+    if (inPlay(*game)) labels.push_back(gameLabel(*game));
   return labels;
 }
 
 uint16_t liveGameHome(const Data &data, time_t now, const std::string &label) {
   for (const auto *game : liveGames(data, now))
-    if (gameLabel(*game) == label) return game->home;
+    if (inPlay(*game) && gameLabel(*game) == label) return game->home;
   return 0;
 }
 

@@ -367,7 +367,7 @@ function sendImage(file) {
 // been resumed on the App page since the last one).
 async function moveCell(module, flap, label) {
   await api("/api/controls/pause", "POST", { value: "ON" });
-  await job(`/api/modules/${module.address}/flap`, "POST", { flap });
+  await job(`/api/modules/${module.address}/flap`, "POST", { flap, uid: module.uid ?? undefined });
   notice(`Row ${module.row}, column ${module.column}: ${label}. The app is paused; untick Pause updates on the App page to resume.`);
 }
 
