@@ -44,6 +44,10 @@ or Edge).
   (the app is paused first). Moves check the module's UID, so a reassigned address can't move another module.
 - **App page:** help text under each control, the app's own title, and selects whose choices change while
   running (`Entities::dynamicOptions()`).
+- **Flap cycle** (Modules page, `POST /api/modules/cycle`): a bench test that pauses the app, homes every
+  module (each acknowledges), then steps them all together by a chosen number of flaps with a chosen pause,
+  until stopped. Every module must finish each step on its flap, or the cycle stops.
+- **App page:** an app can offer a log (`/api/app/log`), shown under **Match log** when it does.
 - **`board.json` `"enum": "right"`** for a board whose ENUM chain enters each row at its last column.
 - The console's `map` no longer sends identify (which now turns the drum).
 

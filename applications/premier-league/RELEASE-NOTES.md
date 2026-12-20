@@ -45,7 +45,10 @@ are in the [app firmware README](https://github.com/DrewFerg11/split-flap/blob/m
   **Minute updates** can step it every 5 or 10 minutes; goals, cards and status changes show at once.
 - **Cards:** a club with a red card shows the red flap on its free left digit for the rest of the game; a
   yellow card shows the yellow flap there for 30 seconds. Yellow counts come from ESPN's scoreboard (every
-  30 s in a live window); bookings made before the controller was watching don't flash.
+  30 s in a live window); bookings made before the controller was watching don't flash. (The ESPN response
+  filter now keeps the yellow-card field; before, no yellow card reached the controller.)
+- **Match log** on the App page: each change the app saw in a game (half, score, red and yellow cards), with
+  the minute and the feed, newest first. In memory only: the last 100 lines, cleared by a restart.
 - The App page title reads Premier League, and each control has help text.
 - Built on controller firmware v0.1.0-rc.6.
 
