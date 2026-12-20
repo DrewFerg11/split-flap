@@ -128,6 +128,10 @@ static void test_espn_scoreboard() {
   TEST_ASSERT_EQUAL(91, games[0].minute);  // 90'+1'
   TEST_ASSERT_EQUAL(1, games[0].awayReds);
   TEST_ASSERT_EQUAL(0, games[0].homeReds);
+  // Yellow cards survive the production filter (espnFilter): Coventry's 30' booking.
+  TEST_ASSERT_EQUAL(0, games[1].homeYellows);
+  TEST_ASSERT_EQUAL(1, games[1].awayYellows);
+  TEST_ASSERT_TRUE(games[1].cardsSeen);
   TEST_ASSERT_EQUAL(int(Phase::halfTime), int(games[1].phase));
   TEST_ASSERT_EQUAL(int(Phase::firstHalf), int(games[2].phase));  // STATUS_IN_PROGRESS in period 1
   TEST_ASSERT_EQUAL(int(Phase::scheduled), int(games[3].phase));
@@ -406,6 +410,99 @@ static void test_live_view() {
     espn.awayYellows = 1;
     merge(same, {espn}, now + 30);
     TEST_ASSERT_EQUAL(1, same.yellows.size());
+  }
+  // The match log: each change to half, score or cards is a line naming the feed; a baseline says it didn't flash;
+  // the log keeps the newest MAX_LOG lines.
+  {
+    Data logged;
+    Match game = live[1];
+    game.phase = Phase::firstHalf;
+    game.minute = 10;
+    game.homeGoals = game.awayGoals = 0;
+    merge(logged, {game}, now);
+    TEST_ASSERT_EQUAL(0, logged.log.size());                  // a new game: nothing changed yet
+    game.minute = 41;
+    game.awayReds = 1;
+    merge(logged, {game}, now + MINUTE, "premierleague.com");
+    TEST_ASSERT_EQUAL(1, logged.log.size());
+    TEST_ASSERT_TRUE(logged.log.back().text.find("41': red cards 0-0 -> 0-1 (premierleague.com)") != std::string::npos);
+    game.minute = 42;
+    merge(logged, {game}, now + 2 * MINUTE, "premierleague.com");
+    TEST_ASSERT_EQUAL(1, logged.log.size());                  // the minute alone isn't logged
+    game.awayReds = 0;                                        // rescinded by VAR
+    merge(logged, {game}, now + 3 * MINUTE, "premierleague.com");
+    TEST_ASSERT_TRUE(logged.log.back().text.find("red cards 0-1 -> 0-0") != std::string::npos);
+    Match espn = game;
+    espn.awayYellows = 2;
+    mergeCards(logged, {espn}, now + 4 * MINUTE);
+    TEST_ASSERT_TRUE(logged.log.back().text.find("when first seen (ESPN; not flashed)") != std::string::npos);
+    // On the ESPN scores fallback the first counts are the same silent baseline, logged as such, even at 0-0;
+    // later changes are ordinary lines.
+    Data fallback;
+    Match first = game;
+    merge(fallback, {first}, now, "premierleague.com");
+    Match espnGame = first;
+    espnGame.cardsSeen = true;
+    espnGame.awayYellows = 2;
+    merge(fallback, {espnGame}, now + MINUTE, "ESPN");
+    TEST_ASSERT_TRUE(fallback.log.back().text.find("yellow cards 0-2 when first seen (ESPN; not flashed)") != std::string::npos);
+    TEST_ASSERT_EQUAL(0, fallback.yellows.size());
+    espnGame.awayYellows = 3;
+    merge(fallback, {espnGame}, now + 2 * MINUTE, "ESPN");
+    TEST_ASSERT_TRUE(fallback.log.back().text.find("yellow cards 0-2 -> 0-3 (ESPN)") != std::string::npos);
+    Data zero;
+    merge(zero, {first}, now, "premierleague.com");
+    Match espnZero = first;
+    espnZero.cardsSeen = true;
+    merge(zero, {espnZero}, now + MINUTE, "ESPN");
+    TEST_ASSERT_TRUE(zero.log.back().text.find("yellow cards 0-0 when first seen") != std::string::npos);
+    Data early;                                               // first seen on ESPN before kick-off
+    Match scheduledEspn = live[1];
+    scheduledEspn.cardsSeen = true;
+    merge(early, {scheduledEspn}, now - HOUR, "ESPN");
+    TEST_ASSERT_FALSE(early.matches[0].cardsSeen);            // no baseline yet, nothing logged
+    TEST_ASSERT_EQUAL(0, early.log.size());
+    merge(early, {scheduledEspn}, now - HOUR + 15, "ESPN");   // a second reading before kick-off: still none
+    TEST_ASSERT_FALSE(early.matches[0].cardsSeen);
+    TEST_ASSERT_EQUAL(0, early.log.size());
+    scheduledEspn.phase = Phase::firstHalf;
+    scheduledEspn.minute = 5;
+    scheduledEspn.homeGoals = scheduledEspn.awayGoals = 0;
+    scheduledEspn.homeYellows = 1;
+    merge(early, {scheduledEspn}, now, "ESPN");               // first in-play reading: the logged baseline
+    TEST_ASSERT_TRUE(early.matches[0].cardsSeen);
+    bool baseline = false;
+    for (const auto &line : early.log) baseline |= line.text.find("yellow cards 1-0 when first seen") != std::string::npos;
+    TEST_ASSERT_TRUE(baseline);
+    TEST_ASSERT_EQUAL(0, early.yellows.size());
+    {                                                         // the cards-only request before kick-off
+      Data cardsOnly;
+      Match game2 = live[1];                                  // premierleague.com: scheduled
+      merge(cardsOnly, {game2}, now - HOUR, "premierleague.com");
+      Match espnCards = game2;
+      espnCards.cardsSeen = true;
+      TEST_ASSERT_FALSE(mergeCards(cardsOnly, {espnCards}, now - 10 * MINUTE));   // scheduled 0-0: no baseline
+      TEST_ASSERT_FALSE(cardsOnly.matches[0].cardsSeen);
+      game2.phase = espnCards.phase = Phase::firstHalf;
+      game2.minute = espnCards.minute = 3;
+      game2.homeGoals = game2.awayGoals = espnCards.homeGoals = espnCards.awayGoals = 0;
+      merge(cardsOnly, {game2}, now, "premierleague.com");
+      espnCards.homeYellows = 1;
+      TEST_ASSERT_TRUE(mergeCards(cardsOnly, {espnCards}, now + 30));      // first live reading 1-0: baseline
+      TEST_ASSERT_EQUAL(0, cardsOnly.yellows.size());
+      TEST_ASSERT_TRUE(cardsOnly.log.back().text.find("yellow cards 1-0 when first seen") != std::string::npos);
+      espnCards.homeYellows = 2;
+      TEST_ASSERT_TRUE(mergeCards(cardsOnly, {espnCards}, now + 60));      // a later rise flashes
+      TEST_ASSERT_EQUAL(1, cardsOnly.yellows.size());
+    }
+    Data inserted;                                            // a game first seen on ESPN
+    merge(inserted, {espnGame}, now, "ESPN");
+    TEST_ASSERT_TRUE(inserted.log.back().text.find("when first seen (ESPN; not flashed)") != std::string::npos);
+    for (int i = 0; i < 150; ++i) {
+      game.homeGoals = i % 2;
+      merge(logged, {game}, now + 5 * MINUTE + i, "ESPN");
+    }
+    TEST_ASSERT_EQUAL(MAX_LOG, logged.log.size());
   }
   // Yellow cards have their own list: a flood of them leaves the goal and red-card history alone.
   const size_t history = data.events.size();

@@ -45,6 +45,13 @@ struct Event {
   time_t at;            // when the display saw it
 };
 
+// One line of the match log: a change the app saw in a game (half, score, cards) and which feed said so.
+struct LogLine {
+  time_t at;
+  std::string text;
+};
+inline constexpr size_t MAX_LOG = 100;   // in memory only: the oldest line goes first, a restart starts empty
+
 struct Data {
   int season = 0;  // starting year: 2026 is 2026/27
   int week = 0;
@@ -53,6 +60,7 @@ struct Data {
   Matches matches;            // by kickoff
   std::vector<Event> yellows;  // recent yellow cards, apart from 'events' so they don't push goals out of the log
   std::vector<Event> events;  // oldest first
+  std::vector<LogLine> log;   // oldest first, at most MAX_LOG
 };
 
 const char *flapName(uint16_t team);  // "" for a club that isn't on the name drum
@@ -75,7 +83,8 @@ bool readEspnStandings(JsonObjectConst response, Data &out);
 bool readEspnMatches(JsonObjectConst response, Matches &out);
 
 // Applies a source's games. Returns true when anything on the display could change.
-bool merge(Data &data, const Matches &incoming, time_t now);
+// 'source' names the feed for the match log ("premierleague.com", "ESPN").
+bool merge(Data &data, const Matches &incoming, time_t now, const char *source = "");
 void prune(Data &data, time_t now);
 
 bool inPlay(const Match &match);
@@ -104,7 +113,7 @@ std::vector<std::string> todaysGameLabels(const Data &data, time_t now);
 uint16_t todaysGameHome(const Data &data, time_t now, const std::string &label);
 // Yellow-card counts from ESPN for games already known (premierleague.com's match list has none). A rise
 // records a yellow-card event. Returns true when anything changed.
-bool mergeCards(Data &data, const Matches &incoming, time_t now);
+bool mergeCards(Data &data, const Matches &incoming, time_t now, const char *source = "ESPN");
 // The minute shown for a game in play: the feed's minute, counted on with the clock between updates (at most
 // MINUTE_LEAD ahead of the feed), in steps of 'step' minutes. -1 when unknown.
 int shownMinute(const Match &game, time_t now, int step);

@@ -499,6 +499,7 @@ async function showPage() {
     await readImages();
     await readLayoutCells();
     await readModules();
+    await showCycle();
   }
   if (activePage() === "layout") {
     const board = await api("/api/board");
@@ -518,6 +519,10 @@ async function showPage() {
   }
   if (activePage() === "app") {
     element("app-advanced").hidden = !statusInfo.appSettings;
+    job("/api/app/log").then((reply) => {
+      element("app-log").hidden = false;
+      if (element("app-log").open) readAppLog(reply);   // still open from an earlier visit: show the fresh rows
+    }).catch(() => { element("app-log").hidden = true; });
     await readControls();
   }
 }
@@ -640,6 +645,24 @@ async function readControls() {
   }
 }
 
+// Flap cycle: home all, then step every module together until stopped.
+async function showCycle() {
+  const status = await api("/api/status");
+  element("cycle-state").textContent = status.cycling ? "Cycling. Stop cycle (or Stop all) ends it; the app stays paused."
+    : "Homes every module, then steps them all together until stopped. The app is paused while it runs.";
+}
+bindForm("cycle-form", async (form) => {
+  const step = Number(form.get("step")), intervalMs = Math.round(Number(form.get("interval")) * 1000);
+  await job("/api/modules/cycle", "POST", { step, intervalMs });
+  notice(`Cycle started: home, then ${step} flap${step === 1 ? "" : "s"} every ${intervalMs / 1000} s`);
+  await showCycle();
+});
+element("cycle-stop").addEventListener("click", () => action(element("cycle-stop"), async () => {
+  await job("/api/modules/cycle", "POST", { stop: true });
+  notice("Cycle stopped");
+  await showCycle();
+}));
+
 element("place").addEventListener("click", () => action(element("place"), async () => {
   notice("Finding modules…");
   const result = await job("/api/modules/place", "POST", {}, 400);   // a long chain with clashes can take a while
@@ -744,6 +767,20 @@ setInterval(() => {
 // Settings JSON loads when opened, unless it holds unsaved edits; a load that finishes after the user started
 // typing is dropped.
 element("app-json").addEventListener("input", () => { element("app-json").dataset.edited = "1"; });
+// An app's log (/api/app/log), when it has one: shown under Match log, loaded when opened.
+async function readAppLog(given) {
+  const reply = given || await job("/api/app/log");
+  const lines = reply.data?.log || [];
+  element("app-log-lines").replaceChildren(...(lines.length ? lines.map((line) => {
+    const item = node("li", ` ${line.text}`);
+    item.prepend(node("small", new Date(line.at).toLocaleTimeString()));
+    return item;
+  }) : [node("li", "Nothing logged since the controller started.")]));
+}
+element("app-log").addEventListener("toggle", () => {
+  if (element("app-log").open) readAppLog().catch((error) => notice(error.message, true));
+});
+
 element("app-advanced").addEventListener("toggle", () => {
   const editor = element("app-json");
   if (!element("app-advanced").open || editor.dataset.edited) return;
