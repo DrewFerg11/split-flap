@@ -264,11 +264,7 @@ export async function mountModule(root) {
   async function loadNext() {
     const b = await buildModule({ size, faces: ITEMS });
     inEnclosureColour(b.materials);
-    // Its wall plate (the model's runs z -1.9 to 42) is drawn 41 long, ending where it ends, so it butts
-    // against this module's plate instead of running into it.
-    const plateLength = 43.9, plateEnd = 42, s = PITCH / plateLength;
-    b.parts.plate.scale.z = s;
-    b.parts.plate.position.z = plateEnd * (1 - s);
+    // Its wall plate's key (z -1.9 to 1.1) sits in this plate's far-end notch (z 38.9 to 42), so the plates lock.
     b.enclosureMaterials = [];
     b.parts.enclosure.traverse((o) => {
       if (!o.isMesh) return;
