@@ -11,7 +11,7 @@
 import { chromium } from 'playwright-core';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -39,7 +39,10 @@ async function stop() {
   await Promise.race([serverExited, new Promise((r) => setTimeout(r, 5000))]);
 }
 
-let browser, ffmpeg, encoded;
+// The video is encoded to a temporary file beside `out` and renamed over it only once ffmpeg succeeds, so a
+// failed run leaves the last good video as it was.
+const partial = `${out}.partial`;
+let browser, ffmpeg, encoded, done = false;
 try {
   for (let i = 0; ; i++) {
     if (await up()) break;
@@ -71,7 +74,7 @@ try {
     }
   } else {
     ffmpeg = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'png', '-framerate', String(fps), '-i', '-',
-      ...(vertical ? ['-vf', 'scale=1080:1920:flags=lanczos'] : []), '-c:v', 'libx264', '-preset', 'slow', '-crf', '15', '-pix_fmt', 'yuv420p', '-r', String(fps), '-movflags', '+faststart', out],
+      ...(vertical ? ['-vf', 'scale=1080:1920:flags=lanczos'] : []), '-c:v', 'libx264', '-preset', 'slow', '-crf', '15', '-pix_fmt', 'yuv420p', '-r', String(fps), '-movflags', '+faststart', '-f', 'mp4', partial],
     { stdio: ['pipe', 'inherit', 'inherit'] });
     // Its completion and errors are handled from the start: a missing ffmpeg or a closed pipe rejects
     // encoded instead of being thrown as unhandled.
@@ -92,11 +95,14 @@ try {
     }
     ffmpeg.stdin.end();
     await encoded;
+    await rename(partial, out);
+    done = true;
     console.log(`\n${out}`);
   }
 } finally {
   // On any failure part way, stop the encoder too, so nothing is left waiting for more frames.
   if (ffmpeg && ffmpeg.exitCode === null && !ffmpeg.killed) { ffmpeg.stdin.destroy(); ffmpeg.kill(); await encoded?.catch(() => {}); }
+  if (ffmpeg && !done) await rm(partial, { force: true });
   await browser?.close();
   await stop();
 }
