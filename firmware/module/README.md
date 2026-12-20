@@ -73,6 +73,8 @@ Native tests need a host C++ compiler; on Windows without one, run them in Docke
 ## Protocol
 [`firmware/shared/sfbus.h`](../shared/sfbus.h) (shared with the controller): 250 kbps, frames `A5 addr cmd len payload crc16`, address 0xFF = broadcast.
 Commands: ping, status, stop, home, flap, drive, move, rev, set, get, zero, test, ident, discover, assign, unassign.
+`ident` blinks the LED fast for 3 s; an idle module also turns its drum one revolution forward at the slow-zone
+duty (mode `identify`), so the same flap shows again and the count stays homed.
 
 ## Notes
 - Settings (`sfbus.h` `KEY_DEFAULTS`) are the N20 bench values: 52 flaps, 10856 counts/rev, fast 40 %,
