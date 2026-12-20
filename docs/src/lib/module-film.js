@@ -91,12 +91,9 @@ const CAPTIONS = [
   [4, 7.8, 'Wall plate and tab screws'],
   [9, 12.5, 'Retainer bar and screws'],
   [13, 16.5, 'Motor, hall sensor and module board'],
-  [17.5, 22, 'Drum, flaps and drum-flange'],
-  [23.5, 26.2, 'Every part, pulled apart'],
-  [30, 33, 'The next module slides on'],
-  [33.2, 36.3, 'The 5-pin header', 'its pins go into the next board’s socket as the lugs go home'],
-  [37.4, 39.7, 'Three M3 tab screws'],
-  [48.2, 53.2, 'Modular by design'],
+  [17.5, 22, 'Drum and flaps'],
+  [30, 33, 'Modules connect together'],
+  [33.2, 36.3, '5-pin header links module boards'],
 ];
 
 const STYLE = `
