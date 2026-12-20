@@ -9,9 +9,9 @@
 
 3D-printable split-flap modules, electronics, and firmware
 
-[![A wall of 27 split-flap modules spelling BUILD ME!: watch the 33 mm module taken apart and joined into a wall on YouTube](docs/public/assets/video/module-33-build-me.jpg)](https://youtu.be/mLrHYYWpPRA)
+[![A wall of 27 split-flap modules spelling BUILD ME!: watch Split Flap - Inside the Module on YouTube](docs/public/assets/video/module-33-build-me.jpg)](https://youtu.be/mLrHYYWpPRA)
 
-▶ [Watch: inside the 33 mm module](https://youtu.be/mLrHYYWpPRA) (54 s)
+▶ [Watch: Split Flap - Inside the Module](https://youtu.be/mLrHYYWpPRA) (54 s): one module taken apart, then a wall of 27
 
 [Documentation and demos](https://drewferg11.github.io/split-flap/) (site under development).
 
