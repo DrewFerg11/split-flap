@@ -260,12 +260,15 @@ export async function mountModule(root) {
     showFaces(mdl.flaps, faces.front, faces.back);
   }
 
-  // The next module in the row: the same model again, its wall plate left off (each module's plate is
-  // longer than the pitch). Its enclosure gets its own materials for See-through.
+  // The next module in the row: the same model again. Its enclosure gets its own materials for See-through.
   async function loadNext() {
     const b = await buildModule({ size, faces: ITEMS });
     inEnclosureColour(b.materials);
-    b.parts.plate.visible = false;
+    // Its wall plate (the model's runs z -1.9 to 42) is drawn 41 long, ending where it ends, so it butts
+    // against this module's plate instead of running into it.
+    const plateLength = 43.9, plateEnd = 42, s = PITCH / plateLength;
+    b.parts.plate.scale.z = s;
+    b.parts.plate.position.z = plateEnd * (1 - s);
     b.enclosureMaterials = [];
     b.parts.enclosure.traverse((o) => {
       if (!o.isMesh) return;
