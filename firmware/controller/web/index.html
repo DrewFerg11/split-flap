@@ -45,6 +45,14 @@
         <h2>Modules</h2>
         <div class="actions"><button id="update-outdated" hidden>Update outdated</button><button id="place" title="Give every module on the ENUM chain an address, including ones plugged in since the last time, and home the new ones">Find modules</button><button id="scan" class="secondary" title="Ping the modules that already have an address">Refresh</button><button id="home-all">Home all</button></div>
       </div>
+      <details class="panel">
+        <summary>Advanced</summary>
+        <form id="module-advanced" class="fields">
+          <label class="check"><input name="keepDevBuilds" type="checkbox"> Keep development builds</label>
+          <button type="submit">Save</button>
+          <small>On: a module running a development build ("dev N") isn't offered a release, so Update outdated leaves work in progress alone. Off: releases count as newer, like any older version.</small>
+        </form>
+      </details>
       <form id="cycle-form" class="panel fields">
         <label>Flaps per step <input name="step" type="number" min="1" max="51" value="1" required></label>
         <label>Seconds between steps <input name="interval" type="number" min="0" max="600" step="0.1" value="1" required></label>
