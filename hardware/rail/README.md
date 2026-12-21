@@ -25,11 +25,32 @@ power and data from the PSU + ESP32 at the bottom to every row.
 | **Row tap = the header already on the module boards** (T1) | the rail has a left-facing 5-pin 2.54 socket per row; alignment comes from the printed row guides |
 | **Rows are swapped with the display off** | no hot-plug design on the rail (no make-first ground) |
 | **Power: continuous 12 AWG solid bus pair, 22 AWG drops soldered on (P1/P7)**, for now | no cut bus, no middle feed; fuse on each 12 V drop |
-| **Data: continuous 22 AWG wires pressed through each row's MTA-100 feed-through housing**, no solder | A/B as a twisted pair, untwisted ~2 cm at each housing; ENUM wire left out until the ENUM TODO is settled (module pulls ENUM_IN low with 10 k, so an empty pin 5 is safe) |
+| **Data: continuous 22 AWG wires pressed through each row's MTA-100 feed-through housing**, no solder | A/B as a twisted pair, untwisted ~2 cm at each housing; ENUM rides the same way (2026-11-13, below) |
+| **ENUM: one shared wire from the ESP32 through every row's pin 5** (2026-11-13) | see "ENUM on the rail — decided" |
 
-## ENUM on the rail — TODO (Drew 2026-10-31: not settled, revisit)
+## ENUM on the rail — decided (2026-11-13)
 
-On the module board, `ENUM_IN` goes through 1 k into PB7 with a 10 k pull-down (`gen_schematic.py` R4/R5); the
+One continuous 22 AWG ENUM wire runs from the ESP32's ENUM pin up the rail, pressed through pin 5 of every row's
+housing, like A and B. This is what the auto-addressing firmware (`C_DISCOVER` / `C_ASSIGN` / `C_ADVANCE` in
+`firmware/shared/sfbus.h`) already supports:
+
+* At power-up the ESP raises ENUM; the first module of **every** row is eligible at once. They answer `C_DISCOVER`
+  in slots derived from their UID (the host retries on a clash), and each gets an address.
+* `C_ADVANCE` then makes every placed module raise `ENUM_OUT`, so the next module in every row is placed, and so on.
+  Every module ends up knowing its **position in its row**.
+* It can't tell **which row** a module is in: on a shared wire all rows look the same. One-time setup: blink a
+  module (`C_IDENT`) and tell the ESP which row it is; the ESP keeps that row map by UID (redo it only after a
+  board swap).
+* 3.3 V logic, never 12 V.
+* **Addresses:** the bus allows 1..`ADDR_MAX` = 247 (`sfbus.h`); the controller's own limit is
+  `SFCTL_MAX_ADDR` = 64 (`sfctl.h`), so 21 rows × 3 = 63 modules fit. Raising it is a firmware build setting.
+
+The per-row "switched" scheme below (automatic row identity) stays an option if the one-time setup gets annoying.
+
+### Options as written 2026-10-31
+
+On the module board (v0.3, PY32), `ENUM_IN` goes through 1 k into PA0 with a 100 k pull-down (`gen_schematic.py`
+R4/R5; R5 was 10 k until 2026-11-30); the
 module firmware just reads it (`F_ENUM` in `ltm_proto.h`). It's a chain *inside a row*: rail → digit → digit → name,
 each module's `ENUM_OUT` feeding the next one's `ENUM_IN`. It tells a module its place in the row, not which row.
 
@@ -38,7 +59,7 @@ each module's `ENUM_OUT` feeding the next one's `ENUM_IN`. It tells a module its
 | **Fixed** ⭐ for now: every tile holds its row's ENUM at ~3.3 V (resistor divider off 12 V on the tile) | 4: 12 V, GND, A, B | ESP32 finds modules by UID; the one-time setup is "which row is this?" × 21 (in-row position comes from ENUM) |
 | **Switched**: ESP32 enables one row's ENUM at a time | 4 + a row-select chain (e.g. a shift register per tile: data, clock, latch = 3 more) | fully automatic, no setup |
 
-The ENUM level must be ≤ 3.3 V-ish, **never 12 V** (12 V through the board's 1 k / 10 k puts ~11 V on PB7).
+The ENUM level must be ≤ 3.3 V-ish, **never 12 V** (12 V through the board's 1 k / 100 k puts ~11.9 V on PA0).
 Keep a spare conductor or two in the tile-to-tile data link so the switched scheme can be added later.
 
 ## Numbers that size it
@@ -244,7 +265,8 @@ row** (inline mini blade on the drop for A, polyfuse or blade on the tile for B)
 1. Measure one full row's running and peak current on the real drums (Drew, 2026-10-31), then fix PSU, bus gauge, fuses.
 2. Order an MTA-100 sample kit (feed-through 5-pos housings + 59803-1 tool) and a metre of Cat5e; print a floating
    holder + a row-end header block; test slide-in by feel.
-3. **ENUM — TODO.** Level (~3.3 V, never 12 V) and fixed vs switched (above) still to talk through.
+3. ~~ENUM~~ → one shared wire from the ESP (2026-11-13). `ADDR_MAX` is now 247 and the controller's
+   limit 64 (done); still to do: the one-time row map in the controller.
 4. ~~Hot-plug~~ → display off for swaps.
 5. Back-board layout: bus route, PSU + ESP32 bay at the bottom, row guides.
 

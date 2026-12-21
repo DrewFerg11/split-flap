@@ -50,7 +50,7 @@
   figure { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
   .scroll { overflow-x: auto; }
   figure svg { display: block; width: 100%; height: auto; }
-  .f1 svg { min-width: 860px; } .f2 svg { min-width: 600px; } .f3 svg { min-width: 860px; }
+  .f1 svg { min-width: 860px; } .f2 svg { min-width: 600px; } .f3 svg { min-width: 860px; } .f4 svg { min-width: 860px; }
   .f2 .scroll { max-width: 760px; }
   figcaption { padding: 12px 16px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--ink-2); }
   .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 12px 16px; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--ink-2); }
@@ -111,13 +111,13 @@
     <div class="eyebrow">League table · main rail · option A</div>
     <h1>The rail on the right of the rows</h1>
     <p class="lede">Bus wires up the side for power, one data cable, and one press-on socket per row that the
-      row's existing header slides into. Not to scale. Drawn from <code>rail.md</code> (2026-10-31); nothing here is decided yet.</p>
+      row's existing header slides into. Not to scale. Drawn 2026-10-31; ENUM and the controller (section 4) added 2026-12-11.</p>
   </header>
 
   <section>
     <div class="col"><h2>1 · The whole rail</h2>
       <p>Two thick wires carry 12 V and GND up the right side from the PSU. Each row taps them with two short
-        wires, the 12 V one through its own fuse. The data cable (A, B and a spare for ENUM) runs up past
+        wires, the 12 V one through its own fuse. The data wires (A, B and ENUM) run up past
         every row and passes through each row's socket.</p></div>
     <figure class="f1">
       <div class="scroll"><svg viewBox="0 0 1000 700" role="img" aria-label="Rail overview: rows on the left, socket per row, buses and data cable on the right, PSU and ESP32 at the bottom">
@@ -227,7 +227,7 @@
 <line x1="716" y1="36" x2="716" y2="560" class="wb data"/>
 <line x1="728" y1="36" x2="728" y2="560" class="we data"/>
 <rect x="700" y="28" width="20" height="12" rx="2" class="res"/>
-<text x="694" y="38" class="t-xs halo" text-anchor="end">120 Ω at the far end</text>
+<text x="694" y="38" class="t-xs halo" text-anchor="end">120 Ω at the far end: JP1 on the top row's module</text>
 <rect x="30" y="252" width="940" height="64" class="band"/>
 <text x="225" y="289" class="t-sm ink2" text-anchor="middle">rows 4 – 19, same as above</text>
 <text x="225" y="305" class="t-xs ink3" text-anchor="middle">rail ≈ 1.6 m tall in total</text>
@@ -249,10 +249,10 @@
 <line x1="790" y1="522" x2="790" y2="546" class="fuseline"/>
 <text x="846" y="538" class="t-xs ink2">main fuse 30–40 A</text>
 <rect x="500" y="560" width="245" height="84" rx="4" class="box"/>
-<text x="514" y="582" class="t-sm b">ESP32 + RS-485 adapter</text>
-<text x="514" y="600" class="t-xs ink2">120 Ω + fail-safe bias</text>
-<text x="514" y="616" class="t-xs ink2">5 V from a small 12 V buck</text>
-<text x="514" y="632" class="t-xs ink2">(this end of the bus)</text>
+<text x="514" y="582" class="t-sm b">Controller v0.1</text>
+<text x="514" y="600" class="t-xs ink2">120 Ω + fail-safe bias (JP1)</text>
+<text x="514" y="616" class="t-xs ink2">12 V on its own leads (J1)</text>
+<text x="514" y="632" class="t-xs ink2">J4: GND · A · B · ENUM (section 4)</text>
 <rect x="770" y="580" width="160" height="64" rx="4" class="box"/>
 <text x="782" y="602" class="t-sm b">12 V PSU</text>
 <text x="782" y="618" class="t-xs ink2">LRS-600-12 · 50 A</text>
@@ -264,7 +264,7 @@
         <span><i class="sw wg"></i>GND bus, 12 AWG</span>
         <span><i class="sw wa"></i>RS-485 A</span>
         <span><i class="sw wb"></i>RS-485 B</span>
-        <span><i class="sw we"></i>ENUM / spare (TBD)</span>
+        <span><i class="sw we"></i>ENUM (3.3 V)</span>
         <span><i class="sw fuse"></i>fuse</span>
       </div>
     </figure>
@@ -378,6 +378,109 @@
     </figure>
   </section>
 
+  <section>
+    <div class="col"><h2>4 · The bottom of the rail: PSU and controller</h2>
+      <p>The PSU feeds the rail's two buses directly; module current never passes through the controller. The
+        controller (<code>pcb/controller-rail</code>) gets 12 V on its own pair of leads into J1, and starts the
+        three data wires on J4. J4's <b>GND</b> is the same ground as everything else on the board (12 V return,
+        5 V and 3.3 V share one net). It goes to the GND bus so the return current of ENUM and RS-485 runs right
+        beside their wires instead of the long way round through J1 and the PSU.</p></div>
+    <figure class="f4">
+      <div class="scroll"><svg viewBox="0 0 1000 500" role="img" aria-label="Bottom bay wiring: PSU to the two rail buses and to controller J1; controller J4 to the GND bus and to the A, B and ENUM wires going up the rail">
+<rect x="20" y="20" width="960" height="460" rx="6" class="backboard"/>
+<text x="34" y="472" class="t-xs ink3">wooden back board, bottom bay (not to scale)</text>
+<text x="716" y="44" class="t-xs ink2 halo" text-anchor="middle">↑ up the rail to every row</text>
+<text x="810" y="64" class="t-xs ink2 halo" text-anchor="middle">↑ buses</text>
+<line x1="790" y1="76" x2="790" y2="415" class="w12 bus"/>
+<line x1="830" y1="76" x2="830" y2="435" class="wg bus"/>
+<text x="846" y="100" class="t-xs">+12 V bus</text>
+<text x="846" y="114" class="t-xs">GND bus</text>
+<text x="846" y="128" class="t-xs ink3">12 AWG, solid</text>
+<path d="M560,192 V145 H704 V56" class="we data"/>
+<path d="M585,192 V160 H716 V56" class="wb data"/>
+<path d="M610,192 V175 H728 V56" class="wa data"/>
+<text x="692" y="96" class="t-xs ink2 halo" text-anchor="end">A / B twisted, 22 AWG;</text>
+<text x="692" y="110" class="t-xs ink2 halo" text-anchor="end">ENUM 22 AWG</text>
+<path d="M635,192 V185 H783 A7,7 0 0 1 797,185 H830" class="wg thin"/>
+<circle cx="830" cy="185" r="3.5" class="fg"/>
+<text x="846" y="182" class="t-xs">J4 GND joins</text>
+<text x="846" y="196" class="t-xs">the GND bus here</text>
+<rect x="40" y="360" width="190" height="96" rx="4" class="box"/>
+<text x="54" y="384" class="t-sm b">12 V PSU</text>
+<text x="54" y="402" class="t-xs ink2">current-limited</text>
+<text x="54" y="416" class="t-xs ink2">if you can</text>
+<text x="222" y="379" class="t-xxs" text-anchor="end">+V</text>
+<text x="222" y="399" class="t-xxs" text-anchor="end">−V</text>
+<text x="222" y="419" class="t-xxs" text-anchor="end">+V</text>
+<text x="222" y="439" class="t-xxs" text-anchor="end">−V</text>
+<path d="M230,375 H260 V150 H425 V192" class="w12 thin"/>
+<path d="M230,395 H280 V165 H400 V192" class="wg thin"/>
+<text x="290" y="140" class="t-xs ink2">controller's own leads</text>
+<path d="M230,415 H600 M640,415 H790" class="w12 drop"/>
+<rect x="600" y="407" width="40" height="16" rx="3" class="fuse"/>
+<line x1="604" y1="415" x2="636" y2="415" class="fuseline"/>
+<text x="620" y="400" class="t-xs" text-anchor="middle">main fuse</text>
+<path d="M230,435 H830" class="wg drop"/>
+<text x="420" y="452" class="t-xs ink3" text-anchor="middle">bus feeds, 12 AWG</text>
+<rect x="380" y="200" width="280" height="130" rx="4" class="pcb"/>
+<rect x="394" y="192" width="38" height="12" rx="1" class="box"/>
+<rect x="472" y="192" width="38" height="12" rx="1" class="box"/>
+<rect x="552" y="192" width="92" height="12" rx="1" class="box"/>
+<circle cx="400" cy="198" r="2.6" class="fg"/><circle cx="425" cy="198" r="2.6" class="f12"/>
+<circle cx="560" cy="198" r="2.6" class="dot-e"/><circle cx="585" cy="198" r="2.6" class="dot-b"/>
+<circle cx="610" cy="198" r="2.6" class="dot-a"/><circle cx="635" cy="198" r="2.6" class="fg"/>
+<text x="400" y="216" class="t-xxs" text-anchor="middle">GND</text>
+<text x="425" y="216" class="t-xxs" text-anchor="middle">12V</text>
+<text x="560" y="216" class="t-xxs" text-anchor="middle">EN</text>
+<text x="585" y="216" class="t-xxs" text-anchor="middle">B</text>
+<text x="610" y="216" class="t-xxs" text-anchor="middle">A</text>
+<text x="635" y="216" class="t-xxs" text-anchor="middle">GND</text>
+<text x="413" y="232" class="t-xs b" text-anchor="middle">J1</text>
+<text x="491" y="216" class="t-xxs" text-anchor="middle">empty</text>
+<text x="491" y="232" class="t-xs b" text-anchor="middle">J6</text>
+<text x="598" y="232" class="t-xs b" text-anchor="middle">J4</text>
+<text x="394" y="262" class="t-sm b">Controller v0.1</text>
+<text x="394" y="280" class="t-xs ink2">JP1 bridged: this end of the bus (120 Ω + bias)</text>
+<text x="394" y="296" class="t-xs ink2">J5 bench port: nothing plugged in</text>
+<text x="394" y="312" class="t-xs ink2">terminals on the top edge, seen from the front</text>
+      </svg></div>
+      <div class="legend">
+        <span><i class="sw w12"></i>+12 V</span>
+        <span><i class="sw wg"></i>GND</span>
+        <span><i class="sw wa"></i>RS-485 A</span>
+        <span><i class="sw wb"></i>RS-485 B</span>
+        <span><i class="sw we"></i>ENUM (3.3 V)</span>
+        <span><i class="sw fuse"></i>fuse</span>
+      </div>
+      <figcaption>J4 reads ENUM · B · A · GND from left to right (pin 4 to pin 1), the reverse of the row housings'
+        A · B · ENUM, so the wires cross over once on the way up. Match each wire by name, not by position.</figcaption>
+    </figure>
+  </section>
+
+  <section class="col">
+    <h2>Controller terminals</h2>
+    <div class="tablebox"><table>
+      <thead><tr><th>Terminal</th><th>Pin</th><th>Goes to</th></tr></thead>
+      <tbody>
+        <tr><td>J1 (5.08 mm)</td><td>1 +12V · 2 GND</td><td>the PSU's +V and −V on their own leads, not from the rail buses; the board draws ≤ 0.25 A</td></tr>
+        <tr><td>J4 (3.5 mm)</td><td>1 GND</td><td>the GND bus at the bottom of the rail, short 22 AWG</td></tr>
+        <tr><td></td><td>2 A · 3 B</td><td>the twisted pair, through pins 3 / 4 of every row's housing</td></tr>
+        <tr><td></td><td>4 ENUM</td><td>one wire through pin 5 of every row's housing</td></tr>
+        <tr><td>J6 (3.5 mm)</td><td>shunt sense</td><td>empty until a shunt is fitted</td></tr>
+        <tr><td>J5 (bench)</td><td>5-pin socket</td><td>unplugged when the rail is used: a module on J5 would be a second branch off the bus</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="col notes">
+    <h2>Bus ends</h2>
+    <div class="note"><h3>Termination</h3><p>Two 120 Ω ends only: the controller's JP1 (bridged as shipped) and JP1
+      on the right-hand digit module of the <b>top</b> row, the one plugged into the last housing. Every other
+      module's JP1 stays open.</p></div>
+    <div class="note"><h3>Row order</h3><p>ENUM reaches every row at once, so modules learn their place in their
+      row, not which row. Assign rows once from the controller console (<code>map &lt;addr&gt; &lt;row&gt; &lt;col&gt;</code>).</p></div>
+  </section>
+
   <section class="col">
     <h2>Wires</h2>
     <div class="tablebox"><table>
@@ -387,8 +490,9 @@
         <tr><td>GND bus</td><td class="num">12 AWG</td><td>PSU → top row, unbroken</td><td class="num">≈ 25 A at the bottom</td></tr>
         <tr><td>12 V drop</td><td class="num">22 AWG</td><td>bus → 5 A fuse → pin 1, ~10 cm</td><td class="num">≤ 1 A, 3 A stalled</td></tr>
         <tr><td>GND drop</td><td class="num">22 AWG</td><td>bus → pin 2, ~10 cm</td><td class="num">≤ 1 A, 3 A stalled</td></tr>
-        <tr><td>A / B</td><td class="num">22 AWG pair</td><td>ESP32 → through every row's pins 3/4 → 120 Ω at the top</td><td>data</td></tr>
-        <tr><td>ENUM / spare</td><td class="num">22 AWG</td><td>through pin 5, or left out</td><td>TBD</td></tr>
+        <tr><td>A / B</td><td class="num">22 AWG pair</td><td>controller J4 → through every row's pins 3/4 → JP1 on the top row</td><td>data</td></tr>
+        <tr><td>ENUM</td><td class="num">22 AWG</td><td>controller J4 → through every row's pin 5</td><td>3.3 V, a few mA</td></tr>
+        <tr><td>Trunk GND</td><td class="num">22 AWG</td><td>controller J4 pin 1 → GND bus at the bottom</td><td>signal return</td></tr>
       </tbody>
     </table></div>
   </section>
@@ -406,16 +510,14 @@
       </tbody>
     </table></div>
     <p style="margin-top:10px">One-off: MTA-100 hand tool 59803-1 (~$37), 12 AWG red + black (~2 m each), 22 AWG
-      twisted pair (~2.5 m with loops), 30–40 A main fuse, 12 V 50 A PSU, 120 Ω resistor.</p>
+      twisted pair (~2.5 m with loops), 30–40 A main fuse, 12 V 50 A PSU, the controller.</p>
   </section>
 
   <section class="col notes">
     <h2>Open points</h2>
     <div class="note"><h3>Row current</h3><p>Drew measures a full row next; the 25 A, the PSU and the fuse sizes
       follow from that.</p></div>
-    <div class="note"><h3>ENUM</h3><p>Not settled. A wire through every row's pin 5 joins all rows' ENUM together.
-      That fits one scheme and rules out the other.</p></div>
-    <div class="note"><h3>Tapping the bus</h3><p>Every row needs its own drop, fused or not, so the bus needs 21
+        <div class="note"><h3>Tapping the bus</h3><p>Every row needs its own drop, fused or not, so the bus needs 21
       taps. Soldering onto a stripped section is the standard way; cutting the bus at each row puts up to 25 A
       through every joint. Two ways to avoid taps altogether are in <code>rail.md</code>: a 22 AWG pair per row
       straight from fuse blocks in the bottom bay (leaning), or two drilled bus bars with ring terminals.</p></div>

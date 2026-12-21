@@ -26,7 +26,7 @@ struct Pins {
   Pins(int rx, int tx, int de, int enumHead) : rx(rx), tx(tx), de(de), enumHead(enumHead) {}
 
   int rx, tx, de, enumHead;
-  // Controller carrier peripherals. -1 on bench boards without these connections.
+  // controller-rail peripherals. -1 on bench boards without these connections.
   int statusLed = -1;
   bool statusLedActiveLow = false;
   int setupNext = -1;
@@ -39,7 +39,7 @@ struct Pins {
   int fanPwm = -1;
 };
 
-// Bus defaults for this chip and peripheral defaults for the S3 controller carrier.
+// Bus defaults for this chip and peripheral defaults for controller-rail (S3).
 Pins defaultPins();
 HardwareSerial &defaultBus();
 

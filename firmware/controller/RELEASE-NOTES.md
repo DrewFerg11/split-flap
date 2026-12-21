@@ -2,7 +2,7 @@
 # Notes for this release. The release tag's version must match.
 version = "0.1.0-rc.6"
 status = "Release candidate"
-status_details = ["bench-tested on controller board v0.1 (ESP32-S3)", "the controller board is the only supported target"]
+status_details = ["bench-tested on controller-rail v0.1 (ESP32-S3)", "controller-rail is the only supported target so far"]
 prerelease_note = "a release candidate, published so other tools (the emulator, the web flasher) can pin a version. Bench-tested only; not yet run on a full display. Pair it with module firmware v0.1.0-rc.2."
 
 [bringup]
@@ -24,8 +24,8 @@ and manages module firmware over the bus (update, revert, erase). It serves a we
 Home Assistant over MQTT, and updates itself over Wi-Fi from the firmware catalog. Without a network it
 still runs the display.
 
-One build, `controller`, for the controller board (ESP32-S3-DevKitC-1 N16R8). Controller builds are named
-after the board they run on (`pcb/controller`), not the chip. A second asset set, `controller-qemu`, is the
+One build, `controller`, for controller-rail (`pcb/controller-rail`, ESP32-S3-DevKitC-1 N16R8); the same
+image is meant for all three controller boards once their profiles exist. A second asset set, `controller-qemu`, is the
 same firmware for the emulator's QEMU runs (radio off, DIO flash); it is not for a real board and the web
 installer doesn't offer it.
 

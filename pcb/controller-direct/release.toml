@@ -1,0 +1,82 @@
+# Release manifest: what a pcb/controller-direct/vX.Y release ships. See .github/RELEASING.md.
+# Paths are relative to this folder. Update with fab/ whenever the board is rebuilt.
+name = "Split-flap controller-direct"
+component = "controller-direct"
+asset_prefix = "split-flap-controller-direct"    # release files: <prefix>-v<version>-<name>
+notes = "RELEASE-NOTES.md"
+image_width = 280
+
+[[checks]]
+kind = "kicad-erc"
+path = "fab/erc-report.txt"
+
+[[checks]]
+kind = "kicad-drc"
+path = "fab/drc-report.txt"
+
+# ---- images (renders, then real photos when there are some: design/images/photo-*.jpg)
+[[images]]
+path = "fab/images/split-flap-controller-direct-v0.1-3d.png"
+caption = "3D render"
+[[images]]
+path = "fab/images/split-flap-controller-direct-v0.1-top.png"
+caption = "Top"
+[[images]]
+path = "fab/images/split-flap-controller-direct-v0.1-bottom.png"
+caption = "Bottom"
+[[images]]
+path = "fab/images/split-flap-controller-direct-v0.1-assembly-top.png"
+caption = "Top copper + references"
+[[images]]
+path = "fab/images/split-flap-controller-direct-v0.1-copper-bottom.png"
+caption = "Bottom copper"
+
+# ---- release files (committed; renamed on upload)
+[[assets]]
+path = "fab/split-flap-controller-direct-v0.1-gerbers.zip"
+name = "gerbers.zip"
+description = "**Upload this to JLCPCB**: Gerbers + Excellon drill"
+[[assets]]
+path = "fab/split-flap-controller-direct-v0.1-bom-jlc.csv"
+name = "bom-jlc.csv"
+description = "JLC assembly BOM (LCSC part numbers)"
+[[assets]]
+path = "fab/split-flap-controller-direct-v0.1-cpl-jlc.csv"
+name = "cpl-jlc.csv"
+description = "JLC placement file (rotations corrected where known)"
+[[assets]]
+path = "fab/split-flap-controller-direct-v0.1-hand-solder.csv"
+name = "hand-solder.csv"
+description = "Parts the builder solders: the dev board's two sockets, the jack and the row terminals"
+[[assets]]
+path = "fab/split-flap-controller-direct-ibom.html"
+name = "ibom.html"
+description = "Interactive BOM: download and open in a browser to find each part on the board"
+[[assets]]
+path = "split-flap-controller-direct-schematic.pdf"
+name = "schematic.pdf"
+description = "Schematic"
+[[assets]]
+path = "fab/split-flap-controller-direct-v0.1-layers.pdf"
+name = "layers.pdf"
+description = "Copper, silk and fab layers, one per page"
+[[assets]]
+path = "fab/split-flap-controller-direct-v0.1.step"
+name = "board.step"
+description = "3D model for enclosure fit checks"
+[[assets]]
+path = "fab/split-flap-controller-direct-v0.1-fitcheck.stl"
+name = "fitcheck.stl"
+description = "Printable 1:1 model of the assembled board, to dry-fit the jack, plug, terminals and dev board"
+
+[specs]
+"Size" = "60 × 56.5 mm, four M3 holes on a 53 × 34.5 mm rectangle"
+"Layers" = "2, 1 oz, 1.6 mm"
+"MCU" = "ESP32-S3 dev board (WROOM-1 N16R8, pin rows 25.4 mm apart), plugged into two 1×22 sockets (not included)"
+"Bus" = "RS-485 (GM3085E), 120 Ω termination + fail-safe bias on the board; ENUM through 1 k with a BAT54S clamp"
+"Power" = "12 V barrel jack (7 A fuse, reverse-polarity FET, TVS), TPS54202 buck to 5 V for the dev board"
+"Modules" = "up to 48 × 33 mm on four row terminals; firmware soft-start switch, INA226 over-current latch (4.9 A), 3 A polyfuse per row"
+
+[links]
+"Design notes" = "design/DESIGN-1.md"
+"Board README" = "README.md"

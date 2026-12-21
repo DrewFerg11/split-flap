@@ -169,6 +169,9 @@ counting). A board that drops off the network after a console session has most l
 
 ## Not tested yet
 
+These are the **v1.0 gate** (README, Versions): v1.0 is tagged once a full display has run on the board, with ENUM
+measured at the far module's MCU pin with a full row and at 30 rows, and the fan PWM checked.
+
 - Reverse polarity on J1 (needs a current-limited supply).
 - SETUP button, front panel (J7), fan (J9), shunt current (J6), trunk (J4).
 - More than one module on the bus, and a full row on the trunk J4 (ENUM at the far module's MCU pin).

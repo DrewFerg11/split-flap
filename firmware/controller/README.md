@@ -234,7 +234,7 @@ and saving the profile. The setup form is available through the hotspot interfac
 
 When a saved network drops, the controller retries with increasing delays. It opens the setup
 hotspot after about a minute offline. To force setup on the S3, hold SETUP / NEXT during power-up and
-release it once the hotspot appears. On the carrier, SETUP and panel NEXT share a pin. To clear the
+release it once the hotspot appears. On controller-rail, SETUP and panel NEXT share a pin. To clear the
 network profile while running, hold DO on the panel’s Reset page for ten seconds or enter
 `wifi forget` in the console. Module settings, app settings and files on LittleFS stay in place.
 
@@ -495,7 +495,7 @@ To use the optional two-wire J9 fan, connect a TMP117 sensor at 0x48 on the pane
 
 Status and panel LED brightness are independently adjustable from 0 to 255. The status LED defaults to 64 and the panel LEDs to 20. LED1 shows that the controller is alive. LED2 pulses while Wi-Fi is connected and stays lit when MQTT is connected. The hardware power LEDs remain wired to their supplies.
 
-`GET /api/status` includes the carrier rail and readings. `GET /api/settings/board` returns the settings. Send the same fields with `PUT /api/settings/board` to change them. Use the admin password if write protection is enabled.
+`GET /api/status` includes the board's 12 V supply and its readings. `GET /api/settings/board` returns the settings. Send the same fields with `PUT /api/settings/board` to change them. Use the admin password if write protection is enabled.
 ### Assign cells by module UID
 
 Run `enum` to assign temporary addresses and print each module UID and its in-row position. Use `<address> id` to blink a module, then enter `map <address> <row> <column>` to bind the observed UID to an existing cell in `board.json`. For example, `map 7 2 1` binds the module at address 7 to row 2, column 1. Repeat for each cell and restart to load the map. You can also add or edit `"uid":"00123456-789abcde-f1234567"` in the web layout editor. When you replace a module, identify its new address and bind its UID to that cell.
