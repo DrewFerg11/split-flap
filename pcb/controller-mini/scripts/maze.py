@@ -1,7 +1,8 @@
 """Grid maze router for the last few connections on the routed board.
 
 Freerouting re-routes the whole board each pass, so a fix in one place can open a gap somewhere else. This routes
-one connection at a time on the finished board (two layers, 0.1 mm grid, vias allowed), keeps clear of every other
+one connection at a time on the finished board (F.Cu and B.Cu, 0.1 mm grid, vias allowed; the In1/In2 planes are
+never routed), keeps clear of every other
 net, the board edge and the keep-outs, and adds the result. GND pours are not obstacles; refill afterwards.
 
     python maze.py REF:PAD REF:PAD [width]     pad to pad          (KiCad's python)

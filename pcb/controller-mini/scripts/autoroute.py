@@ -5,8 +5,9 @@
 
 Export Specctra DSN -> strip GND (it is the pours + stitch.py's vias) -> Freerouting, several
 tries in parallel -> keep the fewest-incomplete / fewest-vias result -> import SES -> save.
-Net-class widths (Input 1.0, Power 0.6, Feed 0.4, Fine 0.2) go to Freerouting in the DSN; widen.py audits
-them afterwards (Freerouting has dropped power widths before).
+The net-class widths (netclasses.py, written into the project file by gen_project.py: Module 1.0, Power 0.6,
+Feed 0.4, Ground 0.25) go to Freerouting in the DSN; widths.py audits them afterwards (Freerouting has dropped
+power widths before). 4 layers: In1.Cu (GND) and In2.Cu (+3V3) are plane layers, never routed.
 --finish locks all copper and routes only what is still open.
 """
 import os, re, subprocess, sys, tempfile

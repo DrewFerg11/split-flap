@@ -451,6 +451,12 @@ Settled through the design reviews, so they aren't re-opened without new informa
     the pad bounding boxes, and DRC agrees. A second U4 / C17 GND via (AI2 L1) has no room between D+ and CC1 on
     the back without re-routing them; U4.2 keeps its via 1.25 mm from the pad. RS485_DE / VIN_SENSE length, the
     plane slots and F1's label are left for v0.2 (§14).
+* **PR review (2026-12-21, scripts only, no copper change):** the net classes moved into `scripts/netclasses.py`,
+  shared by `gen_project.py` (the project file) and `widths.py` (the audit), so the two can't drift. The audit now
+  holds +12V_OUT at its Module width (1.0 mm, the F1 → J3 trunk) and lists its two 0.4 mm taps (R7's MOD_SENSE
+  divider, ~20 µA, and TP6) as an allowed neck, as the eFuse necks are. KiCad's DRC never checks class widths (a
+  class width is the router's default; only the board's min_track_width is a DRC limit), which is why the audit
+  exists. Stale "2 layers" wording in the script docstrings fixed.
 * **Not changed (round 6):** routing USB as a coupled 90 Ω pair over GND end to end (AI1 S2): the IN and OUT trunks
   split the top layer, so the pair must cross on the back (over the +3V3 plane, tied to GND by the decoupling) in any
   case; at full speed with a solid plane under every segment that is fine (AI2 L5).
