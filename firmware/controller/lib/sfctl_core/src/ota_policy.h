@@ -150,6 +150,7 @@ inline std::vector<AppOffer> selectApps(JsonObjectConst index, const char *board
 // updates. name is the file name the controller stores it under: "<env>-<version>.sfp".
 struct ModuleImage {
   std::string version;
+  std::string env;   // the release's image key, e.g. "app-py32"
   std::string name;
   std::string url;
   uint32_t size = 0;
@@ -180,7 +181,8 @@ inline std::vector<ModuleImage> selectModules(JsonObjectConst index, bool includ
       ModuleImage candidate;
       if (!parseHash(update["sha256"], candidate.hash)) continue;
       candidate.version = name;
-      candidate.name = std::string(env.key().c_str()) + "-" + name + ".sfp";
+      candidate.env = env.key().c_str();
+      candidate.name = candidate.env + "-" + name + ".sfp";
       candidate.url = SITE + path;
       candidate.size = size;
       candidate.number = update["version"];
@@ -199,6 +201,31 @@ inline std::vector<ModuleImage> selectModules(JsonObjectConst index, bool includ
     }
   }
   return best;
+}
+
+// Anonymous update counts: one GET to a GoatCounter endpoint per image installed or downloaded from the
+// catalog, carrying only the path below. A fork can count to its own site with
+// '-DSFCTL_UPDATE_COUNT_URL="https://<code>.goatcounter.com/count"'; -DSFCTL_NO_UPDATE_COUNT builds without it.
+#if defined(SFCTL_NO_UPDATE_COUNT)
+inline constexpr char COUNT_URL[] = "";
+#elif defined(SFCTL_UPDATE_COUNT_URL)
+inline constexpr char COUNT_URL[] = SFCTL_UPDATE_COUNT_URL;
+#else
+inline constexpr char COUNT_URL[] = "https://split-flap.goatcounter.com/count";
+#endif
+
+// "ota/<component>/<version>/<target>", e.g. ota/controller/0.1.0-rc.7/controller or ota/module/0.1.0/app-py32.
+inline std::string countPath(const std::string &component, const std::string &version, const std::string &target) {
+  return "ota/" + component + "/" + version + "/" + target;
+}
+
+// The counter request for a path, or "" when counts are built out or the path holds a character that would
+// need escaping (catalog names never do).
+inline std::string countUrl(const char *endpoint, const std::string &path) {
+  if (!endpoint || !*endpoint || path.empty() ||
+      path.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-/") != std::string::npos)
+    return {};
+  return std::string(endpoint) + "?p=" + path + "&t=" + path + "&e=true";
 }
 
 inline constexpr uint32_t HEALTHY_MS = 30000;
