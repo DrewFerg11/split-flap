@@ -1,6 +1,6 @@
 +++
 # Notes for this release. The release tag's version must match.
-version = "0.1.0-rc.6"
+version = "0.1.0-rc.7"
 status = "Release candidate"
 status_details = ["bench-tested on controller-rail v0.1 (ESP32-S3)", "controller-rail is the only supported target so far"]
 prerelease_note = "a release candidate, published so other tools (the emulator, the web flasher) can pin a version. Bench-tested only; not yet run on a full display. Pair it with module firmware v0.1.0-rc.2."
@@ -12,6 +12,7 @@ prerelease_note = "a release candidate, published so other tools (the emulator, 
 "12 V monitor, Display off / on" = "pass"
 "Over-the-air update from the firmware catalog" = "pass"
 "Web UI pages arrive with an over-the-air update" = "pass"
+"Starts paused; Paused / Active on the App page" = "pass"
 "Hot-plugged module placed and homed without a restart" = "pending"
 "Home Assistant (MQTT discovery)" = "pending"
 "Full display on the trunk" = "pending"
@@ -34,31 +35,42 @@ or Edge).
 
 ## Changes in this candidate
 
-- **Update page:** **Installed** and **Available** side by side. Installed shows the version, the controller
-  release an app is built on, and labels a dev build. **Find apps** lists the plain controller as
-  **No app: controller only**.
-- **Modules page:** in board order (row, then column). **Identify** now also turns an idle module's drum once
-  (module firmware v0.1.0-rc.2). A module application below 0.1.0 is a development build: shown as
-  "dev N" and never marked out of date by a release.
-- **Layout page:** a drop-down of each cell's flaps; choosing one moves that cell's module there for testing
-  (the app is paused first). Moves check the module's UID, so a reassigned address can't move another module.
-- **App page:** help text under each control, the app's own title, and selects whose choices change while
-  running (`Entities::dynamicOptions()`).
-- **Flap cycle** (Modules page, `POST /api/modules/cycle`): a bench test that pauses the app, homes every
-  module (each acknowledges), then steps them all together by a chosen number of flaps with a chosen pause,
-  until stopped. Every module must finish each step on its flap, or the cycle stops.
-- **App page:** an app can offer a log (`/api/app/log`), shown under **Match log** when it does.
-- **`board.json` `"enum": "right"`** for a board whose ENUM chain enters each row at its last column.
-- The console's `map` no longer sends identify (which now turns the drum).
+- **The app starts paused** at every boot: it moves no modules until **Pause updates** is turned off (the
+  **Paused** / **Active** button on the App page, Home Assistant, or the app's settings). While paused,
+  every other page shows a banner with **Resume**.
+- **Tabs:** Status, App, Modules, Layout, Network, Update, Backup.
+- **Status page** in three groups:
+  - **Display:** the app and the mode it shows; display power; a **Modules** tile (answering, homed,
+    outdated, bus timeouts per minute); the app's readings.
+  - **Power:** only what the board measures.
+  - **Controller:** firmware, uptime, Wi-Fi with a signal word, time.
+
+  Tiles link to their pages. Messages at the top clear after a few seconds.
+- **Update page:** an app build reads "Premier League 0.1.0-rc.4, app · includes controller firmware
+  0.1.0-rc.7"; the plain build reads "Controller firmware 0.1.0-rc.7, no app installed".
+- **App page:**
+  - the Display row (Paused / Active, Home all, Stop all) comes first;
+  - an app's controls sit in titled panels;
+  - a control can be hidden outside the modes it applies to;
+  - a short choice is a row of buttons, with a description of each option;
+  - read-only values are one line under the title;
+  - entity hints `section`, `when` and `optionHelp` are web-only, left out of Home Assistant discovery;
+  - **Display text** is no longer on the page. It stays a Home Assistant and console command; the Layout
+    page sets any flap.
+- **Modules page:**
+  - **Rows:** fixed columns and one line per module. Test, Stop, Assign, Firmware and Settings sit under
+    **More**. The flap box selects its number on focus, and Enter moves the drum.
+  - **Module images:** grouped by board, newest first, development builds last. An **Added** date, a
+    scrolling list, and a **Check now** button.
+  - **Advanced → Keep development builds** (on by default; `GET`/`PUT /api/settings/modules`). Off, a
+    release counts as newer than a dev build, so **Update outdated** replaces it.
 
 ## Upgrading
 
-From rc.5, **Check now** then **Install available update**. From rc.2 to rc.4 this also updates over Wi-Fi. Those releases have no **Check now** button yet: on the
-**Update** page tick **Check for updates daily** and **Include pre-releases** and save. A controller that
-has never checked looks straight away; otherwise the check runs within 24 hours of the last one. Then
-select **Install available update**. To skip the wait, use **Upload and install** with this release's
-raw controller application binary (`firmware.bin`, not the USB installer image). The new pages come with
-it either way. From rc.1, install once over USB from the firmware guide (rc.1 used a different build name).
+From rc.5 or rc.6: **Check now**, then **Install available update**. The app comes back **paused**: select
+**Paused** on the App page (it turns **Active**) to let it move the modules again. From rc.2 to rc.4,
+follow those releases' notes (**Check for updates daily** with **Include pre-releases**, or **Upload and
+install** with this release's `firmware.bin`). From rc.1, install once over USB from the firmware guide.
 
 ## Known issues
 
