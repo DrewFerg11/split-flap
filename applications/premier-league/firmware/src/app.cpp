@@ -213,8 +213,16 @@ void PremierLeague::registerEntities() {
     for (auto mode : modes) list.add(mode);
   };
   options["section"] = SHOWS;
-  options["help"] = "Auto: live games from 15 minutes before kick-off until about 30 minutes after the last "
-                    "whistle, the table otherwise.";
+  options["help"] = "What the board shows.";
+  auto modeHelp = options["optionHelp"].to<JsonObject>();
+  modeHelp["auto"] = "Live from 15 minutes before a kick-off until about 30 minutes after the last whistle; the "
+                     "table the rest of the time.";
+  modeHelp["table"] = "The league table, a club per row with the stat below; a page at a time when there are "
+                      "more clubs than rows.";
+  modeHelp["live"] = "Today's games: the status and minute, then each club with its goals. Goals and cards flash "
+                     "as they happen; one game chosen below fills spare rows with its events.";
+  modeHelp["results"] = "Final scores from the latest matchweek, two rows a game.";
+  modeHelp["fixtures"] = "Games still to play, by day: the home club with the kick-off time, then the away club.";
   ha.add(Type::select, "epl_mode", "Premier League mode", [this] {
     std::lock_guard<std::mutex> guard(lock);
     return MODE_NAMES[unsigned(profile.mode)];
@@ -225,6 +233,12 @@ void PremierLeague::registerEntities() {
   options["section"] = SHOWS;
   when({"auto", "table"});
   options["help"] = "The number beside each club.";
+  auto statHelp = options["optionHelp"].to<JsonObject>();
+  statHelp["points"] = "Points.";
+  statHelp["gd"] = "Goal difference.";
+  statHelp["gf"] = "Goals for.";
+  statHelp["ga"] = "Goals against.";
+  statHelp["played"] = "Games played.";
   ha.add(Type::select, "epl_stat", "Premier League table stat", [this] {
     std::lock_guard<std::mutex> guard(lock);
     return STAT_NAMES[unsigned(profile.stat)];
@@ -243,7 +257,7 @@ void PremierLeague::registerEntities() {
   options.clear();
   options["options"].to<JsonArray>().add(ALL_GAMES);
   options["section"] = SHOWS;
-  when({"auto", "live", "results"});
+  when({"auto", "live"});
   options["help"] = "One of today's games (finished, in play or to come), or all of them a page at a time.";
   ha.add(Type::select, "epl_game", "Today's game", [this] {
     // What the board shows: a saved game that isn't today's has dropped out of the choices, and the renderer

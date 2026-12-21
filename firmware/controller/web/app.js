@@ -630,6 +630,7 @@ function controlElement(control) {
       choice.type = "button";
       choice.dataset.value = option;
       choice.setAttribute("role", "radio");
+      if (control.optionHelp?.[option]) choice.title = control.optionHelp[option];
       choice.addEventListener("click", () => action(group, async () => {
         markChoice(group, option);
         applyWhen(id, option);
@@ -637,8 +638,14 @@ function controlElement(control) {
       }));
       group.append(choice);
     }
-    markChoice(group, control.value);
     box.append(node("strong", name), group);
+    if (control.optionHelp || control.help) {
+      const about = node("small");
+      about.className = "choice-help";
+      group.about = { element: about, texts: control.optionHelp || {}, help: control.help || "" };
+      box.append(about);
+    }
+    markChoice(group, control.value);
     return box;
   }
   if (type === "select") {
@@ -686,6 +693,8 @@ function markChoice(group, value) {
     choice.classList.toggle("on", on);
     choice.setAttribute("aria-checked", String(on));
   }
+  // The chosen option's description, when the app gives one ("optionHelp").
+  if (group.about) group.about.element.textContent = group.about.texts[value] || group.about.help;
 }
 
 // "when": {"<control id>": [values]} – a control that applies only while another has one of those values
@@ -703,7 +712,7 @@ function applyWhen(id, value) {
 // A control with the one-line explanation its entity carries ("help"), shown under it.
 function withHelp(control) {
   const item = controlElement(control);
-  if (!control.help) return item;
+  if (!control.help || item.querySelector?.(".segmented")) return item;   // buttons show their own help
   const box = node("div");
   box.className = "control";
   box.append(item, node("small", control.help));

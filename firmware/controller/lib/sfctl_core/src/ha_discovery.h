@@ -42,8 +42,9 @@ inline void discover(JsonObject out, Type type, const Device &device, const std:
                      const std::string &name, bool readable, bool writable, JsonObjectConst options = {}) {
   out.set(options);
   // Web page hints, not Home Assistant discovery fields: the one-line explanation, the App page group it sits
-  // in, and when it applies ({"<control id>": [values]}).
+  // in, when it applies ({"<control id>": [values]}) and what each choice does ({"<option>": text}).
   out.remove("help");
+  out.remove("optionHelp");
   out.remove("section");
   out.remove("when");
   const std::string base = baseTopic(device.id);
