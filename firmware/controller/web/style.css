@@ -47,9 +47,10 @@ col.c-module { width: 11rem; } col.c-firmware { width: 10rem; } col.c-state { wi
 #module-rows .more-row .actions select { max-width: 16rem; }
 .table-wrap.scroll { max-height: 22rem; overflow-y: auto; }
 .table-wrap.scroll th { position: sticky; top: 0; z-index: 1; }
-.panel, .metrics > div { padding: 1rem; background: var(--paper); border: 1px solid var(--line); border-radius: .4rem; }
+.panel, .metrics > div, .metrics > a { padding: 1rem; background: var(--paper); border: 1px solid var(--line); border-radius: .4rem; }
 .panel { max-width: 58rem; margin-block: 1rem; }
 .panel p:first-child { margin-top: 0; }
+.metrics { grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr)) !important; }
 .metrics, .fields { display: grid; gap: .85rem; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); }
 dt, small { display: block; color: var(--muted); }
 dd { margin: .25rem 0 0; font-weight: 650; overflow-wrap: anywhere; }
@@ -72,6 +73,16 @@ form > .actions, form > button { margin-top: .85rem; }
 .control { display: grid; gap: .3rem; align-content: start; }
 .control > small { font-weight: 400; }
 .control-form label { flex: 1; }
+/* Status page: titled groups of tiles; the pause banner on every page */
+#metrics h3 { margin: 1rem 0 .5rem; }
+#metrics h3:first-child { margin-top: 0; }
+.metrics dd small { font-weight: 400; color: var(--muted); margin-top: .2rem; }
+.metrics dd span > small:first-child { margin-top: 0; }
+.metrics a.tile { display: block; color: inherit; text-decoration: none; }
+.metrics a.tile:hover { border-color: var(--accent); }
+.banner { padding: .6rem 1rem; background: #f3d9b1; border-radius: .4rem; display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
+#carrier-form .check { display: flex; align-items: center; gap: .4rem; font-weight: 400; padding: .45rem 0; }
+#carrier-form > .actions { grid-column: 1 / -1; }
 /* App page */
 .status-line { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; color: var(--muted); margin: -.4rem 0 .6rem; }
 .status-line strong { color: var(--ink); }

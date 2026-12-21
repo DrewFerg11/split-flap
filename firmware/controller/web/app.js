@@ -13,9 +13,13 @@ let imageList = [];
 const expandedModules = new Set();   // addresses whose More strip is open
 const flapTargets = new Map();       // address -> the flap number last typed, kept across refreshes
 
+// A message clears after a few seconds (an error stays longer), so an old one isn't read as current state.
+let noticeTimer = 0;
 function notice(message, failure = false) {
   info.textContent = message;
   info.classList.toggle("error", failure);
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { info.textContent = ""; }, failure ? 15000 : 6000);
 }
 
 async function api(path, method = "GET", input) {
@@ -86,30 +90,95 @@ async function readStatus() {
   element("unlock").hidden = !s.adminEnabled;
   element("app-link").hidden = !s.app;
   element("app-title").textContent = s.appTitle || s.app || "App";
-  const uptime = Math.floor(s.uptimeMs / 1000);
-  const facts = [
-    ["Firmware", s.project && s.project !== "controller" ? `${s.project} ${s.build} · controller ${s.controllerVersion}`
-      : `${s.firmware} · ${s.build}`],
-    ["Uptime", `${Math.floor(uptime / 3600)}h ${Math.floor(uptime / 60) % 60}m`],
-    ["Wi-Fi", s.wifi ? `${s.ssid || "Connected"} · ${s.rssi} dBm` : s.networkJoining ? "Connecting" : "Offline"],
-    ["Network time", s.timeSynced ? new Date(s.epoch * 1000).toLocaleString() : "Waiting for SNTP"],
-    ["Bus timeouts per minute", s.timeoutsPerMinute],
-    ["Application", s.app ? [s.app, s.appMode].filter(Boolean).join(" · ") : "Bench console"],
-  ];
-  if (s.carrier?.supported) {
-    const power = s.carrier;
-    const reading = (value, unit) => typeof value === "number" ? `${value.toFixed(2)} ${unit}` : "Unavailable";
-    facts.push(
-      ["Display power", power.rail], ["Supply voltage", reading(power.voltage, "V")],
-      ["Supply current", reading(power.current, "A")], ["Supply power", reading(power.power, "W")],
-      ["Panel temperature", reading(power.temperature, "°C")],
-    );
+  if (activePage() !== "status") {
+    showPause((await api("/api/controls")).controls);
+    return;
   }
-  element("metrics").replaceChildren(...facts.map(([name, value]) => {
-    const entry = node("div");
-    entry.append(node("dt", name), node("dd", value));
-    return entry;
-  }));
+  const [controls, modules] = await Promise.all([
+    api("/api/controls").then((result) => result.controls),
+    api("/api/modules"),
+  ]);
+  showPause(controls);
+  const app = controls.filter((control) => control.group === "app");
+
+  // Display: the app and what it shows (with the mode chosen, when that differs: "Results (auto)"), the
+  // modules' health, and the app's own readings.
+  const modeControl = app.find((c) => c.type === "select" && (c.options || []).includes(s.appMode));
+  const shown = s.appMode ? s.appMode[0].toUpperCase() + s.appMode.slice(1) : "";
+  const appText = !s.app ? "None: controller firmware only"
+    : [s.appTitle || s.app, shown].filter(Boolean).join(" · ") +
+      (modeControl && modeControl.value !== s.appMode ? ` (${modeControl.value})` : "");
+  const known = modules.filter((m) => m.known);
+  const answering = known.filter((m) => m.lastSeenMsAgo !== undefined && m.lastSeenMsAgo < 60000).length;
+  const unhomed = known.filter((m) => m.mode && !m.homed).length;
+  const outdated = known.filter((m) => m.outdated).length;
+  const modulesText = !known.length ? "None found: use Find modules"
+    : [`${answering} of ${known.length} answering`, unhomed ? `${unhomed} unhomed` : "all homed",
+      outdated ? `${outdated} outdated` : "", `${s.timeoutsPerMinute} timeouts/min`].filter(Boolean).join(" · ");
+  const display = [["App", appText, s.app ? "#app" : ""]];
+  if (s.carrier?.supported) display.push(["Display power", String(s.carrier.rail).replace(/^Display /, "").replace(/^./, (c) => c.toUpperCase())]);
+  display.push(["Modules", modulesText, "#modules"]);
+  const readings = app.filter((c) => !c.writable && c.value !== undefined);
+  if (readings.length) {
+    const lines = node("span");
+    for (const c of readings) lines.append(node("small", `${c.name}: ${controlValue(c)}`));
+    display.push([`${s.appTitle || "App"} data`, lines, "#app"]);
+  }
+
+  // Power: only what the board measures (current and power need a shunt; temperature a TMP117).
+  const power = [];
+  const reading = (name, value, unit) => {
+    if (typeof value === "number") power.push([name, `${value.toFixed(2)} ${unit}`]);
+  };
+  if (s.carrier?.supported) {
+    reading("Supply voltage", s.carrier.voltage, "V");
+    reading("Supply current", s.carrier.current, "A");
+    reading("Supply power", s.carrier.power, "W");
+    reading("Panel temperature", s.carrier.temperature, "°C");
+  }
+
+  // Controller: firmware in the Update page's words, uptime, Wi-Fi, time.
+  const development = String(s.build).startsWith("dev-");
+  const appBuild = s.project && s.project !== "controller";
+  const firmware = node("span", `${appBuild ? s.appTitle || s.project : "Controller firmware"} ${development ? "· development build" : s.build}`);
+  const firmwareNote = [development ? s.build : "", appBuild ? `includes controller firmware ${s.controllerVersion}` : ""]
+    .filter(Boolean).join(" · ");
+  if (firmwareNote) firmware.append(node("small", firmwareNote));
+  const uptime = Math.floor(s.uptimeMs / 1000);
+  const days = Math.floor(uptime / 86400);
+  const signal = s.rssi >= -60 ? "strong" : s.rssi >= -72 ? "good" : "weak";
+  const controller = [
+    ["Firmware", firmware, "#update"],
+    ["Uptime", `${days ? `${days}d ` : ""}${Math.floor(uptime / 3600) % 24}h ${Math.floor(uptime / 60) % 60}m`],
+    ["Wi-Fi", s.wifi ? `${s.ssid || "Connected"} · ${signal} (${s.rssi} dBm)` : s.networkJoining ? "Connecting" : "Offline",
+      "#network"],
+    ["Time", s.timeSynced ? new Date(s.epoch * 1000).toLocaleString() : "Waiting for network time"],
+  ];
+
+  const group = (title, facts) => {
+    const list = node("dl");
+    list.className = "metrics";
+    list.append(...facts.map(([name, value, link]) => {
+      const entry = node(link ? "a" : "div");
+      if (link) {
+        entry.href = link;
+        entry.className = "tile";
+      }
+      const detail = node("dd");
+      detail.append(value);   // text, or an element with a note under it
+      entry.append(node("dt", name), detail);
+      return entry;
+    }));
+    return [node("h3", title), list];
+  };
+  element("metrics").replaceChildren(...group("Display", display),
+    ...(power.length ? group("Power", power) : []), ...group("Controller", controller));
+}
+
+// Updates paused (the Display "pause" control): a banner on every page, with Resume.
+function showPause(controls) {
+  const pause = controls.find((control) => control.id === "pause");
+  element("paused").hidden = pause?.value !== "ON";
 }
 
 async function moduleAction(address, operation, body = {}) {
@@ -528,6 +597,7 @@ async function showPage() {
     else link.removeAttribute("aria-current");
     element(link.hash.substring(1)).hidden = !current;
   });
+  if (activePage() === "status") await readStatus();
   if (activePage() === "status" && statusInfo.carrier?.supported) {
     const board = await api("/api/settings/board");
     const fields = element("carrier-form").elements;
@@ -914,9 +984,15 @@ bindForm("carrier-form", async (form) => {
   notice("Controller board settings saved");
 });
 setInterval(() => {
-  if (activePage() === "status" && statusInfo.carrier?.supported) readStatus().catch(() => {});
   if (activePage() === "app") readControls().catch(() => {});
 }, 2000);
+// Status tiles, and the pause banner on every page, every 5 s.
+setInterval(() => { readStatus().catch(() => {}); }, 5000);
+element("resume").addEventListener("click", (event) => action(event.currentTarget, async () => {
+  await api("/api/controls/pause", "POST", { value: "OFF" });
+  element("paused").hidden = true;
+  notice("Updates resumed");
+}));
 // Settings JSON loads when opened, unless it holds unsaved edits; a load that finishes after the user started
 // typing is dropped.
 element("app-json").addEventListener("input", () => { element("app-json").dataset.edited = "1"; });

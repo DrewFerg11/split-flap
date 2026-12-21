@@ -21,23 +21,22 @@
   </nav>
   <main>
     <p id="notice" role="status" aria-live="polite"></p>
+    <p id="paused" class="banner" hidden>Updates paused: the app isn't moving modules. <button id="resume" type="button">Resume</button></p>
     <section id="status">
       <h2>Status</h2>
-      <dl id="metrics" class="metrics"></dl>
+      <div id="metrics"></div>
       <details id="carrier-settings" class="panel" hidden>
         <summary>Controller board settings</summary>
         <form id="carrier-form" class="fields">
-          <label>Shunt resistance (µΩ, zero disables current sensing)
-            <input type="number" name="shuntMicroOhms" min="0" max="1000000" required>
-          </label>
-          <div>
-            <label for="carrier-oled">OLED</label>
-            <select id="carrier-oled" name="oled"><option value="0">Off</option><option value="1">SSD1306</option><option value="2">SH1106</option></select>
-          </div>
-          <label class="check"><input type="checkbox" name="fan"> Enable thermostatic fan (TMP117)</label>
-          <label>Status LED brightness (0–255) <input type="number" name="statusLed" min="0" max="255" required></label>
-          <label>Panel LED brightness (0–255) <input type="number" name="panelLed" min="0" max="255" required></label>
-          <button type="submit">Save board settings</button>
+          <label>Shunt resistance <input type="number" name="shuntMicroOhms" min="0" max="1000000" required>
+            <small>µΩ. 0 turns current sensing off.</small></label>
+          <label>OLED <select name="oled"><option value="0">Off</option><option value="1">SSD1306</option><option value="2">SH1106</option></select>
+            <small>The display fitted to the board.</small></label>
+          <label>Status LED brightness <input type="number" name="statusLed" min="0" max="255" required><small>0–255</small></label>
+          <label>Panel LED brightness <input type="number" name="panelLed" min="0" max="255" required><small>0–255</small></label>
+          <label>Fan <span class="check"><input type="checkbox" name="fan"> Thermostatic</span>
+            <small>Runs the fan from the TMP117 temperature.</small></label>
+          <div class="actions"><button type="submit">Save board settings</button></div>
         </form>
       </details>
     </section>
