@@ -56,19 +56,21 @@ family calendar can each look the way it should, rather than as a grid of identi
 ### A motor that knows where it is
 
 Each module uses a small gear motor with a built-in encoder, which counts the drum's movement as it
-turns. A magnet marks the starting point once per turn. In testing so far, modules land on the right
-flap about 99.9% of the time. If a drum gets stuck, the module stops and reports it.
+turns. A magnet marks the starting point once per turn. In my testing, it lands on the right flap so
+reliably that accuracy has stopped being something I worry about. If a drum gets stuck, the module
+stops and reports it.
 
 Plenty of displays run well on small stepper motors. I couldn't get mine to land on the right flap
 reliably, and that's why this design uses an encoder motor.
 
 ### A controller for each size of project
 
-The same modules and firmware work with three controller boards:
+The same modules and firmware work with three controller boards. Rail is built and tested; Direct and
+Mini are designed and will be ordered soon.
 
-- **Mini:** the smallest and cheapest, for a clock or a desk display of one or two rows.
-- **Direct:** fits in the display's end cap and runs up to 48 modules from one 12 V adapter.
-- **Rail:** for wall-sized displays with many rows and a separate power supply.
+- **Mini** (designed): the smallest and cheapest, for a clock or a desk display of one or two rows.
+- **Direct** (designed): fits in the display's end cap and runs up to 48 modules from one 12 V adapter.
+- **Rail** (built and tested): for wall-sized displays with many rows and a separate power supply.
 
 ### Modules set themselves up
 
