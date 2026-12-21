@@ -1,9 +1,9 @@
 +++
 # Notes for this release. The release tag's version must match.
-version = "0.1.0-rc.3"
+version = "0.1.0-rc.4"
 status = "Release candidate"
-status_details = ["third release candidate", "the controller board (ESP32-S3) is the only supported target"]
-prerelease_note = "a release candidate with live-match refinements and the controller's rc.6 features. Checked against live data on a 3-row bench board; not yet run on a full display."
+status_details = ["fourth release candidate", "the controller board (ESP32-S3) is the only supported target"]
+prerelease_note = "a release candidate with a reworked App page and the controller's rc.7 features. The app now starts paused. Checked on a 3-row bench board; not yet run on a full display."
 
 [tested_with]
 "Module firmware" = "fw/module/v0.1.0-rc.2"
@@ -38,19 +38,16 @@ are in the [app firmware README](https://github.com/DrewFerg11/split-flap/blob/m
 
 ## Changes in this candidate
 
-- **Header row** setting: off when row 1 has club drums like the other rows, so every row shows a club.
-- **Today's game:** pick one of today's games (finished, in play or still to come) to show on its own, or
-  All games.
-- **Minute:** counts on with the clock between feed updates (at most 3 minutes ahead of the feed).
-  **Minute updates** can step it every 5 or 10 minutes; goals, cards and status changes show at once.
-- **Cards:** a club with a red card shows the red flap on its free left digit for the rest of the game; a
-  yellow card shows the yellow flap there for 30 seconds. Yellow counts come from ESPN's scoreboard (every
-  30 s in a live window); bookings made before the controller was watching don't flash. (The ESPN response
-  filter now keeps the yellow-card field; before, no yellow card reached the controller.)
-- **Match log** on the App page: each change the app saw in a game (half, score, red and yellow cards), with
-  the minute and the feed, newest first. In memory only: the last 100 lines, cleared by a restart.
-- The App page title reads Premier League, and each control has help text.
-- Built on controller firmware v0.1.0-rc.6.
+- **Starts paused:** after a restart or an update the board doesn't move until you select **Paused** on the
+  App page (it turns **Active**).
+- **App page:**
+  - **What the board shows:** the mode as buttons, with a description of the one chosen. **Table stat**
+    shows in table and auto; **Today's game** and **Minute updates** show in live and auto.
+  - **Your club:** the highlight team.
+  - **Board setup:** the header row.
+  - The feed, games live and last update are one line under the title.
+- Shorter help text throughout.
+- Built on controller firmware v0.1.0-rc.7.
 
 ## Known issues
 
