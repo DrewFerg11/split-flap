@@ -20,14 +20,14 @@ The env name is also the release file name (`split-flap-<component>-fw-v<version
 firmware catalog key, and, on the controller, the name compiled into the image that a controller uses to
 find its own updates. Choose it once: a controller can't update itself to an image with a different name.
 
-- **Controller:** named after our board, as in `pcb/`: `controller`, later `controller-mini`. The board
-  fixes the ESP module; its chip and memory are in `release.toml` and the board's README.
+- **Controller:** `controller`: one image for all three controller boards (rail, direct, mini), which it tells
+  apart at boot (`pcb/CONTROLLER-LINEUP.md` §6). The board fixes the ESP module; its chip and memory are in `release.toml` and the board's README.
 - **Module:** `<role>-<chip>`: `node-stm32`, `node-py32` (standalone, SWD), `boot-stm32` / `boot-py32`
   (bus bootloader), `app-stm32` / `app-py32` (the application behind it, updated over the bus),
   `bridge-stm32` (bench adapter).
 - **Suffixes only when the firmware has to differ:** a board revision that changes pins or the MCU gets
   `-v<rev>` (`controller-v03`, `app-py32-v05`); a board that takes a second MCU option gets that option
-  (`controller-mini-c6`). Otherwise revisions share the build, and the revision is recorded in
+  (`controller-c6`). Otherwise revisions share the build, and the revision is recorded in
   `release.toml` and the `.sfp` header.
 - Lowercase, hyphens, no dots.
 

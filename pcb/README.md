@@ -11,6 +11,7 @@ One folder per board. A folder holds the newest version; every released version 
 | [`controller-rail`](controller-rail/) | v0.1 | ordered 2026-12-01 | board #1 brought up 2026-12-10; trunk, reverse polarity, panel pending | first board, released as `controller`: ESP32-S3 dev-board carrier, RS-485 trunk end, ENUM driver, INA226 12 V monitor | [`pcb/controller/v0.1`](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/controller/v0.1) |
 | | v0.2 | 2026-12-16 | not released | renamed controller-rail: silkscreen only, same copper (a v0.1 board is a v0.2 board) | — |
 | [`controller-direct`](controller-direct/) | v0.1 | designed 2026-12-14 | not ordered | first board: up to 48 × 33 mm modules (a 3 × 15 message board), the same ESP32-S3 dev board as controller-rail, 12 V barrel jack, four fused row outputs, module power switch with over-current shutdown | — |
+| [`controller-mini`](controller-mini/) | v0.1 | designed 2026-12-20 | designed and built (fab files ready), not ordered | first board: up to 12 modules on one chain, ESP32-S3-WROOM-1 soldered on, own USB-C, eFuse module output, 57 × 37 mm, 4 layers | — |
 
 Which controller board to use: [`CONTROLLER-LINEUP.md`](CONTROLLER-LINEUP.md) (rail, direct, mini); side by side:
 [`controllers.md`](controllers.md).
