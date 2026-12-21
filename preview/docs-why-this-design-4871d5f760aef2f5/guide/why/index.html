@@ -103,16 +103,18 @@ times and numbers, wide ones for names, words or symbols. A departures board, a 
 family calendar can each look the way it should, rather than as a grid of identical characters.</p>
 <div class="sl-heading-wrapper level-h3"><h3 id="a-motor-that-knows-where-it-is">A motor that knows where it is</h3><a class="sl-anchor-link" href="#a-motor-that-knows-where-it-is"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore="true">Section titled “A motor that knows where it is”</span></a></div>
 <p>Each module uses a small gear motor with a built-in encoder, which counts the drum’s movement as it
-turns. A magnet marks the starting point once per turn. In testing so far, modules land on the right
-flap about 99.9% of the time. If a drum gets stuck, the module stops and reports it.</p>
+turns. A magnet marks the starting point once per turn. In my testing, it lands on the right flap so
+reliably that accuracy has stopped being something I worry about. If a drum gets stuck, the module
+stops and reports it.</p>
 <p>Plenty of displays run well on small stepper motors. I couldn’t get mine to land on the right flap
 reliably, and that’s why this design uses an encoder motor.</p>
 <div class="sl-heading-wrapper level-h3"><h3 id="a-controller-for-each-size-of-project">A controller for each size of project</h3><a class="sl-anchor-link" href="#a-controller-for-each-size-of-project"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore="true">Section titled “A controller for each size of project”</span></a></div>
-<p>The same modules and firmware work with three controller boards:</p>
+<p>The same modules and firmware work with three controller boards. Rail is built and tested; Direct and
+Mini are designed and will be ordered soon.</p>
 <ul>
-<li><strong>Mini:</strong> the smallest and cheapest, for a clock or a desk display of one or two rows.</li>
-<li><strong>Direct:</strong> fits in the display’s end cap and runs up to 48 modules from one 12 V adapter.</li>
-<li><strong>Rail:</strong> for wall-sized displays with many rows and a separate power supply.</li>
+<li><strong>Mini</strong> (designed): the smallest and cheapest, for a clock or a desk display of one or two rows.</li>
+<li><strong>Direct</strong> (designed): fits in the display’s end cap and runs up to 48 modules from one 12 V adapter.</li>
+<li><strong>Rail</strong> (built and tested): for wall-sized displays with many rows and a separate power supply.</li>
 </ul>
 <div class="sl-heading-wrapper level-h3"><h3 id="modules-set-themselves-up">Modules set themselves up</h3><a class="sl-anchor-link" href="#modules-set-themselves-up"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore="true">Section titled “Modules set themselves up”</span></a></div>
 <p>There’s nothing to configure on each module: no switches to set and no buttons to press in
