@@ -29,6 +29,36 @@
     name: string;
     versions: Version[];
   }
+  declare global {
+    interface Window {
+      goatcounter?: { count?: (vars: { path: string; title: string; event: boolean }) => void };
+    }
+  }
+
+  // Install counts for the GoatCounter dashboard (docs/README.md, "Visit counts").
+  // The counter is absent on previews and when blocked, so counting is best effort.
+  function countEvent(path: string) {
+    window.goatcounter?.count?.({ path, title: path, event: true });
+  }
+
+  // <component>/<version>/<board> of the install the user last started.
+  let installing: string | undefined;
+
+  // ESP Web Tools 10 has no public "install finished" event, so wrap the dialog's
+  // internal install state. If a later version renames it, only flash/done stops counting.
+  void customElements.whenDefined('ewt-install-dialog').then((dialog) => {
+    const descriptor = Object.getOwnPropertyDescriptor(dialog.prototype, '_installState');
+    const { get, set } = descriptor ?? {};
+    if (!get || !set) return;
+    Object.defineProperty(dialog.prototype, '_installState', {
+      ...descriptor,
+      set(state?: { state: string }) {
+        const previous = get.call(this)?.state;
+        set.call(this, state);
+        if (installing && state?.state === 'finished' && previous !== 'finished') countEvent('flash/done/' + installing);
+      },
+    });
+  });
 
   async function loadFlasher(root: HTMLElement) {
     const fieldset = root.querySelector('fieldset')!;
@@ -101,6 +131,10 @@
       component.addEventListener('change', updateVersions);
       version.addEventListener('change', updateBoards);
       board.addEventListener('change', updateInstall);
+      install.querySelector('[slot="activate"]')?.addEventListener('click', () => {
+        installing = [component.value, version.value, board.value].join('/');
+        countEvent('flash/start/' + installing);
+      });
       updateVersions();
       fieldset.hidden = false;
     } catch {
