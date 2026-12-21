@@ -1,4 +1,5 @@
-"""Generate split-flap-controller-mini.kicad_pcb (2 layers) from the schematic netlist.
+"""Generate split-flap-controller-mini.kicad_pcb (4 layers: F.Cu and B.Cu signals over an In1.Cu GND plane and an
+In2.Cu +3V3 plane) from the schematic netlist.
 
     "C:/Program Files/KiCad/10.0/bin/python.exe" gen_board.py
 
@@ -425,7 +426,8 @@ def efuse_escapes(board, netinfo):
 def hand_links(board, netinfo):
     """Short power links the autorouter kept missing, and MOD_SENSE's long run (module top-left pin -> the divider
     under F1) on the back layer, which is nearly empty under the module."""
-    # +12V_OUT: F1's pad 2 down into R7's pad 1
+    # +12V_OUT: F1's pad 2 down into R7's pad 1. A 0.4 mm tap off the 1.0 mm trunk (F1 -> J3): it feeds only the
+    # MOD_SENSE divider (~20 uA). widths.py allows it as a +12V_OUT neck; the trunk itself is held at 1.0 mm.
     f2, r7a, r7b, r8a, c6a = (pad_xy(board, *rp) for rp in (("F1", "2"), ("R7", "1"), ("R7", "2"), ("R8", "1"), ("C6", "1")))
     trunk(board, netinfo, "+12V_OUT", [(f2[0], f2[1] + 1.5), r7a], 0.4)
     trunk(board, netinfo, "/MOD_SENSE", [r7b, r8a, c6a], 0.25)

@@ -1,16 +1,23 @@
 """Per-net track width audit (Freerouting has dropped power widths before).
 
-    "C:/Program Files/KiCad/10.0/bin/python.exe" widths.py [--fix]
-Fails if any power/rail net has a track narrower than its class minimum below.
+    "C:/Program Files/KiCad/10.0/bin/python.exe" widths.py
+Fails if any power/rail net has a track narrower than its net class width (netclasses.py, the same table
+gen_project.py writes into the project file). KiCad's DRC never checks this: a net class width is the router's
+default, only the board's min_track_width is a DRC limit.
 """
 import os, sys
 from collections import defaultdict
 import pcbnew
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from netclasses import track_min  # noqa: E402
 PCB = os.path.join(os.path.dirname(HERE), "split-flap-controller-mini.kicad_pcb")
-# What the autorouter adds to the 12 V nets (net classes); the high-current trunk is checked separately below.
-MIN = {"+12V_IN": 0.4, "+12V_BUCK": 0.4, "+12V_MOD": 1.0, "+12V_OUT": 0.4, "/BUCK_SW": 0.6, "+3V3": 0.4}
-NECK = {"+12V_IN": (0.3, 1.0), "+12V_MOD": (0.3, 1.3)}   # the eFuse necks: 0.3 mm, at most 1.0 mm each
+# Net class widths; GND is left out (its conductor is the In1 plane and the pours, its tracks are pad-to-via links).
+MIN = {n: w for n, w in track_min().items() if n != "GND"}
+# Allowed narrower pieces, net -> (width, total length): the eFuse necks (0.3 mm where IN and OUT leave the bars),
+# and +12V_OUT's taps off the terminal trunk to R7 (the MOD_SENSE divider, ~20 uA) and TP6, 0.4 mm. The trunk
+# itself (F1 -> J3) is checked at 1.0 mm by TRUNK below.
+NECK = {"+12V_IN": (0.3, 1.0), "+12V_MOD": (0.3, 1.3), "+12V_OUT": (0.4, 5.5)}
 # gen_board.py's locked trunks: at least this much track of >= 1.0 mm per net, or it went missing
 TRUNK = {"+12V_IN": 15.0, "+12V_MOD": 15.0, "+12V_OUT": 5.0}
 b = pcbnew.LoadBoard(PCB)
