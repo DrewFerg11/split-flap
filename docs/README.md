@@ -62,9 +62,25 @@ deployment paths. Use `npm run preview` to inspect the exported site.
   no league-specific names or row counts.
 - `public/assets/fonts/fonts.css` provides local fonts for the site and demos.
   Keep their license texts and third-party notices.
-- Keep runtime resources local: no remote fonts, scripts, analytics, or APIs.
+- Keep runtime resources local: no remote fonts, scripts, or APIs. The one
+  outbound request is the visit counter below.
 - Firmware documentation lives at `guide/firmware/`. A browser flasher can
   be linked from that page when ready.
+
+## Visit counts
+
+Production pages count visits with [GoatCounter](https://split-flap.goatcounter.com):
+no cookies and no personal data. `public/assets/goatcounter/count.js` is
+served locally (see the README beside it) and sends each page view to
+`split-flap.goatcounter.com/count`. Previews and local dev builds don't load it.
+
+The firmware flasher also records two events, which appear in the dashboard's
+page list:
+
+| Path | When |
+|---|---|
+| `flash/start/<component>/<version>/<board>` | "Connect and install" is clicked |
+| `flash/done/<component>/<version>/<board>` | ESP Web Tools reports the install finished |
 
 Dependencies are pinned in `package.json` and `package-lock.json`.
 Commit both files when updating them. Output, dependencies, and caches are ignored.

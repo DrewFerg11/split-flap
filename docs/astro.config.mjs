@@ -27,6 +27,11 @@ export default defineConfig({
       head: [
         { tag: 'link', attrs: { rel: 'stylesheet', href: base + 'assets/fonts/fonts.css' } },
         ...(preview ? [{ tag: /** @type {'meta'} */ ('meta'), attrs: { name: 'robots', content: 'noindex, nofollow' } }] : []),
+        // Visit counts for the published site only; previews would double-count pages.
+        ...(preview ? [] : [{
+          tag: /** @type {'script'} */ ('script'),
+          attrs: { 'data-goatcounter': 'https://split-flap.goatcounter.com/count', async: true, src: base + 'assets/goatcounter/count.js' },
+        }]),
       ],
       sidebar: [
         { label: 'The project', slug: 'guide/overview' },

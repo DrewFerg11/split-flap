@@ -23,6 +23,8 @@ for (const path of html) {
   const pageUrl = new URL(name === 'index.html' ? '' : name.replace(/index\.html$/, ''), site);
   const noindex = /<meta\b[^>]*name="robots"[^>]*content="[^"]*noindex/.test(content);
   assert.equal(noindex, preview || name === '404.html', name + ': wrong indexing policy');
+  const counted = /<script\b[^>]*data-goatcounter="https:\/\/split-flap\.goatcounter\.com\/count"/.test(content);
+  assert.equal(counted, !preview, name + ': visit counter must load on the published site only');
   if (name !== '404.html') {
     const canonical = content.match(/<link\b[^>]*rel="canonical"[^>]*href="([^"]+)"/)?.[1];
     assert.equal(canonical, pageUrl.href, name + ': wrong canonical URL');
