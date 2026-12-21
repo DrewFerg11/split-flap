@@ -19,6 +19,7 @@ enum class State : uint8_t { none, queued, updating, installed, failed, skipped,
 struct Image : catalog::ImageInfo {
   char name[catalog::MAX_NAME]{};
   uint32_t size = 0;
+  time_t added = 0;   // file write time: when the controller downloaded or received it (0 if the clock wasn't set)
 };
 
 // ---- image store (any task) ------------------------------------------------------------------------------

@@ -39,6 +39,14 @@ th { color: var(--muted); background: #ecf0eb; white-space: nowrap; }
 tr:last-child td { border-bottom: 0; }
 .actions button { white-space: nowrap; }
 td input[type=number] { width: 4.2rem; padding: .3rem; }
+/* Modules: fixed columns so changing values don't shift the row; Module images: about six rows, then scroll. */
+#module-table { table-layout: fixed; min-width: 46rem; }
+col.c-module { width: 11rem; } col.c-firmware { width: 10rem; } col.c-state { width: 10rem; } col.c-seen { width: 6rem; }
+#module-rows td { font-variant-numeric: tabular-nums; }
+#module-rows .more-row td { background: #f6f8f4; padding-top: .3rem; }
+#module-rows .more-row .actions select { max-width: 16rem; }
+.table-wrap.scroll { max-height: 22rem; overflow-y: auto; }
+.table-wrap.scroll th { position: sticky; top: 0; z-index: 1; }
 .panel, .metrics > div { padding: 1rem; background: var(--paper); border: 1px solid var(--line); border-radius: .4rem; }
 .panel { max-width: 58rem; margin-block: 1rem; }
 .panel p:first-child { margin-top: 0; }

@@ -515,6 +515,7 @@ esp_err_t readRoute(httpd_req_t *request) {
       item["version"] = images[i].version;
       item["chipId"] = images[i].chip;
       item["boardRevision"] = images[i].revision;
+      if (images[i].added > 1600000000) item["added"] = static_cast<int64_t>(images[i].added);
     }
     modulefw::status(doc["update"].to<JsonObject>());
     return json(request, doc);

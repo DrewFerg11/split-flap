@@ -10,6 +10,8 @@ let firmwareUid = null;   // the module the Firmware panel was opened for
 let moduleList = [];
 let layoutCells = [];   // board.json cells, for Assign to cell
 let imageList = [];
+const expandedModules = new Set();   // addresses whose More strip is open
+const flapTargets = new Map();       // address -> the flap number last typed, kept across refreshes
 
 function notice(message, failure = false) {
   info.textContent = message;
@@ -192,49 +194,81 @@ function renderModules(modules) {
     const [x, y] = [place(a), place(b)];
     return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
   });
-  const rows = modules.map((m) => {
+  const rows = modules.flatMap((m) => {
     const row = node("tr");
     const seen = m.lastSeenMsAgo === undefined ? "—" : `${Math.floor(m.lastSeenMsAgo / 1000)}s ago`;
-    const flap = m.flap === undefined ? "—" : Number(m.flap).toFixed(2);
-    const position = m.row ? `${m.row}, ${m.column} · ${m.drum}${m.enumMismatch ? ` · ENUM position ${m.enumPosition}` : ""}` : "—";
-    const state = m.mode ? `${m.mode} / ${m.homed ? "homed" : "unhomed"}` : m.known ? "Seen" : "Missing";
-    row.append(node("td", m.address), node("td", position), moduleFirmware(m),
-      node("td", boardText(m.chipId, m.boardRevision)));
-    for (const value of [state, flap, m.currentMa === undefined ? "—" : `${m.currentMa} mA`, m.stop || "—", seen])
-      row.append(node("td", value));
+    // Module: address and cell, the board under it.
+    const name = node("td");
+    const title = node("strong", String(m.address));
+    const where = m.row ? ` · row ${m.row}, col ${m.column} · ${m.drum}` : " · no cell";
+    name.append(title, where + (m.enumMismatch ? ` · ENUM position ${m.enumPosition}` : ""),
+      node("small", boardText(m.chipId, m.boardRevision)));
+    // State: mode and homing, then the flap; current while it moves, the last stop only when it wasn't clean.
+    const state = node("td", m.mode ? `${m.mode} · ${m.homed ? "homed" : "unhomed"}` : m.known ? "Seen" : "Missing");
+    const detail = [m.flap === undefined ? "" : `flap ${Number(m.flap).toFixed(2)}`,
+      m.mode && m.mode !== "idle" && m.currentMa !== undefined ? `${m.currentMa} mA` : "",
+      m.stop && !["done", "-"].includes(m.stop) ? `last stop: ${m.stop}` : ""].filter(Boolean).join(" · ");
+    if (detail) state.append(node("small", detail));
+    row.append(name, moduleFirmware(m), state, node("td", seen));
 
     const cell = node("td");
     const tools = node("div");
     tools.className = "actions";
+    const more = node("div");
+    more.className = "actions";
     if (m.known) {
-      for (const operation of ["identify", "home", "test", "stop"])
-        tools.append(button(operation, () => moduleAction(m.address, operation)));
+      tools.append(button("identify", () => moduleAction(m.address, "identify")),
+        button("home", () => moduleAction(m.address, "home")));
       const target = node("input");
       target.type = "number";
       target.min = "0";
       target.max = "63";
-      target.value = "0";
+      target.value = flapTargets.get(m.address) ?? "0";
       target.setAttribute("aria-label", `Target flap for module ${m.address}`);
-      tools.append(target, button("Go", () => {
+      // Select the number on focus, so a new one can be typed straight over it.
+      target.addEventListener("focus", () => target.select());
+      target.addEventListener("mouseup", (event) => event.preventDefault());
+      target.addEventListener("input", () => flapTargets.set(m.address, target.value));
+      target.addEventListener("keydown", (event) => { if (event.key === "Enter") go.click(); });
+      const go = button("Go", () => {
         if (!target.validity.valid || target.value === "") throw new Error("Enter a valid flap number");
         return moduleAction(m.address, "flap", { flap: Number(target.value) });
-      }));
-      if (m.uid && layoutCells.length) tools.append(...assignTools(m));
+      });
+      tools.append(target, go);
+      more.append(button("test", () => moduleAction(m.address, "test")),
+        button("stop", () => moduleAction(m.address, "stop")));
+      if (m.uid && layoutCells.length) more.append(...assignTools(m));
     }
     if (m.known && m.bootloaderVersion) {
       if (m.outdated) tools.append(button("Update", () => installImage([m.address], m.latestImage, false)));
-      tools.append(button("Firmware", () => {
+      more.append(button("Firmware", () => {
         if (!element("module-firmware").hidden && firmwareModule === m.address) closePanel("module-firmware");
         else openFirmware(m.address);
       }));
     }
-    tools.append(button(m.saved ? "Settings · saved" : "Settings", () => {
+    more.append(button(m.saved ? "Settings · saved" : "Settings", () => {
       if (!element("module-settings").hidden && selectedModule === m.address) return closePanel("module-settings");
       return readModuleSettings(m.address);
     }));
+    const open = expandedModules.has(m.address);
+    const toggle = button(open ? "Less ▴" : "More ▾", () => {
+      if (expandedModules.has(m.address)) expandedModules.delete(m.address);
+      else expandedModules.add(m.address);
+      renderModules(moduleList);
+    });
+    toggle.classList.add("secondary");
+    toggle.setAttribute("aria-expanded", String(open));
+    tools.append(toggle);
     cell.append(tools);
     row.append(cell);
-    return row;
+    if (!open) return [row];
+    const strip = node("tr");
+    strip.className = "more-row";
+    const stripCell = node("td");
+    stripCell.colSpan = 5;
+    stripCell.append(more);
+    strip.append(stripCell);
+    return [row, strip];
   });
   moduleList = modules;
   // Placement can give the panel's address to another module: close the panel rather than act on the wrong one.
@@ -251,7 +285,7 @@ function renderModules(modules) {
   if (rows.length === 0) {
     const row = node("tr");
     const cell = node("td", "No modules detected. Select Find modules to place them.");
-    cell.colSpan = 10;
+    cell.colSpan = 5;
     row.append(cell);
     rows.push(row);
   }
@@ -298,7 +332,9 @@ async function readImages() {
   element("image-rows").replaceChildren(...imageList.map((image) => {
     const row = node("tr");
     row.append(node("td", image.name), node("td", boardText(image.chipId, image.boardRevision)),
-      node("td", versionText(image.version)), node("td", `${(image.size / 1024).toFixed(1)} KB`));
+      node("td", versionText(image.version)),
+      node("td", image.added ? new Date(image.added * 1000).toLocaleDateString(undefined, { dateStyle: "medium" }) : "—"),
+      node("td", `${(image.size / 1024).toFixed(1)} KB`));
     const cell = node("td");
     cell.append(button("Delete", async () => {
       if (!confirm(`Delete ${image.name}?`)) return;
@@ -814,6 +850,21 @@ bindForm("update-policy", async () => {
   await readUpdate(true);
   notice("Firmware update settings saved");
 });
+// Module images: the same catalog check as the Update page; new module images arrive with it.
+element("images-check").addEventListener("click", (event) => action(event.currentTarget, async () => {
+  await api("/api/update/check", "POST", {});
+  element("images-state").textContent = "Checking the release catalog…";
+  for (let i = 0; i < 60; ++i) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    const update = await api("/api/update");
+    if (!update.checking && !update.busy) {
+      await readImages();
+      notice(update.error ? `Check failed: ${update.error}` : update.moduleImages || "Catalog checked");
+      return;
+    }
+  }
+  await readImages();
+}));
 element("check-update").addEventListener("click", (event) => action(event.currentTarget, async () => {
   await api("/api/update/check", "POST", {});
   await readUpdate();
