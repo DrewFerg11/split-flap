@@ -5,9 +5,9 @@ description: How this split-flap project started, what it does well, and where i
 
 ## How it started
 
-I set out to build a Premier League table out of split-flaps. A slightly odd goal, maybe, but I love
-football and I love building things, and I couldn't shake the picture of a board on the wall, flapping
-into a new order as the weekend's games finished.
+I wanted to build a Premier League table out of split-flaps. Kind of a weird goal, but I really
+enjoy the EPL and building things. I kept picturing it on the wall, updating while I watched games
+on the weekend, and the idea stuck.
 
 I started by building an existing open-source display, one that looked beginner-friendly enough for
 me. I learned a lot from it, but a full league table asked for more than it was built to do: 20-odd
