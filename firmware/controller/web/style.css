@@ -101,6 +101,14 @@ form > .actions, form > button { margin-top: .85rem; }
 .toolbar .control-form { align-items: center; }
 .toolbar .control-form label { display: flex; align-items: center; gap: .4rem; }
 .toolbar label.check { padding: 0; align-items: center; }
+/* Updates: a state button, amber while paused and green while the app runs */
+button.state { min-width: 7.5rem; border-width: 1px; color: var(--ink); }
+button.state::before { content: "●"; margin-right: .4rem; }
+button.state.paused { background: #f3d9b1; border-color: #c98a2b; }
+button.state.paused::before { color: #c06a00; }
+button.state.active { background: #d3ead3; border-color: #4f8f4f; }
+button.state.active::before { color: #2e7d32; }
+button.state:hover { filter: brightness(.95); }
 select { font: inherit; min-width: 0; border: 1px solid #8c9b9e; border-radius: .25rem; padding: .4rem; color: var(--ink); background: white; }
 .cell { padding: .4rem .6rem; border: 1px solid var(--line); background: var(--paper); border-radius: .25rem; display: grid; gap: .3rem; align-content: start; min-width: 11rem; }
 @media (max-width: 40rem) {

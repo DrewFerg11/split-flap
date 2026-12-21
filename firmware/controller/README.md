@@ -372,9 +372,11 @@ Power-cycle the modules to apply restored settings through the normal push-after
 
 The **App** page appears when an app is running. It is built from the entities the app registers for
 Home Assistant (see [Home Assistant MQTT](#home-assistant-mqtt)): a select becomes a drop-down, a switch a
-checkbox, a button a button, a number or text an input, and sensors show their latest value. Below them, the
-controller's Pause updates, Home all, Stop all and Display text. An app needs no web code for this page, and
-the page and Home Assistant always offer the same controls. The values refresh every 2 seconds. An entity's
+checkbox, a button a button, a number or text an input, and sensors show their latest value. Above them, the
+controller's Display row: Pause updates as a **Paused** / **Active** button, Home all and Stop all (Display
+text is a Home Assistant and console command; the Layout page sets any flap). The app starts paused at every
+boot and moves no modules until Pause updates is turned off; while paused, every other page shows a banner
+with Resume. An app needs no web code for this page. The values refresh every 2 seconds. An entity's
 options may carry `"help"`: a one-line explanation shown under the control and left out of Home Assistant
 discovery. The page title is `App::title()` (the app's name by default).
 
@@ -423,7 +425,7 @@ The device identifier uses the last three bytes of the Wi-Fi MAC, such as `split
 
 Discovery configs live under `homeassistant/<component>/<device-id>/<entity>/config`. The controller republishes them on broker reconnect and when Home Assistant publishes `online` to `homeassistant/status`.
 
-The device exposes controller status, modules found, modules with errors, bus timeouts per minute, Wi-Fi signal, firmware, Home all, Stop all, Scan, Pause updates and Display text. Display text starts in the first configured row and column and wraps at the layout width. The row command starts at row 1, column 1. A value absent from its cell’s drum is skipped. Display text is a command-only entity. MQTT command payloads up to 4,096 bytes are accepted, including fragmented messages. Larger payloads are ignored. Pause updates suspends automatic application ticks while manual commands remain available. Bus commands wait during calibration. Use the serial console’s `x` to stop an active calibration. **Outdated modules** counts modules with a bootloader that run an older version than the newest image the controller holds for their chip and board revision; the firmware attributes list each module's application and bootloader versions, chip, revision and whether it is out of date. **Update modules** (a configuration button) installs the newest held image on each of them, as the web UI's "Update outdated" does. A module application numbered below 0x100 (0.0.0-rc.N, shown as "dev N") is a development build: while **Keep development builds** is on (Modules page, Advanced; the default) a release doesn't mark it out of date, so these buttons leave it alone. Turn it off, or install a release from its Firmware panel.
+The device exposes controller status, modules found, modules with errors, bus timeouts per minute, Wi-Fi signal, firmware, Home all, Stop all, Scan, Pause updates and Display text. Display text starts in the first configured row and column and wraps at the layout width. The row command starts at row 1, column 1. A value absent from its cell’s drum is skipped. Display text is a command-only entity. MQTT command payloads up to 4,096 bytes are accepted, including fragmented messages. Larger payloads are ignored. Pause updates suspends automatic application ticks while manual commands remain available; it is on at every start. Bus commands wait during calibration. Use the serial console’s `x` to stop an active calibration. **Outdated modules** counts modules with a bootloader that run an older version than the newest image the controller holds for their chip and board revision; the firmware attributes list each module's application and bootloader versions, chip, revision and whether it is out of date. **Update modules** (a configuration button) installs the newest held image on each of them, as the web UI's "Update outdated" does. A module application numbered below 0x100 (0.0.0-rc.N, shown as "dev N") is a development build: while **Keep development builds** is on (Modules page, Advanced; the default) a release doesn't mark it out of date, so these buttons leave it alone. Turn it off, or install a release from its Firmware panel.
 
 Register app entities in `App::begin()`. A select whose choices change while running (the games being played,
 say) adds `runtime.ha().dynamicOptions(id, getter)`: the getter runs about once a second on the console task,

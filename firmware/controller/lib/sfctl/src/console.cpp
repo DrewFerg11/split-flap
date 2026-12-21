@@ -798,6 +798,9 @@ void runConsole(void *context) {
 }
 
 bool startConsole(Runtime &runtime) {
+  // The app starts paused: it leaves the modules alone until Pause updates is turned off (App page, Home
+  // Assistant, or the app's settings).
+  runtime.pauseAutomaticUpdates(true);
   Console.println("\n=== Split-flap controller (modules over RS-485) ===  ? for commands");
   printInfo();
   if (xTaskCreate(runConsole, "sfconsole", 6144, &runtime, tskIDLE_PRIORITY + 1, nullptr) == pdPASS) return true;

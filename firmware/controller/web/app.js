@@ -178,7 +178,8 @@ async function readStatus() {
 // Updates paused (the Display "pause" control): a banner on every page, with Resume.
 function showPause(controls) {
   const pause = controls.find((control) => control.id === "pause");
-  element("paused").hidden = pause?.value !== "ON";
+  // The App page has the Paused/Active button itself.
+  element("paused").hidden = pause?.value !== "ON" || activePage() === "app";
 }
 
 async function moduleAction(address, operation, body = {}) {
@@ -597,6 +598,7 @@ async function showPage() {
     else link.removeAttribute("aria-current");
     element(link.hash.substring(1)).hidden = !current;
   });
+  if (activePage() !== "status") readStatus().catch(() => {});   // the pause banner, for this page
   if (activePage() === "status") await readStatus();
   if (activePage() === "status" && statusInfo.carrier?.supported) {
     const board = await api("/api/settings/board");
@@ -640,7 +642,9 @@ async function showPage() {
 }
 
 // The App page: the entities the app and the controller register for Home Assistant, as form controls.
-const DISPLAY_CONTROLS = ["pause", "home", "stop", "text"];
+// Display text stays a Home Assistant and console command: on the page it could only spell characters, not the
+// club, symbol and colour flaps (the Layout page sets any flap).
+const DISPLAY_CONTROLS = ["pause", "home", "stop"];
 let controlsShown = "";
 
 function controlValue(control) {
@@ -664,8 +668,30 @@ async function sendControl(control, value, message) {
   await readControls();
 }
 
+// Pause updates as a state button: "Paused" (amber) or "Active" (green); a click switches it.
+function pauseButton(control) {
+  const state = node("button");
+  state.type = "button";
+  state.dataset.control = control.id;
+  state.title = control.help || "";
+  showPauseState(state, control.value === "ON");
+  state.addEventListener("click", () => action(state, async () => {
+    const pause = !state.classList.contains("paused");
+    await sendControl(control, pause ? "ON" : "OFF", pause ? "Updates paused" : "Updates active: the app moves the modules");
+    showPauseState(state, pause);
+    element("paused").hidden = !pause || activePage() === "app";
+  }));
+  return state;
+}
+function showPauseState(state, paused) {
+  state.className = `state ${paused ? "paused" : "active"}`;
+  state.textContent = paused ? "Paused" : "Active";
+  state.setAttribute("aria-pressed", String(paused));
+}
+
 function controlElement(control) {
   const { id, name, type } = control;
+  if (id === "pause") return pauseButton(control);
   if (!control.writable) {
     const reading = node("div");
     const value = node("strong", controlValue(control));
@@ -847,6 +873,7 @@ async function readControls() {
     controlValues[control.id] = control.value;
     if (target.tagName === "STRONG") target.textContent = controlValue(control);
     else if (target.classList.contains("segmented")) markChoice(target, control.value);
+    else if (target.classList.contains("state")) showPauseState(target, control.value === "ON");
     else if (target.type === "checkbox") target.checked = control.value === "ON";
     else if (target.tagName === "SELECT") {
       if ([...target.options].some((option) => option.value === control.value)) target.value = control.value;
