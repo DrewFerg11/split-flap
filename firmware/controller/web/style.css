@@ -39,9 +39,18 @@ th { color: var(--muted); background: #ecf0eb; white-space: nowrap; }
 tr:last-child td { border-bottom: 0; }
 .actions button { white-space: nowrap; }
 td input[type=number] { width: 4.2rem; padding: .3rem; }
-.panel, .metrics > div { padding: 1rem; background: var(--paper); border: 1px solid var(--line); border-radius: .4rem; }
+/* Modules: fixed columns so changing values don't shift the row; Module images: about six rows, then scroll. */
+#module-table { table-layout: fixed; min-width: 46rem; }
+col.c-module { width: 11rem; } col.c-firmware { width: 10rem; } col.c-state { width: 10rem; } col.c-seen { width: 6rem; }
+#module-rows td { font-variant-numeric: tabular-nums; }
+#module-rows .more-row td { background: #f6f8f4; padding-top: .3rem; }
+#module-rows .more-row .actions select { max-width: 16rem; }
+.table-wrap.scroll { max-height: 22rem; overflow-y: auto; }
+.table-wrap.scroll th { position: sticky; top: 0; z-index: 1; }
+.panel, .metrics > div, .metrics > a { padding: 1rem; background: var(--paper); border: 1px solid var(--line); border-radius: .4rem; }
 .panel { max-width: 58rem; margin-block: 1rem; }
 .panel p:first-child { margin-top: 0; }
+.metrics { grid-template-columns: repeat(auto-fill, minmax(min(13rem, 100%), 1fr)) !important; }
 .metrics, .fields { display: grid; gap: .85rem; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); }
 dt, small { display: block; color: var(--muted); }
 dd { margin: .25rem 0 0; font-weight: 650; overflow-wrap: anywhere; }
@@ -64,6 +73,42 @@ form > .actions, form > button { margin-top: .85rem; }
 .control { display: grid; gap: .3rem; align-content: start; }
 .control > small { font-weight: 400; }
 .control-form label { flex: 1; }
+/* Status page: titled groups of tiles; the pause banner on every page */
+#metrics h3 { margin: 1rem 0 .5rem; }
+#metrics h3:first-child { margin-top: 0; }
+.metrics dd small { font-weight: 400; color: var(--muted); margin-top: .2rem; }
+.metrics dd span > small:first-child { margin-top: 0; }
+.metrics a.tile { display: block; color: inherit; text-decoration: none; }
+.metrics a.tile:hover { border-color: var(--accent); }
+.banner { padding: .6rem 1rem; background: #f3d9b1; border-radius: .4rem; display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; }
+#carrier-form .check { display: flex; align-items: center; gap: .4rem; font-weight: 400; padding: .45rem 0; }
+#carrier-form > .actions { grid-column: 1 / -1; }
+/* App page */
+.status-line { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; color: var(--muted); margin: -.4rem 0 .6rem; }
+.status-line strong { color: var(--ink); }
+#app-controls { display: grid; gap: 0 1rem; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); max-width: 58rem; }
+#app-controls .panel { margin-block: .5rem; }
+#app-controls .panel:first-child { grid-column: 1 / -1; }
+#app-controls .panel h3 { margin: 0 0 .7rem; }
+#app-controls .fields > .control:has(.segmented) { grid-column: 1 / -1; }
+.segmented { display: inline-flex; flex-wrap: wrap; }
+.segmented button { background: var(--paper); color: var(--accent); border-radius: 0; margin-left: -1px; }
+.segmented button:first-child { border-radius: .25rem 0 0 .25rem; margin-left: 0; }
+.segmented button:last-child { border-radius: 0 .25rem .25rem 0; }
+.segmented button.on { background: var(--accent); color: white; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; }
+.toolbar.panel { max-width: 58rem; }
+.toolbar .control-form { align-items: center; }
+.toolbar .control-form label { display: flex; align-items: center; gap: .4rem; }
+.toolbar label.check { padding: 0; align-items: center; }
+/* Updates: a state button, amber while paused and green while the app runs */
+button.state { min-width: 7.5rem; border-width: 1px; color: var(--ink); }
+button.state::before { content: "●"; margin-right: .4rem; }
+button.state.paused { background: #f3d9b1; border-color: #c98a2b; }
+button.state.paused::before { color: #c06a00; }
+button.state.active { background: #d3ead3; border-color: #4f8f4f; }
+button.state.active::before { color: #2e7d32; }
+button.state:hover { filter: brightness(.95); }
 select { font: inherit; min-width: 0; border: 1px solid #8c9b9e; border-radius: .25rem; padding: .4rem; color: var(--ink); background: white; }
 .cell { padding: .4rem .6rem; border: 1px solid var(--line); background: var(--paper); border-radius: .25rem; display: grid; gap: .3rem; align-content: start; min-width: 11rem; }
 @media (max-width: 40rem) {

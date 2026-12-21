@@ -55,6 +55,7 @@ void scan() {
       const String path = String(IMAGE_DIR) + "/" + image.name;
       if (openModuleImage(path.c_str(), MAX_IMAGE, file, header) != Validation::ok) continue;
       image.size = file.size();
+      image.added = file.getLastWrite();
       image.version = header.version;
       image.chip = header.chip;
       image.revision = header.revision;

@@ -403,7 +403,7 @@ void addControllerEntities(Runtime &runtime) {
     if (const char *why = modulefw::queueOutdated(count)) Console.printf("Update modules: %s\n", why);
   }, options.as<JsonObjectConst>());
   options.clear();
-  options["help"] = "Stops the app moving modules, for testing by hand. Cleared by a restart.";
+  options["help"] = "On at every start: the app leaves the modules alone until this is turned off.";
   entities.add(Type::toggle, "pause", "Pause updates",
                [&runtime] { return runtime.automaticUpdatesPaused() ? "ON" : "OFF"; }, {}, options.as<JsonObjectConst>());
   options.clear();
@@ -595,7 +595,8 @@ void controls(JsonObject output) {
     item["writable"] = writable(entity);
     if (entity.get && i < values.size()) item["value"] = values[i];
     const auto options = entity.options.as<JsonObjectConst>();
-    for (const char *key : {"options", "min", "max", "step", "unit_of_measurement", "device_class", "help"})
+    for (const char *key : {"options", "min", "max", "step", "unit_of_measurement", "device_class", "help",
+                            "section", "when", "optionHelp"})
       if (!options[key].isNull()) item[key] = options[key];
   }
 }

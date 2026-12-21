@@ -10,10 +10,16 @@ let firmwareUid = null;   // the module the Firmware panel was opened for
 let moduleList = [];
 let layoutCells = [];   // board.json cells, for Assign to cell
 let imageList = [];
+const expandedModules = new Set();   // addresses whose More strip is open
+const flapTargets = new Map();       // address -> the flap number last typed, kept across refreshes
 
+// A message clears after a few seconds (an error stays longer), so an old one isn't read as current state.
+let noticeTimer = 0;
 function notice(message, failure = false) {
   info.textContent = message;
   info.classList.toggle("error", failure);
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { info.textContent = ""; }, failure ? 15000 : 6000);
 }
 
 async function api(path, method = "GET", input) {
@@ -84,30 +90,96 @@ async function readStatus() {
   element("unlock").hidden = !s.adminEnabled;
   element("app-link").hidden = !s.app;
   element("app-title").textContent = s.appTitle || s.app || "App";
-  const uptime = Math.floor(s.uptimeMs / 1000);
-  const facts = [
-    ["Firmware", s.project && s.project !== "controller" ? `${s.project} ${s.build} · controller ${s.controllerVersion}`
-      : `${s.firmware} · ${s.build}`],
-    ["Uptime", `${Math.floor(uptime / 3600)}h ${Math.floor(uptime / 60) % 60}m`],
-    ["Wi-Fi", s.wifi ? `${s.ssid || "Connected"} · ${s.rssi} dBm` : s.networkJoining ? "Connecting" : "Offline"],
-    ["Network time", s.timeSynced ? new Date(s.epoch * 1000).toLocaleString() : "Waiting for SNTP"],
-    ["Bus timeouts per minute", s.timeoutsPerMinute],
-    ["Application", s.app ? [s.app, s.appMode].filter(Boolean).join(" · ") : "Bench console"],
-  ];
-  if (s.carrier?.supported) {
-    const power = s.carrier;
-    const reading = (value, unit) => typeof value === "number" ? `${value.toFixed(2)} ${unit}` : "Unavailable";
-    facts.push(
-      ["Display power", power.rail], ["Supply voltage", reading(power.voltage, "V")],
-      ["Supply current", reading(power.current, "A")], ["Supply power", reading(power.power, "W")],
-      ["Panel temperature", reading(power.temperature, "°C")],
-    );
+  if (activePage() !== "status") {
+    showPause((await api("/api/controls")).controls);
+    return;
   }
-  element("metrics").replaceChildren(...facts.map(([name, value]) => {
-    const entry = node("div");
-    entry.append(node("dt", name), node("dd", value));
-    return entry;
-  }));
+  const [controls, modules] = await Promise.all([
+    api("/api/controls").then((result) => result.controls),
+    api("/api/modules"),
+  ]);
+  showPause(controls);
+  const app = controls.filter((control) => control.group === "app");
+
+  // Display: the app and what it shows (with the mode chosen, when that differs: "Results (auto)"), the
+  // modules' health, and the app's own readings.
+  const modeControl = app.find((c) => c.type === "select" && (c.options || []).includes(s.appMode));
+  const shown = s.appMode ? s.appMode[0].toUpperCase() + s.appMode.slice(1) : "";
+  const appText = !s.app ? "None: controller firmware only"
+    : [s.appTitle || s.app, shown].filter(Boolean).join(" · ") +
+      (modeControl && modeControl.value !== s.appMode ? ` (${modeControl.value})` : "");
+  const known = modules.filter((m) => m.known);
+  const answering = known.filter((m) => m.lastSeenMsAgo !== undefined && m.lastSeenMsAgo < 60000).length;
+  const unhomed = known.filter((m) => m.mode && !m.homed).length;
+  const outdated = known.filter((m) => m.outdated).length;
+  const modulesText = !known.length ? "None found: use Find modules"
+    : [`${answering} of ${known.length} answering`, unhomed ? `${unhomed} unhomed` : "all homed",
+      outdated ? `${outdated} outdated` : "", `${s.timeoutsPerMinute} timeouts/min`].filter(Boolean).join(" · ");
+  const display = [["App", appText, s.app ? "#app" : ""]];
+  if (s.carrier?.supported) display.push(["Display power", String(s.carrier.rail).replace(/^Display /, "").replace(/^./, (c) => c.toUpperCase())]);
+  display.push(["Modules", modulesText, "#modules"]);
+  const readings = app.filter((c) => !c.writable && c.value !== undefined);
+  if (readings.length) {
+    const lines = node("span");
+    for (const c of readings) lines.append(node("small", `${c.name}: ${controlValue(c)}`));
+    display.push([`${s.appTitle || "App"} data`, lines, "#app"]);
+  }
+
+  // Power: only what the board measures (current and power need a shunt; temperature a TMP117).
+  const power = [];
+  const reading = (name, value, unit) => {
+    if (typeof value === "number") power.push([name, `${value.toFixed(2)} ${unit}`]);
+  };
+  if (s.carrier?.supported) {
+    reading("Supply voltage", s.carrier.voltage, "V");
+    reading("Supply current", s.carrier.current, "A");
+    reading("Supply power", s.carrier.power, "W");
+    reading("Panel temperature", s.carrier.temperature, "°C");
+  }
+
+  // Controller: firmware in the Update page's words, uptime, Wi-Fi, time.
+  const development = String(s.build).startsWith("dev-");
+  const appBuild = s.project && s.project !== "controller";
+  const firmware = node("span", `${appBuild ? s.appTitle || s.project : "Controller firmware"} ${development ? "· development build" : s.build}`);
+  const firmwareNote = [development ? s.build : "", appBuild ? `includes controller firmware ${s.controllerVersion}` : ""]
+    .filter(Boolean).join(" · ");
+  if (firmwareNote) firmware.append(node("small", firmwareNote));
+  const uptime = Math.floor(s.uptimeMs / 1000);
+  const days = Math.floor(uptime / 86400);
+  const signal = s.rssi >= -60 ? "strong" : s.rssi >= -72 ? "good" : "weak";
+  const controller = [
+    ["Firmware", firmware, "#update"],
+    ["Uptime", `${days ? `${days}d ` : ""}${Math.floor(uptime / 3600) % 24}h ${Math.floor(uptime / 60) % 60}m`],
+    ["Wi-Fi", s.wifi ? `${s.ssid || "Connected"} · ${signal} (${s.rssi} dBm)` : s.networkJoining ? "Connecting" : "Offline",
+      "#network"],
+    ["Time", s.timeSynced ? new Date(s.epoch * 1000).toLocaleString() : "Waiting for network time"],
+  ];
+
+  const group = (title, facts) => {
+    const list = node("dl");
+    list.className = "metrics";
+    list.append(...facts.map(([name, value, link]) => {
+      const entry = node(link ? "a" : "div");
+      if (link) {
+        entry.href = link;
+        entry.className = "tile";
+      }
+      const detail = node("dd");
+      detail.append(value);   // text, or an element with a note under it
+      entry.append(node("dt", name), detail);
+      return entry;
+    }));
+    return [node("h3", title), list];
+  };
+  element("metrics").replaceChildren(...group("Display", display),
+    ...(power.length ? group("Power", power) : []), ...group("Controller", controller));
+}
+
+// Updates paused (the Display "pause" control): a banner on every page, with Resume.
+function showPause(controls) {
+  const pause = controls.find((control) => control.id === "pause");
+  // The App page has the Paused/Active button itself.
+  element("paused").hidden = pause?.value !== "ON" || activePage() === "app";
 }
 
 async function moduleAction(address, operation, body = {}) {
@@ -192,49 +264,81 @@ function renderModules(modules) {
     const [x, y] = [place(a), place(b)];
     return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
   });
-  const rows = modules.map((m) => {
+  const rows = modules.flatMap((m) => {
     const row = node("tr");
     const seen = m.lastSeenMsAgo === undefined ? "—" : `${Math.floor(m.lastSeenMsAgo / 1000)}s ago`;
-    const flap = m.flap === undefined ? "—" : Number(m.flap).toFixed(2);
-    const position = m.row ? `${m.row}, ${m.column} · ${m.drum}${m.enumMismatch ? ` · ENUM position ${m.enumPosition}` : ""}` : "—";
-    const state = m.mode ? `${m.mode} / ${m.homed ? "homed" : "unhomed"}` : m.known ? "Seen" : "Missing";
-    row.append(node("td", m.address), node("td", position), moduleFirmware(m),
-      node("td", boardText(m.chipId, m.boardRevision)));
-    for (const value of [state, flap, m.currentMa === undefined ? "—" : `${m.currentMa} mA`, m.stop || "—", seen])
-      row.append(node("td", value));
+    // Module: address and cell, the board under it.
+    const name = node("td");
+    const title = node("strong", String(m.address));
+    const where = m.row ? ` · row ${m.row}, col ${m.column} · ${m.drum}` : " · no cell";
+    name.append(title, where + (m.enumMismatch ? ` · ENUM position ${m.enumPosition}` : ""),
+      node("small", boardText(m.chipId, m.boardRevision)));
+    // State: mode and homing, then the flap; current while it moves, the last stop only when it wasn't clean.
+    const state = node("td", m.mode ? `${m.mode} · ${m.homed ? "homed" : "unhomed"}` : m.known ? "Seen" : "Missing");
+    const detail = [m.flap === undefined ? "" : `flap ${Number(m.flap).toFixed(2)}`,
+      m.mode && m.mode !== "idle" && m.currentMa !== undefined ? `${m.currentMa} mA` : "",
+      m.stop && !["done", "-"].includes(m.stop) ? `last stop: ${m.stop}` : ""].filter(Boolean).join(" · ");
+    if (detail) state.append(node("small", detail));
+    row.append(name, moduleFirmware(m), state, node("td", seen));
 
     const cell = node("td");
     const tools = node("div");
     tools.className = "actions";
+    const more = node("div");
+    more.className = "actions";
     if (m.known) {
-      for (const operation of ["identify", "home", "test", "stop"])
-        tools.append(button(operation, () => moduleAction(m.address, operation)));
+      tools.append(button("identify", () => moduleAction(m.address, "identify")),
+        button("home", () => moduleAction(m.address, "home")));
       const target = node("input");
       target.type = "number";
       target.min = "0";
       target.max = "63";
-      target.value = "0";
+      target.value = flapTargets.get(m.address) ?? "0";
       target.setAttribute("aria-label", `Target flap for module ${m.address}`);
-      tools.append(target, button("Go", () => {
+      // Select the number on focus, so a new one can be typed straight over it.
+      target.addEventListener("focus", () => target.select());
+      target.addEventListener("mouseup", (event) => event.preventDefault());
+      target.addEventListener("input", () => flapTargets.set(m.address, target.value));
+      target.addEventListener("keydown", (event) => { if (event.key === "Enter") go.click(); });
+      const go = button("Go", () => {
         if (!target.validity.valid || target.value === "") throw new Error("Enter a valid flap number");
         return moduleAction(m.address, "flap", { flap: Number(target.value) });
-      }));
-      if (m.uid && layoutCells.length) tools.append(...assignTools(m));
+      });
+      tools.append(target, go);
+      more.append(button("test", () => moduleAction(m.address, "test")),
+        button("stop", () => moduleAction(m.address, "stop")));
+      if (m.uid && layoutCells.length) more.append(...assignTools(m));
     }
     if (m.known && m.bootloaderVersion) {
       if (m.outdated) tools.append(button("Update", () => installImage([m.address], m.latestImage, false)));
-      tools.append(button("Firmware", () => {
+      more.append(button("Firmware", () => {
         if (!element("module-firmware").hidden && firmwareModule === m.address) closePanel("module-firmware");
         else openFirmware(m.address);
       }));
     }
-    tools.append(button(m.saved ? "Settings · saved" : "Settings", () => {
+    more.append(button(m.saved ? "Settings · saved" : "Settings", () => {
       if (!element("module-settings").hidden && selectedModule === m.address) return closePanel("module-settings");
       return readModuleSettings(m.address);
     }));
+    const open = expandedModules.has(m.address);
+    const toggle = button(open ? "Less ▴" : "More ▾", () => {
+      if (expandedModules.has(m.address)) expandedModules.delete(m.address);
+      else expandedModules.add(m.address);
+      renderModules(moduleList);
+    });
+    toggle.classList.add("secondary");
+    toggle.setAttribute("aria-expanded", String(open));
+    tools.append(toggle);
     cell.append(tools);
     row.append(cell);
-    return row;
+    if (!open) return [row];
+    const strip = node("tr");
+    strip.className = "more-row";
+    const stripCell = node("td");
+    stripCell.colSpan = 5;
+    stripCell.append(more);
+    strip.append(stripCell);
+    return [row, strip];
   });
   moduleList = modules;
   // Placement can give the panel's address to another module: close the panel rather than act on the wrong one.
@@ -251,7 +355,7 @@ function renderModules(modules) {
   if (rows.length === 0) {
     const row = node("tr");
     const cell = node("td", "No modules detected. Select Find modules to place them.");
-    cell.colSpan = 10;
+    cell.colSpan = 5;
     row.append(cell);
     rows.push(row);
   }
@@ -298,7 +402,9 @@ async function readImages() {
   element("image-rows").replaceChildren(...imageList.map((image) => {
     const row = node("tr");
     row.append(node("td", image.name), node("td", boardText(image.chipId, image.boardRevision)),
-      node("td", versionText(image.version)), node("td", `${(image.size / 1024).toFixed(1)} KB`));
+      node("td", versionText(image.version)),
+      node("td", image.added ? new Date(image.added * 1000).toLocaleDateString(undefined, { dateStyle: "medium" }) : "—"),
+      node("td", `${(image.size / 1024).toFixed(1)} KB`));
     const cell = node("td");
     cell.append(button("Delete", async () => {
       if (!confirm(`Delete ${image.name}?`)) return;
@@ -492,6 +598,8 @@ async function showPage() {
     else link.removeAttribute("aria-current");
     element(link.hash.substring(1)).hidden = !current;
   });
+  if (activePage() !== "status") readStatus().catch(() => {});   // the pause banner, for this page
+  if (activePage() === "status") await readStatus();
   if (activePage() === "status" && statusInfo.carrier?.supported) {
     const board = await api("/api/settings/board");
     const fields = element("carrier-form").elements;
@@ -534,7 +642,9 @@ async function showPage() {
 }
 
 // The App page: the entities the app and the controller register for Home Assistant, as form controls.
-const DISPLAY_CONTROLS = ["pause", "home", "stop", "text"];
+// Display text stays a Home Assistant and console command: on the page it could only spell characters, not the
+// club, symbol and colour flaps (the Layout page sets any flap).
+const DISPLAY_CONTROLS = ["pause", "home", "stop"];
 let controlsShown = "";
 
 function controlValue(control) {
@@ -558,8 +668,30 @@ async function sendControl(control, value, message) {
   await readControls();
 }
 
+// Pause updates as a state button: "Paused" (amber) or "Active" (green); a click switches it.
+function pauseButton(control) {
+  const state = node("button");
+  state.type = "button";
+  state.dataset.control = control.id;
+  state.title = control.help || "";
+  showPauseState(state, control.value === "ON");
+  state.addEventListener("click", () => action(state, async () => {
+    const pause = !state.classList.contains("paused");
+    await sendControl(control, pause ? "ON" : "OFF", pause ? "Updates paused" : "Updates active: the app moves the modules");
+    showPauseState(state, pause);
+    element("paused").hidden = !pause || activePage() === "app";
+  }));
+  return state;
+}
+function showPauseState(state, paused) {
+  state.className = `state ${paused ? "paused" : "active"}`;
+  state.textContent = paused ? "Paused" : "Active";
+  state.setAttribute("aria-pressed", String(paused));
+}
+
 function controlElement(control) {
   const { id, name, type } = control;
+  if (id === "pause") return pauseButton(control);
   if (!control.writable) {
     const reading = node("div");
     const value = node("strong", controlValue(control));
@@ -579,12 +711,48 @@ function controlElement(control) {
     label.append(input, ` ${name}`);
     return label;
   }
+  // A short choice (two to five short options) is a row of buttons: one click, and every option in view.
+  const choices = control.options || [];
+  if (type === "select" && choices.length >= 2 && choices.length <= 5 && choices.every((o) => o.length <= 10)) {
+    const box = node("div");
+    box.className = "control";
+    const group = node("div");
+    group.className = "segmented";
+    group.setAttribute("role", "radiogroup");
+    group.setAttribute("aria-label", name);
+    group.dataset.control = id;
+    for (const option of control.options || []) {
+      const choice = node("button", option);
+      choice.type = "button";
+      choice.dataset.value = option;
+      choice.setAttribute("role", "radio");
+      if (control.optionHelp?.[option]) choice.title = control.optionHelp[option];
+      choice.addEventListener("click", () => action(group, async () => {
+        markChoice(group, option);
+        applyWhen(id, option);
+        await sendControl(control, option, `${name}: ${option}`);
+      }));
+      group.append(choice);
+    }
+    box.append(node("strong", name), group);
+    if (control.optionHelp || control.help) {
+      const about = node("small");
+      about.className = "choice-help";
+      group.about = { element: about, texts: control.optionHelp || {}, help: control.help || "" };
+      box.append(about);
+    }
+    markChoice(group, control.value);
+    return box;
+  }
   if (type === "select") {
     const label = node("label", name);
     const select = node("select");
     select.dataset.control = id;
     select.append(...(control.options || []).map((option) => new Option(option, option)));
-    select.addEventListener("change", () => action(select, () => sendControl(control, select.value, `${name}: ${select.value}`)));
+    select.addEventListener("change", () => action(select, () => {
+      applyWhen(id, select.value);
+      return sendControl(control, select.value, `${name}: ${select.value}`);
+    }));
     label.append(select);
     return label;
   }
@@ -615,14 +783,69 @@ function controlElement(control) {
   return form;
 }
 
+function markChoice(group, value) {
+  for (const choice of group.children) {
+    const on = choice.dataset.value === value;
+    choice.classList.toggle("on", on);
+    choice.setAttribute("aria-checked", String(on));
+  }
+  // The chosen option's description, when the app gives one ("optionHelp").
+  if (group.about) group.about.element.textContent = group.about.texts[value] || group.about.help;
+}
+
+// "when": {"<control id>": [values]} – a control that applies only while another has one of those values
+// (Premier League: the table stat in table mode). Hidden otherwise.
+const controlValues = {};
+function applyWhen(id, value) {
+  if (id !== undefined) controlValues[id] = value;
+  for (const item of document.querySelectorAll("#app-controls [data-when]")) {
+    const when = JSON.parse(item.dataset.when);
+    item.hidden = !Object.entries(when).every(([other, values]) =>
+      controlValues[other] === undefined || values.includes(controlValues[other]));
+  }
+}
+
 // A control with the one-line explanation its entity carries ("help"), shown under it.
 function withHelp(control) {
   const item = controlElement(control);
-  if (!control.help) return item;
+  if (!control.help || item.querySelector?.(".segmented")) return item;   // buttons show their own help
   const box = node("div");
   box.className = "control";
   box.append(item, node("small", control.help));
   return box;
+}
+
+// App page: writable controls in the panels their "section" names (in order of first use); read-only values in
+// one status line under the title.
+function appLayout(app) {
+  const sections = new Map();
+  for (const control of app.filter((c) => c.writable)) {
+    const title = control.section || "Settings";
+    if (!sections.has(title)) sections.set(title, []);
+    const item = withHelp(control);
+    if (control.when) item.dataset.when = JSON.stringify(control.when);
+    sections.get(title).push(item);
+  }
+  const panels = [...sections].map(([title, items]) => {
+    const panel = node("div");
+    panel.className = "panel";
+    const fields = node("div");
+    fields.className = "fields";
+    fields.append(...items);
+    panel.append(node("h3", title), fields);
+    return panel;
+  });
+  const readings = app.filter((c) => !c.writable).map((control) => {
+    const reading = node("span");
+    const value = node("strong", controlValue(control));
+    value.dataset.control = control.id;
+    reading.append(`${control.name}: `, value);
+    if (control.help) reading.title = control.help;
+    return reading;
+  });
+  element("app-status").replaceChildren(...readings);
+  element("app-status").hidden = !readings.length;
+  return panels;
 }
 
 async function readControls() {
@@ -632,9 +855,13 @@ async function readControls() {
   const layout = JSON.stringify([...app, ...display].map(({ value, ...definition }) => definition));
   if (layout !== controlsShown) {
     controlsShown = layout;
-    element("app-controls").replaceChildren(...app.map(withHelp));
+    element("app-controls").replaceChildren(...appLayout(app));
     element("app-controls").hidden = !app.length;
-    element("display-controls").replaceChildren(...display.map(withHelp));
+    element("display-controls").replaceChildren(...display.map((control) => {
+      const item = controlElement(control);   // a toolbar: the explanation is the tooltip
+      if (control.help) item.title = control.help;
+      return item;
+    }));
   }
   for (const control of [...app, ...display]) {
     const target = document.querySelector(`[data-control="${control.id}"]`);
@@ -643,12 +870,16 @@ async function readControls() {
     if (!target || target === document.activeElement || target.disabled || target.dataset.edited ||
         Date.now() < Number(target.dataset.hold || 0) ||
         control.value === undefined) continue;
+    controlValues[control.id] = control.value;
     if (target.tagName === "STRONG") target.textContent = controlValue(control);
+    else if (target.classList.contains("segmented")) markChoice(target, control.value);
+    else if (target.classList.contains("state")) showPauseState(target, control.value === "ON");
     else if (target.type === "checkbox") target.checked = control.value === "ON";
     else if (target.tagName === "SELECT") {
       if ([...target.options].some((option) => option.value === control.value)) target.value = control.value;
     } else target.value = control.value;
   }
+  applyWhen();
 }
 
 // Modules page, Advanced: keep development builds (releases don't count as newer than them).
@@ -780,9 +1011,15 @@ bindForm("carrier-form", async (form) => {
   notice("Controller board settings saved");
 });
 setInterval(() => {
-  if (activePage() === "status" && statusInfo.carrier?.supported) readStatus().catch(() => {});
   if (activePage() === "app") readControls().catch(() => {});
 }, 2000);
+// Status tiles, and the pause banner on every page, every 5 s.
+setInterval(() => { readStatus().catch(() => {}); }, 5000);
+element("resume").addEventListener("click", (event) => action(event.currentTarget, async () => {
+  await api("/api/controls/pause", "POST", { value: "OFF" });
+  element("paused").hidden = true;
+  notice("Updates resumed");
+}));
 // Settings JSON loads when opened, unless it holds unsaved edits; a load that finishes after the user started
 // typing is dropped.
 element("app-json").addEventListener("input", () => { element("app-json").dataset.edited = "1"; });
@@ -814,6 +1051,21 @@ bindForm("update-policy", async () => {
   await readUpdate(true);
   notice("Firmware update settings saved");
 });
+// Module images: the same catalog check as the Update page; new module images arrive with it.
+element("images-check").addEventListener("click", (event) => action(event.currentTarget, async () => {
+  await api("/api/update/check", "POST", {});
+  element("images-state").textContent = "Checking the release catalog…";
+  for (let i = 0; i < 60; ++i) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    const update = await api("/api/update");
+    if (!update.checking && !update.busy) {
+      await readImages();
+      notice(update.error ? `Check failed: ${update.error}` : update.moduleImages || "Catalog checked");
+      return;
+    }
+  }
+  await readImages();
+}));
 element("check-update").addEventListener("click", (event) => action(event.currentTarget, async () => {
   await api("/api/update/check", "POST", {});
   await readUpdate();

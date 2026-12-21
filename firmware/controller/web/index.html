@@ -16,28 +16,27 @@
     <label id="unlock" hidden>Admin password <input id="admin-password" type="password" autocomplete="current-password"></label>
   </header>
   <nav aria-label="Controller">
-    <a href="#status">Status</a><a href="#modules">Modules</a><a href="#layout">Layout</a>
-    <a href="#network">Network</a><a href="#app" id="app-link" hidden>App</a><a href="#backup">Backup</a><a href="#update">Update</a>
+    <a href="#status">Status</a><a href="#app" id="app-link" hidden>App</a><a href="#modules">Modules</a><a href="#layout">Layout</a>
+    <a href="#network">Network</a><a href="#update">Update</a><a href="#backup">Backup</a>
   </nav>
   <main>
     <p id="notice" role="status" aria-live="polite"></p>
+    <p id="paused" class="banner" hidden>Updates paused: the app isn't moving modules. <button id="resume" type="button">Resume</button></p>
     <section id="status">
       <h2>Status</h2>
-      <dl id="metrics" class="metrics"></dl>
+      <div id="metrics"></div>
       <details id="carrier-settings" class="panel" hidden>
         <summary>Controller board settings</summary>
         <form id="carrier-form" class="fields">
-          <label>Shunt resistance (µΩ, zero disables current sensing)
-            <input type="number" name="shuntMicroOhms" min="0" max="1000000" required>
-          </label>
-          <div>
-            <label for="carrier-oled">OLED</label>
-            <select id="carrier-oled" name="oled"><option value="0">Off</option><option value="1">SSD1306</option><option value="2">SH1106</option></select>
-          </div>
-          <label class="check"><input type="checkbox" name="fan"> Enable thermostatic fan (TMP117)</label>
-          <label>Status LED brightness (0–255) <input type="number" name="statusLed" min="0" max="255" required></label>
-          <label>Panel LED brightness (0–255) <input type="number" name="panelLed" min="0" max="255" required></label>
-          <button type="submit">Save board settings</button>
+          <label>Shunt resistance <input type="number" name="shuntMicroOhms" min="0" max="1000000" required>
+            <small>µΩ. 0 turns current sensing off.</small></label>
+          <label>OLED <select name="oled"><option value="0">Off</option><option value="1">SSD1306</option><option value="2">SH1106</option></select>
+            <small>The display fitted to the board.</small></label>
+          <label>Status LED brightness <input type="number" name="statusLed" min="0" max="255" required><small>0–255</small></label>
+          <label>Panel LED brightness <input type="number" name="panelLed" min="0" max="255" required><small>0–255</small></label>
+          <label>Fan <span class="check"><input type="checkbox" name="fan"> Thermostatic</span>
+            <small>Runs the fan from the TMP117 temperature.</small></label>
+          <div class="actions"><button type="submit">Save board settings</button></div>
         </form>
       </details>
     </section>
@@ -46,14 +45,6 @@
         <h2>Modules</h2>
         <div class="actions"><button id="update-outdated" hidden>Update outdated</button><button id="place" title="Give every module on the ENUM chain an address, including ones plugged in since the last time, and home the new ones">Find modules</button><button id="scan" class="secondary" title="Ping the modules that already have an address">Refresh</button><button id="home-all">Home all</button></div>
       </div>
-      <details class="panel">
-        <summary>Advanced</summary>
-        <form id="module-advanced" class="fields">
-          <label class="check"><input name="keepDevBuilds" type="checkbox"> Keep development builds</label>
-          <button type="submit">Save</button>
-          <small>On: a module running a development build ("dev N") isn't offered a release, so Update outdated leaves work in progress alone. Off: releases count as newer, like any older version.</small>
-        </form>
-      </details>
       <form id="cycle-form" class="panel fields">
         <label>Flaps per step <input name="step" type="number" min="1" max="51" value="1" required></label>
         <label>Seconds between steps <input name="interval" type="number" min="0" max="600" step="0.1" value="1" required></label>
@@ -62,8 +53,9 @@
       </form>
       <p id="restart-note" class="panel" hidden>Cell assignment saved. <button id="restart" type="button">Restart controller</button> to apply it to the display.</p>
       <div class="table-wrap">
-        <table>
-          <thead><tr><th>Address</th><th>Position</th><th>Firmware</th><th>Board</th><th>State</th><th>Flap</th><th>Current</th><th>Last stop</th><th>Last seen</th><th>Actions</th></tr></thead>
+        <table id="module-table">
+          <colgroup><col class="c-module"><col class="c-firmware"><col class="c-state"><col class="c-seen"><col></colgroup>
+          <thead><tr><th>Module</th><th>Firmware</th><th>State</th><th>Last seen</th><th>Actions</th></tr></thead>
           <tbody id="module-rows"></tbody>
         </table>
       </div>
@@ -86,11 +78,11 @@
         <div class="actions"><button type="button" id="firmware-erase">Erase</button><button type="button" id="firmware-close">Close</button></div>
       </form>
       <div class="panel">
-        <h3>Module images</h3>
+        <div class="section-head"><h3>Module images</h3><button id="images-check" type="button" title="Check the release catalog now; new module images are downloaded">Check now</button></div>
         <p id="images-state" aria-live="polite"></p>
-        <div class="table-wrap">
+        <div class="table-wrap scroll">
           <table>
-            <thead><tr><th>Image</th><th>Board</th><th>Version</th><th>Size</th><th></th></tr></thead>
+            <thead><tr><th>Image</th><th>Board</th><th>Version</th><th>Added</th><th>Size</th><th></th></tr></thead>
             <tbody id="image-rows"></tbody>
           </table>
         </div>
@@ -100,6 +92,14 @@
           <button type="submit">Upload</button>
         </form>
       </div>
+      <details class="panel">
+        <summary>Advanced</summary>
+        <form id="module-advanced" class="fields">
+          <label class="check"><input name="keepDevBuilds" type="checkbox"> Keep development builds</label>
+          <button type="submit">Save</button>
+          <small>On: a module running a development build ("dev N") isn't offered a release, so Update outdated leaves work in progress alone. Off: releases count as newer, like any older version.</small>
+        </form>
+      </details>
     </section>
     <section id="layout" hidden>
       <h2>Board layout</h2>
@@ -141,9 +141,9 @@
     </section>
     <section id="app" hidden>
       <h2 id="app-title">App</h2>
-      <div id="app-controls" class="panel fields"></div>
-      <h3>Display</h3>
-      <div id="display-controls" class="panel fields"></div>
+      <p id="app-status" class="status-line" hidden></p>
+      <div class="panel toolbar"><strong>Display</strong><div id="display-controls" class="toolbar"></div></div>
+      <div id="app-controls"></div>
       <details id="app-log" class="panel" hidden>
         <summary>Match log</summary>
         <p><small>What the app saw change in each game (half, score, cards) and from which feed, newest first. Kept in memory: the last 100 lines, cleared by a restart.</small></p>

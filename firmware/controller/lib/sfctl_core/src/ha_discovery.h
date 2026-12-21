@@ -41,7 +41,12 @@ struct Device {
 inline void discover(JsonObject out, Type type, const Device &device, const std::string &object,
                      const std::string &name, bool readable, bool writable, JsonObjectConst options = {}) {
   out.set(options);
-  out.remove("help");   // the web page's one-line explanation; not a Home Assistant discovery field
+  // Web page hints, not Home Assistant discovery fields: the one-line explanation, the App page group it sits
+  // in, when it applies ({"<control id>": [values]}) and what each choice does ({"<option>": text}).
+  out.remove("help");
+  out.remove("optionHelp");
+  out.remove("section");
+  out.remove("when");
   const std::string base = baseTopic(device.id);
   out["name"] = name;
   out["unique_id"] = device.id + "_" + object;
