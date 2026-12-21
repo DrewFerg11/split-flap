@@ -615,12 +615,41 @@ function controlElement(control) {
     label.append(input, ` ${name}`);
     return label;
   }
+  // A short choice (two to five short options) is a row of buttons: one click, and every option in view.
+  const choices = control.options || [];
+  if (type === "select" && choices.length >= 2 && choices.length <= 5 && choices.every((o) => o.length <= 10)) {
+    const box = node("div");
+    box.className = "control";
+    const group = node("div");
+    group.className = "segmented";
+    group.setAttribute("role", "radiogroup");
+    group.setAttribute("aria-label", name);
+    group.dataset.control = id;
+    for (const option of control.options || []) {
+      const choice = node("button", option);
+      choice.type = "button";
+      choice.dataset.value = option;
+      choice.setAttribute("role", "radio");
+      choice.addEventListener("click", () => action(group, async () => {
+        markChoice(group, option);
+        applyWhen(id, option);
+        await sendControl(control, option, `${name}: ${option}`);
+      }));
+      group.append(choice);
+    }
+    markChoice(group, control.value);
+    box.append(node("strong", name), group);
+    return box;
+  }
   if (type === "select") {
     const label = node("label", name);
     const select = node("select");
     select.dataset.control = id;
     select.append(...(control.options || []).map((option) => new Option(option, option)));
-    select.addEventListener("change", () => action(select, () => sendControl(control, select.value, `${name}: ${select.value}`)));
+    select.addEventListener("change", () => action(select, () => {
+      applyWhen(id, select.value);
+      return sendControl(control, select.value, `${name}: ${select.value}`);
+    }));
     label.append(select);
     return label;
   }
@@ -651,6 +680,26 @@ function controlElement(control) {
   return form;
 }
 
+function markChoice(group, value) {
+  for (const choice of group.children) {
+    const on = choice.dataset.value === value;
+    choice.classList.toggle("on", on);
+    choice.setAttribute("aria-checked", String(on));
+  }
+}
+
+// "when": {"<control id>": [values]} – a control that applies only while another has one of those values
+// (Premier League: the table stat in table mode). Hidden otherwise.
+const controlValues = {};
+function applyWhen(id, value) {
+  if (id !== undefined) controlValues[id] = value;
+  for (const item of document.querySelectorAll("#app-controls [data-when]")) {
+    const when = JSON.parse(item.dataset.when);
+    item.hidden = !Object.entries(when).every(([other, values]) =>
+      controlValues[other] === undefined || values.includes(controlValues[other]));
+  }
+}
+
 // A control with the one-line explanation its entity carries ("help"), shown under it.
 function withHelp(control) {
   const item = controlElement(control);
@@ -661,6 +710,39 @@ function withHelp(control) {
   return box;
 }
 
+// App page: writable controls in the panels their "section" names (in order of first use); read-only values in
+// one status line under the title.
+function appLayout(app) {
+  const sections = new Map();
+  for (const control of app.filter((c) => c.writable)) {
+    const title = control.section || "Settings";
+    if (!sections.has(title)) sections.set(title, []);
+    const item = withHelp(control);
+    if (control.when) item.dataset.when = JSON.stringify(control.when);
+    sections.get(title).push(item);
+  }
+  const panels = [...sections].map(([title, items]) => {
+    const panel = node("div");
+    panel.className = "panel";
+    const fields = node("div");
+    fields.className = "fields";
+    fields.append(...items);
+    panel.append(node("h3", title), fields);
+    return panel;
+  });
+  const readings = app.filter((c) => !c.writable).map((control) => {
+    const reading = node("span");
+    const value = node("strong", controlValue(control));
+    value.dataset.control = control.id;
+    reading.append(`${control.name}: `, value);
+    if (control.help) reading.title = control.help;
+    return reading;
+  });
+  element("app-status").replaceChildren(...readings);
+  element("app-status").hidden = !readings.length;
+  return panels;
+}
+
 async function readControls() {
   const { controls } = await api("/api/controls");
   const app = controls.filter((control) => control.group === "app");
@@ -668,9 +750,13 @@ async function readControls() {
   const layout = JSON.stringify([...app, ...display].map(({ value, ...definition }) => definition));
   if (layout !== controlsShown) {
     controlsShown = layout;
-    element("app-controls").replaceChildren(...app.map(withHelp));
+    element("app-controls").replaceChildren(...appLayout(app));
     element("app-controls").hidden = !app.length;
-    element("display-controls").replaceChildren(...display.map(withHelp));
+    element("display-controls").replaceChildren(...display.map((control) => {
+      const item = controlElement(control);   // a toolbar: the explanation is the tooltip
+      if (control.help) item.title = control.help;
+      return item;
+    }));
   }
   for (const control of [...app, ...display]) {
     const target = document.querySelector(`[data-control="${control.id}"]`);
@@ -679,12 +765,15 @@ async function readControls() {
     if (!target || target === document.activeElement || target.disabled || target.dataset.edited ||
         Date.now() < Number(target.dataset.hold || 0) ||
         control.value === undefined) continue;
+    controlValues[control.id] = control.value;
     if (target.tagName === "STRONG") target.textContent = controlValue(control);
+    else if (target.classList.contains("segmented")) markChoice(target, control.value);
     else if (target.type === "checkbox") target.checked = control.value === "ON";
     else if (target.tagName === "SELECT") {
       if ([...target.options].some((option) => option.value === control.value)) target.value = control.value;
     } else target.value = control.value;
   }
+  applyWhen();
 }
 
 // Modules page, Advanced: keep development builds (releases don't count as newer than them).

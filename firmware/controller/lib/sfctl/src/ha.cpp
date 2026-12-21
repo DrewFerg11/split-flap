@@ -595,7 +595,8 @@ void controls(JsonObject output) {
     item["writable"] = writable(entity);
     if (entity.get && i < values.size()) item["value"] = values[i];
     const auto options = entity.options.as<JsonObjectConst>();
-    for (const char *key : {"options", "min", "max", "step", "unit_of_measurement", "device_class", "help"})
+    for (const char *key : {"options", "min", "max", "step", "unit_of_measurement", "device_class", "help",
+                            "section", "when"})
       if (!options[key].isNull()) item[key] = options[key];
   }
 }

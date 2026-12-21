@@ -16,8 +16,8 @@
     <label id="unlock" hidden>Admin password <input id="admin-password" type="password" autocomplete="current-password"></label>
   </header>
   <nav aria-label="Controller">
-    <a href="#status">Status</a><a href="#modules">Modules</a><a href="#layout">Layout</a>
-    <a href="#network">Network</a><a href="#app" id="app-link" hidden>App</a><a href="#backup">Backup</a><a href="#update">Update</a>
+    <a href="#status">Status</a><a href="#app" id="app-link" hidden>App</a><a href="#modules">Modules</a><a href="#layout">Layout</a>
+    <a href="#network">Network</a><a href="#update">Update</a><a href="#backup">Backup</a>
   </nav>
   <main>
     <p id="notice" role="status" aria-live="polite"></p>
@@ -142,9 +142,9 @@
     </section>
     <section id="app" hidden>
       <h2 id="app-title">App</h2>
-      <div id="app-controls" class="panel fields"></div>
-      <h3>Display</h3>
-      <div id="display-controls" class="panel fields"></div>
+      <p id="app-status" class="status-line" hidden></p>
+      <div id="app-controls"></div>
+      <div class="panel toolbar"><strong>Display</strong><div id="display-controls" class="toolbar"></div></div>
       <details id="app-log" class="panel" hidden>
         <summary>Match log</summary>
         <p><small>What the app saw change in each game (half, score, cards) and from which feed, newest first. Kept in memory: the last 100 lines, cleared by a restart.</small></p>

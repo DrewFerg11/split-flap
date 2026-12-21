@@ -7,6 +7,7 @@
 
 #include <Arduino.h>
 #include <algorithm>
+#include <initializer_list>
 #include <cstddef>
 #include <atomic>
 #include <memory>
@@ -205,8 +206,15 @@ void PremierLeague::registerEntities() {
   JsonDocument options;
   auto list = options["options"].to<JsonArray>();
   for (auto name : MODE_NAMES) list.add(name);
-  options["help"] = "What the board shows. Auto shows live games from 15 minutes before a kick-off until about "
-                    "30 minutes after the last whistle, and the table otherwise.";
+  // App page hints: the group a control sits in, and the modes it applies to (hidden in the others).
+  const char *SHOWS = "What the board shows";
+  auto when = [&options](std::initializer_list<const char *> modes) {
+    auto list = options["when"]["epl_mode"].to<JsonArray>();
+    for (auto mode : modes) list.add(mode);
+  };
+  options["section"] = SHOWS;
+  options["help"] = "Auto: live games from 15 minutes before kick-off until about 30 minutes after the last "
+                    "whistle, the table otherwise.";
   ha.add(Type::select, "epl_mode", "Premier League mode", [this] {
     std::lock_guard<std::mutex> guard(lock);
     return MODE_NAMES[unsigned(profile.mode)];
@@ -214,8 +222,9 @@ void PremierLeague::registerEntities() {
   options.clear();
   list = options["options"].to<JsonArray>();
   for (auto name : STAT_NAMES) list.add(name);
-  options["help"] = "Table mode only: the number beside each club. Points, goal difference, goals for, goals "
-                    "against or games played.";
+  options["section"] = SHOWS;
+  when({"auto", "table"});
+  options["help"] = "The number beside each club.";
   ha.add(Type::select, "epl_stat", "Premier League table stat", [this] {
     std::lock_guard<std::mutex> guard(lock);
     return STAT_NAMES[unsigned(profile.stat)];
@@ -224,7 +233,8 @@ void PremierLeague::registerEntities() {
   list = options["options"].to<JsonArray>();
   list.add("None");
   for (const auto &team : TEAMS) list.add(team.flap);
-  options["help"] = "Your club: its row gets the star flap on the left digit wherever that digit is blank.";
+  options["section"] = "Your club";
+  options["help"] = "Its row gets the star flap on the left digit wherever that digit is blank.";
   ha.add(Type::select, "epl_highlight", "Highlight team", [this] {
     std::lock_guard<std::mutex> guard(lock);
     return profile.highlight[0] ? profile.highlight : "None";
@@ -232,8 +242,9 @@ void PremierLeague::registerEntities() {
   options.as<JsonObjectConst>());
   options.clear();
   options["options"].to<JsonArray>().add(ALL_GAMES);
-  options["help"] = "Live mode: one of today's games, finished, in play or still to come, or every game in the "
-                    "live window a page at a time.";
+  options["section"] = SHOWS;
+  when({"auto", "live", "results"});
+  options["help"] = "One of today's games (finished, in play or to come), or all of them a page at a time.";
   ha.add(Type::select, "epl_game", "Today's game", [this] {
     // What the board shows: a saved game that isn't today's has dropped out of the choices, and the renderer
     // shows every game, so report All games (the same rule as the renderer, todaysGameHome).
@@ -257,8 +268,9 @@ void PremierLeague::registerEntities() {
   });
   options.clear();
   for (auto label : MINUTE_STEPS) options["options"].add(label);
-  options["help"] = "Live mode: how often the minute moves. Between feed updates the display counts the minute "
-                    "itself. Goals, cards and status changes still show straight away.";
+  options["section"] = SHOWS;
+  when({"auto", "live"});
+  options["help"] = "How often the minute moves. Goals, cards and status changes still show straight away.";
   ha.add(Type::select, "epl_minute_step", "Minute updates", [this] {
     std::lock_guard<std::mutex> guard(lock);
     return std::string(MINUTE_STEPS[profile.minuteStep == 10 ? 2 : profile.minuteStep == 5 ? 1 : 0]);
@@ -268,8 +280,8 @@ void PremierLeague::registerEntities() {
     configure(next.as<JsonObjectConst>());
   }, options.as<JsonObjectConst>());
   options.clear();
-  options["help"] = "On when row 1 has the header drums (PREMIER LEAGUE, LIVE, RESULTS...). Off when row 1 has "
-                    "club and digit drums like the other rows: every row then shows a club.";
+  options["section"] = "Board setup";
+  options["help"] = "On when row 1 has the header drums (PREMIER LEAGUE, LIVE...); off when every row shows a club.";
   ha.add(Type::toggle, "epl_header", "Header row", [this] {
     std::lock_guard<std::mutex> guard(lock);
     return profile.header ? "ON" : "OFF";
