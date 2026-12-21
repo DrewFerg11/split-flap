@@ -274,7 +274,7 @@ void snapshot(uint32_t now) {
         entry["revision"] = item->ping.revision;
         modulefw::Image latest{};
         if (modulefw::newestFor(item->ping.chip, item->ping.revision, latest)) {
-          const bool old = catalog::outdated(item->ping.bootloaderVersion, item->ping.applicationVersion, &latest);
+          const bool old = catalog::outdated(item->ping.bootloaderVersion, item->ping.applicationVersion, &latest, modulefw::keepDevBuilds());
           entry["outdated"] = old;
           entry["latest"] = latest.version;
           if (old) ++outdatedCount;

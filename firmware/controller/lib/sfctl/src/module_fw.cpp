@@ -3,6 +3,7 @@
 
 #include <Arduino.h>
 #include <LittleFS.h>
+#include <Preferences.h>
 #include <esp_random.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -280,7 +281,22 @@ void clearStates() {
 
 // ---- image store ----------------------------------------------------------------------------------------
 
+std::atomic<bool> keepDev{true};
+
+bool keepDevBuilds() { return keepDev.load(); }
+
+bool setKeepDevBuilds(bool keep) {
+  Preferences settings;
+  if (!settings.begin("sfmodfw") || settings.putBool("keepdev", keep) != 1) return false;
+  keepDev.store(keep);
+  return true;
+}
+
 void begin() {
+  {
+    Preferences settings;
+    if (settings.begin("sfmodfw", true)) keepDev.store(settings.getBool("keepdev", true));
+  }
   if (!LittleFS.exists(IMAGE_DIR)) LittleFS.mkdir(IMAGE_DIR);
   LittleFS.remove(UPLOAD_TEMP);
   scan();
@@ -387,7 +403,7 @@ const char *queueOutdated(size_t &count) {
     if (!entry->known || !entry->hasUid || !entry->ping.bootloaderVersion) continue;
     Image newest{};
     if (!newestFor(entry->ping.chip, entry->ping.revision, newest)) continue;
-    if (!catalog::outdated(entry->ping.bootloaderVersion, entry->ping.applicationVersion, &newest)) continue;
+    if (!catalog::outdated(entry->ping.bootloaderVersion, entry->ping.applicationVersion, &newest, keepDev.load())) continue;
     auto plan = std::find_if(plans.begin(), plans.end(), [&](const Plan &p) { return !strcmp(p.image.name, newest.name); });
     if (plan == plans.end()) plans.push_back({newest, 1});
     else plan->modules++;
@@ -401,7 +417,7 @@ const char *queueOutdated(size_t &count) {
     Image newest{};
     if (entry->known && entry->hasUid && entry->ping.bootloaderVersion &&
         newestFor(entry->ping.chip, entry->ping.revision, newest) &&
-        catalog::outdated(entry->ping.bootloaderVersion, entry->ping.applicationVersion, &newest))
+        catalog::outdated(entry->ping.bootloaderVersion, entry->ping.applicationVersion, &newest, keepDev.load()))
       setState(a, State::queued);
   }
   for (const auto &plan : plans) runs.push_back({String(plan.image.name), ADDR_BCAST, false, true});

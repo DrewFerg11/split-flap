@@ -287,7 +287,10 @@ async function readModuleSettings(address) {
 
 async function readImages() {
   const result = await api("/api/module-images");
-  imageList = result.images;
+  // By board, newest version first; development builds (0.0.0-rc.N) after the releases.
+  const dev = (image) => image.version > 0 && image.version < 0x100;
+  imageList = result.images.slice().sort((a, b) => dev(a) - dev(b) ||
+    boardText(a.chipId, a.boardRevision).localeCompare(boardText(b.chipId, b.boardRevision)) || b.version - a.version);
   const update = result.update;
   element("images-state").textContent = update.transferring ? `Updating modules with ${update.image}…`
     : update.busy ? `${update.queued} module update${update.queued === 1 ? "" : "s"} queued`
@@ -413,13 +416,15 @@ async function readUpdate(loadFields = false) {
   element("check-update").disabled = update.busy || update.checking || !update.enabled;
   const percent = update.total ? Math.floor(100 * update.received / update.total) : 0;
   // Installed and available side by side, so an offered version can be compared with what runs now.
+  // An app build is one image: the app with the controller firmware compiled in. Name the app by its title.
   const development = update.version.startsWith("dev-");
   const app = update.project !== "controller";
-  element("version-installed").textContent = development ? `${update.project} · development build`
-    : `${update.project} ${update.version}`;
+  const name = app ? statusInfo.appTitle || update.project : "Controller firmware";
+  element("version-installed").textContent = development ? `${name} · development build` : `${name} ${update.version}`;
   element("version-installed-note").textContent = [development ? update.version : "",
-    app && update.controllerVersion ? `controller ${update.controllerVersion}` : ""].filter(Boolean).join(" · ");
-  element("version-available").textContent = update.available ? `${update.project} ${update.available}`
+    app ? (update.controllerVersion ? `app · includes controller firmware ${update.controllerVersion}` : "app")
+      : "no app installed"].filter(Boolean).join(" · ");
+  element("version-available").textContent = update.available ? `${name} ${update.available}`
     : !update.enabled ? "Checks are off" : update.lastCheck ? "Up to date" : "Not checked yet";
   element("version-available-note").textContent = [
     update.available && development ? "a development build counts as older than any release" : "",
@@ -500,6 +505,7 @@ async function showPage() {
     await readLayoutCells();
     await readModules();
     await showCycle();
+    await readModuleOptions();
   }
   if (activePage() === "layout") {
     const board = await api("/api/board");
@@ -644,6 +650,19 @@ async function readControls() {
     } else target.value = control.value;
   }
 }
+
+// Modules page, Advanced: keep development builds (releases don't count as newer than them).
+async function readModuleOptions() {
+  const settings = await api("/api/settings/modules");
+  element("module-advanced").elements.keepDevBuilds.checked = settings.keepDevBuilds;
+}
+bindForm("module-advanced", async () => {
+  const keepDevBuilds = element("module-advanced").elements.keepDevBuilds.checked;
+  await api("/api/settings/modules", "PUT", { keepDevBuilds });
+  notice(keepDevBuilds ? "Development builds are kept: releases don't replace them"
+    : "Releases now count as newer than development builds: Update outdated will replace them");
+  await readModules();
+});
 
 // Flap cycle: home all, then step every module together until stopped.
 async function showCycle() {
