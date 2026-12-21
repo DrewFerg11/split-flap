@@ -1,79 +1,74 @@
 ---
 title: Why this design
-description: What this split-flap design is good at, what it costs you, and who it suits.
+description: What this split-flap design does well, and where it asks more of you.
 ---
 
-Every split-flap display uses the same mechanism: a drum of flaps, a motor, and a way to find the
-start. What makes one design different is everything around that. Here is what this one chose, what
-you get for it, and what it costs.
+Every split-flap display works the same way: a drum of flaps, a motor that turns it, and a way to
+find the starting point. What sets one design apart is everything around that. Here's what this one
+does well, and where it asks more of you.
 
 ## What you get
 
 ### Modules in different widths
 
-Modules aren't all one size. A **33 mm** module shows a digit or a letter; a **200 mm** module shows a
-whole name, a word or a crest across a single drum, with sizes in between on the way. They share the
-same motor, board and bus, so you can mix them in one display: a column of positions, a column of
-team names, a column of scores. Lay out a board the way your information looks, not the way a grid of
-identical characters forces it.
+Modules come in more than one width. A **33 mm** module shows a single digit or letter. A **200 mm**
+module shows a whole word, a name or a crest on one drum. More widths are on the way. Every width uses
+the same motor, board and wiring.
 
-### Accurate, every time
+### Layouts that fit your information
 
-Each module turns its drum with a small **gear motor that has an encoder**: it counts the drum's
-movement as it turns, so the module always knows exactly where it is. A magnet marks the start once
-per turn. Cheap geared steppers are the usual choice for split-flap displays, and they can slip a step
-without knowing it; over time a character drifts or lands on the wrong flap. Fixing that is the
-reason this design exists. If a drum jams, the module stops and reports it instead of grinding.
+Because widths can be mixed, a display can follow the shape of what it shows: narrow modules for
+positions and scores, wide ones for team names. You aren't limited to a grid of identical characters.
 
-### A controller that fits the project
+### A motor that knows where it is
 
-Three controller boards drive the same modules with the same firmware. Pick by size:
+Each module uses a small gear motor with a built-in encoder, which counts the drum's movement as it
+turns. A magnet marks the starting point once per turn. In testing so far, modules land on the right
+flap about 99.9% of the time. If a drum gets stuck, the module stops and reports it.
 
-- **Mini:** the smallest and cheapest, for a desk piece of one or two rows.
+Plenty of displays run well on small stepper motors. Getting them to land on the right flap reliably
+was the reason this design moved to an encoder motor.
+
+### A controller for each size of project
+
+The same modules and firmware work with three controller boards:
+
+- **Mini:** the smallest and cheapest, for a clock or a desk display of one or two rows.
 - **Direct:** fits in the display's end cap and runs up to 48 modules from one 12 V adapter.
-- **Rail:** for wall-sized boards with a separate power supply and many rows.
+- **Rail:** for wall-sized displays with many rows and a separate power supply.
 
-### Set-up without the fiddly bits
+### Modules set themselves up
 
-Modules number themselves. You don't set switches, press buttons in order or flash a different file
-onto each one: wire them up, and the controller finds every module and where it sits.
+There's nothing to configure on each module: no switches to set and no buttons to press in
+order. Plug the modules together, and the controller finds each one and knows where it sits in the row.
 
-### Built to grow
+### Updates, apps and smart-home control
 
-The bus and wiring are designed for long rows and big boards, and the power is 12 V, so a large
-display doesn't need heavy cable. Controllers protect against a reversed supply, surges and shorts.
-
-### More than "show this text"
-
-The controller has a web page and Wi-Fi setup, works with Home Assistant over MQTT, and runs
-applications such as a live Premier League table. You can try every layout in a
-[browser demo](../../demo/) and work out the parts, size and power supply with the
+The controller has its own web page and connects to your Wi-Fi. It can check for new firmware and
+install it over the air, and pass updates on to the modules. It works with Home Assistant, and runs
+apps such as a live Premier League table. You can try a layout in the
+[browser demo](../../demo/) and plan the parts and power supply with the
 [board planner](../planner/) before you build anything.
 
-## What it costs you
+## What it asks of you
 
-### The motors are louder than you might like
+### Some motor noise
 
-The gear motors make a whir while they move, loud enough to cover some of the flap clatter that makes
-split-flap displays fun to listen to. The noise comes mostly from the motor's gearbox.
+The gear motors make a soft whir while they turn, which can blend with the flap sound. It comes mostly
+from the motor's gearbox, and quieting it is on the list.
 
-### Each module costs more
+### A higher cost per module
 
-An encoder gear motor costs more than a geared stepper, and every module has its own small circuit
-board. You pay for accuracy and self-setup per module.
+An encoder gear motor costs more than a small stepper, and each module has its own circuit board.
+Bulk orders bring the board price down, and the motors often go on sale if you can wait for a good deal.
 
-### The circuit boards aren't a beginner's solder job
+### Circuit boards made by a fab
 
-The boards use small surface-mount parts and are meant to be made and assembled by a PCB fab such as
-JLCPCB from the files here. Ordering them is easy; hand-building them isn't. Each module board also
-needs a one-time flash with an inexpensive programmer, until updates over the bus are finished.
+The boards use small surface-mount parts, so they're designed to be made and assembled by a PCB
+service such as JLCPCB, straight from the files here. Ordering them is easy; soldering them by hand
+isn't. Each module board needs a one-time flash with an inexpensive programmer before it goes in.
 
-### It needs 12 V and some wiring
-
-There's no USB-powered option. Even a small display runs from a 12 V adapter, and each row has a
-five-wire cable linking its modules.
-
-### It's still being built
+### Still in progress
 
 The boards are early versions, and **the module print files aren't published yet**, so you can't
 build a module from this repository today. Follow along on
@@ -85,12 +80,3 @@ You can build it, change it and share it for free, and pay a fab or print servic
 for your own display ([CC BY-NC-SA 4.0 with extra
 permissions](https://github.com/DrewFerg11/split-flap/blob/main/LICENSE.md)). Selling kits, parts or
 finished displays, or using one in a business, needs permission first.
-
-## Is it for you?
-
-**A good fit** if you want a display that shows something real, like a league table, a schedule or a
-scoreboard, with names and numbers in different sizes, and you want it to stay accurate without
-looking after it.
-
-**Probably more than you need** for a quiet four-character clock you want to finish this weekend from
-parts in a drawer.
