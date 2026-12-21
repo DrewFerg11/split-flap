@@ -29,9 +29,9 @@ concurrency:
 jobs:
   scenarios:
     name: emulator scenarios
-    uses: DrewFerg11/split-flap-emulator/.github/workflows/reusable-native.yml@v1.0.0-rc.1
+    uses: DrewFerg11/split-flap-emulator/.github/workflows/reusable-native.yml@v1.0.0
     with:
       firmware-ref: ${{ github.event.pull_request.head.sha }}
       # The head commit lives in the fork for a pull request from one.
       firmware-repository: ${{ github.event.pull_request.head.repo.full_name }}
-      emulator-ref: v1.0.0-rc.1
+      emulator-ref: v1.0.0
