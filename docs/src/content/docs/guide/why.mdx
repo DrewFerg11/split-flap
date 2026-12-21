@@ -1,0 +1,123 @@
+---
+title: Why this project
+description: How this split-flap project started, what it does well, and where it asks more of you.
+---
+
+## How it started
+
+I wanted to build a Premier League table out of split-flaps. Kind of a weird goal, but I really
+enjoy the football and building things. I kept picturing it on the wall, updating while I watched games
+on the weekend, and the idea stuck.
+
+I started by building an existing open-source display, one that looked beginner-friendly enough for
+me. A full league table asked for more than it was built to do: 20-odd rows, names and numbers in
+different sizes, and every flap landing in the right place, every time. I learned enough from that
+project that I decided to design my own, from the modules and circuit boards to the firmware.
+
+Along the way it grew past the table. I made the design flexible enough for other kinds of displays,
+and opened it up so anyone can build one. It's an imperfect passion project, and I've enjoyed every
+bit of it.
+
+<figure class="why-video">
+  <a href="https://youtu.be/mLrHYYWpPRA">
+    <img src={`${import.meta.env.BASE_URL}assets/video/module-33-build-me.jpg`} width="1280" height="720" loading="lazy"
+      alt="A wall of 27 split-flap modules spelling BUILD ME! between two rainbow stripes" />
+  </a>
+  <figcaption>
+    [Watch on YouTube](https://youtu.be/mLrHYYWpPRA) (54 s): one module taken apart, two joined, then a
+    wall of 27.
+  </figcaption>
+</figure>
+
+<style>{`
+  .why-video { margin-block: 1.5rem; }
+  .why-video img { display: block; width: 100%; height: auto; border-radius: 0.25rem; }
+  .why-video figcaption { margin-top: 0.5rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
+`}</style>
+
+Every split-flap display works the same way: a drum of flaps, a motor that turns it, and a way to
+find the starting point. What sets one design apart is everything around that. Here's what this one
+does well, and where it asks more of you.
+
+## What you get
+
+### Modules in different widths
+
+Modules come in more than one width. A **33 mm** module shows a single digit or letter. A **200 mm**
+module shows a whole word, a name or an icon on one drum. More widths are on the way. Every width uses
+the same motor, board and wiring.
+
+### Layouts that fit your information
+
+Because widths can be mixed, a display can follow the shape of what it shows: narrow modules for
+times and numbers, wide ones for names, words or symbols. A departures board, a scoreboard or a
+family calendar can each look the way it should, rather than as a grid of identical characters.
+
+### A motor that knows where it is
+
+Each module uses a small gear motor with a built-in encoder, which counts the drum's movement as it
+turns. A magnet marks the starting point once per turn. In my testing, it lands on the right flap so
+reliably that accuracy has stopped being something I worry about. If a drum gets stuck, the module
+stops and reports it.
+
+Plenty of displays run well on small stepper motors. I couldn't get mine to land on the right flap
+reliably, and that's why this design uses an encoder motor.
+
+### A controller for each size of project
+
+The same modules and firmware work with three controller boards. Rail is built and tested; Direct and
+Mini are designed and will be ordered soon.
+
+- **Mini** (designed): the smallest and cheapest, for a clock or a desk display of one or two rows.
+- **Direct** (designed): fits in the display's end cap and runs up to 48 modules from one 12 V adapter.
+- **Rail** (built and tested): for wall-sized displays with many rows and a separate power supply.
+
+### Modules set themselves up
+
+There's nothing to configure on each module: no switches to set and no buttons to press in
+order. Plug the modules together, and the controller finds each one and knows where it sits in the row.
+
+### Updates, apps and smart-home control
+
+The controller has its own web page and connects to your Wi-Fi. It can check for new firmware and
+install it over the air, and pass updates on to the modules. It works with Home Assistant, and runs
+apps that keep the display up to date on their own, starting with a live Premier League table. You
+can try a layout in the [browser demo](../../demo/) and plan the parts and power supply with the
+[board planner](../planner/) before you build anything.
+
+## What it asks of you
+
+### Some motor noise
+
+The gear motors make a soft whir while they turn, which can blend with the flap sound. It comes mostly
+from the motor's gearbox, and quieting it is on the list.
+
+### A higher cost per module
+
+An encoder gear motor costs more than a small stepper, and each module has its own circuit board.
+Bulk orders bring the board price down, and the motors often go on sale if you can wait for a good deal.
+
+### Circuit boards made by a fab
+
+The boards use small surface-mount parts, so they're designed to be made and assembled by a PCB
+service such as JLCPCB, straight from the files here. Ordering them is easy; soldering them by hand
+isn't. Each module board needs a one-time flash with an inexpensive programmer before it goes in.
+
+### Still in progress
+
+The boards are early versions, and **the module print files aren't published yet**, so you can't
+build a module from this repository today. Follow along on
+[GitHub](https://github.com/DrewFerg11/split-flap) or [Discord](https://discord.gg/Bp3BUVTgJx).
+
+### Free to build, not to sell
+
+You can build it, change it and share it for free, and pay a fab or print service to make the parts
+for your own display ([CC BY-NC-SA 4.0 with extra
+permissions](https://github.com/DrewFerg11/split-flap/blob/main/LICENSE.md)). Selling kits, parts or
+finished displays, or using one in a business, needs permission first.
+
+## Where to next
+
+- [Inside a module](../module/): a 3D model you can pull apart, with every part explained.
+- [Display demos](../../demo/): see layouts running in your browser.
+- [Plan a board](../planner/): work out the modules, size, power and controller for your own layout.

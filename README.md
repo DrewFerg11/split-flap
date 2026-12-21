@@ -17,6 +17,9 @@
 
 [Documentation and demos](https://drewferg11.github.io/split-flap/) (site under development).
 
+[Why this project](https://drewferg11.github.io/split-flap/guide/why/): how it started, what it does
+well, and where it asks more of you.
+
 Questions, build photos and ideas: join the [Discord](https://discord.gg/Bp3BUVTgJx). It's early
 days, so it's quiet for now.
 
