@@ -2,7 +2,7 @@
 
     python build.py
 
-Outputs: ../split-flap-controller.kicad_pro/.kicad_sch/-schematic.pdf, ../fab/erc-report.txt,
+Outputs: ../split-flap-controller-direct.kicad_pro/.kicad_sch/-schematic.pdf, ../fab/erc-report.txt,
 ../fab/netlist.txt (every net and its pins, for review). Fails if ERC finds anything.
 """
 import os, re, subprocess, sys
