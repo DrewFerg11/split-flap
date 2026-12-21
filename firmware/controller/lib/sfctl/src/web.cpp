@@ -337,7 +337,7 @@ String modulesJson(const Snapshot &current, const String &board) {
         if (modulefw::newestFor(module.ping.chip, module.ping.revision, latest)) {
           item["latestVersion"] = latest.version;
           item["latestImage"] = latest.name;
-          item["outdated"] = catalog::outdated(module.ping.bootloaderVersion, module.ping.applicationVersion, &latest);
+          item["outdated"] = catalog::outdated(module.ping.bootloaderVersion, module.ping.applicationVersion, &latest, modulefw::keepDevBuilds());
         }
       }
     }
@@ -539,6 +539,11 @@ esp_err_t readRoute(httpd_req_t *request) {
     doc["timezone"] = info.timezone;
     return json(request, doc);
   }
+  if (!strcmp(path, "/api/settings/modules")) {
+    JsonDocument doc;
+    doc["keepDevBuilds"] = modulefw::keepDevBuilds();
+    return json(request, doc);
+  }
   if (!strcmp(path, "/api/settings/mqtt")) {
     JsonDocument doc;
     ha::settings(doc.to<JsonObject>());
@@ -670,6 +675,11 @@ esp_err_t writeRoute(httpd_req_t *request) {
     if (!doc["project"].is<const char *>() || !ota::installApp(doc["project"]))
       return error(request, "App not in the last list, or updater busy", "409 Conflict");
     return json(request, String("{\"accepted\":true}"), "202 Accepted");
+  }
+  if (isPut && !strcmp(path, "/api/settings/modules")) {
+    if (!doc["keepDevBuilds"].is<bool>()) return error(request, "Expected keepDevBuilds true or false");
+    if (!modulefw::setKeepDevBuilds(doc["keepDevBuilds"])) return error(request, "Could not save the setting");
+    return json(request, String("{\"ok\":true}"));
   }
   if (isPut && !strcmp(path, "/api/settings/mqtt")) {
     if (!ha::configure(doc.as<JsonObjectConst>())) return error(request, "Invalid MQTT profile or settings could not be stored");

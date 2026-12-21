@@ -43,6 +43,10 @@ const char *queueOutdated(size_t &count);
 // finished and the updated modules restarted, so the caller must re-enumerate before the next run starts.
 bool service(bool busReady);
 bool busy();                                       // a run is queued or transferring
+// Keep development builds: a release doesn't count as newer than a dev build (0.0.0-rc.N). Saved in NVS;
+// on by default.
+bool keepDevBuilds();
+bool setKeepDevBuilds(bool keep);
 bool transferring();                               // the bus is carrying an image: keep other traffic off
 // Erases a module's application so it stays in its bootloader. Returns nullptr or the reason.
 const char *erase(uint8_t address);
