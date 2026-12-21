@@ -173,13 +173,15 @@
       </form>
       <div class="actions"><button id="check-update" type="button" disabled>Check now</button><button id="install-update" type="button" disabled>Install available update</button></div>
       <form id="app-picker" class="panel">
-        <p>Install a different app from the release catalog, or <strong>No app</strong> for the controller firmware on
-          its own (the running app is removed). Wi-Fi, MQTT, module settings and the layout stay.</p>
+        <h3>Switch app</h3>
+        <p>Run a different app from the release catalog, or <strong>No app</strong> for the controller firmware on its
+          own. The running app is replaced; Wi-Fi, MQTT, module settings and the layout stay. To update the app you
+          run, use <strong>Install available update</strong> above.</p>
         <div class="fields">
           <label>App (or none) <select name="project" id="app-choice" disabled></select></label>
           <label class="check"><input name="prereleases" type="checkbox"> Include pre-releases</label>
         </div>
-        <div class="actions"><button id="list-apps" type="button">Find apps</button><button type="submit" disabled>Install app</button></div>
+        <div class="actions"><button id="list-apps" type="button">Find apps</button><button type="submit" disabled>Switch</button></div>
       </form>
       <form id="upload-update" class="panel fields">
         <label>Firmware binary <input name="image" type="file" accept=".bin,application/octet-stream" required></label>
