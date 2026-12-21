@@ -32,7 +32,7 @@ PINNED = {
     # eFuse: R1 left and R3 right of their row, the side caps outboard, C3/R5/R4/C4 around the bottom row
     "R1": (32.75, 21.95, 90), "R3": (38.45, 21.95, 90), "C19": (30.9, 24.6, 90), "C1": (27.5, 24.6, 90),
     "C20": (40.85, 24.6, 90), "C3": (33.0, 27.3, 0), "R5": (33.0, 31.5, 0), "R4": (37.2, 30.35, 90),
-    "C4": (40.75, 28.6, 90),
+    "C4": (40.6, 28.6, 90),
     # buck: the only free spots are under C11 and beside C7; the rest are packed (see HIDE)
     "C11": (15.3, 33.25, 0), "C7": (22.6, 34.4, 0), "C21": (21.5, 25.95, 0),
     # USB

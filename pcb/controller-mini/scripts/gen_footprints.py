@@ -75,7 +75,7 @@ def rpw0010a():
         lx0, lx1 = sx * 0.6 - fx, sx * 0.85 - fx
         ly0, ly1 = sy * 0.55 - fy, sy * 1.2 - fy
         return (f'\t(pad "{num}" smd custom\n\t\t(at {f(fx)} {f(fy)})\n\t\t(size 0.3 0.3)'
-                f'\n\t\t(layers "F.Cu" "F.Mask" "F.Paste")\n\t\t(solder_paste_margin_ratio -0.025)\n\t\t(options\n\t\t\t(clearance outline)\n\t\t\t(anchor rect)\n\t\t)'
+                f'\n\t\t(layers "F.Cu" "F.Mask" "F.Paste")\n\t\t(solder_paste_margin_ratio -0.037)\n\t\t(options\n\t\t\t(clearance outline)\n\t\t\t(anchor rect)\n\t\t)'
                 f'\n\t\t(primitives\n\t\t\t(gr_rect\n\t\t\t\t(start {f(-0.3)} {f(-0.15)})\n\t\t\t\t(end {f(0.3)} {f(0.15)})'
                 f'\n\t\t\t\t(width 0)\n\t\t\t\t(fill yes)\n\t\t\t)'
                 f'\n\t\t\t(gr_rect\n\t\t\t\t(start {f(min(lx0, lx1))} {f(min(ly0, ly1))})\n\t\t\t\t(end {f(max(lx0, lx1))} {f(max(ly0, ly1))})'

@@ -10601,7 +10601,7 @@
 			(size 0.3 0.3)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(net "/MOD_EN")
-			(solder_paste_margin_ratio -0.025)
+			(solder_paste_margin_ratio -0.037)
 			(options
 				(clearance outline)
 				(anchor rect)
@@ -10645,7 +10645,7 @@
 			(size 0.3 0.3)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(net "GND")
-			(solder_paste_margin_ratio -0.025)
+			(solder_paste_margin_ratio -0.037)
 			(options
 				(clearance outline)
 				(anchor rect)
@@ -10689,7 +10689,7 @@
 			(size 0.3 0.3)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(net "/DVDT")
-			(solder_paste_margin_ratio -0.025)
+			(solder_paste_margin_ratio -0.037)
 			(options
 				(clearance outline)
 				(anchor rect)
@@ -10733,7 +10733,7 @@
 			(size 0.3 0.3)
 			(layers "F.Cu" "F.Mask" "F.Paste")
 			(net "/ITIMER")
-			(solder_paste_margin_ratio -0.025)
+			(solder_paste_margin_ratio -0.037)
 			(options
 				(clearance outline)
 				(anchor rect)
@@ -13904,7 +13904,7 @@
 		(descr "Capacitor SMD 0603 (1608 Metric), square (rectangular) end terminal, IPC-7351 nominal, (Body size source: IPC-SM-782 page 76, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf)")
 		(tags "capacitor")
 		(property "Reference" "C4"
-			(at 2.35 0 90)
+			(at 2.2 0 90)
 			(layer "F.SilkS")
 			(uuid "649267ba-88ff-41cd-a666-9c3e6a98a846")
 			(effects
@@ -14807,7 +14807,7 @@
 	(gr_text "CONTROLLER-MINI v0.1"
 		(at 1.299999 28.05 90)
 		(layer "F.SilkS")
-		(uuid "18489e61-a009-4bb5-bc4c-3a7a7d24605a")
+		(uuid "38b437b4-5d5b-4bf4-9562-50ca36062f33")
 		(effects
 			(font
 				(size 1 0.75)
@@ -14818,7 +14818,7 @@
 	(gr_text "BOOT"
 		(at 5.55 28.75 0)
 		(layer "F.SilkS")
-		(uuid "6c01da1d-c500-4290-a5e7-762b57f84252")
+		(uuid "ee6d8559-7a7c-468e-887a-3c667e5eb396")
 		(effects
 			(font
 				(size 0.9 0.9)
@@ -14829,7 +14829,7 @@
 	(gr_text "RST"
 		(at 6.1 32.35 0)
 		(layer "F.SilkS")
-		(uuid "c3fa5a31-0a44-42aa-a75c-1bce1eba724c")
+		(uuid "faa28817-5000-44ae-b1db-697a44b6e8c6")
 		(effects
 			(font
 				(size 0.9 0.9)
@@ -14840,7 +14840,7 @@
 	(gr_text "3V3"
 		(at 9.6 13.15 0)
 		(layer "B.SilkS")
-		(uuid "75b3cee2-7a19-40ac-a187-5143c5344aa4")
+		(uuid "0e59a99a-9c01-42ef-b8e4-d7b7801e966c")
 		(effects
 			(font
 				(size 0.8 0.8)
@@ -14852,7 +14852,7 @@
 	(gr_text "RST"
 		(at 11 19.45 0)
 		(layer "B.SilkS")
-		(uuid "7dd4b537-29f0-4197-bc95-3ee7f752757f")
+		(uuid "941c061a-f8de-4304-bcc0-56fc151179d2")
 		(effects
 			(font
 				(size 0.8 0.8)
@@ -14864,7 +14864,7 @@
 	(gr_text "TX0"
 		(at 12.3 7.45 0)
 		(layer "B.SilkS")
-		(uuid "afda1dd3-533c-4503-9677-070ba09745f1")
+		(uuid "315b311a-2898-45d7-a54c-9d01e98dde63")
 		(effects
 			(font
 				(size 0.8 0.8)
@@ -14876,7 +14876,7 @@
 	(gr_text "GND"
 		(at 13.6 19.45 0)
 		(layer "B.SilkS")
-		(uuid "15ae68ee-ee4d-445d-962f-de344113efef")
+		(uuid "e8cb3940-97b4-443b-87ba-32802f2e53da")
 		(effects
 			(font
 				(size 0.8 0.8)
@@ -14888,7 +14888,7 @@
 	(gr_text "RX0"
 		(at 15 7.45 0)
 		(layer "B.SilkS")
-		(uuid "f56992b4-347e-4946-bae4-038c08b432bb")
+		(uuid "03f658f2-e2f4-4cf2-a448-bb977742f83d")
 		(effects
 			(font
 				(size 0.8 0.8)
@@ -14900,7 +14900,7 @@
 	(gr_text "ENUM"
 		(at 35.04 7.5 0)
 		(layer "B.SilkS")
-		(uuid "44f2ca4c-c522-4607-9843-6d9e639008d6")
+		(uuid "57d7f963-c219-45b0-ba60-5f472d3bcbc4")
 		(effects
 			(font
 				(size 0.8 0.8)
@@ -14912,7 +14912,7 @@
 	(gr_text "B"
 		(at 37.58 7.5 0)
 		(layer "B.SilkS")
-		(uuid "050f403c-6391-4ed8-bd12-60e35fedf095")
+		(uuid "9c14c4ba-02ea-405a-9f5e-b2f63cd836ee")
 		(effects
 			(font
 				(size 0.8 0.8)
@@ -14924,7 +14924,7 @@
 	(gr_text "12V OUT"
 		(at 39.9 6 0)
 		(layer "B.SilkS")
-		(uuid "9afe2cde-108b-4698-992f-564d9338c7df")
+		(uuid "e70f9112-5657-4583-9817-6bf30a8ec9e1")
 		(effects
 			(font
 				(size 0.8 0.8)
@@ -14936,7 +14936,7 @@
 	(gr_text "A"
 		(at 40.12 7.5 0)
 		(layer "B.SilkS")
-		(uuid "b460818d-4411-4949-8e07-8720de662e20")
+		(uuid "2a6c14cd-7d78-4268-8c63-8754f1262286")
 		(effects
 			(font
 				(size 0.8 0.8)
@@ -14948,7 +14948,7 @@
 	(gr_text "GND"
 		(at 42.36 7.5 0)
 		(layer "B.SilkS")
-		(uuid "ba4b17af-c7bd-4e2c-b6e9-d41ab0ecd627")
+		(uuid "f709c226-26c8-45aa-ba13-3ef73ac04452")
 		(effects
 			(font
 				(size 0.8 0.8)
@@ -14960,7 +14960,7 @@
 	(gr_text "12V IN  12 V ONLY  centre +"
 		(at 44 34.3 0)
 		(layer "B.SilkS")
-		(uuid "2a48c2fb-8320-4ccf-90f7-b713f2e113bd")
+		(uuid "f0368e68-63c5-44be-83df-c173be27cd40")
 		(effects
 			(font
 				(size 0.8 0.8)
@@ -14972,7 +14972,7 @@
 	(gr_text "12V"
 		(at 45.5 7.5 0)
 		(layer "B.SilkS")
-		(uuid "40b4f3d8-198c-499f-a826-30fa06c64415")
+		(uuid "5f7668e7-2dd6-44a5-90ff-b60d2456dfbc")
 		(effects
 			(font
 				(size 0.8 0.8)
@@ -14984,7 +14984,7 @@
 	(gr_text "12 V REQUIRED FOR USB"
 		(at 48 13.9 0)
 		(layer "B.SilkS")
-		(uuid "d2ef6153-c25f-4183-933f-92ec54af86c2")
+		(uuid "469729d5-e25d-4f73-85b1-13d7961875d6")
 		(effects
 			(font
 				(size 0.8 0.8)
@@ -14996,7 +14996,7 @@
 	(gr_text "by DrewFerg11  2026-12"
 		(at 24 29.5 0)
 		(layer "B.SilkS")
-		(uuid "0a8a48d8-e86f-45de-98e0-5e8cd7e46151")
+		(uuid "f1231a96-ef89-407a-8dd0-bc14990412df")
 		(effects
 			(font
 				(size 0.9 0.9)
@@ -15008,7 +15008,7 @@
 	(gr_text "SPLIT-FLAP CONTROLLER-MINI v0.1"
 		(at 24 27.7 0)
 		(layer "B.SilkS")
-		(uuid "02db497b-bc25-4dcb-9281-2515c151a303")
+		(uuid "d929d37c-8784-4744-8889-3cfb1b76fba9")
 		(effects
 			(font
 				(size 1 1)
@@ -15343,7 +15343,7 @@
 	(segment
 		(start 33.299999 24.5)
 		(end 32.35 23.85)
-		(width 0.2)
+		(width 0.3)
 		(locked yes)
 		(layer "F.Cu")
 		(net "GND")
@@ -15352,7 +15352,7 @@
 	(segment
 		(start 34.7 25.2)
 		(end 34.7 24.5)
-		(width 0.2)
+		(width 0.3)
 		(locked yes)
 		(layer "F.Cu")
 		(net "GND")
@@ -15432,7 +15432,7 @@
 	(segment
 		(start 34.7 24.5)
 		(end 33.299999 24.5)
-		(width 0.2)
+		(width 0.3)
 		(locked yes)
 		(layer "F.Cu")
 		(net "GND")

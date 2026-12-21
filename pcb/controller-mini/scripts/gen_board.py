@@ -402,7 +402,7 @@ def efuse_escapes(board, netinfo):
     trunk(board, netinfo, "/MOD_EN", [(ex + 1.0, top + 0.475), (ex + 1.6, top + 0.475), r3], w)
     # GND (pin 4, top-left corner): up from its foot, left to a via clear of R1 and the IN trunk
     c19 = pad_xy(board, "C19", "2")
-    trunk(board, netinfo, "GND", [(ex - 0.7, top + 0.3), (ex - 0.7, top - 0.4), (ex - 2.1, top - 0.4), c19], w)
+    trunk(board, netinfo, "GND", [(ex - 0.7, top + 0.3), (ex - 0.7, top - 0.4), (ex - 2.1, top - 0.4), c19], 0.3)
     trunk(board, netinfo, "GND", [c19, (c19[0], c19[1] - 0.95)], 0.3)
     via(board, netinfo, "GND", c19[0], c19[1] - 0.95)
     # DVDT (pin 7, bottom-left corner): down from its foot, then into C3's pad 1

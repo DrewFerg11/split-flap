@@ -164,7 +164,7 @@
 		(at -0.9 -0.7)
 		(size 0.3 0.3)
 		(layers "F.Cu" "F.Mask" "F.Paste")
-		(solder_paste_margin_ratio -0.025)
+		(solder_paste_margin_ratio -0.037)
 		(options
 			(clearance outline)
 			(anchor rect)
@@ -205,7 +205,7 @@
 		(at -0.9 0.7)
 		(size 0.3 0.3)
 		(layers "F.Cu" "F.Mask" "F.Paste")
-		(solder_paste_margin_ratio -0.025)
+		(solder_paste_margin_ratio -0.037)
 		(options
 			(clearance outline)
 			(anchor rect)
@@ -246,7 +246,7 @@
 		(at 0.9 0.7)
 		(size 0.3 0.3)
 		(layers "F.Cu" "F.Mask" "F.Paste")
-		(solder_paste_margin_ratio -0.025)
+		(solder_paste_margin_ratio -0.037)
 		(options
 			(clearance outline)
 			(anchor rect)
@@ -287,7 +287,7 @@
 		(at 0.9 -0.7)
 		(size 0.3 0.3)
 		(layers "F.Cu" "F.Mask" "F.Paste")
-		(solder_paste_margin_ratio -0.025)
+		(solder_paste_margin_ratio -0.037)
 		(options
 			(clearance outline)
 			(anchor rect)

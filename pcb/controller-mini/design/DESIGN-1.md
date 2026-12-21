@@ -1,6 +1,6 @@
 # Split-flap controller-mini v0.1 — Design document
 
-**Status (2026-12-20): seven review rounds applied (§13): four layers (solid GND and +3V3 planes), the USB ESD array
+**Status (2026-12-20): eight review rounds applied (§13): four layers (solid GND and +3V3 planes), the USB ESD array
 at the connector, round 6's assembly fixes (no via in or against a pad, thermal reliefs, J2's slots, the stackup in
 the files).** DRC clean (0 / 0 / parity 0), fab outputs in `fab/`.
 Board 57 × 37 mm with rail grooves and an antenna guard; the module switch is an eFuse (§5.3).** The plan and the reasons for a
@@ -263,11 +263,11 @@ as Standard-only with X-ray inspection required. Quote it that way.
   does the rest, and `maze.py` adds any last connection directly to the routed board (a grid router that keeps clear of
   every other net; it also ties isolated GND pour islands to the main plane, and `--join` reconnects a split net);
   `maze_tie.py` routes a GND tie out of a pocket before a route that would otherwise cut it off. Routed lengths on
-  this revision (4 layers): USB D− 48 mm (2 vias) and D+ 51 mm (4 vias) in total, D+ in line through U4 pin 1 (in
+  this revision (4 layers): USB D− 47.5 mm (2 vias) and D+ 50.8 mm (4 vias) from the connector to the series resistors, D+ in line through U4 pin 1 (in
   from the connector to a via beside the pin, out of the pin down and west under C17); the resistors now sit with their module-side pad up, so the
   module-to-resistor runs are 2.6 / 2.8 mm straight; RS485_RX 33 mm (2 vias); IMON 18 mm (2 vias, C21 at the pin);
   BOOT 48 mm; MOD_EN 44 mm; VIN_SENSE 35 mm (2 vias). Fine at 250 kbaud and USB full speed. ILM 4.3 mm and the
-  buck's FB (4.8 mm) and SW (6.6 mm) stay top-layer with no vias.
+  buck's FB (4.8 mm) and SW (6.9 mm) stay top-layer with no vias.
 * **Vias and pads:** no via sits in or within 0.2 mm of any SMD pad (its hole would wick the joint's solder;
   `stitch.py` and `maze.py` both keep the gap, and the drawn vias were checked the same way).
 * **Plane and pour connections:** the outer GND pours join the pads with thermal spokes (0.3 mm gap, 0.4 mm spokes),
@@ -418,8 +418,8 @@ Settled through the design reviews, so they aren't re-opened without new informa
     plane, the module's ground pad and U5 on single-via islands, the +3V3 backbone cutting the plane).
   * **USB:** the SRV05-4 moved under the connector (§5.5), D4 and the CC resistors below it.
   * **C21 1 nF at GPIO8** (IMON near the buck and USB).
-  * U1's corner pads' paste: −0.025 (KiCad scales a custom pad's ratio by its anchor), so all small pads plot at
-    ~93 % as §8 states.
+  * U1's corner pads' paste: a ratio on the custom pads (KiCad scales it by the anchor); set to −0.037 in round 8,
+    which plots 93 % of the pad as §8 states (−0.025 had given 95 %).
   * The antenna keep-out runs to the bottom edge on every layer (the pour had filled the bottom rail band there).
   * D3's polarity in §15 (cathode up, towards the module); clearer silk around D5, U4 and C7; SW1/SW2 BOM comment.
   * J2's 3D model (`part-models/`), so the STEP shows the USB-C for the cap fit check.
@@ -443,6 +443,14 @@ Settled through the design reviews, so they aren't re-opened without new informa
     the router dropped it).
   * JP1 turned 180° and U5 pin 5 given a fixed GND via, which untangled the RS-485 lines around U5.
   * `maze.py` keeps vias 0.25 mm off its own net's pads; labels nudged clear of C7/C14/SW1.
+* **Round 8 (AI1, AI2, AI3; no blocker):**
+  * U1's corner pads' paste −0.025 → −0.037: 95.3 % → 93.0 % of the pad, matching §8 and the order remark (AI3 S2).
+  * U1 pin 4's ground link to C19 and its via widened 0.2 → 0.3 mm (AI2 L5; a via at the pin is blocked by MOD_EN on
+    the back); C4's label moved off J1.
+  * Not changed: the five vias AI3 S1 lists are ≥ 0.200 mm from the real (rounded) pad outlines; its figures were to
+    the pad bounding boxes, and DRC agrees. A second U4 / C17 GND via (AI2 L1) has no room between D+ and CC1 on
+    the back without re-routing them; U4.2 keeps its via 1.25 mm from the pad. RS485_DE / VIN_SENSE length, the
+    plane slots and F1's label are left for v0.2 (§14).
 * **Not changed (round 6):** routing USB as a coupled 90 Ω pair over GND end to end (AI1 S2): the IN and OUT trunks
   split the top layer, so the pair must cross on the back (over the +3V3 plane, tied to GND by the decoupling) in any
   case; at full speed with a solid plane under every segment that is fine (AI2 L5).
@@ -463,6 +471,9 @@ Settled through the design reviews, so they aren't re-opened without new informa
 
 * Fit-check BOOT held + RESET tapped through one opening in the cap.
 * Bench-dependent only: scope IMON and the buck at row switching (§11); revisit the buck loop if it rings.
+* Layout tidy-ups from review 8: RS485_DE (45 mm, 5 vias) and VIN_SENSE (35 mm) re-routed shorter; a GND via right
+  at U4 pin 2 and at C17.2 (needs D+ / CC1 moved on the back); U1 pin 4 its own via; F1's label clear of J3; fewer
+  merged via antipads in the planes.
 
 ## 15. Open questions and before ordering
 
