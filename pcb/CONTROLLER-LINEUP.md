@@ -1,7 +1,7 @@
 # Controller lineup: three boards
 
-**Plan of record, 2026-12-16; sequencing updated 2026-12-17.** Written to be read on its own. controller-mini is
-designed now, and controller-direct and controller-mini are ordered together (§7).
+**Plan of record, 2026-12-16; updated 2026-12-20.** Written to be read on its own. All three boards are designed;
+controller-mini and controller-direct are not ordered yet and are ordered together (§7).
 
 ## 1. Why three boards
 
@@ -23,11 +23,11 @@ Names are final: **controller-rail**, **controller-direct**, **controller-mini**
 | Modules | up to **12**, 1–2 rows | up to **48** × 33 mm (> 48, or mostly 200 mm modules → rail) | 63 and up, 21+ rows |
 | Module power | through the board, ~1 A; rated with a 12 V **3 A** adapter (§7) | through the board, 12 V 5 A adapter | **not through the board**: a mains PSU and the rail feed the rows directly |
 | Wiring | inside one case | inside one case | **leaves the enclosure**: trunk up the rail to every row |
-| Protection | reverse-polarity P-FET, SMAJ15A, firmware soft-start switch, one polyfuse per output, MOD_SENSE | the full 5 A set: 7 A fuse, reverse polarity, TVS, soft-start switch with an INA226 over-current latch (4.9 A) and a fast turn-off, 3 A polyfuse per row | 2 A polyfuse on its own supply, reverse polarity, TVS, SM712 bus clamp, INA226 monitor; row power is the rail's job |
-| ESP | **ESP32-S3-WROOM-1-N16R8** soldered to the board, JLC-placed, own USB-C | ESP32-S3 dev board (DevKitC-1 layout, N16R8, rows 25.4 mm), in sockets | the same dev board, in sockets |
-| Outputs | 2: row 1 a 5-pin female socket that plugs onto module 1, row 2 one connector | 4 rows, 5-pin screw terminals | one trunk to the rail (GND, A, B, ENUM) + a bench port |
-| Size / home | target ~45 × 35 mm, fully JLC-assembled | 60 × 56.5 mm, the display's end cap | 57.5 × 66.2 mm, utility enclosure under the bottom row |
-| State | planned (§7); designed now, ordered together with direct | designed and routed, not ordered: `pcb/controller-direct` v0.1 (designed as controller-mini, §5) | ordered, board #1 brought up: `pcb/controller-rail` (v0.1 released as `pcb/controller`; v0.2 = the silk rename) |
+| Protection | TPS259474L eFuse as the firmware-switched module output (soft start, 3 A latch-off breaker, reverse blocking, 15.7 V overvoltage cut-off, current reading), SMAJ15CA, a 3 A polyfuse on the output, MOD_SENSE and VIN_SENSE | the full 5 A set: 7 A fuse, reverse polarity, TVS, soft-start switch with an INA226 over-current latch (4.9 A) and a fast turn-off, 3 A polyfuse per row | 2 A polyfuse on its own supply, reverse polarity, TVS, SM712 bus clamp, INA226 monitor; row power is the rail's job |
+| ESP | **ESP32-S3-WROOM-1-N16R8** soldered to the board, JLC-placed, own USB-C, BOOT and RESET buttons | ESP32-S3 dev board (DevKitC-1 layout, N16R8, rows 25.4 mm), in sockets | the same dev board, in sockets |
+| Outputs | 1: a 5-way screw terminal, all modules on one daisy chain | 4 rows, 5-pin screw terminals | one trunk to the rail (GND, A, B, ENUM) + a bench port |
+| Size / home | 57 × 37 mm, 4 layers, no holes (rail grooves + one notch screw), fully JLC-assembled, the display's end cap | 60 × 56.5 mm, the display's end cap | 57.5 × 66.2 mm, utility enclosure under the bottom row |
+| State | designed and built (fab files ready), not ordered: `pcb/controller-mini` v0.1; ordered together with direct (§7) | designed and routed, not ordered: `pcb/controller-direct` v0.1 (designed as controller-mini, §5) | ordered, board #1 brought up: `pcb/controller-rail` (v0.1 released as `pcb/controller`; v0.2 = the silk rename) |
 
 ### Shared by all three
 
@@ -40,10 +40,10 @@ Names are final: **controller-rail**, **controller-direct**, **controller-mini**
 
 | Part | On | Why not on the others |
 |---|---|---|
-| 5.18 V TPS54202 buck | rail, direct | both feed a dev board's 5V pin (its own 1117 makes 3.3 V); the mini has no dev board and regulates 12 V straight to 3.3 V |
+| 5.18 V TPS54202 buck | rail, direct | both feed a dev board's 5V pin (its own 1117 makes 3.3 V); the mini has no dev board: the same TPS54202, set to 3.3 V, feeds the module directly |
 | 74LVC1G125 ENUM buffer | rail | the rail drives one long ENUM wire up 21+ rows; direct and mini wire inside one case (direct: GPIO through 1 k with a BAT54S clamp) |
 | SM712 bus clamp | rail | the rail's trunk leaves the enclosure; direct and mini keep all bus wiring inside one case |
-| INA226 | rail, direct | rail: whole-display monitor with an external shunt; direct: the over-current latch. The mini's ~1 A is limited by the adapter and the polyfuses |
+| INA226 | rail, direct | rail: whole-display monitor with an external shunt; direct: the over-current latch. The mini's ~1 A is guarded by its eFuse (3 A latch-off, with a current reading) and the adapter |
 
 ## 3. Use cases, one per board
 
@@ -77,7 +77,7 @@ In public docs and silk: the folder names, or "Controller (rail)" / "(direct)" /
 |---|---|---|
 | `pcb/controller` v0.1 (ordered; tag `pcb/controller/v0.1`) | `pcb/controller-rail` (done) | The tag `pcb/controller/v0.1` stays as it is; only the GitHub release's title and notes are edited ("now controller-rail; v0.1 copper identical to v0.2"). **Next release: controller-rail v0.2**, a silk rename only (tag `pcb/controller-rail/v0.2`). **v1.0 is reserved** for after a full display has run on it: the open bring-up items in its BRINGUP-1 (ENUM at the far module's MCU pin with a full row and at 30 rows, fan PWM) closed first |
 | `pcb/controller-mini` v0.1 (designed, never committed or ordered) | `pcb/controller-direct` (done) | Stays **v0.1**. File names (`split-flap-controller-direct-v0.1-*`), scripts, silk ("CONTROLLER DIRECT v0.1") and DESIGN-1 updated. The folder was never committed under its old name, so this is its first commit |
-| (new) | `pcb/controller-mini` | Created only after both renames above, each rename in its own commit. v0.1 when designed |
+| (new) | `pcb/controller-mini` (done) | Created after both renames above. **v0.1**: designed and built (fab files ready), not ordered |
 
 
 ## 6. Firmware: telling the three boards apart
@@ -89,7 +89,7 @@ is configured:
 |---|---|---|
 | controller-rail | open | ~0 V |
 | controller-direct | the existing 4.7 k pull-up to 3V3 | ~3.0 V (with the internal ~45 k pull-down) |
-| controller-mini | 10 k / 10 k divider from 3V3 | ~1.5 V |
+| controller-mini | 4.7 k / 4.7 k divider from 3V3, **plus a 10 k pull-up on GPIO11** (a positive mini check, read only when GPIO3 is in the mini band) | ~1.5 V (1.34–1.61 V across a 10–100 k internal pull-down) |
 
 The three levels are far apart, so resistor and pull-down tolerances don't matter. Direct's DESIGN-1 §3a and §10
 change from "read as a digital input" to this ADC read; the rail needs no hardware change. Decision bands: **below 1.0 V
@@ -105,37 +105,32 @@ policy, current budget) does not exist yet. It is needed before direct's and min
 
 ## 7. controller-mini: brief
 
-Not designed yet; designed next, in its own DESIGN-1, and ordered together with controller-direct (one shipment; each
-board is still its own JLC assembly order). The trade-off: the mini is designed before direct's power path and module
-switch are bench-proven, so a fault found at direct's bring-up may need fixing on both. The bus, ENUM and the buck are
-already proven on controller-rail. Share parts between the two boards where the design allows: JLC's fee is per
-Extended part type, per order.
+Designed and built, not ordered (design document: [`controller-mini/design/DESIGN-1.md`](controller-mini/design/DESIGN-1.md),
+eight review rounds; fab files in `controller-mini/fab/`). Ordered together with controller-direct (one shipment; each board is still its own JLC assembly
+order and its own bring-up). The trade-off: the mini is designed before direct's power path and module switch are
+bench-proven, so a fault found at direct's bring-up may need fixing on both. The bus and ENUM are proven on
+controller-rail.
 
-* **ESP:** ESP32-S3-WROOM-1-N16R8 (LCSC `C2913202`) soldered to the board, JLC-placed: the same firmware
-  image (the `controller` env). The board adds a USB-C connector with an ESD array, a 3.3 V regulator from 12 V, BOOT and RESET tact
-  switches (SMT), the EN pull-up with 1 µF, and the antenna keep-out. Native USB for flashing, the console and
-  recovery: no UART bridge. USB VBUS is isolated from the 12 V side by design, so USB and 12 V can be connected
-  together with no jumper rule. **WROOM-1U** (external antenna) is the fallback if Wi-Fi inside the cap is poor.
-  The XIAO was rejected: its 5 V pin is its USB VBUS, which needs a jumper rule (controller-direct DESIGN-1
-  Appendix A).
-* **Outputs:** two. Row 1 is a 5-pin **female socket that mates directly with module 1's right-angle 5-pin
-  header**, so the board hangs off the first module and a single-row build needs no harness. Row 2 is one connector
-  (JST-XH or a screw terminal). A third row would daisy-chain off row 2.
-* **Protection, sized to ~1 A:** reverse-polarity P-FET, SMAJ15A, firmware soft-start module switch (off at boot,
-  able to power-cycle the modules), one polyfuse per output, MOD_SENSE divider. No INA226, shunt, input fuse or
-  hardware latch.
-* **Adapter:** rated with a **12 V 3 A** adapter: 12 modules at full duty (12 × 89 mA ≈ 1.07 A) + one stall
-  (~1.0 A) + the ESP ≈ 2.3 A, which a 2 A adapter does not cover. With a smaller adapter, a stall relies on the
-  adapter's own current limit; the README says so.
-* **Size:** target ~45 × 35 mm, fully JLC-assembled (no hand soldering beyond the row-2 connector if it is
-  through-hole).
+* **ESP:** ESP32-S3-WROOM-1-N16R8 (`C2913202`) soldered to the board, JLC-placed: the same firmware image (the
+  `controller` env). Its own USB-C for the computer (native USB: flash, console, recovery), BOOT and RESET buttons. USB never
+  powers the board, so USB and 12 V can be connected together with no jumper rule; flashing needs the adapter in.
+  **WROOM-1U** (external antenna) is the fallback if Wi-Fi inside the cap is poor. The XIAO was rejected: its 5 V pin
+  is its USB VBUS (controller-direct DESIGN-1 Appendix A).
+* **One output:** one 5-way screw terminal; up to 12 modules on one daisy chain in any arrangement (the modules pass
+  12 V, the bus and ENUM through their own chain connectors; the firmware sorts out positions).
+* **Protection, sized to ~1 A:** a TPS259474L eFuse is the firmware-switched module output: soft start, a 3 A
+  circuit breaker that latches off, a fast short trip, reverse blocking, a 15.7 V overvoltage cut-off and a current
+  reading (IMON). SMAJ15CA on the input, one 3 A polyfuse on the output, MOD_SENSE and VIN_SENSE. No INA226, shunt
+  or input fuse. (The eFuse replaced a discrete P-FET switch once simulation showed a FET can't survive enabling
+  into a short: mini DESIGN-1 §5.3.)
+* **Adapter:** rated with a **12 V 3 A** adapter (worst normal case ~2.2 A: 11 modules at full duty, one stall, the
+  board).
+* **Mechanical:** no mounting holes: rail grooves in the end cap and one screw through an edge notch, as on the
+  module board. 57 × 37 mm, 4 layers, fully JLC-assembled.
 
 ## 8. Still open
 
 | # | Question | When |
 |---|---|---|
-| 1 | **Mini, row-1 socket onto module 1:** module 1's header type and facing, and the load the hanging board and a USB cable put on it. This part of the design may be dropped; the on-board WROOM and USB-C stay either way | mini design |
-| 2 | Mini 3.3 V regulator (12 V → 3.3 V, sized for the WROOM's Wi-Fi peaks, ~500 mA) | mini design |
-| 3 | Mini row-2 connector: JST-XH or screw terminal | mini design |
-| 4 | Mini pin map (bus, ENUM, MOD_SENSE, switch, status LED) and whether it can match direct's GPIOs | mini design |
+| 1–4 | Mini connector, regulator, outputs and pin map: settled in its DESIGN-1 (2026-12-18) | done |
 | 5 | Direct firmware profile (§6): the critical path before direct's and mini's bring-up | next firmware work |

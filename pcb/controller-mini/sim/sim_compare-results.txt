@@ -1,0 +1,12 @@
+AO3401A R11=R12=330k 12 V: delay 41 ms, ramp 38 ms, peak 3.13 W, 35 ms above half-peak, energy 107 mJ
+AO3401A R11=R12=330k 13.2 V +20 % C: delay 39 ms, ramp 37 ms, peak 4.50 W, 34 ms above half-peak, energy 149 mJ
+AO3401A R11=R12=680k 12 V: delay 80 ms, ramp 76 ms, peak 1.78 W, 72 ms above half-peak, energy 125 mJ
+AO3401A R11=R12=680k 13.2 V +20 % C: delay 75 ms, ramp 74 ms, peak 2.53 W, 69 ms above half-peak, energy 171 mJ
+AO4407A R11=R12=330k 12 V: delay 72 ms, ramp 41 ms, peak 2.99 W, 37 ms above half-peak, energy 107 mJ
+AO4407A R11=R12=330k 13.2 V +20 % C: delay 65 ms, ramp 40 ms, peak 4.43 W, 35 ms above half-peak, energy 149 mJ
+AO4407A R11=R12=680k 12 V: delay 143 ms, ramp 85 ms, peak 1.65 W, 80 ms above half-peak, energy 128 mJ
+AO4407A R11=R12=680k 13.2 V +20 % C: delay 131 ms, ramp 81 ms, peak 2.39 W, 75 ms above half-peak, energy 173 mJ
+AO3401A short at enable (680 k): VIN < 10.5 V at +162 ms; to sag +5 ms: peak 51.5 W, energy 2583 mJ
+   current before off: 4.50 A, energy to the 300 ms deadline 6368 mJ
+AO4407A short at enable (680 k): VIN < 10.5 V at +193 ms; to sag +5 ms: peak 51.5 W, energy 1855 mJ
+   current before off: 4.50 A, energy to the 300 ms deadline 5090 mJ

@@ -36,7 +36,7 @@ export const OLD_FIRMWARE_ADDRESSES = 32; // modules above this need module firm
 
 // Controller boards, from the lineup (§2–3) and controllers.md.
 export const CONTROLLERS = {
-  mini: { name: 'controller-mini', state: 'planned, not designed', modules: 12, rows: 2, perRow: Infinity, supply: 'a 12 V 3 A adapter' },
+  mini: { name: 'controller-mini', state: 'designed and built, not ordered', modules: 12, rows: 2, perRow: Infinity, supply: 'a 12 V 3 A adapter' },
   direct: { name: 'controller-direct', state: 'designed, not ordered', modules: 48, rows: 4, perRow: 16, supply: 'a 12 V 5 A adapter' },
   rail: { name: 'controller-rail', state: 'ordered, board #1 brought up', modules: Infinity, rows: Infinity, perRow: Infinity, supply: 'a mains 12 V PSU and the rail' },
 };

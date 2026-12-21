@@ -122,7 +122,7 @@ const catalogue = getCatalogue();
       ]));
       const rowGuard: Record<string, string> = {
         direct: 'controller-direct feeds each row through a 3 A-hold polyfuse and latches module power off at 4.9 A.',
-        mini: 'controller-mini (planned) has one polyfuse per output.',
+        mini: 'controller-mini feeds its one chain through a 3 A-hold polyfuse and an eFuse that latches module power off at 3 A.',
         rail: 'The rail design takes a stalled row of three as 3 A until the jam cut-off; it doesn’t cover longer rows yet.',
       };
       out.push(para(`A row’s current reaches it through the first module’s 5-pin chain, whose +12 V pin is rated ${amps(CHAIN_PIN_MA)}; the module board limits each motor to ~1.0 A so that a stalled row of three stays at it. ` +
