@@ -179,8 +179,23 @@ static void test_hash_and_health() {
   TEST_ASSERT_TRUE(bootDecision(ROLLBACK_MS, true, true, false) == BootDecision::rollback);
 }
 
+static void test_update_count_url() {
+  const auto path = countPath("controller", "0.1.0-rc.7", "controller");
+  TEST_ASSERT_EQUAL_STRING("ota/controller/0.1.0-rc.7/controller", path.c_str());
+  TEST_ASSERT_EQUAL_STRING("https://split-flap.goatcounter.com/count", COUNT_URL);
+  TEST_ASSERT_EQUAL_STRING("https://example.invalid/count?p=ota/controller/0.1.0-rc.7/controller"
+                           "&t=ota/controller/0.1.0-rc.7/controller&e=true",
+                           countUrl("https://example.invalid/count", path).c_str());
+  TEST_ASSERT_TRUE(countUrl("", path).empty());   // built without counts
+  TEST_ASSERT_TRUE(countUrl(nullptr, path).empty());
+  TEST_ASSERT_TRUE(countUrl(COUNT_URL, "").empty());
+  TEST_ASSERT_TRUE(countUrl(COUNT_URL, countPath("module", "1.0.0", "app py32")).empty());
+  TEST_ASSERT_TRUE(countUrl(COUNT_URL, countPath("module", "1.0.0", "a&e=x")).empty());
+}
+
 int main() {
   UNITY_BEGIN();
+  RUN_TEST(test_update_count_url);
   RUN_TEST(test_versions);
   RUN_TEST(test_catalog_filters_target_channel_and_path);
   RUN_TEST(test_hash_and_health);

@@ -463,9 +463,26 @@ For offline updates, select the raw application `firmware.bin` in **Upload and i
 
 A downloaded or manually uploaded image writes only the inactive app partition. It carries the web pages, so they update with it. Wi-Fi, MQTT, module settings and LittleFS stay in place. The new slot is confirmed after 30 seconds with the bus worker initialized and the configured Wi-Fi connected (not required while the radio is off). If it crashes or resets before confirmation, the rollback-enabled bootloader can return to the previous slot. Firmware that stays up without meeting the health conditions requests rollback after two minutes.
 
+### Update counts
+
+To show how widely the firmware is used, the controller sends one anonymous request to the project's
+[GoatCounter](https://www.goatcounter.com) site, `split-flap.goatcounter.com`, in two cases:
+
+- after an update from the catalog (controller or app) installs, once the new image has been confirmed on
+  its first boot. The path is `ota/<project>/<version>/<board>`, e.g. `ota/controller/0.1.0-rc.7/controller`.
+  A send that fails is retried on the next boot.
+- after the controller downloads a module image from the catalog: `ota/module/<version>/<env>`.
+
+The request carries that path and a `split-flap-controller/<version> (<chip>)` user agent, nothing else: no
+device ID, network name, settings or layout. Like any web request it reaches GoatCounter from your public IP
+address, which GoatCounter does not store. Manual uploads are not counted. **Send an anonymous count when an
+update installs** on the Update page turns it off (`"count": false` in `PUT /api/update`). Builds with
+`-DSFCTL_NO_UPDATE_COUNT` (the `controller-qemu` build) have no counter and omit `count` from `GET /api/update`. A
+fork can count to its own GoatCounter site with `'-DSFCTL_UPDATE_COUNT_URL="https://<code>.goatcounter.com/count"'`.
+
 An app build also reports `controllerVersion` in `GET /api/update` and `/api/status`: the controller release its controller code comes from (`0.1.0-rc.5`, with `+` when newer than that tag), computed at build time by [`tools/release/controller_base.py`](../../tools/release/controller_base.py). The Status and Update pages show it as "controller 0.1.0-rc.5", and **Find apps** shows it for each app in the catalog.
 
-The updater is available through `GET /api/update`, `PUT /api/update` for policy, `POST /api/update/check` with `{}` (a check now; `GET /api/update` reports `checking` until it ends and `lastCheck`, the Unix time of the last check), `POST /api/update/install` with `{}`, and `POST /api/update/image` with an `application/octet-stream` body. `POST /api/update/apps` with `{"prereleases": true}` reads the catalog's apps; `GET /api/update` then lists them under `apps` (`project`, `name`, `version`, `prerelease`, `running`, and `controllerVersion` when the catalog records it) and reports `listing` while it runs. `POST /api/update/apps/install` with `{"project": "premier-league"}` installs one from that list. Include `X-Admin-Password` as required for other writes. The optional `X-Replace-App: true` header permits an explicit project swap.
+The updater is available through `GET /api/update`, `PUT /api/update` for policy (`enabled`, `prereleases`, `automatic`, and optionally `count`), `POST /api/update/check` with `{}` (a check now; `GET /api/update` reports `checking` until it ends and `lastCheck`, the Unix time of the last check), `POST /api/update/install` with `{}`, and `POST /api/update/image` with an `application/octet-stream` body. `POST /api/update/apps` with `{"prereleases": true}` reads the catalog's apps; `GET /api/update` then lists them under `apps` (`project`, `name`, `version`, `prerelease`, `running`, and `controllerVersion` when the catalog records it) and reports `listing` while it runs. `POST /api/update/apps/install` with `{"project": "premier-league"}` installs one from that list. Include `X-Admin-Password` as required for other writes. The optional `X-Replace-App: true` header permits an explicit project swap.
 
 ### Development OTA builds
 

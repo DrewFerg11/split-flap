@@ -52,6 +52,7 @@ const char *failure = nullptr;
 bool busReady = false;
 std::atomic<bool> started{false};
 bool checkingEnabled = false, prereleases = false, automatic = false;
+bool counting = true;          // anonymous update counts, on unless turned off (stateLock)
 bool checkRequested = false;   // Check now: run the next check without waiting for the daily interval (stateLock)
 uint64_t lastCheckEpoch = 0;
 String moduleCatalog;   // what the last check did with module images (stateLock)
@@ -99,6 +100,41 @@ class Http {
  private:
   esp_http_client_handle_t handle = nullptr;
 };
+
+bool countingOn() {
+  std::lock_guard<std::mutex> guard(stateLock);
+  return counting;
+}
+
+// One GET to the update counter; the reply is ignored beyond its status. Returns false when it wasn't counted.
+bool sendCount(const std::string &path) {
+  const auto url = countUrl(COUNT_URL, path);
+  if (url.empty()) return false;
+  static const std::string agent = std::string("split-flap-controller/" SFCTL_VERSION " (") + CHIP + ")";
+  esp_http_client_config_t config{};
+  config.url = url.c_str();
+  config.user_agent = agent.c_str();
+  config.crt_bundle_attach = esp_crt_bundle_attach;
+  config.timeout_ms = 5000;
+  const auto handle = esp_http_client_init(&config);
+  if (!handle) return false;
+  const bool sent = esp_http_client_perform(handle) == ESP_OK && esp_http_client_get_status_code(handle) / 100 == 2;
+  esp_http_client_cleanup(handle);
+  return sent;
+}
+
+// A catalog install is counted by the new image once it has been confirmed, so only working updates count:
+// download() leaves the path in NVS before the restart, and the first boot of that image sends it.
+constexpr char PENDING_COUNT[] = "count";
+
+void reportInstall() {
+  Preferences settings;
+  if (!settings.begin("sfupdate") || !settings.isKey(PENDING_COUNT)) return;
+  const String pending = settings.getString(PENDING_COUNT);
+  if (pending != countPath(SFCTL_PROJECT, SFCTL_VERSION, SFCTL_BOARD).c_str() || !countingOn() ||
+      sendCount(pending.c_str()))
+    settings.remove(PENDING_COUNT);   // a failed send stays for the next boot
+}
 
 int readHttp(void *context, uint8_t *out, size_t size) {
   return static_cast<Http *>(context)->read(out, size);
@@ -293,6 +329,7 @@ void fetchModules(const std::vector<ModuleImage> &offered) {
     mbedtls_sha256_free(&source.sha);
     if (why) problem = why;
     else ++fetched;
+    if (!why && countingOn()) sendCount(countPath("module", image.version, image.env));
   }
   std::lock_guard<std::mutex> guard(stateLock);
   if (problem) moduleCatalog = problem;
@@ -318,7 +355,12 @@ void download() {
   done.store(0);
   total.store(image.size);
   phase.store(Phase::download);
-  if (const auto error = writeImage(image.size, replace, readHttp, &http, &image, &http)) fail(error);
+  if (const auto error = writeImage(image.size, replace, readHttp, &http, &image, &http)) {
+    fail(error);
+    return;
+  }
+  Preferences settings;
+  if (settings.begin("sfupdate")) settings.putString(PENDING_COUNT, countPath(image.project, image.version, SFCTL_BOARD).c_str());
 }
 
 void worker(void *) {
@@ -333,6 +375,7 @@ void worker(void *) {
 #endif
 #endif
   bool pending = pendingBoot.load();
+  bool reported = false;   // reportInstall() runs once per boot, after the image is confirmed
   for (;;) {
     const uint32_t now = millis();
     if (pending) {
@@ -356,6 +399,10 @@ void worker(void *) {
     } else if (!pending && current == Phase::idle && network::up()) {
       const auto clock = network::clock();
       const uint64_t epoch = clock.synced && clock.epoch > 0 ? clock.epoch : 0;
+      if (epoch && !reported) {   // TLS needs the clock
+        reported = true;
+        reportInstall();
+      }
       bool check = false;
       {
         std::lock_guard<std::mutex> guard(stateLock);
@@ -413,6 +460,7 @@ bool begin(bool initialized) {
       checkingEnabled = flags & 1;
       prereleases = flags & 2;
       automatic = flags & 4;
+      counting = !(flags & 8);   // stored inverted, so counts are on by default
       lastCheckEpoch = settings.getULong64("last_check", 0);
     }
   }
@@ -427,6 +475,7 @@ void status(JsonObject output) {
   output["enabled"] = checkingEnabled;
   output["prereleases"] = prereleases;
   output["automatic"] = automatic;
+  if (COUNT_URL[0]) output["count"] = counting;   // absent when the build has no update counts
   output["version"] = SFCTL_VERSION;
   output["project"] = SFCTL_PROJECT;
   output["controllerVersion"] = SFCTL_CONTROLLER_BASE;
@@ -465,20 +514,23 @@ void homeAssistantState(JsonObject output) {
 }
 
 bool configure(JsonObjectConst input) {
-  if (!input["enabled"].is<bool>() || !input["prereleases"].is<bool>() || !input["automatic"].is<bool>()) return false;
+  if (!input["enabled"].is<bool>() || !input["prereleases"].is<bool>() || !input["automatic"].is<bool>() ||
+      (!input["count"].isUnbound() && !input["count"].is<bool>())) return false;
   const bool enable = input["enabled"];
   const bool pre = input["prereleases"];
   const bool autoUpdate = input["automatic"];
   std::lock_guard<std::mutex> guard(stateLock);
   if (busy(phase.load())) return false;
+  const bool count = input["count"] | counting;   // optional: older pages don't send it
   Preferences settings;
-  const uint8_t flags = (enable ? 1 : 0) | (pre ? 2 : 0) | (autoUpdate ? 4 : 0);
+  const uint8_t flags = (enable ? 1 : 0) | (pre ? 2 : 0) | (autoUpdate ? 4 : 0) | (count ? 0 : 8);
   if (!settings.begin("sfupdate") || settings.putUChar("policy", flags) != 1) return false;
   if (!enable || pre != prereleases) available = {};
   if (!enable) checkRequested = false;
   checkingEnabled = enable;
   prereleases = pre;
   automatic = autoUpdate;
+  counting = count;
   return true;
 }
 

@@ -15,6 +15,14 @@ Back up the controller before flashing. The browser installer writes the bundled
 
 If the S3 does not appear, hold **BOOT**, tap **RESET**, then release **BOOT** and open **Connect and install** again. After flashing, choose the Wi-Fi setup option when ESP Web Tools offers Improv Serial, or follow the controller’s setup hotspot instructions.
 
+## Update counts
+
+To show how many displays are out there, the controller sends one anonymous request to the project's
+[GoatCounter](https://split-flap.goatcounter.com) site after an update from the firmware catalog installs.
+It carries only the firmware name, version and board (for example `ota/controller/0.1.0-rc.7/controller`):
+no device ID, network name or settings. To turn it off, clear **Send an anonymous count when an update
+installs** on the controller's Update page. Installs from this page are counted by the site's visit counter.
+
 ## Flash modules
 
 Flash an unprogrammed STM32 module over SWD. Follow the board and programmer instructions in the [module firmware README](https://github.com/DrewFerg11/split-flap/blob/main/firmware/module/README.md).

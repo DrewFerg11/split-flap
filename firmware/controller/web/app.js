@@ -517,6 +517,9 @@ async function readUpdate(loadFields = false) {
   const form = element("update-policy");
   if (loadFields) {
     for (const key of ["enabled", "prereleases", "automatic"]) form.elements[key].checked = update[key];
+    // A build without update counts leaves "count" out, and the setting with it.
+    element("count-setting").hidden = update.count === undefined;
+    form.elements.count.checked = update.count ?? false;
   }
   element("install-update").disabled = update.busy || !update.available;
   element("check-update").disabled = update.busy || update.checking || !update.enabled;
@@ -1049,7 +1052,8 @@ element("app-advanced").addEventListener("toggle", () => {
 });
 bindForm("update-policy", async () => {
   const fields = element("update-policy").elements;
-  const options = Object.fromEntries(["enabled", "prereleases", "automatic"].map((key) => [key, fields[key].checked]));
+  const keys = ["enabled", "prereleases", "automatic", ...(element("count-setting").hidden ? [] : ["count"])];
+  const options = Object.fromEntries(keys.map((key) => [key, fields[key].checked]));
   await api("/api/update", "PUT", options);
   await readUpdate(true);
   notice("Firmware update settings saved");

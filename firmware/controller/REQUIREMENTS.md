@@ -36,6 +36,7 @@ IDs are for traceability into the issues.
 | U10 | Channel: stable releases only by default. An "include pre-releases" setting shows `v0.x` and `-rc` builds too. Until v1 every release is a pre-release, so that setting has to be on to see any update. |
 | U7 | Wi-Fi, MQTT, module settings and `board.json` survive an update and a rollback (NVS and LittleFS are not touched). |
 | U8 | The running firmware reports its version, build and project; `dev-<sha>` for local builds. |
+| U11 | Anonymous update counts: after a catalog install is confirmed, and after a catalog module image is downloaded, one GET to the project's GoatCounter carrying only `ota/<project>/<version>/<target>`. On by default, off from the Update page; a failed send never affects the update. |
 | U9 | Development only: ArduinoOTA in a separate password-protected bench env, `controller-ota` (delivered in phase 5, named in #13). It is never part of a release image; release firmware has no ArduinoOTA server. |
 
 ### Module firmware management
