@@ -6,17 +6,34 @@ description: How this split-flap project started, what it does well, and where i
 ## How it started
 
 I wanted to build a Premier League table out of split-flaps. Kind of a weird goal, but I really
-enjoy the EPL and building things. I kept picturing it on the wall, updating while I watched games
+enjoy the football and building things. I kept picturing it on the wall, updating while I watched games
 on the weekend, and the idea stuck.
 
 I started by building an existing open-source display, one that looked beginner-friendly enough for
-me. I learned a lot from it, but a full league table asked for more than it was built to do: 20-odd
-rows, names and numbers in different sizes, and every flap landing in the right place, every time.
-So I designed my own, from the modules and circuit boards to the firmware.
+me. A full league table asked for more than it was built to do: 20-odd rows, names and numbers in
+different sizes, and every flap landing in the right place, every time. I learned enough from that
+project that I decided to design my own, from the modules and circuit boards to the firmware.
 
 Along the way it grew past the table. I made the design flexible enough for other kinds of displays,
 and opened it up so anyone can build one. It's an imperfect passion project, and I've enjoyed every
 bit of it.
+
+<figure class="why-video">
+  <a href="https://youtu.be/mLrHYYWpPRA">
+    <img src={`${import.meta.env.BASE_URL}assets/video/module-33-build-me.jpg`} width="1280" height="720" loading="lazy"
+      alt="A wall of 27 split-flap modules spelling BUILD ME! between two rainbow stripes" />
+  </a>
+  <figcaption>
+    [Watch on YouTube](https://youtu.be/mLrHYYWpPRA) (54 s): one module taken apart, two joined, then a
+    wall of 27.
+  </figcaption>
+</figure>
+
+<style>{`
+  .why-video { margin-block: 1.5rem; }
+  .why-video img { display: block; width: 100%; height: auto; border-radius: 0.25rem; }
+  .why-video figcaption { margin-top: 0.5rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
+`}</style>
 
 Every split-flap display works the same way: a drum of flaps, a motor that turns it, and a way to
 find the starting point. What sets one design apart is everything around that. Here's what this one
@@ -42,8 +59,8 @@ Each module uses a small gear motor with a built-in encoder, which counts the dr
 turns. A magnet marks the starting point once per turn. In testing so far, modules land on the right
 flap about 99.9% of the time. If a drum gets stuck, the module stops and reports it.
 
-Plenty of displays run well on small stepper motors. Getting them to land on the right flap reliably
-was the reason this design moved to an encoder motor.
+Plenty of displays run well on small stepper motors. I couldn't get mine to land on the right flap
+reliably, and that's why this design uses an encoder motor.
 
 ### A controller for each size of project
 
@@ -62,8 +79,8 @@ order. Plug the modules together, and the controller finds each one and knows wh
 
 The controller has its own web page and connects to your Wi-Fi. It can check for new firmware and
 install it over the air, and pass updates on to the modules. It works with Home Assistant, and runs
-apps that keep the display up to date on their own, starting with a live Premier League table. You can try a layout in the
-[browser demo](../../demo/) and plan the parts and power supply with the
+apps that keep the display up to date on their own, starting with a live Premier League table. You
+can try a layout in the [browser demo](../../demo/) and plan the parts and power supply with the
 [board planner](../planner/) before you build anything.
 
 ## What it asks of you
@@ -96,3 +113,9 @@ You can build it, change it and share it for free, and pay a fab or print servic
 for your own display ([CC BY-NC-SA 4.0 with extra
 permissions](https://github.com/DrewFerg11/split-flap/blob/main/LICENSE.md)). Selling kits, parts or
 finished displays, or using one in a business, needs permission first.
+
+## Where to next
+
+- [Inside a module](../module/): a 3D model you can pull apart, with every part explained.
+- [Display demos](../../demo/): see layouts running in your browser.
+- [Plan a board](../planner/): work out the modules, size, power and controller for your own layout.
