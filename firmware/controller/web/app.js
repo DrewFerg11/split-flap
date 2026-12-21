@@ -543,6 +543,8 @@ async function readUpdate(loadFields = false) {
   const choice = element("app-choice");
   const apps = update.apps || [];
   const listed = JSON.stringify(apps);
+  // The app running now, by title: switching to anything else removes it.
+  const runningName = update.project !== "controller" ? statusInfo.appTitle || update.project : "";
   if (choice.dataset.listed !== listed) {
     choice.dataset.listed = listed;
     choice.replaceChildren(...apps.map((app) => {
@@ -551,7 +553,8 @@ async function readUpdate(loadFields = false) {
       const base = app.project !== "controller" && app.controllerVersion ? ` · controller ${app.controllerVersion}` : "";
       // The plain controller firmware is listed too: installing it is how an app is removed.
       const name = app.project === "controller" ? "No app: controller only" : app.name;
-      option.textContent = `${name} ${app.version}${app.prerelease ? " (pre-release)" : ""}${base}${app.running ? " · running" : ""}`;
+      const removes = !app.running && runningName ? ` · removes ${runningName}` : "";
+      option.textContent = `${name} ${app.version}${app.prerelease ? " (pre-release)" : ""}${base}${app.running ? " · running" : removes}`;
       return option;
     }));
     const other = apps.find((app) => !app.running);
@@ -1082,7 +1085,10 @@ element("list-apps").addEventListener("click", (event) => action(event.currentTa
 bindForm("app-picker", async (form) => {
   const app = JSON.parse(element("app-choice").dataset.listed || "[]").find((item) => item.project === form.get("project"));
   if (!app) return;
-  if (!confirm(`Install ${app.name} ${app.version} and restart the controller?`)) return;
+  const running = statusInfo.appTitle || statusInfo.app;
+  const target = app.project === "controller" ? "the controller firmware with no app" : `${app.name} ${app.version}`;
+  const warning = running && !app.running ? `This removes ${running}. ` : "";
+  if (!confirm(`${warning}Install ${target} and restart the controller?`)) return;
   await api("/api/update/apps/install", "POST", { project: app.project });
   notice(`Installing ${app.name}. Reconnect after the controller restarts${app.running ? "" : ", then check the Layout page"}.`);
 });
