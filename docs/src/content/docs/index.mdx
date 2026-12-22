@@ -5,9 +5,6 @@ template: splash
 hero:
   title: Build the display. Shape what it shows.
   tagline: Build a modular split-flap display. Start with the parts, bring it to life with firmware, and make it your own with applications.
-  image:
-    file: ../../../../pcb/module-board/fab/images/split-flap-module-board-v0.3-3d.png
-    alt: KiCad 3D render of this project's module circuit board, showing the connectors and components.
   actions:
     - text: Explore the project
       link: guide/overview/
@@ -19,6 +16,9 @@ hero:
 ---
 
 import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import LandingFilm from '../../components/LandingFilm.astro';
+
+<LandingFilm />
 
 <p className="eyebrow">PARTS / BOARDS / CODE / APPLICATIONS</p>
 

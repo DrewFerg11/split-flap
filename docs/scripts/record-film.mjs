@@ -25,6 +25,9 @@ const scale = Number(arg('scale', '2'));
 const stills = arg('stills', '').split(',').filter(Boolean).map(Number);
 const port = Number(arg('port', '4417'));
 const vertical = process.argv.includes('--vertical'); // 1080 × 1920 for phones (rendered at --scale, then scaled to that)
+// --from, --to (seconds): only that stretch, so a film whose frames don't depend on each other (build) can be
+// rendered in parts at once and joined.
+const from = Number(arg('from', '0')), to = Number(arg('to', 'Infinity'));
 const fast = process.argv.includes('--fast');
 const shot = (page) => page.screenshot(fast ? { type: 'jpeg', quality: 92 } : { type: 'png' });
 const encoder = fast ? ['-c:v', 'h264_nvenc', '-preset', 'p5', '-rc', 'vbr', '-cq', '21', '-b:v', '0']
@@ -104,7 +107,7 @@ try {
     encoded.catch(() => {});
     ffmpeg.stdin.on('error', () => {}); // seen as encoded failing
     const started = Date.now();
-    for (let i = 0; i < frames; i++) {
+    for (let i = Math.round(from * fps); i < Math.min(frames, Math.round(to * fps)); i++) {
       await page.evaluate((n) => window.mxFilm.frame(n), i);
       if (!ffmpeg.stdin.write(await shot(page))) await Promise.race([once(ffmpeg.stdin, 'drain'), encoded]);
       if (i % fps === 0 || i === frames - 1) {

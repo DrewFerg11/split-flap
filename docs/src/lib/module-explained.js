@@ -622,10 +622,10 @@ export async function mountModule(root) {
   // to the league board's film (league-film.js).
   const film = new URLSearchParams(location.search).get('film');
   if (!wide && film !== null) {
-    const { startFilm } = await (film === 'league' ? import('./league-film.js') : import('./module-film.js'));
+    const { startFilm } = await (film === 'league' ? import('./league-film.js') : film === 'build' || film === 'landing' ? import('./build-film.js') : import('./module-film.js'));
     controls.enabled = false;
     window.mxFilm = await startFilm({
-      THREE, root, stageEl, camera, key, floor, parts,
+      THREE, renderer, root, stageEl, camera, key, rim, floor, parts,
       set(s) {
         if ('explode' in s) explode = s.explode;
         if ('alpha' in s) alpha = s.alpha;
@@ -641,7 +641,7 @@ export async function mountModule(root) {
       place: layout,
       draw: () => renderer.render(scene, camera),
       resize,
-    });
+    }, film);
   } else frame = requestAnimationFrame(tick);
 
   return () => {

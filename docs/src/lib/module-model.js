@@ -539,7 +539,7 @@ function buildWideFar(m) {
 }
 
 /** The end cap: closes the far end over the lugs, and its peg goes into drum-far's hub. */
-function buildEndCap(m, extra) {
+function buildEndCap(m, extra, withPeg = true) {
   const g = new THREE.Group();
   const { endCap: { z0, z1, pocketsTo, peg } } = WIDE;
   const add = (geometry) => g.add(mesh(geometry, m.enclosure));
@@ -547,8 +547,8 @@ function buildEndCap(m, extra) {
   add(prism(rect(-46.8, -39.25, 20.9, 32.9), z0, z0 + 1.25, [...POCKETS, BAY], 0.15));
   add(prism(OUTER, z0 + 1.25, z0 + 6.25, [...POCKETS, BAY]));
   add(prism(OUTER, z0 + 6.25, pocketsTo, POCKETS));
-  add(prism(OUTER, pocketsTo, z1, [], 0.15));
-  add(zCyl(peg.r, peg.z0, z0 + 0.5, 0, 32));
+  add(prism(OUTER, pocketsTo, z1, [], withPeg ? 0.15 : 0));
+  if (withPeg) add(zCyl(peg.r, peg.z0, z0 + 0.5, 0, 32));
   // Countersunk holes for the three tab screws, two in the top and one in the bottom, over the lugs.
   drill(g, TAB_SCREWS.map(([x, y, dir]) => ({ at: [x, y, 41 + extra + 4.5], axis: [0, dir, 0], sink: 3.0, sinkDepth: 1.7, bore: 1.7, depth: 4 })));
   return g;
@@ -1049,7 +1049,9 @@ function boardFaceGeometry(back) {
   return geometry;
 }
 
-function buildBoard(m) {
+// With `pieces`, each component is its own group, named by its reference, its place on the board in
+// userData.at (board-local), so a film can put them on one by one.
+function buildBoard(m, pieces = false) {
   // Board-local: u right, v up (KiCad y negated), w out of the parts face, mapped into the module so the
   // parts face the flaps and the J1 header sticks out through the motor wall's side.
   const g = new THREE.Group();
@@ -1066,10 +1068,11 @@ function buildBoard(m) {
     const face = new THREE.MeshStandardMaterial({ map: boardFace(back ? 'B' : 'F'), roughness: 0.42, metalness: 0 });
     inner.add(mesh(boardFaceGeometry(back), face, false));
   }
-  const bin = new Bin();
+  const all = new Bin();
   const place = (geometry, x, y, rot) => geometry.rotateZ((rot * Math.PI) / 180).translate(x, -y, 0);
   for (const [ref, kind, x, y, rot] of FOOTPRINTS) {
-    const p = PARTS[kind];
+    const p = PARTS[kind], bin = pieces ? new Bin() : all;
+    const own = (group) => { group.name = ref; group.userData.at = [x, -y, 0]; inner.add(group); };
     if (p) {
       const [l, w, h, mat, leads, pitch] = p;
       bin.add(m[mat], place(new THREE.BoxGeometry(l, w, h).translate(0, 0, h / 2 + (leads ? 0.1 : 0)), x, y, rot));
@@ -1106,17 +1109,17 @@ function buildBoard(m) {
           bin.add(m.gold, new THREE.BoxGeometry(0.64, 0.64, 1.6).translate(x, py, 0.8));
         }
       }
-      const connector = bin.build();
-      connector.name = ref;
-      inner.add(connector);
+      own(bin.build());
+      continue;
     } else if (kind === 'zh6' || kind === 'ph3') {
       const [l, w, h, n, pitch] = kind === 'zh6' ? [10.5, 3.5, 4.5, 6, 1.5] : [8, 4.5, 6, 3, 2];
       const cx = x + ((n - 1) * pitch) / 2;
       bin.add(m.jst, new THREE.BoxGeometry(l, w, h).translate(cx, -y, h / 2));
       for (let i = 0; i < n; i++) bin.add(m.hole, new THREE.PlaneGeometry(pitch * 0.6, w * 0.45).translate(x + i * pitch, -y - 0.3, h + 0.01));
     }
+    if (pieces) own(bin.build());
   }
-  inner.add(bin.build());
+  inner.add(all.build());
   return g;
 }
 
@@ -1191,7 +1194,7 @@ function buildWires(m) {
  * Build every part. Returns the root group (design coordinates mapped into the scene: x → toward the
  * viewer, y → up, z → to the left) and the parts by id.
  */
-export async function buildModule({ size = '33', faces, faceWidth, icons, iconScale, art } = {}) {
+export async function buildModule({ size = '33', faces, faceWidth, icons, iconScale, art, pieces, endCap } = {}) {
   const { extra } = SIZES[size];
   const m = makeMaterials();
   const root = new THREE.Group();
@@ -1212,7 +1215,7 @@ export async function buildModule({ size = '33', faces, faceWidth, icons, iconSc
     boardScrew: part('boardScrew', screws(m, [[[-47.96, BOARD_SCREW.y, BOARD_SCREW.z], [1, 0, 0]]], 8)),
     motor: part('motor', buildMotor(m)),
     hall: part('hall', buildHall(m)),
-    board: part('board', buildBoard(m)),
+    board: part('board', buildBoard(m, pieces)),
     cap: part('cap', buildCap(m)),
     // On a wide module the drum-flange's place is drum-near's (the disc with the magnet), and the drum's is
     // drum-far's; the drum-ring and the end cap are its own.
@@ -1232,6 +1235,13 @@ export async function buildModule({ size = '33', faces, faceWidth, icons, iconSc
     };
     parts.endCapScrews = part('endCapScrews', tabScrewsAt(TAB_SCREWS.filter(([, , dir]) => dir < 0)));
     parts.endCapScrewBottom = part('endCapScrewBottom', tabScrewsAt(TAB_SCREWS.filter(([, , dir]) => dir > 0)));
+  }
+  // `endCap`: a row of 33s closed at its far end by the same plate, without the peg (the motor shaft carries
+  // the 33's drum) and flush against the rim.
+  if (endCap && !extra) {
+    const reach = SIZES[200].extra, cap = buildEndCap(m, reach, false);
+    cap.position.z = 42 - (WIDE.endCap.z0 + 1.25);
+    parts.endCap = part('endCap', cap);
   }
   // Wall plate screws travel with the plate.
   parts.plate.add(screws(m, PLATE_SCREWS.map(([y, z]) => [[-48, y, z], [-1, 0, 0]]), 18, { wood: true }));

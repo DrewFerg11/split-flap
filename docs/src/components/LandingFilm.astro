@@ -1,0 +1,59 @@
+---
+// The home page's film: one module goes together from its parts, thirty-five more join it, and the board
+// turns through its messages, then comes apart to loop. Silent. Its own frames, made by
+// scripts/record-film.mjs --film landing. With reduced motion asked for, it stays a still of the board.
+const assets = import.meta.env.BASE_URL.replace(/\/?$/, '/') + 'assets/video/split-flap-loop';
+---
+
+<figure class="landing-film not-content" data-landing-film>
+  <video muted loop playsinline preload="none" width="1600" height="900"
+    poster={assets + '-start.jpg'} data-still={assets + '-board.jpg'}
+    aria-label="Animation: the parts of one split-flap module come together, more modules join to make a board of three rows of twelve, and it turns through departures, a date with the weather and a meeting, a wave of colour, and Build me today.">
+    <source src={assets + '-small.mp4'} type="video/mp4" media="(max-width: 50rem)" />
+    <source src={assets + '.mp4'} type="video/mp4" />
+  </video>
+  <button type="button" aria-label="Play the animation" hidden>
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor">
+      <path class="pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"></path>
+      <path class="play" d="M8 5v14l11-7z"></path>
+    </svg>
+  </button>
+</figure>
+
+<script>
+  for (const film of document.querySelectorAll<HTMLElement>('[data-landing-film]')) {
+    const video = film.querySelector('video')!, button = film.querySelector('button')!;
+    let wanted = !matchMedia('(prefers-reduced-motion: reduce)').matches; // paused by the reader stays paused
+    if (!wanted) video.poster = video.dataset.still!;
+    const show = () => {
+      film.toggleAttribute('data-playing', !video.paused);
+      button.setAttribute('aria-label', video.paused ? 'Play the animation' : 'Pause the animation');
+    };
+    const play = () => video.play().catch(show); // a browser may refuse to start it: the button still can
+    video.addEventListener('play', show);
+    video.addEventListener('pause', show);
+    button.hidden = false;
+    button.addEventListener('click', () => {
+      wanted = video.paused;
+      if (wanted) play(); else video.pause();
+    });
+    // Only while it is on screen.
+    new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && wanted) play(); else video.pause();
+    }, { threshold: 0.35 }).observe(film);
+    show();
+  }
+</script>
+
+<style>
+  .landing-film { position: relative; margin: 0 0 3rem; border-radius: 0.9rem; overflow: hidden; background: #161a21; line-height: 0; }
+  video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+  button {
+    position: absolute; right: 0.8rem; bottom: 0.8rem; display: grid; place-items: center; width: 2.4rem; height: 2.4rem;
+    border: 0; border-radius: 50%; color: #f3f5f8; background: rgba(10, 12, 16, 0.55); cursor: pointer;
+  }
+  button[hidden] { display: none; }
+  button:hover { background: rgba(10, 12, 16, 0.85); }
+  button:focus-visible { outline: 2px solid #ff9a1f; outline-offset: 2px; }
+  .landing-film[data-playing] .play, .landing-film:not([data-playing]) .pause { display: none; }
+</style>
