@@ -618,12 +618,14 @@ export async function mountModule(root) {
   updateReadout();
   describe(null);
   say('Assembled. Drag to turn the model; use the slider or Exploded to pull it apart.');
-  // ?film hands the 33 mm viewer to the film (module-film.js), which sets every frame itself.
-  if (!wide && new URLSearchParams(location.search).has('film')) {
-    const { startFilm } = await import('./module-film.js');
+  // ?film hands the 33 mm viewer to the film (module-film.js), which sets every frame itself; ?film=league
+  // to the league board's film (league-film.js).
+  const film = new URLSearchParams(location.search).get('film');
+  if (!wide && film !== null) {
+    const { startFilm } = await (film === 'league' ? import('./league-film.js') : film === 'build' || film === 'landing' ? import('./build-film.js') : import('./module-film.js'));
     controls.enabled = false;
     window.mxFilm = await startFilm({
-      THREE, root, stageEl, camera, key, floor, parts,
+      THREE, renderer, root, stageEl, camera, key, rim, floor, parts,
       set(s) {
         if ('explode' in s) explode = s.explode;
         if ('alpha' in s) alpha = s.alpha;
@@ -634,12 +636,12 @@ export async function mountModule(root) {
       },
       loadNext: async () => (next = await (nextLoading ||= loadNext())),
       // A module with the real character drum (blank, A–Z, 0–9, signs, colours), for the film's finale.
-      makeModule: async () => { const c = await buildModule({ size }); inEnclosureColour(c.materials); return c; },
+      makeModule: async (options = { size }) => { const c = await buildModule(options); inEnclosureColour(c.materials); return c; },
       model, scene, pose: poseDrum,
       place: layout,
       draw: () => renderer.render(scene, camera),
       resize,
-    });
+    }, film);
   } else frame = requestAnimationFrame(tick);
 
   return () => {

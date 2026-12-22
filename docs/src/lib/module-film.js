@@ -103,7 +103,7 @@ const CAPTIONS = [
   [33.2, 36.3, '5-pin header links module boards'],
 ];
 
-const STYLE = `
+export const STYLE = `
 html, body { overflow: hidden !important; }
 body * { visibility: hidden; }
 [data-film-stage], [data-film-stage] canvas, .mx-film-caption, .mx-film-caption * { visibility: visible; }
