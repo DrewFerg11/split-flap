@@ -11,7 +11,7 @@
 
 3D-printable split-flap modules, electronics, and firmware
 
-[![A wall of 27 split-flap modules spelling BUILD ME!: watch Split Flap - Inside the Module on YouTube](docs/public/assets/video/module-33-build-me.jpg)](https://youtu.be/mLrHYYWpPRA)
+[![The parts of one split-flap module come together, more modules join to make a board, and it turns through SPLIT FLAP, departures, a date with the weather and a meeting, a wave of colour, and BUILD ME TODAY](.github/assets/split-flap-loop.webp)](https://drewferg11.github.io/split-flap/)
 
 ▶ [Watch: Split Flap - Inside the Module](https://youtu.be/mLrHYYWpPRA) (54 s): one module taken apart, then a wall of 27
 
