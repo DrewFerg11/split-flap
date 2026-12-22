@@ -605,6 +605,24 @@ async function flapAtlas(set) {
   const size = (100 * capPx) / cap;
   // Names longer than the face allows are squeezed sideways only.
   const maxPx = face.maxWidth ? face.maxWidth * (CELL_W / (flap.z1 - flap.z0)) : Infinity;
+  // Symbol faces ('#name', drawn from set.icons' SVG) fill 70% of the face (set.iconScale), a wide one 94%;
+  // '|divider' is a bar above the split.
+  const pxX = CELL_W / (flap.z1 - flap.z0);
+  const icons = {};
+  await Promise.all([...new Set(items)].filter((item) => item.startsWith('#') && set.icons?.[item]).map(async (item) => {
+    const svg = set.icons[item];
+    const [, , vw, vh] = (svg.match(/viewBox="([^"]+)"/)?.[1] || '0 0 24 24').split(/\s+/).map(Number);
+    const img = new Image();
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg', `<svg xmlns="http://www.w3.org/2000/svg" width="${vw * 40}" height="${vh * 40}"`));
+    await img.decode();
+    const wide = /class="wide"/.test(svg);
+    const box = Math.min((set.iconScale || 0.7) * (flap.z1 - flap.z0), 0.7 * 2 * flap.length);
+    const w = wide ? 0.94 * (flap.z1 - flap.z0) : box * Math.min(1, vw / vh), h = wide ? (w * vh) / vw : box * Math.min(1, vh / vw);
+    icons[item] = { img, w: w * pxX, h: h * pxPerMm };
+  }));
+  // set.art: a face's printed outlines (mm across the face from its left edge, and up from the split),
+  // drawn in place of the text or icon; nested outlines alternate ink and flap (even-odd).
+  const art = set.art || {};
   const draw = (i, item, back) => {
     const x = (i % COLS) * CELL_W, y = Math.floor(i / COLS) * CELL_H;
     const layout = faceLayout(back);
@@ -620,7 +638,20 @@ async function flapAtlas(set) {
       const [v0, v1] = layout.colour;
       ctx.fillStyle = COLOURS[item.slice(2)];
       ctx.fillRect(x, rowY(v1), CELL_W, rowY(v0) - rowY(v1));
-    } else if (item) {
+    } else if (art[item]) {
+      ctx.fillStyle = '#f1eee6';
+      ctx.beginPath();
+      for (const c of art[item]) c.forEach(([px, py], j) => ctx[j ? 'lineTo' : 'moveTo'](x + px * pxX, rowY(layout.split) - py * pxPerMm));
+      ctx.fill('evenodd');
+    } else if (icons[item]) {
+      const { img, w, h } = icons[item];
+      ctx.drawImage(img, x + (CELL_W - w) / 2, rowY(layout.split) - h / 2, w, h);
+    } else if (item === '|divider') {
+      // As printed: a bar 10 mm thick centred on the split, edge to edge across the face.
+      ctx.fillStyle = '#f1eee6';
+      const h = 10 * pxPerMm;
+      ctx.fillRect(x, rowY(layout.split) - h / 2, CELL_W, h);
+    } else if (item && !item.startsWith('#') && item !== '@open') {
       ctx.fillStyle = '#f1eee6';
       ctx.font = size + 'px "League Gothic", "Arial Narrow", sans-serif';
       ctx.textAlign = 'center';
@@ -1160,7 +1191,7 @@ function buildWires(m) {
  * Build every part. Returns the root group (design coordinates mapped into the scene: x → toward the
  * viewer, y → up, z → to the left) and the parts by id.
  */
-export async function buildModule({ size = '33', faces } = {}) {
+export async function buildModule({ size = '33', faces, faceWidth, icons, iconScale, art } = {}) {
   const { extra } = SIZES[size];
   const m = makeMaterials();
   const root = new THREE.Group();
@@ -1208,7 +1239,9 @@ export async function buildModule({ size = '33', faces } = {}) {
   const spin = extra ? buildWideFar(m) : buildDrum(m);
   // `faces` (52 texts, flap 0 first) replaces what the size's flaps normally show.
   const set = extra ? FLAP_SETS.wide : FLAP_SETS[33];
-  const flaps = await buildFlaps(m, faces ? { ...set, items: faces } : set);
+  // `faceWidth` (mm) squeezes longer faces sideways to fit, as on the league board's two-digit flaps.
+  const face = faceWidth ? { ...set.face, maxWidth: faceWidth } : set.face;
+  const flaps = await buildFlaps(m, faces ? { ...set, items: faces, face, icons, iconScale, art } : set);
   parts.rotor.add(spin, flaps);
   const flangeSpin = parts.drumFlange.children[0];
   const ringSpin = parts.drumRing?.children[0] || null;

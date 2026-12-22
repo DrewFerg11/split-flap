@@ -5,14 +5,16 @@
 //   npm run film -- --out C:/Videos/module-33.mp4            (3840 × 2160, 60 fps)
 //   npm run film -- --out stills/module.mp4 --stills 5,12,30   (PNGs at those seconds, no video)
 //   --vertical renders the tall cut for phones (1080 × 1920, wall of 4 rows by 5).
-//   --scale 1 renders 1920 × 1080, faster. --port uses a preview already running there (e.g. 4402).
+//   --film league --rows 21 renders the league board film (2, 3 or 21 rows).
+//   --scale 1 renders 1920 × 1080, faster. --fast is for previews: JPEG frames and the GPU's encoder (NVENC);
+//   without it, frames are PNG and x264 encodes at its slow preset, for the masters. --port uses a preview already running there (e.g. 4402).
 //
 // Needs Google Chrome and ffmpeg on the PATH.
 import { chromium } from 'playwright-core';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -23,7 +25,17 @@ const scale = Number(arg('scale', '2'));
 const stills = arg('stills', '').split(',').filter(Boolean).map(Number);
 const port = Number(arg('port', '4417'));
 const vertical = process.argv.includes('--vertical'); // 1080 × 1920 for phones (rendered at --scale, then scaled to that)
-const url = `http://localhost:${port}/split-flap/guide/module/?film${vertical ? '&vertical' : ''}`;
+const fast = process.argv.includes('--fast');
+const shot = (page) => page.screenshot(fast ? { type: 'jpeg', quality: 92 } : { type: 'png' });
+const encoder = fast ? ['-c:v', 'h264_nvenc', '-preset', 'p5', '-rc', 'vbr', '-cq', '21', '-b:v', '0']
+  : ['-c:v', 'libx264', '-preset', 'slow', '-crf', '15'];
+// --film league --rows 2|3|21: the league board film (src/lib/league-film.js) instead of the module film.
+const film = arg('film', '');
+const rows = arg('rows', '');
+// --art <file.json>: the printed digit flaps' outlines, served to the league film at film-art/digits.json so
+// its digit flaps look as printed; without it, the film draws text and the demo's icons.
+const art = arg('art', '');
+const url = `http://localhost:${port}/split-flap/guide/module/?film${film ? '=' + film : ''}${rows ? '&rows=' + rows : ''}${vertical ? '&vertical' : ''}${process.argv.includes('--clean') ? '&clean' : ''}${arg('cam', '') ? '&cam=' + arg('cam', '') : ''}`; // --clean: no captions; --cam az,el,lo,hi,zoom,fov: a fixed camera (league film)
 
 // Astro runs one preview per project: use one already serving on --port (left running), or start one and
 // stop it, with everything it started, when done. On POSIX it leads its own process group, so the whole
@@ -53,12 +65,18 @@ try {
   browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11'] });
   const page = await browser.newPage({ viewport: vertical ? { width: 1080, height: 1920 } : { width: 1920, height: 1080 }, deviceScaleFactor: scale });
   page.on('pageerror', (e) => console.error('page error:', e.message));
+  if (art) await readFile(resolve(art)); // a wrong --art path stops here, not after a long render without it
+  await page.route('**/film-art/digits.json', async (route) => {
+    try { await route.fulfill({ body: await readFile(resolve(art)), contentType: 'application/json' }); } catch { await route.fulfill({ status: 404 }); }
+  });
   await page.goto(url);
   // Bring the viewer near the screen so it mounts (it loads lazily). Plain DOM scrolling: film mode hides the
   // page around the stage, so a visibility-checked scroll could wait on a hidden element.
   await page.evaluate(() => document.querySelector('[data-module-explained][data-size="33"]')?.scrollIntoView());
   await page.waitForFunction(() => window.mxFilm?.ready, null, { timeout: 180_000 });
-  const { frames, fps } = await page.evaluate(() => ({ frames: window.mxFilm.frames, fps: window.mxFilm.fps }));
+  const { frames, fps, chapters } = await page.evaluate(() => ({ frames: window.mxFilm.frames, fps: window.mxFilm.fps, chapters: window.mxFilm.chapters }));
+  // Chapters (the league film), for the video's description.
+  for (const c of chapters || []) console.log(`${Math.floor(c.at / 60)}:${String(Math.floor(c.at % 60)).padStart(2, '0')} ${c.title}`);
   await mkdir(dirname(out), { recursive: true });
 
   if (stills.length) {
@@ -74,8 +92,8 @@ try {
       }
     }
   } else {
-    ffmpeg = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'png', '-framerate', String(fps), '-i', '-',
-      ...(vertical ? ['-vf', 'scale=1080:1920:flags=lanczos'] : []), '-c:v', 'libx264', '-preset', 'slow', '-crf', '15', '-pix_fmt', 'yuv420p', '-r', String(fps), '-movflags', '+faststart', '-f', 'mp4', partial],
+    ffmpeg = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', fast ? 'mjpeg' : 'png', '-framerate', String(fps), '-i', '-',
+      ...(vertical ? ['-vf', 'scale=1080:1920:flags=lanczos'] : []), ...encoder, '-pix_fmt', 'yuv420p', '-r', String(fps), '-movflags', '+faststart', '-f', 'mp4', partial],
     { stdio: ['pipe', 'inherit', 'inherit'] });
     // Its completion and errors are handled from the start: a missing ffmpeg or a closed pipe rejects
     // encoded instead of being thrown as unhandled.
@@ -88,7 +106,7 @@ try {
     const started = Date.now();
     for (let i = 0; i < frames; i++) {
       await page.evaluate((n) => window.mxFilm.frame(n), i);
-      if (!ffmpeg.stdin.write(await page.screenshot({ type: 'png' }))) await Promise.race([once(ffmpeg.stdin, 'drain'), encoded]);
+      if (!ffmpeg.stdin.write(await shot(page))) await Promise.race([once(ffmpeg.stdin, 'drain'), encoded]);
       if (i % fps === 0 || i === frames - 1) {
         const left = ((Date.now() - started) / (i + 1)) * (frames - i - 1) / 1000;
         process.stdout.write(`\rframe ${i + 1} of ${frames}, about ${Math.ceil(left / 60)} min left   `);
