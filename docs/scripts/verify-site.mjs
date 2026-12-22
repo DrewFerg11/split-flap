@@ -29,6 +29,9 @@ for (const path of html) {
     const canonical = content.match(/<link\b[^>]*rel="canonical"[^>]*href="([^"]+)"/)?.[1];
     assert.equal(canonical, pageUrl.href, name + ': wrong canonical URL');
   }
+  const shared = content.match(/<meta\b[^>]*property="og:image"[^>]*content="([^"]+)"/)?.[1];
+  assert(shared?.startsWith(site.href), name + ': link preview picture must be a full address on this site');
+  assert(existsSync(resolve(output, shared.slice(site.href.length))), name + ': missing link preview picture');
   for (const match of content.matchAll(/<(a|link|script|img|source|iframe)\b[^>]*>/g)) {
     const tag = match[1];
     const markup = match[0];

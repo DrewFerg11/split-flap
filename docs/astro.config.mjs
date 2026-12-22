@@ -18,6 +18,7 @@ export default defineConfig({
       title: 'Split-flap',
       description: 'Build a modular split-flap display: printable parts, custom electronics, firmware, and applications.',
       favicon: '/favicon.svg',
+      logo: { src: './src/assets/sf-icon.svg', alt: '' },
       disable404Route: true,
       customCss: ['./src/styles/extra.css'],
       social: [
@@ -26,6 +27,12 @@ export default defineConfig({
       ],
       head: [
         { tag: 'link', attrs: { rel: 'stylesheet', href: base + 'assets/fonts/fonts.css' } },
+        { tag: 'link', attrs: { rel: 'apple-touch-icon', href: base + 'assets/brand/apple-touch-icon.png' } },
+        // The picture shown when a page is shared; link previews need its full address.
+        { tag: 'meta', attrs: { property: 'og:image', content: new URL(base + 'assets/brand/link-preview.jpg', buildUrl).href } },
+        { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
+        { tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
+        { tag: 'meta', attrs: { property: 'og:image:alt', content: 'A three-row split-flap board showing SPLIT FLAP' } },
         ...(preview ? [{ tag: /** @type {'meta'} */ ('meta'), attrs: { name: 'robots', content: 'noindex, nofollow' } }] : []),
         // Visit counts for the published site only; previews would double-count pages.
         ...(preview ? [] : [{
