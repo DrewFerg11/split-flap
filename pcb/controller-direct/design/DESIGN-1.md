@@ -605,9 +605,11 @@ Settled through the design reviews, so they aren't re-opened without new informa
 
 ## 17. Before ordering
 
-* ~~JLC placement preview~~ **done 2026-12-17:** pin 1, polarity and tab checked on every polarised part (U1, U2, U3,
+* ~~JLC placement preview~~ **done 2026-12-23,** after a correction: Q1 and Q2 (TO-252) were turned 180° with their
+  leads on the tab pad, which the 2026-12-17 check missed. `jlc_cpl.py` now turns and centres them, and the preview
+  with the new CPL shows both on their pads. Everything else as checked on 2026-12-17: pin 1, polarity and tab checked on every polarised part (U1, U2, U3,
   Q1–Q5, D1–D4, D6, DZ1), and RS1, F1–F5 seen lying across their lands (two-ended, so a 180° turn changes
-  nothing; RS1's Kelvin taps are board copper), with the current `jlc_cpl.py`; no correction needed. Check again after any re-upload. The U1,
+  nothing; RS1's Kelvin taps are board copper), with no correction needed. Check again after any re-upload. The U1,
   C2 and C3 names were moved beside their parts after the preview (silk only).
 * ~~Copper audit~~ **done 2026-12-17:** narrowest copper on each power path (copper eroded until the path's pads
   separate): jack → F5 2.4 mm, F5 → Q1 → RS1 ~4 mm, RS1 → Q2 2.3 mm, bus 3.5 mm (the fuse pads, 1.12 mm wide, are the
