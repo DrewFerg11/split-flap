@@ -113,6 +113,24 @@ void appendEscaped(String &html, const char *text) {
   }
 }
 
+// Every page of the setup hotspot starts with this. It has no internet and no other files: one black page,
+// in the look of the controller's own web page.
+constexpr char PORTAL_HEAD[] PROGMEM =
+    "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width'>"
+    "<title>Split-flap setup</title><style>"
+    ":root{color-scheme:dark;background:#000;color:#d6d6d6;font:16px/1.5 system-ui,sans-serif}*{box-sizing:border-box}"
+    "body{max-width:30rem;margin:0 auto;padding:1.5rem 1rem 3rem}"
+    "h1{margin:0 0 1.2rem;color:#fff;font-size:1.7rem;line-height:1.1;letter-spacing:-.02em}"
+    "form{padding:1.2rem;border-radius:4px;background:#161616}form+form{padding:1rem 0;background:none}p{margin:0 0 1.1rem}"
+    "label{display:block;color:#fff;font-weight:600}"
+    "input{display:block;width:100%;margin-top:.35rem;padding:.6rem .7rem;border:1px solid #5a5a5a;border-radius:4px;"
+    "background:#000;color:#fff;font:inherit}"
+    "button{padding:.55rem 1rem;border:1px solid #fff;border-radius:4px;background:#fff;color:#000;font:inherit;font-weight:600}"
+    "form+form button{border-color:#5a5a5a;background:none;color:#fff}"
+    ":focus-visible{outline:2px solid #7d9cc9;outline-offset:2px}"
+    ".note{padding:.7rem 1rem;border-radius:4px;background:#e2b754;color:#0a0a0a;font-weight:600}</style>"
+    "<h1>Split-flap setup</h1>";
+
 class Service {
  public:
   void run();
@@ -212,10 +230,9 @@ bool Service::onPortalInterface() {
 
 void Service::showPortal() {
   if (!onPortalInterface()) return;
-  String html(F("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
-                "<title>Split-flap setup</title><h1>Split-flap setup</h1>"));
-  if (provision == Provision::failed) html += F("<p>Could not join or save that network. Check the settings and try again.</p>");
-  if (pending) html += F("<p>Trying the network. The controller will restart if the settings are saved.</p>");
+  String html(FPSTR(PORTAL_HEAD));
+  if (provision == Provision::failed) html += F("<p class=note>Could not join or save that network. Check the settings and try again.</p>");
+  if (pending) html += F("<p class=note>Trying the network. The controller will restart if the settings are saved.</p>");
   html += F("<form method=post action=/save><p><label>Network <input name=ssid list=networks maxlength=32 required></label>"
             "<datalist id=networks>");
   const int count = WiFi.scanComplete();
@@ -260,8 +277,8 @@ void Service::submitPortal() {
   token = 0;
   pending = rebootOnSave = true;
   provision = Provision::joining;
-  server.send(200, "text/html; charset=utf-8",
-              "<meta http-equiv=refresh content='3;url=/'><p>Trying the network. The controller restarts after saving.</p>");
+  server.send(200, "text/html; charset=utf-8", String(FPSTR(PORTAL_HEAD)) +
+              F("<meta http-equiv=refresh content='3;url=/'><p>Trying the network. The controller restarts after saving.</p>"));
   startJoin(candidate);
 }
 

@@ -99,7 +99,7 @@ a placement can't be placed (check its ENUM wiring); the check then waits twice 
 10 minutes, until the bus is quiet again.
 
 The Modules page lists modules in board order (row, then column; modules without a cell after them).
-The **Cycle** panel on the Modules page is a bench test: it homes every module, then steps them all together
+The **Flap cycle test** panel on the Modules page is a bench test: it homes every module, then steps them all together
 by the chosen number of flaps, with the chosen pause after each step, until **Stop cycle** or **Stop all**,
 or a module stops short. The app stays paused afterwards. The console's `* cycle [n]` still steps one flap
 a second for n flaps.
@@ -317,7 +317,15 @@ Keep a backup of `board.json` and any other files before uploading an image.
 The editable web assets are in `web/`. Regenerate the deterministic gzip copies after editing from
 the controller directory, then rebuild the firmware:
 
-    for file in index.html style.css app.js; do gzip -9n -c "web/$file" > "data/$file.gz"; done
+    for file in web/*; do gzip -9n -c "$file" > "data/$(basename "$file").gz"; done
+
+A new file also needs an entry in `web_assets.py` and in `asset()` in `web.cpp`. The two fonts, League
+Gothic and Archivo, are under the SIL Open Font License; the licence texts are in
+[`docs/public/assets/fonts`](../../docs/public/assets/fonts).
+
+The page is black, with a button for a light page that each browser remembers. The App page draws the
+display as it stands: every cell of the layout with the flap its module last reported. Cells whose module
+isn't answering or isn't homed are hatched.
 
 ### JSON API
 

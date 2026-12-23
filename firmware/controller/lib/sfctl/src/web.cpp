@@ -157,9 +157,14 @@ void complete(uint32_t id, JsonDocument &message) {
   if (slot.id == id) slot = {id, true, std::move(body)};
 }
 
+// The server has seven sockets, and a browser holds up to six open for later requests: one open page would keep
+// everybody else waiting. Ask it to close each when the answer is in; only the event stream stays open.
+void releaseSocket(httpd_req_t *request) { httpd_resp_set_hdr(request, "Connection", "close"); }
+
 esp_err_t json(httpd_req_t *request, const String &body, const char *status = "200 OK") {
   httpd_resp_set_status(request, status);
   httpd_resp_set_type(request, "application/json");
+  releaseSocket(request);
   httpd_resp_set_hdr(request, "Cache-Control", "no-store");
   return httpd_resp_send(request, body.c_str(), body.length());
 }
@@ -458,6 +463,18 @@ esp_err_t asset(httpd_req_t *request, const char *path) {
   } else if (!strcmp(path, "/app.js")) {
     file = "/app.js";
     type = "text/javascript";
+  } else if (!strcmp(path, "/theme.js")) {
+    file = "/theme.js";
+    type = "text/javascript";
+  } else if (!strcmp(path, "/icon.svg")) {
+    file = "/icon.svg";
+    type = "image/svg+xml";
+  } else if (!strcmp(path, "/archivo.woff2")) {
+    file = "/archivo.woff2";
+    type = "font/woff2";
+  } else if (!strcmp(path, "/league-gothic.woff2")) {
+    file = "/league-gothic.woff2";
+    type = "font/woff2";
   }
   if (!file) return error(request, "Not found", "404 Not Found");
   size_t size = 0;
@@ -471,6 +488,9 @@ esp_err_t asset(httpd_req_t *request, const char *path) {
 
   httpd_resp_set_type(request, type);
   if (built || String(content.name()).endsWith(".gz")) httpd_resp_set_hdr(request, "Content-Encoding", "gzip");
+  releaseSocket(request);
+  // The fonts and the icon rarely change: a browser keeps them for a day instead of asking on every visit.
+  if (strstr(file, ".woff2") || strstr(file, ".svg")) httpd_resp_set_hdr(request, "Cache-Control", "max-age=86400");
   httpd_resp_set_hdr(request, "X-Content-Type-Options", "nosniff");
   httpd_resp_set_hdr(request, "Content-Security-Policy",
                       "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'");

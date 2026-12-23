@@ -4,16 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Split-flap controller</title>
+  <link rel="icon" href="/icon.svg">
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
 </head>
 <body>
   <header>
     <div class="identity">
-      <h1>Split-flap controller</h1>
-      <p id="connection" role="status">Connecting to the controller…</p>
+      <img src="/icon.svg" alt="">
+      <div>
+        <h1>Split-flap controller</h1>
+        <p id="connection" role="status">Connecting to the controller…</p>
+      </div>
     </div>
     <label id="unlock" hidden>Admin password <input id="admin-password" type="password" autocomplete="current-password"></label>
+    <button id="theme" type="button" aria-label="Light page"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1"></path></svg></button>
   </header>
   <nav aria-label="Controller">
     <a href="#status">Status</a><a href="#app" id="app-link" hidden>App</a><a href="#modules">Modules</a><a href="#layout">Layout</a>
@@ -45,12 +51,6 @@
         <h2>Modules</h2>
         <div class="actions"><button id="update-outdated" hidden>Update outdated</button><button id="place" title="Give every module on the ENUM chain an address, including ones plugged in since the last time, and home the new ones">Find modules</button><button id="scan" class="secondary" title="Ping the modules that already have an address">Refresh</button><button id="home-all">Home all</button></div>
       </div>
-      <form id="cycle-form" class="panel fields">
-        <label>Flaps per step <input name="step" type="number" min="1" max="51" value="1" required></label>
-        <label>Seconds between steps <input name="interval" type="number" min="0" max="600" step="0.1" value="1" required></label>
-        <div class="actions"><button type="submit" id="cycle-start">Start cycle</button><button type="button" id="cycle-stop">Stop cycle</button></div>
-        <small id="cycle-state">Homes every module, then steps them all together until stopped. The app is paused while it runs.</small>
-      </form>
       <p id="restart-note" class="panel" hidden>Cell assignment saved. <button id="restart" type="button">Restart controller</button> to apply it to the display.</p>
       <div class="table-wrap">
         <table id="module-table">
@@ -92,6 +92,15 @@
           <button type="submit">Upload</button>
         </form>
       </div>
+      <details class="panel">
+      <summary>Flap cycle test</summary>
+      <form id="cycle-form" class="fields">
+        <label>Flaps per step <input name="step" type="number" min="1" max="51" value="1" required></label>
+        <label>Seconds between steps <input name="interval" type="number" min="0" max="600" step="0.1" value="1" required></label>
+        <div class="actions"><button type="submit" id="cycle-start">Start cycle</button><button type="button" id="cycle-stop">Stop cycle</button></div>
+        <small id="cycle-state">Homes every module, then steps them all together until stopped. The app is paused while it runs.</small>
+      </form>
+      </details>
       <details class="panel">
         <summary>Advanced</summary>
         <form id="module-advanced" class="fields">
@@ -142,8 +151,13 @@
     <section id="app" hidden>
       <h2 id="app-title">App</h2>
       <p id="app-status" class="status-line" hidden></p>
-      <div class="panel toolbar"><strong>Display</strong><div id="display-controls" class="toolbar"></div></div>
-      <div id="app-controls"></div>
+      <div class="overview">
+        <div id="live" hidden><div id="live-board" role="img"></div><p id="live-note"></p></div>
+        <div class="controls">
+          <div class="panel toolbar"><strong>Display</strong><div id="display-controls" class="toolbar"></div></div>
+          <div id="app-controls"></div>
+        </div>
+      </div>
       <details id="app-log" class="panel" hidden>
         <summary>Match log</summary>
         <p><small>What the app saw change in each game (half, score, cards) and from which feed, newest first. Kept in memory: the last 100 lines, cleared by a restart.</small></p>
