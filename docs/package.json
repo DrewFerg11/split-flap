@@ -20,10 +20,10 @@
     "prebuild": "node scripts/prepare-flaps.mjs && node scripts/fetch-votes.mjs"
   },
   "dependencies": {
-    "@astrojs/markdown-remark": "7.3.6",
-    "@astrojs/mdx": "8.1.6",
-    "@astrojs/starlight": "0.42.10",
-    "astro": "7.4.7",
+    "@astrojs/markdown-remark": "7.4.0",
+    "@astrojs/mdx": "8.2.0",
+    "@astrojs/starlight": "0.43.3",
+    "astro": "7.5.2",
     "esp-web-tools": "10.5.2",
     "three": "0.187.0",
     "three-bvh-csg": "0.0.19",
@@ -32,6 +32,6 @@
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "playwright-core": "1.66.1",
-    "typescript": "6.0.3"
+    "typescript": "7.1.2"
   }
 }
