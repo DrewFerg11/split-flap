@@ -28,8 +28,8 @@ enum Cmd : uint8_t {
   C_HOME,       // run forward to the hall edge
   C_FLAP,       // u8 flap: go forward to that flap (needs home)
   C_DRIVE,      // i8 pct: open loop, -100..100 (0 = stop)
-  C_MOVE,       // i32 counts: forward by a count
-  C_REV,        // i16 n: forward n drum revolutions
+  C_MOVE,       // i32 counts: forward by a count (leaves the brake lead alone)
+  C_REV,        // i16 n: forward n drum revolutions (leaves the brake lead alone)
   C_SET,        // SetMsg
   C_GET,        // -> int32 settings[K_COUNT]
   C_ZERO,       // zero the encoder count (forgets home)
@@ -91,7 +91,7 @@ static const char *const KEY_NAMES[K_COUNT] = {
 static const char *const KEY_HELP[K_COUNT] = {
   "encoder counts per drum rev", "flaps on the drum", "move duty %", "slow-zone duty %", "homing duty %",
   "ms to ramp slow->fast", "counts to ramp fast->slow", "counts of slow zone before target",
-  "brake lead, counts before target", "learn lead from each move (0/1)", "counts from hall edge to flap 0",
+  "brake lead, counts before target", "learn lead from each flap move (0/1)", "counts from hall edge to flap 0",
   "flap after homing (-1 = none)", "flip motor direction (0/1)", "ms with no counts = stall",
   "jam current, sensed mA = about I x duty (0 = off)",
 };

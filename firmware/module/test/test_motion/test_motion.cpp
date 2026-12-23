@@ -159,6 +159,13 @@ static void test_test_verdict() {
   TEST_ASSERT_EQUAL(T_SAMESIGN, testVerdict(-500, -480));
 }
 
+static void test_count_move_lead() {
+  TEST_ASSERT_EQUAL(10, countMoveLead(60, 20));    // a short nudge: brake half way
+  TEST_ASSERT_EQUAL(8, countMoveLead(8, 20));
+  TEST_ASSERT_EQUAL(60, countMoveLead(60, 10856)); // a long move: the learned lead
+  TEST_ASSERT_EQUAL(0, countMoveLead(60, 1));
+}
+
 static void test_learn_lead() {
   TEST_ASSERT_EQUAL(8, learnLead(8, 0));
   TEST_ASSERT_EQUAL(8, learnLead(8, 2));
@@ -230,6 +237,7 @@ int main() {
   RUN_TEST(test_ramp_up);
   RUN_TEST(test_move_duty);
   RUN_TEST(test_test_verdict);
+  RUN_TEST(test_count_move_lead);
   RUN_TEST(test_learn_lead);
   RUN_TEST(test_extend16);
   RUN_TEST(test_equivalent_to_legacy);

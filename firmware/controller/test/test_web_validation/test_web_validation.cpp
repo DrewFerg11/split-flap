@@ -23,6 +23,16 @@ static void test_address_routes_stop_at_controller_limit() {
   TEST_ASSERT_EQUAL(Action::invalid, parseAction("home/extra"));
 }
 
+static void test_nudges_are_forward_and_at_most_one_turn() {
+  TEST_ASSERT_EQUAL(Action::nudge, parseAction("nudge"));
+  JsonDocument body;
+  TEST_ASSERT_FALSE(deserializeJson(body, R"({"ok":20,"turn":10856,"over":10857,"zero":0,"back":-20,"part":2.5,"text":"20"})"));
+  TEST_ASSERT_EQUAL_INT32(20, nudgeCounts(body["ok"], 10856));
+  TEST_ASSERT_EQUAL_INT32(10856, nudgeCounts(body["turn"], 10856));
+  for (const char *key : {"over", "zero", "back", "part", "text", "missing"})
+    TEST_ASSERT_EQUAL_INT32_MESSAGE(0, nudgeCounts(body[key], 10856), key);
+}
+
 static void test_sparse_settings_require_known_integral_keys() {
   JsonDocument config;
   int32_t values[K_COUNT]{};
@@ -74,6 +84,7 @@ static void test_backup_remaps_observed_uids_and_preserves_unmapped_address() {
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_address_routes_stop_at_controller_limit);
+  RUN_TEST(test_nudges_are_forward_and_at_most_one_turn);
   RUN_TEST(test_sparse_settings_require_known_integral_keys);
   RUN_TEST(test_backup_accepts_legacy_integral_values);
   RUN_TEST(test_backup_remaps_observed_uids_and_preserves_unmapped_address);
