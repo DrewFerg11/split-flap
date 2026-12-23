@@ -14,6 +14,10 @@ FILES = (  # served path, content type, source under data/
     ("/index.html", "text/html; charset=utf-8", "index.html.gz"),
     ("/style.css", "text/css", "style.css.gz"),
     ("/app.js", "text/javascript", "app.js.gz"),
+    ("/theme.js", "text/javascript", "theme.js.gz"),
+    ("/icon.svg", "image/svg+xml", "icon.svg.gz"),
+    ("/archivo.woff2", "font/woff2", "archivo.woff2.gz"),
+    ("/league-gothic.woff2", "font/woff2", "league-gothic.woff2.gz"),
 )
 
 

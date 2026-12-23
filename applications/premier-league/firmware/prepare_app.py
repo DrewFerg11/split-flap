@@ -12,5 +12,5 @@ subprocess.run([sys.executable, str(project / "generate_drums.py"), "--check"], 
 data = Path(env.subst("$PROJECT_DATA_DIR"))
 data.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(project / "board.json", data / "board.json")
-for filename in ("index.html.gz", "style.css.gz", "app.js.gz"):
-    shutil.copyfile(controller / "data" / filename, data / filename)
+for source in sorted((controller / "data").glob("*.gz")):
+    shutil.copyfile(source, data / source.name)
