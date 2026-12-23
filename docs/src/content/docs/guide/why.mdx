@@ -3,6 +3,9 @@ title: Why this project
 description: How this split-flap project started, what it does well, and where it asks more of you.
 ---
 
+import WhyFigure from '../../../components/WhyFigure.astro';
+import WhyPicture from '../../../components/WhyPicture.astro';
+
 ## How it started
 
 I wanted to build a Premier League table out of split-flaps. Kind of a weird goal, but I really
@@ -47,11 +50,15 @@ Modules come in more than one width. A **33 mm** module shows a single digit or 
 module shows a whole word, a name or an icon on one drum. More widths are on the way. Every width uses
 the same motor, board and wiring.
 
+<WhyFigure kind="widths" />
+
 ### Layouts that fit your information
 
 Because widths can be mixed, a display can follow the shape of what it shows: narrow modules for
 times and numbers, wide ones for names, words or symbols. A departures board, a scoreboard or a
 family calendar can each look the way it should, rather than as a grid of identical characters.
+
+<WhyFigure kind="layouts" />
 
 ### A motor that knows where it is
 
@@ -59,6 +66,8 @@ Each module uses a small gear motor with a built-in encoder, which counts the dr
 turns. A magnet marks the starting point once per turn. In my testing, it lands on the right flap so
 reliably that accuracy has stopped being something I worry about. If a drum gets stuck, the module
 stops and reports it.
+
+<WhyFigure kind="motor" />
 
 Plenty of displays run well on small stepper motors. I couldn't get mine to land on the right flap
 reliably, and that's why this design uses an encoder motor.
@@ -72,10 +81,14 @@ Mini are designed and will be ordered soon.
 - **Direct** (designed): fits in the display's end cap and runs up to 48 modules from one 12 V adapter.
 - **Rail** (built and tested): for wall-sized displays with many rows and a separate power supply.
 
+<WhyFigure kind="controllers" />
+
 ### Modules set themselves up
 
 There's nothing to configure on each module: no switches to set and no buttons to press in
 order. Plug the modules together, and the controller finds each one and knows where it sits in the row.
+
+<WhyFigure kind="numbering" />
 
 ### Updates, apps and smart-home control
 
@@ -85,6 +98,8 @@ apps that keep the display up to date on their own, starting with a live Premier
 can try a layout in the [browser demo](../../demo/) and plan the parts and power supply with the
 [board planner](../planner/) before you build anything.
 
+<WhyFigure kind="updates" />
+
 ## What it asks of you
 
 ### Some motor noise
@@ -92,10 +107,14 @@ can try a layout in the [browser demo](../../demo/) and plan the parts and power
 The gear motors make a soft whir while they turn, which can blend with the flap sound. It comes mostly
 from the motor's gearbox, and quieting it is on the list.
 
+<WhyPicture kind="noise" />
+
 ### A higher cost per module
 
 An encoder gear motor costs more than a small stepper, and each module has its own circuit board.
 Bulk orders bring the board price down, and the motors often go on sale if you can wait for a good deal.
+
+<WhyPicture kind="cost" />
 
 ### Circuit boards made by a fab
 
@@ -103,11 +122,15 @@ The boards use small surface-mount parts, so they're designed to be made and ass
 service such as JLCPCB, straight from the files here. Ordering them is easy; soldering them by hand
 isn't. Each module board needs a one-time flash with an inexpensive programmer before it goes in.
 
+<WhyPicture kind="fab" />
+
 ### Still in progress
 
 The boards are early versions, and **the module print files aren't published yet**, so you can't
 build a module from this repository today. Follow along on
 [GitHub](https://github.com/DrewFerg11/split-flap) or [Discord](https://discord.gg/Bp3BUVTgJx).
+
+<WhyPicture kind="progress" />
 
 ### Free to build, not to sell
 
@@ -115,6 +138,8 @@ You can build it, change it and share it for free, and pay a fab or print servic
 for your own display ([CC BY-NC-SA 4.0 with extra
 permissions](https://github.com/DrewFerg11/split-flap/blob/main/LICENSE.md)). Selling kits, parts or
 finished displays, or using one in a business, needs permission first.
+
+<WhyPicture kind="licence" />
 
 ## Where to next
 

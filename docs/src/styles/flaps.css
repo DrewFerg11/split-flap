@@ -1,0 +1,15 @@
+/* One split flap, sized by --w (a narrow module's width). src/lib/night-board.js turns them.
+   :where() keeps these weaker than a page's own flap rules, whichever file loads last. */
+:where(.nb-flap) { position: relative; display: block; height: calc(var(--w) * 1.36); border-radius: calc(var(--w) * 0.05); perspective: calc(var(--w) * 7);
+  color: var(--sf-ink); font-family: 'League Gothic', sans-serif; box-shadow: inset 0 1px #ffffff1c; background: var(--sf-flap-face); }
+:where(.nb-flap)::after { content: ''; position: absolute; z-index: 3; inset-inline: 0; top: 50%; height: max(1px, calc(var(--w) * 0.02)); background: #000; }
+.nb-face { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; white-space: pre;
+  font-size: calc(var(--w) * 1.24 * var(--k, 1)); line-height: 1; letter-spacing: 0.02em; }
+.nb-half { position: absolute; inset-inline: 0; height: 50%; overflow: hidden; background: #171717; }
+.nb-half > .nb-face { height: 200%; inset: 0 0 auto; }
+.nb-half.nb-bottom, .nb-half.nb-back { background: #181818; }
+.nb-bottom { top: 50%; z-index: 1; border-radius: 0 0 calc(var(--w) * 0.05) calc(var(--w) * 0.05); }
+.nb-bottom > .nb-face, .nb-back > .nb-face { top: -100%; }
+.nb-leaf { position: absolute; z-index: 2; inset: 0 0 50%; transform-origin: bottom; transform-style: preserve-3d; }
+.nb-leaf .nb-half { height: 100%; top: 0; backface-visibility: hidden; background: #242424; }
+.nb-leaf .nb-back { transform: rotateX(180deg); }

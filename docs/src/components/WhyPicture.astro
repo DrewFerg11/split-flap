@@ -1,0 +1,108 @@
+---
+// Small still pictures for the Why page's plainer points, next to the moving ones in WhyFigure.astro.
+import '../styles/flaps.css';
+import { Image } from 'astro:assets';
+import { wideScale } from '../lib/night-board.js';
+import { fits } from '../lib/why-figures.js';
+
+interface Props { kind: 'noise' | 'cost' | 'fab' | 'progress' | 'licence' }
+const { kind } = Astro.props;
+const label = {
+  noise: 'While a module turns there is a low, steady whir from the motor and a taller click for each flap. Once it stops, it is silent.',
+  cost: 'Each module needs one encoder gear motor, one circuit board and a set of printed parts. The motor and the board are what cost more.',
+  fab: 'Three steps: send the files to a board maker, the boards arrive with their parts fitted, then flash each one once.',
+  progress: 'The boards are in testing, the firmware is a release candidate and the print files are not out yet.',
+  licence: 'You are free to build, change and share. To sell, ask first.',
+}[kind];
+
+// Noise: a whir while the drum turns, with a click at each of eight flaps, then nothing.
+const whir = Array.from({ length: 141 }, (_, i) => `${i ? 'L' : 'M'}${20 + i * 2} ${(60 + Math.sin(i * 1.9) * 5 * Math.min(1, i / 6, (140 - i) / 6)).toFixed(1)}`).join('');
+const clicks = Array.from({ length: 8 }, (_, i) => 42 + i * 34);
+const render = Object.entries(import.meta.glob<{ default: ImageMetadata }>('../../../pcb/module-board/fab/images/*-3d.png', { eager: true })).sort().at(-1)![1].default;
+const rows = {
+  progress: [['BOARDS', 'IN TESTING', 'yellow'], ['FIRMWARE', 'CANDIDATE', 'yellow'], ['PRINT FILES', 'NOT YET', 'red']],
+  licence: [['BUILD IT', 'FREE', 'green'], ['CHANGE IT', 'FREE', 'green'], ['SHARE IT', 'FREE', 'green'], ['SELL IT', 'ASK FIRST', 'yellow']],
+}[kind as string];
+---
+
+<figure class="wf not-content">
+  <div class="wf-stage" role="img" aria-label={label}>
+    {rows && (
+      <div class="wp-board">
+        {rows.map(([what, state, colour]) => (
+          <div>
+            <span class="nb-flap wp-six"><span class="nb-face" style={'--k:' + wideScale(what, fits(6))}>{what}</span></span>
+            <span class="nb-flap wp-six"><span class="nb-face" style={'--k:' + wideScale(state, fits(6))}>{state}</span></span>
+            <span class="nb-flap" style={`background:var(--sf-${colour})`}></span>
+          </div>
+        ))}
+      </div>
+    )}
+    {kind === 'noise' && (
+      <>
+      <svg class="wp-noise" viewBox="16 22 412 76">
+        <path d="M20 60H424" class="quiet" />
+        <path d={whir} class="whir" />
+        {clicks.map((x) => <path d={`M${x} 60v-32M${x} 60v32M${x + 3} 60v-18M${x + 3} 60v18M${x + 6} 60v-8M${x + 6} 60v8`} class="click" />)}
+      </svg>
+      <div class="wp-ends"><p>Turning: a soft whir, and the flaps</p><p>Stopped: silent</p></div>
+      </>
+    )}
+    {kind === 'cost' && (
+      <div class="wp-sum">
+        <div class="more">
+          <svg viewBox="0 0 90 60"><path d="M8 20h34v20H8zM42 16h18v28H42zM60 27h22v6H60zM4 24h4v12H4zM42 23h18M42 30h18M42 37h18M14 20v20" /></svg>
+          <p class="wf-dim">Encoder motor</p>
+        </div>
+        <b aria-hidden="true">+</b>
+        <div class="more">
+          <svg viewBox="0 0 90 60"><path d="M24 6h42v48H24zM16 11h8v16h-8zM66 13h8M66 19h8M66 25h8M36 24h15v13H36zM32 27h4M32 32h4M51 27h4M51 32h4M33 45h10v5H33zM49 45h12v5H49z" /></svg>
+          <p class="wf-dim">Circuit board</p>
+        </div>
+        <b aria-hidden="true">+</b>
+        <div>
+          <svg viewBox="0 0 90 60"><path d="M30 4h30v24H30zM30 32h30v24H30zM26 24v12M64 24v12M22 30h8M60 30h8" /></svg>
+          <p class="wf-dim">Printed parts</p>
+        </div>
+        <p class="wp-each">In every module. The first two are where the extra cost is.</p>
+      </div>
+    )}
+    {kind === 'fab' && (
+      <ol class="wp-steps">
+        <li><div><svg viewBox="0 0 90 60"><path d="M27 5h24l12 12v38H27zM51 5v12h12M45 25v18M37 36l8 8 8-8" /></svg></div><p class="wf-dim">1. Send the files</p><p>To a PCB service</p></li>
+        <li><div><Image src={render} alt="" width={420} /></div><p class="wf-dim">2. Boards arrive</p><p>With their parts fitted</p></li>
+        <li><div><svg viewBox="0 0 90 60"><path d="M8 22h26v16H8zM2 26h6v8H2zM34 26h14M34 30h14M34 34h14M48 10h32v40H48zM58 24h12v12H58z" /></svg></div><p class="wf-dim">3. Flash each once</p><p>With a small programmer</p></li>
+      </ol>
+    )}
+  </div>
+</figure>
+
+<style>
+  svg { fill: none; stroke: var(--sl-color-gray-2); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+
+  .wp-board { --w: min(2.9rem, calc((100cqw - 36px) / 13)); display: grid; gap: 3px; justify-content: center; }
+  .wp-board > div { display: flex; gap: 3px; }
+  .wp-board .nb-flap { width: var(--w); }
+  .wp-board .wp-six { width: calc(var(--w) * 6 + 15px); }
+
+  .wp-noise { display: block; width: 100%; max-width: 38rem; margin-inline: auto; }
+  .wp-noise .quiet { stroke: var(--sl-color-gray-4); stroke-width: 1.2; }
+  .wp-noise .whir { stroke: var(--section); stroke-width: 1.6; }
+  .wp-noise .click { stroke: var(--sl-color-white); stroke-width: 1.8; }
+  .wp-ends { display: flex; justify-content: space-between; gap: 1.5rem; max-width: 38rem; margin: 0.75rem auto 0; }
+  .wp-ends p:last-child { text-align: end; }
+
+  .wp-sum { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; gap: 0.6rem; max-width: 34rem; margin-inline: auto; text-align: center; }
+  .wp-sum svg { width: 100%; max-width: 8rem; margin-inline: auto; }
+  .wp-sum .more svg { stroke: var(--section); }
+  /* The area's yellow is too faint for thin lines on the light page. */
+  :global([data-theme='light']) .wp-sum .more svg, :global([data-theme='light']) .wp-noise .whir { stroke: #a4761a; }
+  .wp-sum b { font-size: 1.6rem; color: var(--sl-color-gray-3); }
+  .wp-each { grid-column: 1 / -1; }
+
+  .wp-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin: 0; padding: 0; list-style: none; }
+  .wp-steps li > div { display: grid; place-items: center; height: 8.5rem; border-radius: 3px; background: var(--sl-color-bg); overflow: hidden; }
+  .wp-steps svg { width: min(7rem, 80%); }
+  .wp-steps :global(img) { width: 100%; height: 100%; object-fit: cover; }
+  @container (max-width: 26rem) { .wp-steps li > div { height: 6rem; } }
+</style>
