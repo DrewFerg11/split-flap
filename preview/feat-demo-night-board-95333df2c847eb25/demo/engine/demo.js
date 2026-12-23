@@ -9,6 +9,9 @@ const el = (tag, className, text) => {
   return node;
 };
 
+// The options this file acts on itself, whatever the app: they go on the line under the board.
+const BOARD_OPTIONS = ['zoom', 'anim', 'marks'];
+
 export async function mountDemo(root, app) {
   const drums = Object.fromEntries(Object.entries(app.drums).map(([id, drum]) => [id, createDrum(id, drum)]));
   const metrics = await createTextMetrics(app.typography);
@@ -140,7 +143,7 @@ export async function mountDemo(root, app) {
   const showBoard = () => {
     const box = boardSpace.getBoundingClientRect();
     if (Math.min(box.bottom, innerHeight) - Math.max(box.top, 0) < Math.min(box.height, innerHeight) / 2) {
-      boardColumn.scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth', block: 'start' });
+      boardColumn.scrollIntoView({ block: 'start' });   // at once: some phone browsers drop a smooth scroll
     }
   };
   const buttons = [];
@@ -188,7 +191,7 @@ export async function mountDemo(root, app) {
       set.append(button);
       optionButtons.push(button);
     }
-    (['zoom', 'anim', 'marks'].includes(option.id) ? tools : options).append(group);
+    (BOARD_OPTIONS.includes(option.id) ? tools : options).append(group);
   }
   for (const box of [typed, options]) if (!box.children.length) box.remove();
 

@@ -14,7 +14,7 @@
 .sf-lede { max-width: 70ch; color: var(--sl-color-gray-2); }
 .sf-stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem 3rem; align-items: start; margin-top: 2rem; }
 .sf-wide { grid-template-columns: minmax(0, 1fr); row-gap: 2.5rem; }
-.sf-boardcol { scroll-margin-top: 5rem; }
+.sf-boardcol { scroll-margin-top: 0.75rem; }
 .sf-boardcol { min-width: 0; }
 .sf-boardspace { display: flex; justify-content: center; }
 .sf-panel { min-width: 0; display: grid; gap: 1.75rem; }
