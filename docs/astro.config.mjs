@@ -39,7 +39,7 @@ export default defineConfig({
         { tag: 'meta', attrs: { property: 'og:image', content: new URL(base + 'assets/brand/link-preview.jpg', buildUrl).href } },
         { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
         { tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
-        { tag: 'meta', attrs: { property: 'og:image:alt', content: 'A three-row split-flap board showing SPLIT FLAP' } },
+        { tag: 'meta', attrs: { property: 'og:image:alt', content: 'SPLIT FLAP on split flaps, over the four parts of the project: hardware, boards, firmware and apps' } },
         ...(preview ? [{ tag: /** @type {'meta'} */ ('meta'), attrs: { name: 'robots', content: 'noindex, nofollow' } }] : []),
         // Visit counts for the published site only; previews would double-count pages.
         ...(preview ? [] : [{
