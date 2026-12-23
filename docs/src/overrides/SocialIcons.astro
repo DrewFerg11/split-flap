@@ -1,0 +1,18 @@
+---
+// The header's right side: the site's parts as plain links, then the GitHub and Discord icons.
+import Default from '@astrojs/starlight/components/SocialIcons.astro';
+import { PROJECT, SECTIONS, sectionOf } from '../lib/sections.js';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const here = sectionOf(Astro.url.pathname.slice(base.length));
+---
+
+{[...SECTIONS, PROJECT].map((s) => <a class="part" href={base + s.href} aria-current={here === s ? 'true' : undefined}>{s.title}</a>)}
+<Default />
+
+<style>
+  .part { display: none; color: var(--sl-color-gray-2); font-size: 0.93rem; font-weight: 600; text-decoration: none; padding-block: 0.3rem; border-bottom: 2px solid transparent; }
+  .part:hover { color: var(--sl-color-white); }
+  .part[aria-current] { color: var(--sl-color-white); border-color: var(--section); }
+  @media (min-width: 72rem) { .part { display: block; } }
+</style>

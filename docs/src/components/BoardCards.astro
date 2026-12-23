@@ -1,0 +1,48 @@
+---
+// The project's circuit boards. Each picture is the newest render committed with the board's fab files.
+import { Image } from 'astro:assets';
+
+const renders = import.meta.glob<{ default: ImageMetadata }>('../../../pcb/*/fab/images/*-3d.png', { eager: true });
+const render = (folder: string) => Object.entries(renders).filter(([path]) => path.includes('/pcb/' + folder + '/')).sort().at(-1)![1].default;
+const repo = 'https://github.com/DrewFerg11/split-flap/';
+const { only } = Astro.props as { only: 'module' | 'controllers' };
+const boards = [
+  { folder: 'module-board', name: 'Module board', state: 'built', status: 'Built, on the test bench', text: 'One in every module. It drives the motor, reads the encoder and the magnet sensor, and passes power and data to the next module.', release: 'pcb/module-board/v0.3' },
+  { folder: 'controller-mini', name: 'Mini', state: 'future', status: 'Designed, not ordered', text: 'The smallest: up to 12 modules on one chain, for a clock or a desk display.' },
+  { folder: 'controller-direct', name: 'Direct', state: 'future', status: 'Designed, not ordered', text: 'Up to 48 of the 33 mm modules from one 12 V adapter, such as a message board of three rows of fifteen.' },
+  { folder: 'controller-rail', name: 'Rail', state: 'built', status: 'Built, on the test bench', text: 'For wall-sized displays with many rows and a separate power supply.', release: 'pcb/controller/v0.1' },
+].filter((b) => (b.folder === 'module-board') === (only === 'module'));
+---
+
+<ul class:list={['bc not-content', only]}>
+  {boards.map((b) => (
+    <li>
+      <Image src={render(b.folder)} alt={'The ' + b.name + (only === 'module' ? '' : ' controller board') + ', drawn in 3D'} width={760} />
+      <div>
+        <h3>{b.name}</h3>
+        <p class="state"><i class={b.state}></i>{b.status}</p>
+        <p>{b.text}</p>
+        <p class="links">
+          <a href={repo + 'tree/main/pcb/' + b.folder}>Design files</a>
+          {b.release && <a href={repo + 'releases/tag/' + b.release}>Release {b.release.split('/').at(-1)}</a>}
+        </p>
+      </div>
+    </li>
+  ))}
+</ul>
+
+<style>
+  .bc { display: grid; gap: 0.5rem; margin: 1.5rem 0; padding: 0; list-style: none; }
+  .bc.controllers { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+  li { display: flex; flex-direction: column; border-radius: 4px; background: var(--sf-card); overflow: hidden; }
+  li > :global(img) { width: 100%; height: 13rem; object-fit: cover; }
+  li > div { padding: 1.1rem 1.25rem 1.25rem; }
+  h3 { font: 400 2.1rem/1 'League Gothic', sans-serif; letter-spacing: 0.025em; text-transform: uppercase; color: var(--sl-color-white); }
+  p { margin-top: 0.6rem; color: var(--sl-color-gray-2); line-height: 1.55; }
+  .state { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; font-weight: 600; color: var(--sl-color-white); }
+  .state i { width: 0.6rem; height: 0.85rem; border-radius: 2px; background: #6e6e6e; }
+  .state .built { background: var(--sf-green); }
+  .links { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; }
+  .links a { color: var(--sl-color-white); font-weight: 600; text-decoration-color: var(--section); text-decoration-thickness: 2px; text-underline-offset: 0.22em; }
+  @media (min-width: 40rem) { .module li { flex-direction: row; } .module li > :global(img) { width: 45%; height: auto; } .module li > div { padding: 1.25rem; } }
+</style>

@@ -11,22 +11,21 @@ rows; rows combine into a display.
 
 | Part | What it contains | Source |
 |---|---|---|
-| Hardware | Printed modules and physical assemblies | [hardware/](https://github.com/DrewFerg11/split-flap/tree/main/hardware) |
-| Electronics | Module boards and fabrication packages | [pcb/](https://github.com/DrewFerg11/split-flap/tree/main/pcb) |
-| Firmware | Module software, the shared bus protocol, and later the controller | [firmware/](https://github.com/DrewFerg11/split-flap/tree/main/firmware) |
-| Applications | League-specific flap sets, layouts, and display modes | [applications/](https://github.com/DrewFerg11/split-flap/tree/main/applications) |
+| [Hardware](../module/) | Printed modules and physical assemblies | [hardware/](https://github.com/DrewFerg11/split-flap/tree/main/hardware) |
+| [Boards](../boards/) | Module and controller boards, with fabrication packages | [pcb/](https://github.com/DrewFerg11/split-flap/tree/main/pcb) |
+| [Firmware](../firmware/) | Module and controller software, and the bus protocol they share | [firmware/](https://github.com/DrewFerg11/split-flap/tree/main/firmware) |
+| [Apps](../../demo/) | Flap sets, layouts, and display modes for each display | [applications/](https://github.com/DrewFerg11/split-flap/tree/main/applications) |
 
-The electronics and firmware coordinate modules over an RS-485 bus. Applications
+The boards and firmware coordinate modules over an RS-485 bus. Apps
 decide what the display shows, using the flaps actually installed on each drum.
 
 ## Pick a place to start
 
-- **Explore the layouts:** [display demos](../../demo/) will use sample data
-  to show what each application can do.
-- **Work on the software:** see [firmware](../firmware/) and the build instructions
-  in the source repository.
-- **Follow a physical build:** browse the hardware and PCB files above.
-  Detailed assembly guides will be added as the designs develop.
+- **See how it works:** [look inside a module](../module/), then
+  [watch one go together](../assemble/).
+- **Try a layout:** the [demos](../../demo/) run in your browser with sample data.
+- **Work out your own:** [plan a board](../planner/) counts the modules, power and flaps.
+- **Set up a controller:** [install the firmware](../firmware/) from Chrome or Edge.
 
 ## Releases and contributions
 

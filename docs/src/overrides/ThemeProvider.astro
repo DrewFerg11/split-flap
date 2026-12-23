@@ -1,0 +1,8 @@
+---
+// Black unless the reader has picked the light page. This runs before the page is drawn, so it never flashes.
+---
+
+<script is:inline>
+  document.documentElement.dataset.theme =
+    typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme') === 'light' ? 'light' : 'dark';
+</script>

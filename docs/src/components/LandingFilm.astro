@@ -46,14 +46,17 @@ const assets = import.meta.env.BASE_URL.replace(/\/?$/, '/') + 'assets/video/spl
 </script>
 
 <style>
-  .landing-film { position: relative; margin: 0 0 3rem; border-radius: 0.9rem; overflow: hidden; background: #161a21; line-height: 0; }
+  .landing-film { position: relative; margin: 0; border-radius: 4px; overflow: hidden; background: #0a0b0d; line-height: 0; }
   video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+  /* On the black page the film's edges fade into it. */
+  :global(:root[data-theme='dark']) .landing-film::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 5rem 2.5rem #000; pointer-events: none; }
   button {
+    z-index: 1;
     position: absolute; right: 0.8rem; bottom: 0.8rem; display: grid; place-items: center; width: 2.4rem; height: 2.4rem;
     border: 0; border-radius: 50%; color: #f3f5f8; background: rgba(10, 12, 16, 0.55); cursor: pointer;
   }
   button[hidden] { display: none; }
   button:hover { background: rgba(10, 12, 16, 0.85); }
-  button:focus-visible { outline: 2px solid #ff9a1f; outline-offset: 2px; }
+  button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   .landing-film[data-playing] .play, .landing-film:not([data-playing]) .pause { display: none; }
 </style>

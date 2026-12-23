@@ -1,0 +1,32 @@
+---
+// The home page's first screen: the film, the headline and its buttons, then the board that is the menu.
+import { LinkButton } from '@astrojs/starlight/components';
+import LandingFilm from '../components/LandingFilm.astro';
+import NightBoard from '../components/NightBoard.astro';
+
+const { data } = Astro.locals.starlightRoute.entry;
+const { title = data.title, tagline, actions = [] } = data.hero || {};
+---
+
+<div class="home-hero">
+  <LandingFilm />
+  <div class="home-hero-copy">
+    <div>
+      <h1 id="_top" data-page-title>{title}</h1>
+      <p>{tagline}</p>
+    </div>
+    <div class="home-hero-actions">
+      {actions.map(({ link, text, variant }) => <LinkButton href={link} variant={variant}>{text}</LinkButton>)}
+    </div>
+  </div>
+  <NightBoard />
+</div>
+
+<style>
+  .home-hero { padding-bottom: 2.5rem; }
+  .home-hero-copy { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 1.5rem 3rem; margin-block: 1.5rem 3.5rem; }
+  .home-hero-copy > div:first-child { flex: 1 1 24rem; }
+  h1 { font-size: clamp(2.1rem, 4.4vw, 3.4rem); font-weight: 800; line-height: 1; letter-spacing: -0.045em; color: var(--sl-color-white); text-wrap: balance; }
+  p { max-width: 38rem; margin-top: 1rem; font-size: 1.05rem; color: var(--sl-color-gray-2); }
+  .home-hero-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+</style>

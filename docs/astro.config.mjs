@@ -21,6 +21,13 @@ export default defineConfig({
       logo: { src: './src/assets/sf-icon.svg', alt: '' },
       disable404Route: true,
       customCss: ['./src/styles/extra.css'],
+      components: {
+        Hero: './src/overrides/Hero.astro',
+        PageTitle: './src/overrides/PageTitle.astro',
+        SocialIcons: './src/overrides/SocialIcons.astro',
+        ThemeProvider: './src/overrides/ThemeProvider.astro',
+        ThemeSelect: './src/overrides/ThemeSelect.astro',
+      },
       social: [
         { icon: 'github', label: 'GitHub', href: 'https://github.com/DrewFerg11/split-flap' },
         { icon: 'discord', label: 'Discord', href: 'https://discord.gg/Bp3BUVTgJx' },
@@ -41,20 +48,32 @@ export default defineConfig({
         }]),
       ],
       sidebar: [
-        { label: 'The project', slug: 'guide/overview' },
-        { label: 'Why this project', slug: 'guide/why' },
-        { label: 'Inside a module', slug: 'guide/module' },
-        { label: 'Display demos', slug: 'demo' },
-        // Starlight adds Astro's base to sidebar links; prefixing base here would duplicate it.
-        { label: 'Premier League demo', link: '/demo/premier-league/' },
+        // The same areas, in the same order, as the home board (src/lib/sections.js).
         {
-          label: 'Build',
+          label: 'Project',
           items: [
+            { label: 'The project', slug: 'guide/overview' },
+            { label: 'Why this project', slug: 'guide/why' },
+          ],
+        },
+        {
+          label: 'Hardware',
+          items: [
+            { label: 'Inside a module', slug: 'guide/module' },
             { label: 'Assemble a module', slug: 'guide/assemble' },
             { label: 'Plan a board', slug: 'guide/planner' },
           ],
         },
-        { label: 'Firmware', slug: 'guide/firmware' },
+        { label: 'Boards', items: [{ label: 'Module and controllers', slug: 'guide/boards' }] },
+        { label: 'Firmware', items: [{ label: 'Install the firmware', slug: 'guide/firmware' }] },
+        {
+          label: 'Apps',
+          items: [
+            { label: 'All demos', slug: 'demo' },
+            // Starlight adds Astro's base to sidebar links; prefixing base here would duplicate it.
+            { label: 'Premier League', link: '/demo/premier-league/' },
+          ],
+        },
       ],
     }),
     mdx(),
