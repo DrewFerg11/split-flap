@@ -191,9 +191,13 @@ export async function startFilm(rig, cut = 'build') {
       o.position.set(x, y, z); o.lookAt(0, 0, 0); room.add(o);
     };
     box(9, 3, 0, 8, 2, 7); box(2.2, 9, -8, 1.5, 4, 5); box(1.6, 9, 8, 1, 2.5, 6); box(8, 1.2, 0, 2, -8, 3); box(9, 5, -5, 5, 8, 2.6); box(4, 7, 9, 0, 6, 1.2);
+    // Against black, the parts' edges need light of their own: tall strips behind them on both sides, a long
+    // one below, and a broad dim one in front for the flat faces.
+    box(2.5, 10, -8, 0, -5, 11); box(2.5, 10, 8, 0, -5, 11); box(12, 1.5, 0, -7, -5, 7); box(10, 6, 0, -1, 10, 0.75);
     studio = pmrem.fromScene(room, 0.03).texture;
-    rig.rim.intensity = 1.6;
-    stageEl.style.background = 'radial-gradient(105% 90% at 50% 42%, #454c59 0%, #22272f 52%, #0d0f13 100%)';
+    rig.rim.intensity = 2.6; rig.rim.color.set('#ffffff');
+    // Nearly black, and black at the frame's edges, so the film sits in the site's black page.
+    stageEl.style.background = 'radial-gradient(closest-side, #1c1c1c 0%, #131313 45%, #000 100%)';
   }
   const finish = (materials) => {
     if (!black) return;
