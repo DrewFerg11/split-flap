@@ -103,5 +103,10 @@
 
 /* The home page is as wide as its board. */
 :root:has(.home-hero) { --sl-content-width: 74rem; }
+/* On a phone the light button is in the menu. Pages with no menu (home, demos) keep it in the header. */
+@media (max-width: 49.99rem) {
+  :root:not([data-has-sidebar]) .header .right-group { display: flex; }
+  :root:not([data-has-sidebar]) .header .right-group .social-icons { display: none; }
+}
 /* Nothing follows the header's icons, so their dividing line goes. */
 .header .social-icons::after { display: none; }

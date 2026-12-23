@@ -31,34 +31,53 @@ export async function mountDemo(root, app) {
   root.replaceChildren();
   root.style.setProperty('--sf-flap-font', '"' + metrics.family + '"');
   const lede = el('p', 'sf-lede', app.description);
+  // The board comes first. A tall board has its controls beside it, a wide one below it.
+  const rowWidth = (row) => row.modules.reduce((sum, spec) => sum + app.layout.types[spec.type].width + (spec.gap || 0), 0);
+  const wide = Math.max(...app.layout.rows.map(rowWidth)) > 1.25 * app.layout.rows.length * app.layout.rowHeight;
+  const stage = el('div', 'sf-stage' + (wide ? ' sf-wide' : ''));
+  const boardColumn = el('div', 'sf-boardcol');
+  const boardSpace = el('div', 'sf-boardspace');
+  const tools = el('div', 'sf-tools');   // how the board is drawn: size, motion, markers
+  tools.setAttribute('role', 'group');
+  tools.setAttribute('aria-label', 'Board options');
+  boardColumn.append(boardSpace, tools);
+  const panel = el('div', 'sf-panel');
+  const now = el('div', 'sf-now');
   const controls = el('div', 'sf-controls');
   controls.setAttribute('role', 'group');
   controls.setAttribute('aria-label', 'Display views and options');
+  panel.append(now, controls);
+  stage.append(boardColumn, panel);
+  const typed = el('div', 'sf-options');
+  controls.append(typed);
   const groups = {};
   for (const [id, label] of app.groups) {
     const group = el('div', 'sf-control-group');
     group.append(el('span', 'sf-control-label', label));
+    const set = el('div', 'sf-buttons');
+    group.append(set);
     controls.append(group);
-    groups[id] = group;
+    groups[id] = set;
   }
   const options = el('div', 'sf-options');
   controls.append(options);
-  const main = el('div', 'sf-main');
-  const boardColumn = el('div', 'sf-boardcol');
-  const side = el('div', 'sf-side');
-  const card = (title) => {
-    const node = el('section', 'sf-card');
-    node.append(el('h2', '', title));
-    side.append(node);
+  // Everything about the flaps themselves is folded away under the board.
+  const reference = el('section', 'sf-more');
+  reference.append(el('h2', '', 'Behind the board'));
+  const card = (title, note = '') => {
+    const node = el('details', 'sf-card');
+    const summary = el('summary', '', title);
+    if (note) summary.append(el('span', 'sf-stat', note));
+    node.append(summary);
+    reference.append(node);
     return node;
   };
-  const viewCard = card('View');
-  const viewTitle = el('h3');
+  const viewTitle = el('h2');
   const caption = el('p');
   const stats = el('p', 'sf-stat');
   stats.setAttribute('role', 'status');
   stats.setAttribute('aria-live', 'polite');
-  viewCard.append(viewTitle, caption, stats);
+  now.append(viewTitle, caption, stats);
   const neededCard = card('Flaps this view needs');
   const needed = el('div');
   neededCard.append(needed);
@@ -97,12 +116,8 @@ export async function mountDemo(root, app) {
   [...squeezed].sort((a, b) => a[1] - b[1]).forEach(([text, ratio]) =>
     squeezeList.append(el('li', '', text + ' · ' + Math.round(ratio * 100) + '%')));
   squeezeCard.append(squeezeList);
-  main.append(boardColumn, side);
-  const reference = el('section', 'sf-sets');
-  reference.append(el('h2', '', 'Drum reference'));
+  if (!squeezed.size) squeezeCard.remove();
   for (const [id, drum] of Object.entries(drums)) {
-    const group = el('section');
-    group.append(el('h3', '', drum.label + ' · ' + drum.flaps.length + ' flaps'));
     const grid = el('div', 'sf-setgrid');
     const spec = app.layout.rows.flatMap((row) => row.modules).find((module) => module.drum === id);
     if (!spec) continue;
@@ -115,20 +130,26 @@ export async function mountDemo(root, app) {
       cell.append(renderFlap(item, type, { reference: true }));
       grid.append(cell);
     });
-    group.append(grid);
-    reference.append(group);
+    card(drum.label + ' drum', drum.flaps.length + ' flaps').append(grid);
   }
-  root.append(lede, controls, main, reference);
-  const board = createBoard(boardColumn, app.layout, drums, renderFlap, app.stepMs || 35);
+  root.append(lede, stage, reference);
+  const board = createBoard(boardSpace, app.layout, drums, renderFlap, app.stepMs || 35);
   let generation = 0;
   let timer;
+  // On a phone the buttons are below a tall board: choosing a view brings the board back into sight.
+  const showBoard = () => {
+    const box = boardSpace.getBoundingClientRect();
+    if (Math.min(box.bottom, innerHeight) - Math.max(box.top, 0) < Math.min(box.height, innerHeight) / 2) {
+      boardColumn.scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth', block: 'start' });
+    }
+  };
   const buttons = [];
   const optionButtons = [];
   for (const [id, view] of Object.entries(views)) {
     const button = el('button', '', view.label);
     button.type = 'button';
     button.dataset.view = id;
-    button.addEventListener('click', () => { state.view = id; save(); render(); });
+    button.addEventListener('click', () => { state.view = id; save(); render(); showBoard(); });
     groups[view.g].append(button);
     buttons.push(button);
   }
@@ -153,20 +174,23 @@ export async function mountDemo(root, app) {
         typing = setTimeout(render, 350);
       });
       group.append(input);
-      options.append(group);
+      typed.append(group);
       continue;
     }
+    const set = el('div', 'sf-buttons');
+    group.append(set);
     for (const [value, label] of option.values) {
       const button = el('button', '', label);
       button.type = 'button';
       button.dataset.option = option.id;
       button.dataset.value = value;
       button.addEventListener('click', () => { state[option.id] = value; save(); render(); });
-      group.append(button);
+      set.append(button);
       optionButtons.push(button);
     }
-    options.append(group);
+    (['zoom', 'anim', 'marks'].includes(option.id) ? tools : options).append(group);
   }
+  for (const box of [typed, options]) if (!box.children.length) box.remove();
 
   function requirements(model, prepared) {
     needed.replaceChildren();
