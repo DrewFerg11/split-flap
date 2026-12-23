@@ -483,7 +483,9 @@ Settled through the design reviews, so they aren't re-opened without new informa
 
 ## 15. Open questions and before ordering
 
-1. JLC preview, with the placements overlaid on the pads: every part's rotation on this board is new except U2, U5,
+1. ~~JLC preview~~ **done 2026-12-23,** after a correction: U3 sat 3.6 mm and J2 1.4 mm off their pads, so
+   `jlc_cpl.py` now centres them; the points below all pass with the new CPL. Check again after any re-upload.
+   With the placements overlaid on the pads: every part's rotation on this board is new except U2, U5,
    D5 (`jlc_cpl.py`). Check U1 pin 1 (north-east), U4 pin 1 (south-east, after its 180° turn), the polarised diodes **D2 and D4** (cathode
    left), **D3** (LED, cathode up, towards the module), U3's antenna end (left), J1 and J2 facing right, J3's wire
    entry up, SW1 and

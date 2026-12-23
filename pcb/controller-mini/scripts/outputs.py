@@ -92,7 +92,7 @@ for fp in b.GetFootprints():
     groups[key].append((ref, fp.GetValue()))
     pos = fp.GetPosition()
     # only a through-hole part is centred on its pads: U3's thermal vias and J2's shell pegs are plated holes too,
-    # but those parts are SMD and JLC places them by their origin
+    # but those parts are SMD and get their centre from jlc_cpl.JLC_OFFSET
     tht = bool(fp.GetAttributes() & pcbnew.FP_THROUGH_HOLE)
     pads = [(pcbnew.ToMM(q.GetPosition().x), pcbnew.ToMM(q.GetPosition().y), tht and q.GetAttribute() == pcbnew.PAD_ATTRIB_PTH)
             for q in fp.Pads() if q.GetNumber()]
