@@ -2,8 +2,9 @@
 // reach the next one; wide flaps carry a whole word and get there in one turn.
 const LETTERS = ' ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
-/** Letters on a wide flap shrink once the word is longer than it can hold at full height. */
-export const wideScale = (text) => Math.min(1, 10.5 / Math.max(1, text.length)).toFixed(3);
+/** Letters on a wide flap shrink once the word is longer than it can hold at full height (`fits`, in letters:
+ *  a 200 mm flap by default, or the number in the flap's data-wide). */
+export const wideScale = (text, fits = 10.5) => Math.min(1, fits / Math.max(1, text.length)).toFixed(3);
 
 function half(text, scale, side) {
   const el = document.createElement('span');
@@ -17,10 +18,10 @@ function half(text, scale, side) {
 }
 
 /** One turn: the top half falls, showing the next flap's bottom half on its back. */
-function turn(flap, text, ms) {
+export function turn(flap, text, ms) {
   const face = flap.querySelector(':scope > .nb-face');
   const old = face.textContent, oldScale = face.style.getPropertyValue('--k') || 1;
-  const scale = flap.dataset.wide === undefined ? 1 : wideScale(text);
+  const scale = flap.dataset.wide === undefined ? 1 : wideScale(text, Number(flap.dataset.wide) || undefined);
   const bottom = half(old, oldScale, 'bottom');
   const leaf = document.createElement('span');
   leaf.className = 'nb-leaf';
