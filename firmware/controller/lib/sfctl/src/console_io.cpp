@@ -9,7 +9,8 @@ namespace sfctl {
 #if ARDUINO_USB_CDC_ON_BOOT
 namespace {
 
-// The driver gives up on a write after 20 of these without progress: 200 ms, where its default takes 2 s.
+// Serial is the core's HWCDC here (ARDUINO_USB_MODE=1). It gives up on a write after 20 of these without progress
+// (HWCDC::write, max_consec_timeouts, in Arduino-ESP32 3.3.12): 200 ms, where the default of 100 ms takes 2 s.
 // Not 0: it would then cut off any output longer than its buffer while a PC is reading.
 constexpr uint32_t USB_TIMEOUT_MS = 10;
 WriteGate usbGate;
