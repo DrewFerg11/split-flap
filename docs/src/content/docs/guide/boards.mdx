@@ -1,0 +1,32 @@
+---
+title: Boards
+description: The circuit boards in a split-flap display, one in every module and a controller for each size of project.
+---
+
+import BoardCards from '../../../components/BoardCards.astro';
+
+A display has two kinds of circuit board: a small one in every module, and one controller for the whole
+display.
+
+## In every module
+
+<BoardCards only="module" />
+
+## One controller per display
+
+The same modules and firmware work with all three. Pick by the size of your project; the
+[board planner](../planner/) tells you which one your layout needs.
+
+<BoardCards only="controllers" />
+
+## Getting them made
+
+The boards use small surface-mount parts, so they're designed to be made and assembled by a PCB service
+such as JLCPCB. Each board's fabrication files are in its
+[folder in the repository](https://github.com/DrewFerg11/split-flap/tree/main/pcb), next to the KiCad
+project and schematic.
+
+The [controller comparison](https://github.com/DrewFerg11/split-flap/blob/main/pcb/controllers.md) lists
+the three controllers side by side, and the
+[version table](https://github.com/DrewFerg11/split-flap/blob/main/pcb/README.md) says what changed in
+each release.

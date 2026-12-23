@@ -1,0 +1,80 @@
+---
+// The home page's menu, laid out as a real board: fourteen module widths across, where a wide flap takes
+// the room of six narrow ones (200 mm against 6 x 33). Every row is one link.
+import { SECTIONS } from '../lib/sections.js';
+import { wideScale } from '../lib/night-board.js';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const messages = [['SPLIT', 'FLAP'], ['PRINT', 'THE PARTS'], ['WIRE', 'THE BOARDS'], ['BUILD', 'THE DISPLAY']];
+const letters = [...messages[0][0].padEnd(7)];
+---
+
+<div class="nb not-content" data-night-board data-messages={JSON.stringify(messages)}>
+  <div class="nb-row nb-top" aria-hidden="true">
+    {letters.map((c) => <span class="nb-flap" data-letter><span class="nb-face">{c}</span></span>)}
+    <span class="nb-flap nb-wide" data-word data-wide><span class="nb-face">{messages[0][1]}</span></span>
+    <span class="nb-flap nb-end"><span class="nb-face"></span></span>
+  </div>
+  <nav aria-label="Parts of the site">
+    {SECTIONS.map((s) => {
+      const words = s.detail.map((d) => d.toUpperCase());
+      return (
+        <a class="nb-row" href={base + s.href} aria-label={s.label} data-section-colour={s.id} data-details={JSON.stringify(words)}>
+          <span class="nb-flap" aria-hidden="true"><span class="nb-face">{s.n}</span></span>
+          <span class="nb-flap nb-wide nb-title" aria-hidden="true"><span class="nb-face">{s.title.toUpperCase()}</span></span>
+          <span class="nb-flap nb-wide nb-detail" data-detail data-wide aria-hidden="true"><span class="nb-face" style={'--k:' + wideScale(words[0])}>{words[0]}</span></span>
+          <span class="nb-flap nb-go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M3 12h17M13.5 5.5 20 12l-6.5 6.5"></path></svg></span>
+        </a>
+      );
+    })}
+  </nav>
+  <button type="button" class="nb-pause" data-pause aria-label="Pause the board" hidden>
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor"><path class="pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"></path><path class="play" d="M8 5v14l11-7z"></path></svg>
+  </button>
+</div>
+
+<script>
+  import { mountNightBoard } from '../lib/night-board.js';
+  for (const board of document.querySelectorAll('[data-night-board]')) mountNightBoard(board);
+</script>
+
+<style is:global>
+  .nb { container-type: inline-size; position: relative; }
+  /* One narrow module's width. Heights and lettering all follow from it, as they do on the real board. */
+  .nb-row { --cols: 14; --gap: 0.42cqw; --w: calc((100cqw - (var(--cols) - 1) * var(--gap)) / var(--cols));
+    display: grid; grid-template-columns: repeat(var(--cols), var(--w)); gap: var(--gap); margin-bottom: var(--gap); text-decoration: none; }
+  .nb-flap { position: relative; display: block; height: calc(var(--w) * 1.36); border-radius: calc(var(--w) * 0.05); perspective: calc(var(--w) * 7);
+    color: var(--sf-ink); font-family: 'League Gothic', sans-serif; box-shadow: inset 0 1px #ffffff1c; background: var(--sf-flap-face); }
+  .nb-wide { grid-column: span 6; }
+  .nb-flap::after { content: ''; position: absolute; z-index: 3; inset-inline: 0; top: 50%; height: max(1px, calc(var(--w) * 0.02)); background: #000; }
+  .nb-face { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; white-space: pre;
+    font-size: calc(var(--w) * 1.24 * var(--k, 1)); line-height: 1; letter-spacing: 0.02em; }
+  .nb-title .nb-face { justify-content: flex-start; padding-inline-start: calc(var(--w) * 0.2); }
+  .nb-half { position: absolute; inset-inline: 0; height: 50%; overflow: hidden; background: #171717; }
+  .nb-half > .nb-face { height: 200%; inset: 0 0 auto; }
+  .nb-half.nb-bottom, .nb-half.nb-back { background: #181818; }
+  .nb-bottom { top: 50%; z-index: 1; border-radius: 0 0 calc(var(--w) * 0.05) calc(var(--w) * 0.05); }
+  .nb-bottom > .nb-face, .nb-back > .nb-face { top: -100%; }
+  .nb-leaf { position: absolute; z-index: 2; inset: 0 0 50%; transform-origin: bottom; transform-style: preserve-3d; }
+  .nb-leaf .nb-half { height: 100%; top: 0; backface-visibility: hidden; background: #242424; }
+  .nb-leaf .nb-back { transform: rotateX(180deg); }
+  .nb-end { background: var(--sf-yellow); box-shadow: none; }
+  .nb-go { display: grid; place-items: center; background: var(--row-colour); color: #0a0a0a; box-shadow: none; transition: background 0.15s; }
+  .nb-go::after { display: none; }
+  .nb-go svg { width: 58%; height: auto; transition: transform 0.15s; }
+  a.nb-row:hover .nb-go, a.nb-row:focus-visible .nb-go { background: var(--sl-color-white); color: var(--sl-color-black); }
+  a.nb-row:hover .nb-go svg { transform: translateX(8%); }
+  a.nb-row:focus-visible { outline: 3px solid var(--sl-color-white); outline-offset: 3px; border-radius: 4px; }
+  .nb-pause { position: absolute; right: 0; top: calc(100% + 0.5rem); display: grid; place-items: center; width: 2rem; height: 2rem; border: 0; border-radius: 4px; background: none; color: var(--sl-color-gray-3); cursor: pointer; }
+  .nb-pause[hidden] { display: none; }
+  .nb-pause:hover { color: var(--sl-color-white); }
+  .nb-pause:focus-visible { outline: 2px solid var(--sl-color-white); }
+  .nb-pause[data-paused] .pause, .nb-pause:not([data-paused]) .play { display: none; }
+  /* A phone's board is eight modules wide: the detail flaps go, and the top line's wide flap gets a row of its own. */
+  @container (max-width: 40rem) {
+    .nb-row { --cols: 8; --gap: 0.8cqw; }
+    .nb-detail { display: none; }
+    .nb-top .nb-end { grid-column: 8; grid-row: 1; }
+    .nb-top .nb-wide { grid-column: 1 / -1; grid-row: 2; }
+  }
+</style>

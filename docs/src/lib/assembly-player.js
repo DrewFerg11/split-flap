@@ -273,7 +273,7 @@ export async function mountAssembly(root) {
 
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), qt = new THREE.Quaternion(), v = new THREE.Vector3();
   const one = new THREE.Vector3(1, 1, 1), zero = new THREE.Vector3(0, 0, 0), zAxis = new THREE.Vector3(0, 0, 1);
-  const lit = (mats, on) => { for (const mat of mats) if (mat.emissive) { mat.emissive.set(on ? '#3a6bd6' : '#000000'); mat.emissiveIntensity = on ? 0.4 : 0; } };
+  const lit = (mats, on) => { for (const mat of mats) if (mat.emissive) { mat.emissive.set(on ? '#c98f24' : '#000000'); mat.emissiveIntensity = on ? 0.4 : 0; } };
 
   function apply(state) {
     const alpha = state.drum * STEP;
@@ -291,7 +291,7 @@ export async function mountAssembly(root) {
     spin.rotation.z = -alpha;
     flangeSpin.rotation.z = -alpha;
     if (ringSpin) ringSpin.rotation.z = -alpha;
-    flapEdge.emissive.set(state.parts.flaps.highlight ? '#3a6bd6' : '#000000');
+    flapEdge.emissive.set(state.parts.flaps.highlight ? '#c98f24' : '#000000');
     flapEdge.emissiveIntensity = state.parts.flaps.highlight ? 0.5 : 0;
     const lift = flaps.geometry.getAttribute('aLift'), liftDir = flaps.geometry.getAttribute('aLiftDir');
     state.flaps.forEach((f, k) => {

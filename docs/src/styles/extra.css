@@ -1,75 +1,107 @@
+/* Night board: a black page, black flaps, white lettering. Colour only ever marks something: which part
+   of the site a page is in, the step on show, or a status. */
 :root {
   --sl-font: 'Archivo', system-ui, sans-serif;
   --sl-font-mono: 'IBM Plex Mono', monospace;
-  --sl-color-accent-low: #192d59;
-  --sl-color-accent: #739dff;
-  --sl-color-accent-high: #bdcfff;
-  --sl-color-bg: #121b2b;
-  --sl-color-bg-nav: #121b2b;
-  --sl-color-bg-sidebar: #121b2b;
+
+  /* The flaps, and softer versions of the printed flap colours. */
+  --sf-ink: #f4f4f2;
+  --sf-flap-face: linear-gradient(#1f1f1f, #171717 49%, #131313 51%, #1a1a1a);
+  --sf-yellow: #e2b754;
+  --sf-orange: #d98a5b;
+  --sf-green: #7fb296;
+  --sf-blue: #7d9cc9;
+  --sf-purple: #a98bc6;
+  --sf-red: #cf6f62;
+  --sf-card: #161616;
+  --sf-card-hover: #202020;
+
+  --section: var(--sf-yellow);
+  --sl-color-white: #fff;
+  --sl-color-gray-1: #ececec;
+  --sl-color-gray-2: #bdbdbd;
+  --sl-color-gray-3: #949494;
+  --sl-color-gray-4: #5a5a5a;
+  --sl-color-gray-5: #2e2e2e;
+  --sl-color-gray-6: #171717;
+  --sl-color-black: #000;
+  --sl-color-bg: #000;
+  --sl-color-bg-nav: #000;
+  --sl-color-bg-sidebar: #000;
+  --sl-color-hairline: #222;
+  --sl-color-hairline-shade: #222;
+  --sl-color-accent: var(--section);
+  --sl-color-accent-low: color-mix(in srgb, var(--section) 20%, #000);
+  --sl-color-accent-high: #fff;
+  --sl-color-text-invert: #000;
 }
 
+/* The light page: the same black flaps, on white. */
 :root[data-theme='light'] {
-  --sl-color-accent-low: #e4ecff;
-  --sl-color-accent: #2756cf;
-  --sl-color-accent-high: #15347f;
-  --sl-color-bg: #f7f9fc;
-  --sl-color-bg-nav: #f7f9fc;
-  --sl-color-bg-sidebar: #f7f9fc;
+  --sf-card: #f1f1ef;
+  --sf-card-hover: #e6e6e3;
+  --sl-color-white: #0a0a0a;
+  --sl-color-gray-1: #1c1c1c;
+  --sl-color-gray-2: #3d3d3d;
+  --sl-color-gray-3: #666;
+  --sl-color-gray-4: #8f8f8f;
+  --sl-color-gray-5: #cfcfcc;
+  --sl-color-gray-6: #ececea;
+  --sl-color-gray-7: #f5f5f3;
+  --sl-color-black: #fff;
+  --sl-color-bg: #fff;
+  --sl-color-bg-nav: #fff;
+  --sl-color-bg-sidebar: #fff;
+  --sl-color-hairline: #e2e2df;
+  --sl-color-hairline-light: #d6d6d3;
+  --sl-color-hairline-shade: #e2e2df;
+  --sl-color-accent-low: color-mix(in srgb, var(--section) 30%, #fff);
+  --sl-color-accent-high: #0a0a0a;
+  --sl-color-text-accent: #0a0a0a;
+  --sl-color-text-invert: #fff;
 }
 
-.site-title {
-  gap: 0.6rem;
-  color: var(--sl-color-white);
-  font-weight: 700;
-  letter-spacing: -0.045em;
-}
+:root:has([data-section='hardware']), [data-section-colour='hardware'] { --section: var(--sf-orange); --row-colour: var(--sf-orange); }
+:root:has([data-section='boards']), [data-section-colour='boards'] { --section: var(--sf-green); --row-colour: var(--sf-green); }
+:root:has([data-section='firmware']), [data-section-colour='firmware'] { --section: var(--sf-blue); --row-colour: var(--sf-blue); }
+:root:has([data-section='apps']), [data-section-colour='apps'] { --section: var(--sf-purple); --row-colour: var(--sf-purple); }
 
-.hero h1 {
-  max-width: 13ch;
-  font-size: clamp(2.7rem, 5vw, 4.5rem);
-  line-height: 1.05;
-  letter-spacing: -0.055em;
-}
+.site-title { gap: 0.6rem; color: var(--sl-color-white); font-weight: 800; letter-spacing: -0.04em; }
+:root { accent-color: var(--section); }
+::selection { background: var(--sl-color-white); color: var(--sl-color-black); }
 
-.hero .tagline {
-  max-width: 37rem;
-  font-size: 1.1rem;
-}
+/* Buttons: white first, outlined second. Square like a flap, never a pill. */
+.sl-link-button { border-radius: 4px; font-weight: 700; }
+.sl-link-button.primary:hover { background: var(--section); border-color: var(--section); color: #0a0a0a; }
+.sl-link-button.secondary { border-color: var(--sl-color-gray-4); }
+.sl-link-button.secondary:hover { border-color: var(--sl-color-white); }
 
-.hero > img {
-  width: min(100%, 26rem);
-  height: 27rem;
-  object-fit: cover;
-  border: 1px solid var(--sl-color-gray-5);
-  border-radius: 0.25rem;
-}
+/* Text */
+.sl-markdown-content :is(h2, h3, h4):not(.not-content *) { font-weight: 750; letter-spacing: -0.03em; line-height: 1.1; }
+.sl-markdown-content h2:not(.not-content *) { margin-top: 3rem; }
+.sl-markdown-content a:not(.not-content *, .sl-link-card a, .sl-anchor-link) { color: var(--sl-color-white); text-decoration-color: var(--section); text-decoration-thickness: 2px; text-underline-offset: 0.22em; }
+.sl-markdown-content a:not(.not-content *, .sl-link-card a, .sl-anchor-link):hover { text-decoration-thickness: 4px; }
+.sl-markdown-content table:not(.not-content *) th { color: var(--sl-color-gray-3); font-size: 0.85rem; font-weight: 600; }
+.sl-markdown-content :is(td, th) { border-color: var(--sl-color-gray-5); }
+.eyebrow { font-family: var(--sl-font-mono); font-size: 0.75rem; font-weight: 500; letter-spacing: 0.04em; color: var(--sl-color-gray-3); }
 
-.eyebrow {
-  font-family: var(--sl-font-mono);
-  font-size: 0.7rem;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  color: var(--sl-color-text-accent);
-}
+/* The sidebar: the page you are on is a white flap. */
+.sidebar-content a[aria-current='page'] { border-radius: 3px; background: var(--sl-color-white); color: var(--sl-color-black); }
 
-.card,
-.sl-link-card {
-  border-radius: 0.25rem;
-}
+/* Cards are flaps: a name in the flap lettering, split across the middle. */
+.sl-link-card, .card { border: 0; border-radius: 4px; background: var(--sf-card); box-shadow: inset 0 1px #ffffff1c; }
+.sl-link-card { padding: 1.4rem 1.4rem 1.2rem; }
+.sl-link-card .title { font: 400 2.9rem/1 'League Gothic', sans-serif; letter-spacing: 0.02em; text-transform: uppercase; }
+.sl-link-card:hover { background: var(--sf-card-hover); }
+.sl-link-card .description { color: var(--sl-color-gray-2); }
+.card { padding: 1.5rem; }
+.card .title { font-size: 1.35rem; font-weight: 750; letter-spacing: -0.03em; }
+.card .icon { border: 0; padding: 0; background: none; color: var(--card-icon, #fff); }
+.card-grid { gap: 0.5rem; }
+.starlight-aside { border: 0; border-radius: 4px; background: var(--sf-card); color: var(--sl-color-gray-1); border-inline-start: 4px solid var(--section); }
+.starlight-aside__title { color: var(--sl-color-white); }
 
-@media (max-width: 49.99rem) {
-  .hero > img {
-    height: 19rem;
-  }
-}
-
-/* The home page: a short headline over the film, so the film is on the first screen. */
-@media (min-width: 50rem) {
-  .hero:not(:has(> img)) { grid-template-columns: 1fr; gap: 0; padding-block: 2.25rem 1.75rem; }
-  .hero:not(:has(> img)) .stack { gap: 1.25rem; align-items: center; text-align: center; }
-  .hero:not(:has(> img)) h1 { max-width: none; font-size: clamp(2.2rem, 4.4vw, 3.4rem); }
-  .hero:not(:has(> img)) .copy { align-items: center; text-align: center; }
-  .hero:not(:has(> img)) .tagline { max-width: 46rem; margin-inline: auto; }
-  .hero:not(:has(> img)) .actions { justify-content: center; }
-}
+/* The home page is as wide as its board. */
+:root:has(.home-hero) { --sl-content-width: 74rem; }
+/* Nothing follows the header's icons, so their dividing line goes. */
+.header .social-icons::after { display: none; }

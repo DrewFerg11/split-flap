@@ -360,7 +360,7 @@ export async function mountModule(root) {
     }
     for (const [id, mats] of Object.entries(partMaterials)) {
       const on = lit(id, hovered) || lit(id, selected);
-      for (const mat of mats) if (mat !== hallMaterial && mat.emissive) { mat.emissive.set(on ? '#3a6bd6' : '#000000'); mat.emissiveIntensity = on ? 0.35 : 0; }
+      for (const mat of mats) if (mat !== hallMaterial && mat.emissive) { mat.emissive.set(on ? '#c98f24' : '#000000'); mat.emissiveIntensity = on ? 0.35 : 0; }
     }
   }
 

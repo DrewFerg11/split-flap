@@ -15,45 +15,20 @@ hero:
       variant: secondary
 ---
 
-import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
-import LandingFilm from '../../components/LandingFilm.astro';
+## Where it stands
 
-<LandingFilm />
+The project is in active development. The boards and firmware are here now; the 3D print files are not
+released yet.
 
-<p className="eyebrow">PARTS / BOARDS / CODE / APPLICATIONS</p>
+| Part | Status |
+|---|---|
+| Hardware | Two module sizes, 33 and 200 mm. Print files not released yet |
+| Boards | Module board and first controller built, on the test bench. Two smaller controllers designed, not ordered yet; the Mini's fab files are ready |
+| Firmware | Release candidates for the module and the controller |
+| Apps | Premier League in progress; [more to try as demos](demo/) |
 
-## Explore the system
-
-Printed parts, custom electronics, and software designed to work together.
-Explore each piece of the build in the source repository.
-
-<CardGrid>
-  <LinkCard title="Hardware" description="Printable modules, mechanical parts, and physical assemblies." href="https://github.com/DrewFerg11/split-flap/tree/main/hardware" />
-  <LinkCard title="Electronics" description="KiCad boards, schematics, and fabrication packages." href="https://github.com/DrewFerg11/split-flap/tree/main/pcb" />
-  <LinkCard title="Firmware" description="The software that turns a drum into a display module." href="guide/firmware/" />
-  <LinkCard title="Applications" description="Layouts, flap sets, and display modes for each league." href="https://github.com/DrewFerg11/split-flap/tree/main/applications" />
-</CardGrid>
-
-## Applications, built around the display
-
-The same modular system can show a table, tell a story, or bring the matchday
-to your wall. Premier League (EPL) is the first planned application.
-
-<CardGrid>
-  <Card title="Explore before you build" icon="open-book">
-    Browser demos show how layouts use physical modules and the flaps on
-    their drums. [Try a display →](demo/)
-  </Card>
-  <Card title="Built in the open" icon="github">
-    Follow development, browse releases, and contribute improvements in the
-    [source repository](https://github.com/DrewFerg11/split-flap).
-  </Card>
-</CardGrid>
-
-:::note[On the workbench]
-The project is under active development. This site is the starting point for
-build guides, interactive demos, and firmware tools as they become available.
-:::
-
-Free to build, modify, and share for noncommercial use under the
+Follow along on [GitHub](https://github.com/DrewFerg11/split-flap) or
+[Discord](https://discord.gg/Bp3BUVTgJx), or browse the
+[releases](https://github.com/DrewFerg11/split-flap/releases). It's free to build, modify, and share for
+noncommercial use under the
 [project license](https://github.com/DrewFerg11/split-flap/blob/main/LICENSE.md).
