@@ -66,6 +66,7 @@ struct Job {
   Kind kind;
   uint32_t id = 0;
   uint8_t address = 0, flap = 0;
+  int32_t counts = 0;             // Action::nudge
   uint16_t row = 0, column = 0;  // Kind::map: the cell to bind the module's UID to
   int step = 1;                   // Action::cycle: flaps per step
   uint32_t interval = 1000;       // Action::cycle: ms between steps
@@ -352,6 +353,7 @@ String modulesJson(const Snapshot &current, const String &board) {
       item["mode"] = s.mode < sizeof MODE_NAMES / sizeof MODE_NAMES[0] ? MODE_NAMES[s.mode] : "?";
       item["homed"] = bool(s.flags & F_HOMED);
       if (s.flags & F_HOMED) item["flap"] = s.flapX100 / 100.0;
+      item["count"] = s.count;
       item["currentMa"] = s.mA;
       item["stop"] = s.stop < sizeof STOP_NAMES / sizeof STOP_NAMES[0] ? STOP_NAMES[s.stop] : "?";
       item["lastSeenMsAgo"] = millis() - module.lastSeen;
@@ -773,6 +775,11 @@ esp_err_t writeRoute(httpd_req_t *request) {
         if (!doc["flap"].is<uint8_t>() || doc["flap"].as<uint8_t>() >= 64) return error(request, "Invalid flap");
         work->flap = doc["flap"];
       }
+      if (work->action == Action::nudge) {
+        // The drum's own counts per revolution are checked when the job runs.
+        work->counts = nudgeCounts(doc["counts"], INT32_MAX);
+        if (!work->counts) return error(request, "Expected counts as a whole number from 1");
+      }
       // Optional: the module the caller saw at this address. Checked when the job runs (sameModule).
       if (!doc["uid"].isUnbound() && !doc["uid"].is<const char *>()) return error(request, "Expected uid as a string");
       work->uid = doc["uid"] | "";
@@ -1010,17 +1017,26 @@ const char *takeAction(const Job &work, JsonObject result) {
     case Action::home: command = C_HOME; break;
     case Action::test: command = C_TEST; break;
     case Action::flap: command = C_FLAP; break;
+    case Action::nudge: command = C_MOVE; break;
     case Action::stop: command = C_STOP; break;
     default: break;
   }
-  if (command == C_FLAP) {
+  const void *payload = nullptr;
+  uint8_t size = 0;
+  if (command == C_FLAP || command == C_MOVE) {
     int32_t cfg[K_COUNT];
     if (!sfctl::getCfg(address, cfg)) return "No module reply";
-    if (work.flap >= cfg[K_FLAPS]) return "Flap is outside this drum";
+    if (command == C_FLAP) {
+      if (work.flap >= cfg[K_FLAPS]) return "Flap is outside this drum";
+      payload = &work.flap;
+      size = sizeof work.flap;
+    } else {
+      if (work.counts > cfg[K_CPR]) return "Counts is more than one turn of this drum";
+      payload = &work.counts;
+      size = sizeof work.counts;
+    }
   }
-  const bool flap = command == C_FLAP;
-  if (!sfctl::getStatus(address, status, command, flap ? &work.flap : nullptr, flap ? 1 : 0))
-    return "No module reply";
+  if (!sfctl::getStatus(address, status, command, payload, size)) return "No module reply";
   if (work.action == Action::flap && status.stop == R_NOTHOMED) return "Home the module first";
   return nullptr;
 }

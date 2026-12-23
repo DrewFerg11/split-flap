@@ -64,6 +64,7 @@ static bool     homed = false;
 static int32_t  hallZero = 0;
 static int32_t  target = 0;
 static uint8_t  targetFlap = 255;
+static int32_t  brakeLead = 0;                 // for the move under way: the learned lead, or less for a short one
 static int      dutyPct = 0;
 static int32_t  lastErr = 0, aux = 0;
 static uint32_t moveStartMs = 0, lastMoveMs = 0;
@@ -153,6 +154,7 @@ static void goFlap(int flap) {
   flap = motion::wrapFlap(flap, cfg[K_FLAPS]);
   targetFlap = flap;
   target = flapTarget(flap);
+  brakeLead = cfg[K_LEAD];
   startMotion(M_MOVE, cfg[K_FAST]);
 }
 
@@ -160,6 +162,7 @@ static void moveBy(int32_t delta) {
   if (delta <= 0) return;                      // forward only: flaps only fall one way
   target = motion::countAdd(enc(), delta);
   targetFlap = 255;
+  brakeLead = motion::countMoveLead(cfg[K_LEAD], delta);
   startMotion(M_MOVE, cfg[K_FAST]);
 }
 
@@ -402,7 +405,7 @@ void loop() {
   if (mode == M_MOVE) {
     int32_t remaining = motion::countDiff(target, c);
     int fast = cfg[K_FAST], slow = cfg[K_SLOW], zone = cfg[K_ZONE], dzone = cfg[K_DZONE];
-    if (remaining <= cfg[K_LEAD]) {
+    if (remaining <= brakeLead) {
       stopReason = R_DONE;
       settle(S_MOVE, now);
     } else {
@@ -443,7 +446,8 @@ void loop() {
     } else if (settleKind == S_MOVE) {
       int32_t err = motion::countDiff(c, target);
       lastErr = err;
-      if (cfg[K_AUTO]) cfg[K_LEAD] = motion::learnLead(cfg[K_LEAD], err);
+      // Only moves to a flap teach the lead: a nudge stops from a lower speed, and would spoil it for them.
+      if (cfg[K_AUTO] && targetFlap != 255) cfg[K_LEAD] = motion::learnLead(cfg[K_LEAD], err);
     }
   }
 

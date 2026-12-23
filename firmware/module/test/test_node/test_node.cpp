@@ -23,6 +23,7 @@ static void resetNodeState() {
   hallZero = 0;
   target = 0;
   targetFlap = 255;
+  brakeLead = 0;
   dutyPct = 0;
   lastErr = aux = 0;
   moveStartMs = lastMoveMs = 0;
@@ -371,6 +372,49 @@ void test_moves_only_go_forward() {
   TEST_ASSERT_EQUAL_UINT8(M_IDLE, mode);
 }
 
+// A drum that has learned a brake lead of 60 counts, nudged by 20 at a time.
+void test_a_nudge_shorter_than_the_brake_lead_still_moves() {
+  place(3);
+  set(3, K_LEAD, 60);
+  w.countsPerSecondAtFull = 4000;
+  for (int i = 0; i < 5; i++) {
+    const int32_t from = w.encoder, by = 20;
+    send(3, C_MOVE, &by, sizeof by);
+    run(5);
+    runUntilIdle(5000);
+    TEST_ASSERT_EQUAL_UINT8(M_IDLE, mode);
+    TEST_ASSERT_EQUAL_UINT8(R_DONE, stopReason);
+    TEST_ASSERT_TRUE(w.encoder - from >= 10);
+    TEST_ASSERT_TRUE(w.encoder - from <= 40);
+  }
+}
+
+void test_moves_by_a_count_leave_the_brake_lead_alone() {
+  place(3);
+  w.countsPerSecondAtFull = 4000;
+  set(3, K_LEAD, 60);
+  for (int32_t by : {5, 20, 150, 3000}) {
+    send(3, C_MOVE, &by, sizeof by);
+    run(5);
+    runUntilIdle(20000);
+    TEST_ASSERT_EQUAL_UINT8(R_DONE, stopReason);
+    TEST_ASSERT_EQUAL_INT32(60, cfg[K_LEAD]);
+  }
+}
+
+void test_a_flap_move_still_teaches_the_brake_lead() {
+  place(3);
+  w.countsPerSecondAtFull = 4000;
+  set(3, K_LEAD, 60);
+  homed = true;
+  uint8_t flap = 10;
+  send(3, C_FLAP, &flap, 1);
+  run(5);
+  runUntilIdle(20000);
+  TEST_ASSERT_EQUAL_UINT8(R_DONE, stopReason);
+  TEST_ASSERT_TRUE(cfg[K_LEAD] < 60);                // the fake drum hardly coasts, so it stopped short
+}
+
 void test_a_jammed_drum_trips_the_stall_guard() {
   place(3);
   w.motorFree = false;
@@ -517,6 +561,9 @@ int main(int, char **) {
   RUN_TEST(test_flap_command_needs_a_home_first);
   RUN_TEST(test_flap_move_after_homing_finishes);
   RUN_TEST(test_moves_only_go_forward);
+  RUN_TEST(test_a_nudge_shorter_than_the_brake_lead_still_moves);
+  RUN_TEST(test_moves_by_a_count_leave_the_brake_lead_alone);
+  RUN_TEST(test_a_flap_move_still_teaches_the_brake_lead);
   RUN_TEST(test_a_jammed_drum_trips_the_stall_guard);
   RUN_TEST(test_sustained_over_current_stops_the_motor);
   RUN_TEST(test_drive_stops_by_itself_after_the_time_limit);

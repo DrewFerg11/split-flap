@@ -77,4 +77,10 @@ inline int32_t learnLead(int32_t lead, int32_t err) {
   return next < 0 ? 0 : next > 600 ? 600 : next;
 }
 
+// Brake lead for a move by a count. The learned lead can be longer than the whole move, which would then stop
+// before it started, so brake no earlier than half way.
+inline int32_t countMoveLead(int32_t lead, int32_t distance) {
+  return lead < distance / 2 ? lead : distance / 2;
+}
+
 }  // namespace motion

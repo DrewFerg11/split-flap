@@ -8,13 +8,14 @@
 namespace sfctl {
 namespace web {
 
-enum class Action : uint8_t { invalid, identify, home, test, flap, stop, scan, homeAll, place, cycle };
+enum class Action : uint8_t { invalid, identify, home, test, flap, nudge, stop, scan, homeAll, place, cycle };
 
 inline Action parseAction(const char *name) {
   if (!strcmp(name, "identify")) return Action::identify;
   if (!strcmp(name, "home")) return Action::home;
   if (!strcmp(name, "test")) return Action::test;
   if (!strcmp(name, "flap")) return Action::flap;
+  if (!strcmp(name, "nudge")) return Action::nudge;
   if (!strcmp(name, "stop")) return Action::stop;
   if (!strcmp(name, "scan")) return Action::scan;
   if (!strcmp(name, "home-all")) return Action::homeAll;
@@ -37,6 +38,13 @@ inline bool moduleRoute(const char *path, uint8_t maxAddress, uint8_t &address, 
   address = static_cast<uint8_t>(number);
   suffix = at + 1;
   return true;
+}
+
+// Encoder counts for a nudge, or 0 if it isn't a forward move of at most one drum revolution.
+inline int32_t nudgeCounts(JsonVariantConst counts, int32_t cpr) {
+  if (!counts.is<int32_t>()) return 0;
+  const auto value = counts.as<int32_t>();
+  return value >= 1 && value <= cpr ? value : 0;
 }
 
 inline bool validSetting(size_t key, int32_t value) {
