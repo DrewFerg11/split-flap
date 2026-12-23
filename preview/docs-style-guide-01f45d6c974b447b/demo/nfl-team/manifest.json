@@ -1,0 +1,8 @@
+{
+  "title": "NFL team board",
+  "description": "A header plus four rows following one team: its division, its game and its next game.",
+  "category": "sports",
+  "status": "future",
+  "parent": "nfl",
+  "tab": "Team board"
+}
