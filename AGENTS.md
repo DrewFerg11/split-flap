@@ -27,6 +27,11 @@ and applications here were designed for this project. Treat and describe them as
 - Compatibility with other hardware is stated as a plain fact (e.g. "the hall connector and pinout
   match the SplitFlap v5.1 board, so existing sensor leads plug in").
 
+## Look and wording
+
+Follow the [style guide](docs/STYLE.md) for anything people see: site pages, demos, the controller's web page,
+badges and pictures. Take colours and fonts from it, and don't add new ones without asking.
+
 ## Ignored paths
 
 - `.gitignore` is authoritative. Never commit ignored paths, never use `git add -f`, and don't
