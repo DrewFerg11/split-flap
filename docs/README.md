@@ -26,6 +26,7 @@ deployment paths. Use `npm run preview` to inspect the exported site.
 
 ## Editing and extending
 
+- Colours, lettering, flaps, pictures and wording follow the [style guide](STYLE.md).
 - Write guides in `src/content/docs/` as Markdown. Use MDX for pages that
   need Starlight's built-in cards, grids, tabs, or steps.
 - Update the sidebar in `astro.config.mjs` when adding a guide.
