@@ -184,10 +184,31 @@ void pwmWrite(uint8_t channel, uint32_t compare) {
 
 // ---- motor current ---------------------------------------------------------------------------------------
 
+// The converter reads anything below about 10 counts as 0, which hides a normal move (about 4 to 12 counts).
+// PA5's pull-up, working against R8 (1k) and the sense resistor, lifts the input to about 60 counts; the level
+// seen while the driver coasts is then subtracted.
+static uint32_t restX16;                       // resting level x 16
+static uint32_t coastReads;                    // readings since the driver started coasting
+
+static bool adcConvert(uint32_t &raw) {
+  // The converter disables itself after each single conversion, so it is enabled again every time. It needs
+  // 8 ADC clocks (1.3 us) before the start (Puya AN1011).
+  ADC1->CR |= ADC_CR_ADEN;
+  delayMicroseconds(3);
+  ADC1->CR |= ADC_CR_ADSTART;
+  const uint32_t t0 = micros();
+  while (!(ADC1->ISR & ADC_ISR_EOC)) {
+    if (micros() - t0 > 100) return false;
+  }
+  raw = ADC1->DR & 0xFFF;                      // reading DR clears EOC
+  return true;
+}
+
+// Call after pwmInit(): the first resting level is taken here, with the driver coasting.
 void adcInit() {
   RCC->IOPENR |= RCC_IOPENR_GPIOAEN;
   RCC->APBENR2 |= RCC_APBENR2_ADCEN;
-  pinMode(GPIOA, 5, ANALOG);
+  pinMode(GPIOA, 5, INPUT, PULLUP);            // ANALOG mode would disconnect the pull-up
   ADC1->CR = 0;
   ADC1->CFGR2 = 2u << ADC_CFGR2_CKMODE_Pos;    // PCLK / 4 = 6 MHz
   ADC1->CFGR1 = 0;                             // 12-bit, right aligned, single conversion
@@ -196,17 +217,24 @@ void adcInit() {
   ADC1->CR = ADC_CR_ADCAL;                     // calibrate while disabled
   const uint32_t t0 = millis();
   while ((ADC1->CR & ADC_CR_ADCAL) && millis() - t0 < 10) {}
-  ADC1->CR = ADC_CR_ADEN;
-  delayMicroseconds(10);
+  delayMicroseconds(1000);                     // C9 charges through R8 (100 us time constant)
+  uint32_t raw = 0;
+  restX16 = 0;
+  for (int i = 0; i < 16; i++) if (adcConvert(raw)) restX16 += raw;
 }
 
 uint32_t adcRead() {
-  ADC1->CR |= ADC_CR_ADSTART;
-  const uint32_t t0 = micros();
-  while (!(ADC1->ISR & ADC_ISR_EOC)) {
-    if (micros() - t0 > 100) return 0;
+  uint32_t raw;
+  if (!adcConvert(raw)) return 0;
+  if (TIM1->CCR3 || TIM14->CCR1) {
+    coastReads = 0;
+  } else if (coastReads < 4) {
+    coastReads++;                              // let the filter settle after the motor stops
+  } else {
+    restX16 += raw - (restX16 + 8) / 16;       // follow slow drift while no current flows
   }
-  return ADC1->DR & 0xFFF;                     // reading DR clears EOC
+  const uint32_t rest = (restX16 + 8) / 16;
+  return raw > rest ? raw - rest : 0;
 }
 
 // ---- identity --------------------------------------------------------------------------------------------
