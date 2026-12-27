@@ -15,7 +15,9 @@
                                                            180 degrees changes nothing. RS1's Kelvin sense pads are
                                                            board copper in its footprint, not part of the resistor)
    ALWAYS check pin 1 / polarity / tab of every part in JLC's preview before paying, again after any re-upload.
-   The through-hole parts (J1-J5, the dev board rows J8/J9) are soldered by the builder, not placed by JLC.
+   Through-hole parts (seen on their holes in the preview, 2026-12-23):
+     J8/J9 1x22 sockets                               +270 (JLC's model lies along x at 0)
+     J1 jack, J2-J5 terminals                         0   (facing outwards)
 2. Position: for through-hole parts KiCad's origin is pin 1, but JLC centres its model on the CPL
    point, so THT parts report the centre of their pad pattern. KiCad's TO-252 origin is off-centre too: JLC_OFFSET is
    the JLC model's centre in KiCad footprint coordinates (mm, y down), from the pads of JLC's footprint (C400894).
@@ -23,7 +25,8 @@
 
 import math
 
-JLC_ROT = {"U3": 270, "U1": 270, "Q3": 180, "U2": 270, "Q4": 180, "Q5": 180, "D6": 180, "Q1": 180, "Q2": 180}
+JLC_ROT = {"U3": 270, "U1": 270, "Q3": 180, "U2": 270, "Q4": 180, "Q5": 180, "D6": 180, "Q1": 180, "Q2": 180,
+           "J8": 270, "J9": 270}
 JLC_OFFSET = {"Q1": (-1.89, 0), "Q2": (-1.89, 0)}
 
 

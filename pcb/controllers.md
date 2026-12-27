@@ -55,7 +55,7 @@ Y = has it, N = doesn't, — = not decided.
 | Expansion (spare GPIOs, I²C) | Y | N | N | Rail: pads under the dev board and J7 |
 | Test pads | Y | Y | Y | Mini: EN, GND, UART0 TX/RX, 3V3, 12 V out. Rail: on top. Direct: on the back (12V, MOD, 5V, 3V3, GND, SH+, GATE, ALRT) |
 | **Building it** | | | | |
-| JLC assembles the SMD parts | Y | Y | Y | Direct: the builder solders the sockets, jack and terminals (`fab/*-hand-solder.csv`). Mini: fully assembled |
+| JLC assembles the board | Y | Y | Y | Direct: every part. Mini: all but the ESP32 module and the terminal, which the builder solders, or every part on JLC's dearer Standard service ([DESIGN-1 §8](controller-mini/design/DESIGN-1.md)) |
 | Status | | | | Rail v0.1: ordered 2026-12-01, board #1 brought up (v0.2 = silk rename). Direct v0.1 and Mini v0.1: ordered 2026-12-23, not brought up yet |
 
 The design documents hold the detail behind each row: [controller-rail DESIGN-1](controller-rail/design/DESIGN-1.md),

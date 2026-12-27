@@ -1,0 +1,3 @@
+Designator,Value,LCSC,Per board,Note
+J3,OUT  2.54 screw,C918123,1,"2.54 mm 5-way screw terminal, wire openings towards the board's outer edge"
+U3,ESP32-S3-WROOM-1-N16R8,C2913202,1,"ESP32-S3 module: solder it first, before J3"

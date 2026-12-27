@@ -70,7 +70,7 @@ boot (§10).
 | **Modules: v0.3 or newer** at the head of each row (100 k ENUM pull-down). New builders are directed to v0.3+ anyway | 12-14 | §4 |
 | **1 oz copper**, routed with **0.2 mm minimum track and clearance**; 0.6/0.3 mm vias. Ordering 2 oz later means regenerating with larger vias (one script setting, no redesign) | 12-14 | §13 |
 | Board **width stays 60 mm**; it may grow vertically | 12-13 | §9 |
-| Through-hole parts are **builder-soldered** (dev board, jack, terminals); JLC places SMD only | 12-12 | §12 |
+| Through-hole parts (dev board sockets, jack, terminals): **JLC fits them**, as ordered 2026-12-23. Until then the plan was builder-soldered, which stays an option (README) | 12-23 | §12 |
 | Keep reverse-polarity protection; no on-board setup button (the dev board's BOOT button serves, §10); no front panel, fan or bus TVS | 12-12 | |
 | In public docs, the big build is "a 3 × 15 message board", not a product name | 12-13 | |
 
@@ -500,8 +500,8 @@ Extended lines placed by JLC: about 9. Verify every LCSC number, tier and stock 
   * `widths.py`: per-net minimum widths and trunk lengths (fails the build on a narrowed power net).
   * `jlc_cpl.py`: JLC rotation corrections; the INA226, DPAKs, SOT-23s and BAT54S are first guesses (§17).
   * `outputs.py`: fails on any export error, a missing layer or drill file, an assembled part without an LCSC number,
-    or a BOM/CPL mismatch; **separate PTH and NPTH drill files**; hand-solder list = the dev board's two sockets,
-    the jack, the four terminals; fab names `split-flap-controller-direct-v0.1-*`.
+    or a BOM/CPL mismatch; **separate PTH and NPTH drill files**; the BOM and CPL list every part; hand-solder list
+    (optional) = the dev board's two sockets, the jack, the four terminals; fab names `split-flap-controller-direct-v0.1-*`.
   * Project-local footprints (`sfcm`): the jack and terminals (drawing-specific holes), the dev-board socket and
     MSOP-10, the Kelvin shunt, the 2410 fuse, each matching what silk.py trims on the board so DRC sees no mismatch.
 
