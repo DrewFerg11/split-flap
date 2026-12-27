@@ -1,9 +1,9 @@
 # Split-flap controller-direct v0.1 — Design document
 
-**Status (2026-12-14): designed, laid out (60 × 56.5 mm), not ordered.** 48 × 33 mm modules, controller-rail's
+**Status (2026-12-23): ordered (60 × 56.5 mm; 5 boards, 2 fully assembled), not brought up yet.** 48 × 33 mm modules, controller-rail's
 ESP32-S3 dev board in sockets, all module power through the board from one 12 V barrel jack. Signed off by three
 design reviews; the compact layout (option A of review round 4) followed. Accepted risks are in §15, open questions
-in §16, what is left before ordering in §17. Appendix A keeps the XIAO ESP32-S3 Plus variant of this board (48 modules,
+in §16, the checks made before ordering in §17. Appendix A keeps the XIAO ESP32-S3 Plus variant of this board (48 modules,
 designed and reviewed, not laid out) so it can be rebuilt; Appendix B the first 16-module iteration.
 
 Designed as controller-mini and renamed controller-direct (2026-12-16) when the controllers became a lineup of three
@@ -615,7 +615,7 @@ Settled through the design reviews, so they aren't re-opened without new informa
   separate): jack → F5 2.4 mm, F5 → Q1 → RS1 ~4 mm, RS1 → Q2 2.3 mm, bus 3.5 mm (the fuse pads, 1.12 mm wide, are the
   narrowest point of each 3 A branch), rows 1.5 mm (row 4: 1.0 mm for ~5 mm at H2). GND: see §15 (rows 1–2, ~1.3 mm).
   `widths.py` passes.
-* **Fit check:** print `fab/split-flap-controller-direct-v0.1-fitcheck.stl` and dry-fit the jack, plug, terminals and a
+* **Fit check (still open; with the first boards):** print `fab/split-flap-controller-direct-v0.1-fitcheck.stl` and dry-fit the jack, plug, terminals and a
   socketed dev board in the end cap (§16 Q5).
 * Re-check every LCSC number, tier and stock at quote time (§12).
 

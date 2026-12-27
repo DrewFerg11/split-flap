@@ -49,7 +49,7 @@ released yet.
 | Part | Status |
 |---|---|
 | Module board | v0.3 released, bench testing under way |
-| Controller boards | First board released; two smaller designs not ordered yet |
+| Controller boards | First board released; two smaller ones ordered, not tested yet |
 | Firmware | Release candidates for the module and controller |
 | 3D print files | Not released yet |
 | Applications | [Premier League](applications/premier-league/) in progress; [more planned](applications/) |

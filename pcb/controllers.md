@@ -56,7 +56,7 @@ Y = has it, N = doesn't, — = not decided.
 | Test pads | Y | Y | Y | Mini: EN, GND, UART0 TX/RX, 3V3, 12 V out. Rail: on top. Direct: on the back (12V, MOD, 5V, 3V3, GND, SH+, GATE, ALRT) |
 | **Building it** | | | | |
 | JLC assembles the SMD parts | Y | Y | Y | Direct: the builder solders the sockets, jack and terminals (`fab/*-hand-solder.csv`). Mini: fully assembled |
-| Status | | | | Rail v0.1: ordered 2026-12-01, board #1 brought up (v0.2 = silk rename). Direct v0.1: designed 2026-12-14, not ordered. Mini v0.1: designed and built 2026-12-20 (fab files ready), not ordered |
+| Status | | | | Rail v0.1: ordered 2026-12-01, board #1 brought up (v0.2 = silk rename). Direct v0.1 and Mini v0.1: ordered 2026-12-23, not brought up yet |
 
 The design documents hold the detail behind each row: [controller-rail DESIGN-1](controller-rail/design/DESIGN-1.md),
 [controller-direct DESIGN-1](controller-direct/design/DESIGN-1.md),

@@ -1,6 +1,6 @@
 # Split-flap controller-direct v0.1
 
-**Status: designed 2026-12-14, not ordered.** Start with [`design/DESIGN-1.md`](design/DESIGN-1.md). One of three
+**Status: ordered 2026-12-23 (5 boards, 2 assembled), not brought up yet.** Start with [`design/DESIGN-1.md`](design/DESIGN-1.md). One of three
 controller boards; which one to use and how they differ: [`../CONTROLLER-LINEUP.md`](../CONTROLLER-LINEUP.md),
 [`../controllers.md`](../controllers.md). Designed as controller-mini; renamed 2026-12-16 (that name now belongs to a
 planned ≤ 12-module board).

@@ -1,5 +1,7 @@
 # Split-flap controller-mini v0.1 — Design document
 
+**Ordered 2026-12-23 (5 boards, 2 assembled), not brought up yet; how it was ordered is in §8.**
+
 **Status (2026-12-20): eight review rounds applied (§13): four layers (solid GND and +3V3 planes), the USB ESD array
 at the connector, round 6's assembly fixes (no via in or against a pad, thermal reliefs, J2's slots, the stackup in
 the files).** DRC clean (0 / 0 / parity 0), fab outputs in `fab/`.
@@ -223,6 +225,14 @@ as Standard-only with X-ray inspection required. Quote it that way.
   drawn."
 * **Confirm Production File: Yes**, and check U1's mask dams and paste in JLC's processed Gerbers before release.
 * **X-ray U1** as well as U3 (an IN–OUT bridge is the fault to find); §11.1 stays the electrical check on every board.
+
+**As ordered 2026-12-23** (differs from the plan above):
+
+* **Economic PCBA, lead-free HASL.** The builder solders U3 and J3, U3 first; without U3 the order no longer needs Standard.
+  JLC places the other 64 parts, the jack included.
+* **No X-ray was ordered**, so the U1 check in §11.1 must be done on every board before first power.
+* **Production file checked and approved:** U1's mask openings, 0.20 mm dams and paste are as drawn; copper connections,
+  drills and outline match. JLC adds two 1.15 mm tooling holes, clear of all tracks.
 
 ## 9. Layout and mechanical
 
@@ -489,5 +499,5 @@ Settled through the design reviews, so they aren't re-opened without new informa
    D5 (`jlc_cpl.py`). Check U1 pin 1 (north-east), U4 pin 1 (south-east, after its 180° turn), the polarised diodes **D2 and D4** (cathode
    left), **D3** (LED, cathode up, towards the module), U3's antenna end (left), J1 and J2 facing right, J3's wire
    entry up, SW1 and
-   SW2. D1 is bidirectional. Quote as Standard PCBA with the order notes (§8).
+   SW2. D1 is bidirectional. The order itself is in §8.
 2. The eFuse's thermal behaviour starting 12 modules repeatedly, and its trip time on a real short, on the bench (§11).

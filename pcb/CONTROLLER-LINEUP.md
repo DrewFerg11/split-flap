@@ -1,7 +1,7 @@
 # Controller lineup: three boards
 
-**Plan of record, 2026-12-16; updated 2026-12-20.** Written to be read on its own. All three boards are designed;
-controller-mini and controller-direct are not ordered yet and are ordered together (§7).
+**Plan of record, 2026-12-16; updated 2026-12-27.** Written to be read on its own. All three boards are designed;
+controller-mini and controller-direct were ordered together on 2026-12-23 (§7).
 
 ## 1. Why three boards
 
@@ -27,7 +27,7 @@ Names are final: **controller-rail**, **controller-direct**, **controller-mini**
 | ESP | **ESP32-S3-WROOM-1-N16R8** soldered to the board, JLC-placed, own USB-C, BOOT and RESET buttons | ESP32-S3 dev board (DevKitC-1 layout, N16R8, rows 25.4 mm), in sockets | the same dev board, in sockets |
 | Outputs | 1: a 5-way screw terminal, all modules on one daisy chain | 4 rows, 5-pin screw terminals | one trunk to the rail (GND, A, B, ENUM) + a bench port |
 | Size / home | 57 × 37 mm, 4 layers, no holes (rail grooves + one notch screw), fully JLC-assembled, the display's end cap | 60 × 56.5 mm, the display's end cap | 57.5 × 66.2 mm, utility enclosure under the bottom row |
-| State | designed and built (fab files ready), not ordered: `pcb/controller-mini` v0.1; ordered together with direct (§7) | designed and routed, not ordered: `pcb/controller-direct` v0.1 (designed as controller-mini, §5) | ordered, board #1 brought up: `pcb/controller-rail` (v0.1 released as `pcb/controller`; v0.2 = the silk rename) |
+| State | ordered 2026-12-23, not brought up yet: `pcb/controller-mini` v0.1 | ordered 2026-12-23, not brought up yet: `pcb/controller-direct` v0.1 (designed as controller-mini, §5) | ordered, board #1 brought up: `pcb/controller-rail` (v0.1 released as `pcb/controller`; v0.2 = the silk rename) |
 
 ### Shared by all three
 
@@ -77,7 +77,7 @@ In public docs and silk: the folder names, or "Controller (rail)" / "(direct)" /
 |---|---|---|
 | `pcb/controller` v0.1 (ordered; tag `pcb/controller/v0.1`) | `pcb/controller-rail` (done) | The tag `pcb/controller/v0.1` stays as it is; only the GitHub release's title and notes are edited ("now controller-rail; v0.1 copper identical to v0.2"). **Next release: controller-rail v0.2**, a silk rename only (tag `pcb/controller-rail/v0.2`). **v1.0 is reserved** for after a full display has run on it: the open bring-up items in its BRINGUP-1 (ENUM at the far module's MCU pin with a full row and at 30 rows, fan PWM) closed first |
 | `pcb/controller-mini` v0.1 (designed, never committed or ordered) | `pcb/controller-direct` (done) | Stays **v0.1**. File names (`split-flap-controller-direct-v0.1-*`), scripts, silk ("CONTROLLER DIRECT v0.1") and DESIGN-1 updated. The folder was never committed under its old name, so this is its first commit |
-| (new) | `pcb/controller-mini` (done) | Created after both renames above. **v0.1**: designed and built (fab files ready), not ordered |
+| (new) | `pcb/controller-mini` (done) | Created after both renames above. **v0.1**: ordered 2026-12-23 |
 
 
 ## 6. Firmware: telling the three boards apart
@@ -105,7 +105,7 @@ policy, current budget) does not exist yet. It is needed before direct's and min
 
 ## 7. controller-mini: brief
 
-Designed and built, not ordered (design document: [`controller-mini/design/DESIGN-1.md`](controller-mini/design/DESIGN-1.md),
+Ordered 2026-12-23 (design document: [`controller-mini/design/DESIGN-1.md`](controller-mini/design/DESIGN-1.md),
 eight review rounds; fab files in `controller-mini/fab/`). Ordered together with controller-direct (one shipment; each board is still its own JLC assembly
 order and its own bring-up). The trade-off: the mini is designed before direct's power path and module switch are
 bench-proven, so a fault found at direct's bring-up may need fixing on both. The bus and ENUM are proven on
