@@ -221,13 +221,28 @@ static bool allowBus() {
 
 bool busWorkerReady() { return busInitialized.load(); }
 
+// Who drives DE+RE. On the ESP32 the UART driver does: it raises the pin with the first byte and drops it in its
+// transmit-done interrupt. Doing it from the bus task instead leaves the bus held whenever Wi-Fi preempts the
+// task after the last byte: up to 5.6 ms was measured, and a module replies 500 us after a frame.
+#ifdef SFCTL_COOPERATIVE
+static void driveDe(bool on) { digitalWrite(pins.de, on ? HIGH : LOW); }
+static bool beginDe() { return true; }
+#else
+static void driveDe(bool) {}
+static bool beginDe() {
+  return Bus->setPins(-1, -1, -1, pins.de) && Bus->setMode(UART_MODE_RS485_HALF_DUPLEX);
+}
+#endif
+
 static void initializeBus() {
   pinMode(pins.de, OUTPUT);
   digitalWrite(pins.de, LOW);
   if (pins.enumHead >= 0) { pinMode(pins.enumHead, OUTPUT); digitalWrite(pins.enumHead, LOW); }
   Bus->begin(BAUD, SERIAL_8N1, pins.rx, pins.tx);
   busDelay(300);
-  busInitialized.store(static_cast<bool>(*Bus));
+  const bool deReady = beginDe();
+  if (!deReady) Console.println("RS-485: the UART refused half-duplex mode; the bus is off");
+  busInitialized.store(static_cast<bool>(*Bus) && deReady);
 }
 
 static void dispatchBusJob(const BusJob &job) {
@@ -286,10 +301,10 @@ static bool sendFrame(uint8_t addr, uint8_t cmd, const void *p, uint8_t n) {
   uint8_t buf[MAX_FRAME];
   size_t len = encode(buf, addr, cmd, p, n);
   for (int pending = Bus->available(); pending > 0; pending--) Bus->read();   // drop stale bytes
-  digitalWrite(pins.de, HIGH);
+  driveDe(true);
   Bus->write(buf, len);
   Bus->flush();                                // returns after the last bit
-  digitalWrite(pins.de, LOW);
+  driveDe(false);
   return true;
 }
 
