@@ -26,6 +26,7 @@ JLC_OFFSET = {"U3": (0, 3.62), "J2": (0, -1.41)}
 
 
 def place(ref, origin, rot, pads):
+    # origin, pads and the result are KiCad board coordinates (mm, y DOWN); outputs.py negates y for the CPL file.
     tht = [(x, y) for x, y, t in pads if t]
     if tht:
         xs, ys = [p[0] for p in tht], [p[1] for p in tht]
