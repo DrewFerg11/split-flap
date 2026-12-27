@@ -146,7 +146,8 @@ so module defaults that every board needs belong in the module firmware (`sfbus.
 
 The UART worker owns RS-485 RX, TX, DE and ENUM. It runs on the opposite core from the Arduino
 loop on the S3 and as a scheduled FreeRTOS task on both bench targets. The serial console runs
-in a separate task. Bus timeouts, USB serial output, calibration and flash writes can take longer
+in a separate task. The UART driver switches DE (RS-485 half-duplex mode), so a busy bus task
+can't hold the bus into a module's reply. Bus timeouts, USB serial output, calibration and flash writes can take longer
 than one loop tick, so the Arduino loop does not run them.
 
 `sfctl::postRequest()` copies the payload into a bounded queue and returns immediately. Check
