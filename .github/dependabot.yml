@@ -23,6 +23,11 @@ updates:
       interval: "weekly"
     commit-message:
       prefix: "build"
+    ignore:
+      # @astrojs/check does not accept TypeScript 7 yet, so `npm ci` fails with
+      # it. Remove this once its peer range includes 7.
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     groups:
       npm:
         patterns: ["*"]
