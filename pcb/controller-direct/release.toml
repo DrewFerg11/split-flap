@@ -77,6 +77,21 @@ description = "Printable 1:1 model of the assembled board, to dry-fit the jack, 
 "Power" = "12 V barrel jack (7 A fuse, reverse-polarity FET, TVS), TPS54202 buck to 5 V for the dev board"
 "Modules" = "up to 48 × 33 mm on four row terminals; firmware soft-start switch, INA226 over-current latch (4.9 A), 3 A polyfuse per row"
 
+[order]
+steps = [
+  "Upload `gerbers.zip`, pick the settings above, and enable PCB assembly (assemble 2 of 5).",
+  "Add `bom-jlc.csv` and `cpl-jlc.csv`: 38 lines, 74 parts. JLC fits all of them, the through-hole ones included. To solder those yourself and save about $12 on two boards, untick the parts in `hand-solder.csv`.",
+  "In the placement preview, check pin 1 and polarity of every part, that Q1 and Q2 have their tabs on the large pads, and that the jack and the terminals face outwards.",
+  "Buy an ESP32-S3 dev board with the WROOM-1 N16R8 module and pin rows 25.4 mm apart (controller-rail's README says how to check) and plug it into the two sockets with the power off.",
+]
+
+[order.settings]
+"Fab" = "JLCPCB"
+"Layers / thickness" = "2 / 1.6 mm, 1 oz"
+"Surface finish" = "Lead-free HASL"
+"Assembly" = "Economic PCBA, top side, 2 of 5 boards"
+"Upload" = "`gerbers.zip`, then `bom-jlc.csv` + `cpl-jlc.csv`"
+
 [links]
 "Design notes" = "design/DESIGN-1.md"
 "Board README" = "README.md"

@@ -8,7 +8,7 @@ designed and reviewed, not laid out) so it can be rebuilt; Appendix B the first 
 
 Designed as controller-mini and renamed controller-direct (2026-12-16) when the controllers became a lineup of three
 ([`../../CONTROLLER-LINEUP.md`](../../CONTROLLER-LINEUP.md)): this board is the one-adapter display up to a 3 × 15
-message board. The name controller-mini now belongs to a planned ≤ 12-module board, not to this one or to the XIAO
+message board. The name controller-mini now belongs to the ≤ 12-module board, not to this one or to the XIAO
 variant in Appendix A.
 
 All scripts and fab outputs carry the board version only (`split-flap-controller-direct-v0.1-*`).

@@ -2,8 +2,8 @@
 
 **Status: ordered 2026-12-23 (5 boards, 2 assembled), not brought up yet.** Start with [`design/DESIGN-1.md`](design/DESIGN-1.md). One of three
 controller boards; which one to use and how they differ: [`../CONTROLLER-LINEUP.md`](../CONTROLLER-LINEUP.md),
-[`../controllers.md`](../controllers.md). Designed as controller-mini; renamed 2026-12-16 (that name now belongs to a
-planned ≤ 12-module board).
+[`../controllers.md`](../controllers.md). Designed as controller-mini; renamed 2026-12-16 (that name now belongs to
+the [12-module board](../controller-mini/)). Bring-up list and known issues: [`RELEASE-NOTES.md`](RELEASE-NOTES.md).
 
 The controller for self-contained displays of up to **48 × 33 mm modules**, up to a 3 × 15 message board. No rail, no
 separate PSU: one 12 V barrel jack powers the controller and every module, and four fused row outputs take any split
@@ -20,6 +20,12 @@ bottom of row 1: row terminals on the top edge, the jack and the dev board's USB
 | MCU | ESP32-S3 dev board, DevKitC-1 pin layout, N16R8, **pin rows 25.4 mm apart** (controller-rail's board), in two 1 × 22 sockets |
 | USB | either port works with the 12 V on (the dev board keeps USB and its 5V pin apart: check yours once, DESIGN-1 §6 and §11) |
 | Extras | current and voltage monitor (INA226), MOD and status LEDs, board ID, test pads on the back |
+
+## Revisions
+
+| Version | Date | Status | Change from the previous version | Files |
+|---|---|---|---|---|
+| **v0.1** | ordered 2026-12-23 | 5 boards (JLCPCB), 2 fully assembled; not brought up yet | first board | [release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/controller-direct/v0.1) |
 
 ## Ordering
 
