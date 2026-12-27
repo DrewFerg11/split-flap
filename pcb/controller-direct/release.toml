@@ -39,7 +39,7 @@ description = "**Upload this to JLCPCB**: Gerbers + Excellon drill"
 [[assets]]
 path = "fab/split-flap-controller-direct-v0.1-bom-jlc.csv"
 name = "bom-jlc.csv"
-description = "JLC assembly BOM (LCSC part numbers)"
+description = "JLC assembly BOM (LCSC part numbers): every part, the through-hole ones included"
 [[assets]]
 path = "fab/split-flap-controller-direct-v0.1-cpl-jlc.csv"
 name = "cpl-jlc.csv"
@@ -47,7 +47,7 @@ description = "JLC placement file (rotations corrected where known)"
 [[assets]]
 path = "fab/split-flap-controller-direct-v0.1-hand-solder.csv"
 name = "hand-solder.csv"
-description = "Parts the builder solders: the dev board's two sockets, the jack and the row terminals"
+description = "Optional: the through-hole parts you can solder yourself instead (the dev board's two sockets, the jack and the row terminals)"
 [[assets]]
 path = "fab/split-flap-controller-direct-ibom.html"
 name = "ibom.html"

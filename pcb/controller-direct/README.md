@@ -1,6 +1,6 @@
 # Split-flap controller-direct v0.1
 
-**Status: designed 2026-12-14, not ordered.** Start with [`design/DESIGN-1.md`](design/DESIGN-1.md). One of three
+**Status: ordered 2026-12-23 (5 boards, 2 assembled), not brought up yet.** Start with [`design/DESIGN-1.md`](design/DESIGN-1.md). One of three
 controller boards; which one to use and how they differ: [`../CONTROLLER-LINEUP.md`](../CONTROLLER-LINEUP.md),
 [`../controllers.md`](../controllers.md). Designed as controller-mini; renamed 2026-12-16 (that name now belongs to a
 planned ≤ 12-module board).
@@ -21,10 +21,19 @@ bottom of row 1: row terminals on the top edge, the jack and the dev board's USB
 | USB | either port works with the 12 V on (the dev board keeps USB and its 5V pin apart: check yours once, DESIGN-1 §6 and §11) |
 | Extras | current and voltage monitor (INA226), MOD and status LEDs, board ID, test pads on the back |
 
-## What you solder
+## Ordering
 
-JLC assembles the SMD parts. The builder fits the through-hole parts, listed with their LCSC numbers in
-`fab/*-hand-solder.csv`:
+`fab/` holds the files uploaded for the order of 2026-12-23. **JLC fits every part**, the through-hole ones included, so
+there is nothing to solder. To order it the same way again:
+
+1. Upload `*-gerbers.zip`: 2 layers, 1.6 mm, 1 oz, lead-free HASL, vias tented.
+2. Turn on PCB assembly: Economic, top side. That order was 5 boards with 2 assembled.
+3. Upload `*-bom-jlc.csv` and `*-cpl-jlc.csv`, and check that all 38 lines (74 parts) are found and in stock.
+4. In the placement preview, check pin 1 and polarity of every part, that Q1 and Q2 have their tabs on the large pads,
+   and that the jack and the terminals face outwards.
+
+**To save the labour** (about $12 for two boards in December 2026, parts included), solder the through-hole parts
+yourself: untick them in JLC's parts list. They are in `fab/*-hand-solder.csv` with their LCSC numbers:
 
 | Ref | Part |
 |---|---|

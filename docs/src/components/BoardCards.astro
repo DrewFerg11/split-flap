@@ -8,8 +8,8 @@ const repo = 'https://github.com/DrewFerg11/split-flap/';
 const { only } = Astro.props as { only: 'module' | 'controllers' };
 const boards = [
   { folder: 'module-board', name: 'Module board', state: 'built', status: 'Built, on the test bench', text: 'One in every module. It drives the motor, reads the encoder and the magnet sensor, and passes power and data to the next module.', release: 'pcb/module-board/v0.3' },
-  { folder: 'controller-mini', name: 'Mini', state: 'ready', status: 'Designed, fab files ready, not ordered', text: 'The smallest: up to 12 modules on one chain, for a clock or a desk display.' },
-  { folder: 'controller-direct', name: 'Direct', state: 'future', status: 'Designed, not ordered', text: 'Up to 48 of the 33 mm modules from one 12 V adapter, such as a message board of three rows of fifteen.' },
+  { folder: 'controller-mini', name: 'Mini', state: 'ready', status: 'Ordered, not tested yet', text: 'The smallest: up to 12 modules on one chain, for a clock or a desk display.' },
+  { folder: 'controller-direct', name: 'Direct', state: 'ready', status: 'Ordered, not tested yet', text: 'Up to 48 of the 33 mm modules from one 12 V adapter, such as a message board of three rows of fifteen.' },
   { folder: 'controller-rail', name: 'Rail', state: 'built', status: 'Built, on the test bench', text: 'For wall-sized displays with many rows and a separate power supply.', release: 'pcb/controller/v0.1' },
 ].filter((b) => (b.folder === 'module-board') === (only === 'module'));
 ---

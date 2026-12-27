@@ -3,8 +3,10 @@
     "C:/Program Files/KiCad/10.0/bin/python.exe" outputs.py
 
   fab/gerbers/*            Gerbers (Protel names) + Excellon drill, zipped as fab/<board>-gerbers.zip
-  fab/<board>-bom-jlc.csv  Comment, Designator, Footprint, LCSC  (DNP parts excluded)
-  fab/<board>-cpl-jlc.csv  Designator, Mid X, Mid Y, Layer, Rotation (DNP excluded)
+  fab/<board>-bom-jlc.csv  Comment, Designator, Footprint, LCSC  (DNP parts excluded), without the parts in HAND
+  fab/<board>-cpl-jlc.csv  Designator, Mid X, Mid Y, Layer, Rotation (DNP excluded), without the parts in HAND
+  fab/<board>-{bom,cpl}-jlc-full.csv  the same with every part, for a fully assembled board (DESIGN-1 section 8)
+  fab/<board>-hand-solder.csv  the parts in HAND
   fab/<board>.step         3D model for the enclosure check (the enclosure fit check in Fusion)
   fab/images/<board>-{top,bottom,3d}.png   renders
   fab/<board>-layers.pdf   copper/silk/fab prints;  ../<board>-schematic.pdf refreshed
@@ -73,8 +75,9 @@ with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
 # ---------------------------------------------------------------- BOM + CPL from the board
 b = pcbnew.LoadBoard(PCB)
 groups = defaultdict(list)
-# JLC places everything on the mini, the jack and the terminal included (through-hole service).
-HAND = set()
+# The builder solders the ESP32 module and the output terminal, as ordered 2026-12-23: the module is the only part that
+# needs JLC's Standard assembly. JLC places the rest, the jack included. The -full files list every part.
+HAND = {"U3", "J3"}
 hand = []
 cpl = []
 missing = []
@@ -82,9 +85,8 @@ for fp in b.GetFootprints():
     ref = fp.GetReference()
     if fp.IsDNP() or ref.startswith("TP") or fp.GetAttributes() & pcbnew.FP_EXCLUDE_FROM_BOM:
         continue                        # DNP, test points, solder jumpers (copper only), mounting holes
-    if ref in HAND:                     # Drew solders these; JLC doesn't place them
+    if ref in HAND:                     # left out of the order files, kept in the -full ones
         hand.append((ref, fp.GetValue(), fp.GetFieldText("LCSC") if fp.HasField("LCSC") else ""))
-        continue
     lcsc = fp.GetFieldText("LCSC") if fp.HasField("LCSC") else ""
     if not lcsc:
         missing.append(ref)
@@ -92,7 +94,7 @@ for fp in b.GetFootprints():
     groups[key].append((ref, fp.GetValue()))
     pos = fp.GetPosition()
     # only a through-hole part is centred on its pads: U3's thermal vias and J2's shell pegs are plated holes too,
-    # but those parts are SMD and JLC places them by their origin
+    # but those parts are SMD and get their centre from jlc_cpl.JLC_OFFSET
     tht = bool(fp.GetAttributes() & pcbnew.FP_THROUGH_HOLE)
     pads = [(pcbnew.ToMM(q.GetPosition().x), pcbnew.ToMM(q.GetPosition().y), tht and q.GetAttribute() == pcbnew.PAD_ATTRIB_PTH)
             for q in fp.Pads() if q.GetNumber()]
@@ -118,24 +120,28 @@ def natural(r):
     return (m.group(1), int(m.group(2))) if m else (r, 0)
 
 
-with open(os.path.join(FAB, OUT + "-bom-jlc.csv"), "w", newline="", encoding="utf-8") as f:
-    w = csv.writer(f)
-    w.writerow(["Comment", "Designator", "Footprint", "LCSC"])
-    for (lcsc, fpn), items in sorted(groups.items(), key=lambda kv: natural(sorted(r for r, _ in kv[1])[0])):
-        refs = sorted((r for r, _ in items), key=natural)
-        val = group_label([v for _, v in items])
-        w.writerow([val, ",".join(refs), fpn, lcsc])
-with open(os.path.join(FAB, OUT + "-cpl-jlc.csv"), "w", newline="", encoding="utf-8") as f:
-    w = csv.writer(f)
-    w.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
-    for row in sorted(cpl, key=lambda r: natural(r[0])):
-        w.writerow([row[0], f"{row[1]}mm", f"{row[2]}mm", row[3], row[4]])
+for tail, skip in (("", HAND), ("-full", set())):
+    with open(os.path.join(FAB, OUT + f"-bom-jlc{tail}.csv"), "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(["Comment", "Designator", "Footprint", "LCSC"])
+        for (lcsc, fpn), items in sorted(groups.items(), key=lambda kv: natural(sorted(r for r, _ in kv[1])[0])):
+            items = [i for i in items if i[0] not in skip]
+            if items:
+                refs = sorted((r for r, _ in items), key=natural)
+                w.writerow([group_label([v for _, v in items]), ",".join(refs), fpn, lcsc])
+    with open(os.path.join(FAB, OUT + f"-cpl-jlc{tail}.csv"), "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(["Designator", "Mid X", "Mid Y", "Layer", "Rotation"])
+        for row in sorted(cpl, key=lambda r: natural(r[0])):
+            if row[0] not in skip:
+                w.writerow([row[0], f"{row[1]}mm", f"{row[2]}mm", row[3], row[4]])
 
 if hand:                              # only when something is left to solder by hand
     with open(os.path.join(FAB, OUT + "-hand-solder.csv"), "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["Designator", "Value", "LCSC", "Per board", "Note"])
-        notes = {}
+        notes = {"U3": "ESP32-S3 module: solder it first, before J3",
+                 "J3": "2.54 mm 5-way screw terminal, wire openings towards the board's outer edge"}
         for ref, val, lcsc in sorted(hand):
             w.writerow([ref, val, lcsc, 1, notes.get(ref, "")])
 

@@ -1,9 +1,9 @@
 # Split-flap controller-direct v0.1 — Design document
 
-**Status (2026-12-14): designed, laid out (60 × 56.5 mm), not ordered.** 48 × 33 mm modules, controller-rail's
+**Status (2026-12-23): ordered (60 × 56.5 mm; 5 boards, 2 fully assembled), not brought up yet.** 48 × 33 mm modules, controller-rail's
 ESP32-S3 dev board in sockets, all module power through the board from one 12 V barrel jack. Signed off by three
 design reviews; the compact layout (option A of review round 4) followed. Accepted risks are in §15, open questions
-in §16, what is left before ordering in §17. Appendix A keeps the XIAO ESP32-S3 Plus variant of this board (48 modules,
+in §16, the checks made before ordering in §17. Appendix A keeps the XIAO ESP32-S3 Plus variant of this board (48 modules,
 designed and reviewed, not laid out) so it can be rebuilt; Appendix B the first 16-module iteration.
 
 Designed as controller-mini and renamed controller-direct (2026-12-16) when the controllers became a lineup of three
@@ -70,7 +70,7 @@ boot (§10).
 | **Modules: v0.3 or newer** at the head of each row (100 k ENUM pull-down). New builders are directed to v0.3+ anyway | 12-14 | §4 |
 | **1 oz copper**, routed with **0.2 mm minimum track and clearance**; 0.6/0.3 mm vias. Ordering 2 oz later means regenerating with larger vias (one script setting, no redesign) | 12-14 | §13 |
 | Board **width stays 60 mm**; it may grow vertically | 12-13 | §9 |
-| Through-hole parts are **builder-soldered** (dev board, jack, terminals); JLC places SMD only | 12-12 | §12 |
+| Through-hole parts (dev board sockets, jack, terminals): **JLC fits them**, as ordered 2026-12-23. Until then the plan was builder-soldered, which stays an option (README) | 12-23 | §12 |
 | Keep reverse-polarity protection; no on-board setup button (the dev board's BOOT button serves, §10); no front panel, fan or bus TVS | 12-12 | |
 | In public docs, the big build is "a 3 × 15 message board", not a product name | 12-13 | |
 
@@ -500,8 +500,8 @@ Extended lines placed by JLC: about 9. Verify every LCSC number, tier and stock 
   * `widths.py`: per-net minimum widths and trunk lengths (fails the build on a narrowed power net).
   * `jlc_cpl.py`: JLC rotation corrections; the INA226, DPAKs, SOT-23s and BAT54S are first guesses (§17).
   * `outputs.py`: fails on any export error, a missing layer or drill file, an assembled part without an LCSC number,
-    or a BOM/CPL mismatch; **separate PTH and NPTH drill files**; hand-solder list = the dev board's two sockets,
-    the jack, the four terminals; fab names `split-flap-controller-direct-v0.1-*`.
+    or a BOM/CPL mismatch; **separate PTH and NPTH drill files**; the BOM and CPL list every part; hand-solder list
+    (optional) = the dev board's two sockets, the jack, the four terminals; fab names `split-flap-controller-direct-v0.1-*`.
   * Project-local footprints (`sfcm`): the jack and terminals (drawing-specific holes), the dev-board socket and
     MSOP-10, the Kelvin shunt, the 2410 fuse, each matching what silk.py trims on the board so DRC sees no mismatch.
 
@@ -605,15 +605,17 @@ Settled through the design reviews, so they aren't re-opened without new informa
 
 ## 17. Before ordering
 
-* ~~JLC placement preview~~ **done 2026-12-17:** pin 1, polarity and tab checked on every polarised part (U1, U2, U3,
+* ~~JLC placement preview~~ **done 2026-12-23,** after a correction: Q1 and Q2 (TO-252) were turned 180° with their
+  leads on the tab pad, which the 2026-12-17 check missed. `jlc_cpl.py` now turns and centres them, and the preview
+  with the new CPL shows both on their pads. Everything else as checked on 2026-12-17: pin 1, polarity and tab checked on every polarised part (U1, U2, U3,
   Q1–Q5, D1–D4, D6, DZ1), and RS1, F1–F5 seen lying across their lands (two-ended, so a 180° turn changes
-  nothing; RS1's Kelvin taps are board copper), with the current `jlc_cpl.py`; no correction needed. Check again after any re-upload. The U1,
+  nothing; RS1's Kelvin taps are board copper), with no correction needed. Check again after any re-upload. The U1,
   C2 and C3 names were moved beside their parts after the preview (silk only).
 * ~~Copper audit~~ **done 2026-12-17:** narrowest copper on each power path (copper eroded until the path's pads
   separate): jack → F5 2.4 mm, F5 → Q1 → RS1 ~4 mm, RS1 → Q2 2.3 mm, bus 3.5 mm (the fuse pads, 1.12 mm wide, are the
   narrowest point of each 3 A branch), rows 1.5 mm (row 4: 1.0 mm for ~5 mm at H2). GND: see §15 (rows 1–2, ~1.3 mm).
   `widths.py` passes.
-* **Fit check:** print `fab/split-flap-controller-direct-v0.1-fitcheck.stl` and dry-fit the jack, plug, terminals and a
+* **Fit check (still open; with the first boards):** print `fab/split-flap-controller-direct-v0.1-fitcheck.stl` and dry-fit the jack, plug, terminals and a
   socketed dev board in the end cap (§16 Q5).
 * Re-check every LCSC number, tier and stock at quote time (§12).
 

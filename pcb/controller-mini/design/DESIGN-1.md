@@ -1,5 +1,7 @@
 # Split-flap controller-mini v0.1 — Design document
 
+**Ordered 2026-12-23 (5 boards, 2 assembled), not brought up yet; how it was ordered is in §8.**
+
 **Status (2026-12-20): eight review rounds applied (§13): four layers (solid GND and +3V3 planes), the USB ESD array
 at the connector, round 6's assembly fixes (no via in or against a pad, thermal reliefs, J2's slots, the stackup in
 the files).** DRC clean (0 / 0 / parity 0), fab outputs in `fab/`.
@@ -27,7 +29,7 @@ ENUM scheme, 5-pin order and firmware image as the other two boards.
 | Mounting | no holes: slides into rails in the end cap, one M3 screw through an edge notch (as the module board) |
 | Size | **57 × 37 mm** as laid out (§9) |
 | Adapter tested | **Mean Well GST36B12-P1J** (12 V 3 A, 5.5 × 2.1 mm): the fault tests (§11.4) run on it, and the README names it |
-| Assembly | JLC places everything, through-hole included, for v0.1 (§8) |
+| Assembly | v0.1 as ordered: JLC places all but the ESP32 module and the terminal; or fully assembled (§8) |
 
 ## 2. Decisions
 
@@ -39,7 +41,7 @@ ENUM scheme, 5-pin order and firmware image as the other two boards.
 | **3 A polyfuse** on the output | Drew, 2026-12-18 | §7 |
 | **No mounting holes**: rails + one edge-notch screw, at the end away from the antenna | Drew, 2026-12-18 | saves the four corner keep-outs; no metal near the antenna (§9) |
 | **One USB-C (computer) + the barrel jack (12 V)**, usable together | Drew, 2026-12-17 | USB never powers the board: flashing needs the adapter in (§5.5) |
-| **JLC places everything**, through-hole included, for v0.1 (may change after the quote) | Drew, 2026-12-17 | §8 |
+| **The builder solders the ESP32 module and the terminal**, JLC the rest (it was JLC for everything until the quote) | Drew, 2026-12-23 | §8 |
 | **Output switch = TPS259474L eFuse** (replaces the discrete P-FET switch, its turn-off stage and the reverse-polarity FET) | 2026-12-18, from the ngspice results (§5.3) | a discrete SOT-23/SO-8 switch can't survive enabling into a short; the eFuse also gives a current reading |
 | **BOOT and RESET buttons**; EN and GND test pads | Drew, 2026-12-17 (BOOT only); RESET added 2026-12-18 with the larger outline | BOOT rescue = hold BOOT, tap RESET. One opening in the cap reaches both |
 | Same GPIOs as controller-direct where the function exists | proposed | one firmware pin map with a few profile differences (§10) |
@@ -207,22 +209,47 @@ it stays off until the firmware toggles EN (latch-off), so retries are the firmw
 its 6 A trip. A short **before** the eFuse (TVS, buck, jack wiring) is limited by the adapter alone. Bring-up checks a
 short at the terminal and at the far end of the chain, at enable and while running (§11).
 
-## 8. Through-hole parts
+## 8. Ordering and assembly
 
-The jack and the terminal are the only through-hole parts. **v0.1: JLC places them** (extra fee); compare with
-builder-soldered at quote time. **The order is Standard PCBA, not Economic:** JLC lists the N16R8 module (`C2913202`)
-as Standard-only with X-ray inspection required. Quote it that way.
+Two ways to order the mini. The boards and Gerbers are the same; only the parts lists differ.
 
-**Order notes** (U1, §5.3):
+| | **As ordered 2026-12-23** | **Fully assembled** |
+|---|---|---|
+| Parts list and placement | `fab/*-bom-jlc.csv`, `*-cpl-jlc.csv` | `fab/*-bom-jlc-full.csv`, `*-cpl-jlc-full.csv` |
+| JLC fits | 64 parts, the jack included | all 66 |
+| You solder | U3 (ESP32 module) and J3 (terminal): `*-hand-solder.csv` | nothing |
+| JLC service | Economic | **Standard**: JLC lists the module (`C2913202`) as Standard-only |
+| X-ray | not ordered | required for U3; ask for U1 too |
+| 5 boards, 2 assembled, before shipping, duty and tax | $57.26 | $139.67 (quoted the same day, not ordered) |
 
-* **4 layers, 1.6 mm, JLC's standard stackup (JLC04161H-7628), 1 oz outer / 0.5 oz inner, green mask**, stated on
-  the order (the 0.10 mm dam rule is JLC's figure for 1 oz green outer copper).
+Most of the difference is Standard's fixed setup and feeder fees, so it shrinks per board on a larger order. Quote both.
+
+**For both** (U1, §5.3):
+
+* `fab/*-gerbers.zip`: **4 layers, 1.6 mm, JLC's standard stackup (JLC04161H-7628), 1 oz outer / 0.5 oz inner, green mask**,
+  stated on the order (the 0.10 mm dam rule is JLC's figure for 1 oz green outer copper). Vias plugged. Lead-free HASL was
+  used; ENIG is flatter for U1's 0.45 mm pitch and cost about $12 more. Assembly on the top side.
 * **PCB Remark:** "U1 (TPS259474L, VQFN-HR 0.45 mm pitch): solder mask openings are drawn 1:1 with the copper by
   design. Please do not enlarge or modify the mask on U1; keep the 0.20 mm mask dams between all U1 pads, in
   particular between the two long IN/OUT pads. Paste apertures for U1 are intentionally reduced (82 % / 93 %); use as
-  drawn."
-* **Confirm Production File: Yes**, and check U1's mask dams and paste in JLC's processed Gerbers before release.
-* **X-ray U1** as well as U3 (an IN–OUT bridge is the fault to find); §11.1 stays the electrical check on every board.
+  drawn." (The four L-shaped corner pads are 90 %.)
+* **Confirm Production File: Yes**, and check U1's mask dams and paste in JLC's processed Gerbers. JLC goes ahead by
+  itself about 48 hours after posting the file.
+* **Check the placement preview** (§15, item 1). JLC may also ask by e-mail about U1: pin 1 is top right, beside the "U1" text.
+* **Check every board for an IN–OUT short at U1 before first power** (§11.1), X-rayed or not.
+
+**For a fully assembled order**, also:
+
+1. Upload the two `-full` files instead, and choose Standard PCBA when JLC asks.
+2. Check that U3 and J3 are in stock and selected, 39 lines in all.
+3. In the preview, check that U3 sits on its pads with the antenna to the left, and that J3's wire openings face the
+   board's outer edge. Both positions were checked in the preview on 2026-12-23, but no board has been built this way.
+
+**For the order as made**, solder U3 first, then J3: the terminal is in the way of the module's pads. J3's wire openings
+face the board's outer edge.
+
+JLC's production file for this order was compared with ours and approved: U1's mask openings, 0.20 mm dams and paste are as
+drawn, and the copper connections, drills and outline match. JLC adds two 1.15 mm tooling holes, clear of all tracks.
 
 ## 9. Layout and mechanical
 
@@ -373,7 +400,7 @@ Written together with the direct profile (lineup §6), on the critical path for 
 | BOOT, RESET buttons | TS-1088 4 × 3 mm (×2) | `C720477` | Basic |
 | Cff | 56 pF C0G, fixed for v0.1 | `C39148` | check at quote (Preferred in August, Extended on JLC's page in December) |
 | Passives, LED | 0603 / 1206, as on direct; C21 1 nF `C1588` | | Basic |
-| Jack, terminal | DC-005-5A `C381116`, DB125 `C918123` (direct's) | | through-hole, JLC-placed (§8) |
+| Jack, terminal | DC-005-5A `C381116`, DB125 `C918123` (direct's) | | through-hole; JLC places the jack, the builder solders the terminal (§8) |
 
 About **7 charged Extended lines** (~$21 per order: the eFuse is one). The schematic pass prefers Basic and Preferred parts.
 
@@ -483,9 +510,11 @@ Settled through the design reviews, so they aren't re-opened without new informa
 
 ## 15. Open questions and before ordering
 
-1. JLC preview, with the placements overlaid on the pads: every part's rotation on this board is new except U2, U5,
+1. ~~JLC preview~~ **done 2026-12-23,** after a correction: U3 sat 3.6 mm and J2 1.4 mm off their pads, so
+   `jlc_cpl.py` now centres them; the points below all pass with the new CPL. Check again after any re-upload.
+   With the placements overlaid on the pads: every part's rotation on this board is new except U2, U5,
    D5 (`jlc_cpl.py`). Check U1 pin 1 (north-east), U4 pin 1 (south-east, after its 180° turn), the polarised diodes **D2 and D4** (cathode
    left), **D3** (LED, cathode up, towards the module), U3's antenna end (left), J1 and J2 facing right, J3's wire
    entry up, SW1 and
-   SW2. D1 is bidirectional. Quote as Standard PCBA with the order notes (§8).
+   SW2. D1 is bidirectional. The order itself is in §8.
 2. The eFuse's thermal behaviour starting 12 modules repeatedly, and its trip time on a real short, on the bench (§11).

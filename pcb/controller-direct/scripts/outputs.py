@@ -3,8 +3,9 @@
     "C:/Program Files/KiCad/10.0/bin/python.exe" outputs.py
 
   fab/gerbers/*            Gerbers (Protel names) + Excellon drill, zipped as fab/<board>-gerbers.zip
-  fab/<board>-bom-jlc.csv  Comment, Designator, Footprint, LCSC  (DNP parts excluded)
+  fab/<board>-bom-jlc.csv  Comment, Designator, Footprint, LCSC  (DNP parts excluded): every part, JLC fits them all
   fab/<board>-cpl-jlc.csv  Designator, Mid X, Mid Y, Layer, Rotation (DNP excluded)
+  fab/<board>-hand-solder.csv  the through-hole parts, for a builder who solders them to save the labour (README)
   fab/<board>.step         3D model for the enclosure check (the enclosure fit check in Fusion)
   fab/images/<board>-{top,bottom,3d}.png   renders
   fab/<board>-layers.pdf   copper/silk/fab prints;  ../<board>-schematic.pdf refreshed
@@ -65,10 +66,12 @@ with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
 # ---------------------------------------------------------------- BOM + CPL from the board
 b = pcbnew.LoadBoard(PCB)
 groups = defaultdict(list)
-# The builder solders the through-hole parts: the two 1x22 sockets for the ESP32-S3 dev board (J8/J9),
-# the barrel jack and the four row terminals (order them from LCSC with the LCSC numbers in the hand-solder list).
-# JLC places only SMD parts.
-HAND = {"J1", "J2", "J3", "J4", "J5", "J8", "J9"}
+# JLC fits every part, as ordered 2026-12-23. The through-hole parts are also listed in the hand-solder file, for a
+# builder who prefers to fit them: the two 1x22 sockets for the ESP32-S3 dev board (J8/J9), the barrel jack and the
+# four row terminals. The committed BOM and CPL are the files uploaded for that order; this script writes the same
+# rows, but sorts the through-hole ones in among the rest.
+HAND_OPTION = {"J1", "J2", "J3", "J4", "J5", "J8", "J9"}
+BOM_COMMENT = {"C7499337": "1x22 socket", "C918123": "Screw terminal 5P", "C381116": "DC jack"}
 hand = []
 cpl = []
 missing = []
@@ -76,9 +79,8 @@ for fp in b.GetFootprints():
     ref = fp.GetReference()
     if fp.IsDNP() or ref.startswith("TP") or fp.GetAttributes() & pcbnew.FP_EXCLUDE_FROM_BOM:
         continue                        # DNP, test points, solder jumpers (copper only), mounting holes
-    if ref in HAND:                     # Drew solders these; JLC doesn't place them
+    if ref in HAND_OPTION:
         hand.append((ref, fp.GetValue(), fp.GetFieldText("LCSC") if fp.HasField("LCSC") else ""))
-        continue
     lcsc = fp.GetFieldText("LCSC") if fp.HasField("LCSC") else ""
     if not lcsc:
         missing.append(ref)
@@ -114,7 +116,7 @@ with open(os.path.join(FAB, OUT + "-bom-jlc.csv"), "w", newline="", encoding="ut
     w.writerow(["Comment", "Designator", "Footprint", "LCSC"])
     for (lcsc, fpn), items in sorted(groups.items(), key=lambda kv: natural(sorted(r for r, _ in kv[1])[0])):
         refs = sorted((r for r, _ in items), key=natural)
-        val = group_label([v for _, v in items])
+        val = BOM_COMMENT.get(lcsc) or group_label([v for _, v in items])
         w.writerow([val, ",".join(refs), fpn, lcsc])
 with open(os.path.join(FAB, OUT + "-cpl-jlc.csv"), "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f)
@@ -122,7 +124,7 @@ with open(os.path.join(FAB, OUT + "-cpl-jlc.csv"), "w", newline="", encoding="ut
     for row in sorted(cpl, key=lambda r: natural(r[0])):
         w.writerow([row[0], f"{row[1]}mm", f"{row[2]}mm", row[3], row[4]])
 
-if hand:                              # only when something is left to solder by hand
+if hand:
     with open(os.path.join(FAB, OUT + "-hand-solder.csv"), "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["Designator", "Value", "LCSC", "Per board", "Note"])
@@ -158,7 +160,7 @@ if bom_refs != cpl_refs:
 if missing:
     FAILURES.append(f"assembled parts without an LCSC number: {missing}")
 print("fab outputs in", FAB)
-print("BOM lines:", len(groups), " placed parts:", len(cpl), " hand-solder:", sorted(r for r, _, _ in hand),
+print("BOM lines:", len(groups), " placed parts:", len(cpl), " can be hand-soldered:", sorted(r for r, _, _ in hand),
       " parts without LCSC:", missing or "none")
 if FAILURES:
     sys.exit("fab outputs FAILED: " + "; ".join(FAILURES))
