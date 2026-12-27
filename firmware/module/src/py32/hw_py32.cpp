@@ -231,7 +231,8 @@ uint32_t adcRead() {
   } else if (coastReads < 4) {
     coastReads++;                              // let the filter settle after the motor stops
   } else {
-    restX16 += raw - (restX16 + 8) / 16;       // follow slow drift while no current flows
+    // Follow slow drift while no current flows. A reading below rest wraps to a negative step (modulo 2^32).
+    restX16 += raw - (restX16 + 8) / 16;
   }
   const uint32_t rest = (restX16 + 8) / 16;
   return raw > rest ? raw - rest : 0;
