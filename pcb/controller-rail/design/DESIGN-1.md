@@ -6,7 +6,7 @@
 display, drives the RS-485 trunk and the ENUM wire, and takes its own 12 V from the PSU.
 **Status (2026-12-10):** steps 1–4 done (this document, schematic ERC-clean, board routed, **DRC 0 errors**,
 **fab package in `fab/`**). Ordered 2026-12-01 (step 5). Board #1 bring-up stages 1–8 pass
-([BRINGUP-1](BRINGUP-1.md)); next: several modules, then a row on the trunk.
+([BRINGUP-1](BRINGUP-1.md)); it now runs a 3-row, nine-module display on the trunk (J4); next: a full row.
 **Date:** 2026-11-23
 **Target:** KiCad 10, fabricated and assembled by JLCPCB. Tracking issue: #28.
 
