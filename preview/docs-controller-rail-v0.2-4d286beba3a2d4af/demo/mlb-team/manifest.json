@@ -1,8 +1,0 @@
-{
-  "title": "MLB team board",
-  "description": "A header plus five rows following one team: its division, its game and its next game.",
-  "category": "sports",
-  "status": "future",
-  "parent": "mlb",
-  "tab": "Team board"
-}
