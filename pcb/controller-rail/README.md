@@ -6,7 +6,7 @@ The controller for large wall displays: a mains PSU and the rail feed the rows, 
 
 **Status: v0.1 ordered from the fabrication package on `main`; board #1 brought up on the bench 2026-12-10.**
 Power, USB back-feed, Wi-Fi, the 12 V monitor, RS-485 and ENUM pass, with an STM32 and a PY32 module each placed
-and answering on the bench port. It now runs the bench display of nine modules (6 STM32, 3 PY32); the trunk (J4) is next. Procedure and measurements: [`design/BRINGUP-1.md`](design/BRINGUP-1.md). ERC 0; DRC 0 errors /
+and answering on the bench port. It now runs the bench display through the trunk connector (J4): three rows, nine modules (6 STM32, 3 PY32). Procedure and measurements: [`design/BRINGUP-1.md`](design/BRINGUP-1.md). ERC 0; DRC 0 errors /
 0 unconnected. The fabrication package is in `fab/`. Tracking issue: #28.
 
 ![top](fab/images/split-flap-controller-rail-v0.2-top.png)

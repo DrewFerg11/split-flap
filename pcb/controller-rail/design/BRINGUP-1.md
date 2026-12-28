@@ -173,11 +173,11 @@ These are the **v1.0 gate** (README, Versions): v1.0 is tagged once a full displ
 measured at the far module's MCU pin with a full row and at 30 rows, and the fan PWM checked.
 
 - Reverse polarity on J1 (needs a current-limited supply).
-- SETUP button, front panel (J7), fan (J9), shunt current (J6), trunk (J4).
+- SETUP button, front panel (J7), fan (J9), shunt current (J6).
 - A full row on the trunk J4 (ENUM at the far module's MCU pin).
 - Supply current at each stage (no bench supply with a current display).
 
-Tested since: board #1 runs the bench display of nine modules (6 STM32, 3 PY32), and motor moves pass on the PY32 boards.
+Tested since: board #1 runs the bench display through the trunk J4 (three rows, nine modules: 6 STM32, 3 PY32), and motor moves pass on the PY32 boards.
 
 ## Firmware follow-ups
 
