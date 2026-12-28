@@ -75,7 +75,7 @@ In public docs and silk: the folder names, or "Controller (rail)" / "(direct)" /
 
 | Today | Becomes | Versions |
 |---|---|---|
-| `pcb/controller` v0.1 (ordered; tag `pcb/controller/v0.1`) | `pcb/controller-rail` (done) | The tag `pcb/controller/v0.1` stays as it is; only the GitHub release's title and notes are edited ("now controller-rail; v0.1 copper identical to v0.2"). **Next release: controller-rail v0.2**, a silk rename only (tag `pcb/controller-rail/v0.2`). **v1.0 is reserved** for after a full display has run on it: the open bring-up items in its BRINGUP-1 (ENUM at the far module's MCU pin with a full row and at 30 rows, fan PWM) closed first |
+| `pcb/controller` v0.1 (ordered; tag `pcb/controller/v0.1`) | `pcb/controller-rail` (done) | The tag `pcb/controller/v0.1` stays as it is; only the GitHub release's title and notes are edited ("now controller-rail; v0.1 copper identical to v0.2"). **controller-rail v0.2** (released 2026-12-27, tag `pcb/controller-rail/v0.2`) is a silk rename only. **v1.0 is reserved** for after a full display has run on it: the open bring-up items in its BRINGUP-1 (ENUM at the far module's MCU pin with a full row and at 30 rows, fan PWM) closed first |
 | `pcb/controller-mini` v0.1 (designed, never committed or ordered) | `pcb/controller-direct` (done) | Stays **v0.1**. File names (`split-flap-controller-direct-v0.1-*`), scripts, silk ("CONTROLLER DIRECT v0.1") and DESIGN-1 updated. The folder was never committed under its old name, so this is its first commit |
 | (new) | `pcb/controller-mini` (done) | Created after both renames above. **v0.1**: ordered 2026-12-23 |
 

@@ -2,11 +2,11 @@
 
 The controller for large wall displays: a mains PSU and the rail feed the rows, and this board drives the bus and ENUM up the rail. One of three controller boards; which one to use: [`../CONTROLLER-LINEUP.md`](../CONTROLLER-LINEUP.md).
 
-**Versions.** v0.1 was released as `pcb/controller` ([`pcb/controller/v0.1`](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/controller/v0.1)). **v0.2** is the same board renamed controller-rail: silkscreen only ("CONTROLLER RAIL v0.2"), copper, drill, BOM and placement identical to v0.1, so a v0.1 board is a v0.2 board. **v1.0** follows once a full display has run on it: the open bring-up items (ENUM at the far module's MCU pin with a full row and at 30 rows, fan PWM) closed.
+**Versions.** v0.1 was released as `pcb/controller` ([`pcb/controller/v0.1`](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/controller/v0.1)). **v0.2** is the same board renamed controller-rail: silkscreen only ("CONTROLLER RAIL v0.2"), copper, drill, BOM and placement identical to v0.1, so a v0.1 board is a v0.2 board; order v0.2 ([`pcb/controller-rail/v0.2`](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/controller-rail/v0.2)). **v1.0** follows once a full display has run on it: the open bring-up items (ENUM at the far module's MCU pin with a full row and at 30 rows, fan PWM) closed.
 
 **Status: v0.1 ordered from the fabrication package on `main`; board #1 brought up on the bench 2026-12-10.**
 Power, USB back-feed, Wi-Fi, the 12 V monitor, RS-485 and ENUM pass, with an STM32 and a PY32 module each placed
-and answering on the bench port; three modules chained on the bench port work; four modules and the trunk are next. Procedure and measurements: [`design/BRINGUP-1.md`](design/BRINGUP-1.md). ERC 0; DRC 0 errors /
+and answering on the bench port. It now runs the bench display of nine modules (6 STM32, 3 PY32); the trunk (J4) is next. Procedure and measurements: [`design/BRINGUP-1.md`](design/BRINGUP-1.md). ERC 0; DRC 0 errors /
 0 unconnected. The fabrication package is in `fab/`. Tracking issue: #28.
 
 ![top](fab/images/split-flap-controller-rail-v0.2-top.png)

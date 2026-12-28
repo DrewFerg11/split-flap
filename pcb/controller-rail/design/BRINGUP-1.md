@@ -174,9 +174,10 @@ measured at the far module's MCU pin with a full row and at 30 rows, and the fan
 
 - Reverse polarity on J1 (needs a current-limited supply).
 - SETUP button, front panel (J7), fan (J9), shunt current (J6), trunk (J4).
-- More than one module on the bus, and a full row on the trunk J4 (ENUM at the far module's MCU pin).
-- Motor moves on the PY32 board.
+- A full row on the trunk J4 (ENUM at the far module's MCU pin).
 - Supply current at each stage (no bench supply with a current display).
+
+Tested since: board #1 runs the bench display of nine modules (6 STM32, 3 PY32), and motor moves pass on the PY32 boards.
 
 ## Firmware follow-ups
 
