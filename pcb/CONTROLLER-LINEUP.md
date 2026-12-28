@@ -26,7 +26,7 @@ Names are final: **controller-rail**, **controller-direct**, **controller-mini**
 | Protection | TPS259474L eFuse as the firmware-switched module output (soft start, 3 A latch-off breaker, reverse blocking, 15.7 V overvoltage cut-off, current reading), SMAJ15CA, a 3 A polyfuse on the output, MOD_SENSE and VIN_SENSE | the full 5 A set: 7 A fuse, reverse polarity, TVS, soft-start switch with an INA226 over-current latch (4.9 A) and a fast turn-off, 3 A polyfuse per row | 2 A polyfuse on its own supply, reverse polarity, TVS, SM712 bus clamp, INA226 monitor; row power is the rail's job |
 | ESP | **ESP32-S3-WROOM-1-N16R8** soldered to the board, JLC-placed, own USB-C, BOOT and RESET buttons | ESP32-S3 dev board (DevKitC-1 layout, N16R8, rows 25.4 mm), in sockets | the same dev board, in sockets |
 | Outputs | 1: a 5-way screw terminal, all modules on one daisy chain | 4 rows, 5-pin screw terminals | one trunk to the rail (GND, A, B, ENUM) + a bench port |
-| Size / home | 57 × 37 mm, 4 layers, no holes (rail grooves + one notch screw), fully JLC-assembled, the display's end cap | 60 × 56.5 mm, the display's end cap | 57.5 × 66.2 mm, utility enclosure under the bottom row |
+| Size / home | 57 × 37 mm, 4 layers, no holes (rail grooves + one notch screw), JLC-assembled (v0.1: all but the ESP32 module and the terminal), the display's end cap | 60 × 56.5 mm, the display's end cap | 57.5 × 66.2 mm, utility enclosure under the bottom row |
 | State | ordered 2026-12-23, not brought up yet: `pcb/controller-mini` v0.1 | ordered 2026-12-23, not brought up yet: `pcb/controller-direct` v0.1 (designed as controller-mini, §5) | ordered, board #1 brought up: `pcb/controller-rail` (v0.1 released as `pcb/controller`; v0.2 = the silk rename) |
 
 ### Shared by all three

@@ -5,7 +5,7 @@
 **Status (2026-12-20): eight review rounds applied (§13): four layers (solid GND and +3V3 planes), the USB ESD array
 at the connector, round 6's assembly fixes (no via in or against a pad, thermal reliefs, J2's slots, the stackup in
 the files).** DRC clean (0 / 0 / parity 0), fab outputs in `fab/`.
-Board 57 × 37 mm with rail grooves and an antenna guard; the module switch is an eFuse (§5.3).** The plan and the reasons for a
+Board 57 × 37 mm with rail grooves and an antenna guard; the module switch is an eFuse (§5.3). The plan and the reasons for a
 third board are in [`../../CONTROLLER-LINEUP.md`](../../CONTROLLER-LINEUP.md) (§7 is this board's brief). Ordered
 together with controller-direct; each board still runs its own bring-up (§11) before any shared bench work. What the
 reviews settled is in §13, the v0.2 list in §14.

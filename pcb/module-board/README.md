@@ -1,6 +1,6 @@
 # Split-flap module board v0.3
 
-**Status (2026-12-10): v0.3 ordered 2026-11-30 (10 boards) and built; all ten pass the SWD smoke test and three are bench-tested on controller v0.1 #1: power, RS-485, ENUM chain, motor, hall, encoder and bus updates pass; current sense (ISEN) and reverse polarity are pending.** Results: [`RELEASE-NOTES.md`](RELEASE-NOTES.md). This folder holds the newest version; v0.1 and v0.2 are at their release tags (`pcb/module-board/v0.1`, `v0.2`).
+**Status (2026-12-10): v0.3 ordered 2026-11-30 (10 boards) and built; all ten pass the SWD smoke test and three are bench-tested on controller v0.1 #1: power, RS-485, ENUM chain, motor, hall, encoder and bus updates pass; reverse polarity is pending. Since then v0.3 boards have run in the bench display for a week without problems (2026-12-23). Current sense works with firmware built after [PR #210](https://github.com/DrewFerg11/split-flap/pull/210) (2026-12-27; not in a firmware release yet); older firmware reports 0 mA.** First bench results: [`RELEASE-NOTES.md`](RELEASE-NOTES.md). This folder holds the newest version; v0.1 and v0.2 are at their release tags (`pcb/module-board/v0.1`, `v0.2`).
 
 **Revisions:** every board version, what changed and where its files are: [Revisions](#revisions) below.
 
@@ -26,7 +26,7 @@ older ones are at their tags. All PCBs: [`../README.md`](../README.md).
 |---|---|---|---|---|---|
 | **v0.1** | ordered 2026-10-19 | 10 built (JLCPCB), all working | first board | new | [release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board/v0.1) |
 | **v0.2** | released 2026-11-29 | released, not yet built | silkscreen only: board name on the front, JP1 label, J3/J5 back pin names | same as v0.1 | [release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board/v0.2) |
-| **v0.3** | ordered 2026-11-30 | 10 built (JLCPCB), 3 bench-tested 2026-12-10; current sense and reverse polarity pending | PY32F003 MCU in place of the STM32G031, new pin map, R16/R17, Preferred D1/DZ1, R5 100 k, shunt moved beside the driver | new | [release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board/v0.3) |
+| **v0.3** | ordered 2026-11-30 | 10 built (JLCPCB), some in use in the bench display; reverse polarity pending | PY32F003 MCU in place of the STM32G031, new pin map, R16/R17, Preferred D1/DZ1, R5 100 k, shunt moved beside the driver | new | [release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board/v0.3) |
 
 ### v0.1 — first board (ordered 2026-10-19)
 
@@ -96,7 +96,7 @@ allows. Full reasoning, pin map and rejected options: [`design/DESIGN-v0.3.md`](
   hand-soldered.
 - **Programming:** SWD on J6 as before, but with a CMSIS-DAP probe (WCH-LinkE in ARM mode, or a
   DAPLink); the ST-Link clone used for v0.1/v0.2 isn't supported by Puya's tools.
-- **Status:** ERC/DRC clean (two J1/J2 library warnings, as v0.2); 10 boards built. Bench results on 3 boards are in [`RELEASE-NOTES.md`](RELEASE-NOTES.md); ISEN reads 0 mA on the PY32 boards and reverse polarity is untested.
+- **Status:** ERC/DRC clean (two J1/J2 library warnings, as v0.2); 10 boards built. Bench results on 3 boards are in [`RELEASE-NOTES.md`](RELEASE-NOTES.md); ISEN reads 0 mA there because of a firmware fault, fixed on 2026-12-27 ([PR #210](https://github.com/DrewFerg11/split-flap/pull/210)). Reverse polarity is untested.
 - **Files:** the [v0.3 release](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/module-board/v0.3) and [`fab/`](fab/) (single boards; the 2 × 2 panel is generated when ordering in bulk, see `fab/README.md`).
 
 ### Firmware
@@ -106,7 +106,7 @@ image (v0.1, v0.2) and the PY32F003 image (v0.3), with `firmware/module/src/py32
 register-level PY32 port. Images are not interchangeable between the two MCUs, but both speak the same
 bus protocol and update over the bus (a mixed STM32 + PY32 broadcast works). Motor current (ISEN)
 needs firmware from 2026-11-29 or later ([PR #36](https://github.com/DrewFerg11/split-flap/pull/36));
-older builds report 0 mA.
+older builds report 0 mA. On v0.3 it needs firmware from 2026-12-27 or later ([PR #210](https://github.com/DrewFerg11/split-flap/pull/210)).
 
 ```
 design/

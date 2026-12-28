@@ -13,7 +13,10 @@
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-57606a?labelColor=161616)](LICENSE.md)
 
 [![module board release](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2FDrewFerg11%2Fsplit-flap%2Fmain%2Fpcb%2FREADME.md&search=%5B%5Cs%5CS%5D%2Areleases%2Ftag%2Fpcb%2Fmodule-board%2F%28v%5B0-9.%5D%2B%29&replace=%241&label=module%20board&color=3f7d5e&labelColor=161616)](https://github.com/DrewFerg11/split-flap/releases?q=pcb%2Fmodule-board)
-[![controller board release](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2FDrewFerg11%2Fsplit-flap%2Fmain%2Fpcb%2FREADME.md&search=%5B%5Cs%5CS%5D%2Areleases%2Ftag%2Fpcb%2Fcontroller%2F%28v%5B0-9.%5D%2B%29&replace=%241&label=controller%20board&color=3f7d5e&labelColor=161616)](https://github.com/DrewFerg11/split-flap/releases?q=pcb%2Fcontroller)
+[![controller-rail board release](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2FDrewFerg11%2Fsplit-flap%2Fmain%2Fpcb%2FREADME.md&search=%5B%5Cs%5CS%5D%2Areleases%2Ftag%2Fpcb%2Fcontroller%2F%28v%5B0-9.%5D%2B%29&replace=%241&label=controller%20rail&color=3f7d5e&labelColor=161616)](https://github.com/DrewFerg11/split-flap/releases?q=pcb%2Fcontroller)
+[![controller-direct board release](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2FDrewFerg11%2Fsplit-flap%2Fmain%2Fpcb%2FREADME.md&search=%5B%5Cs%5CS%5D%2Areleases%2Ftag%2Fpcb%2Fcontroller-direct%2F%28v%5B0-9.%5D%2B%29&replace=%241&label=controller%20direct&color=3f7d5e&labelColor=161616)](https://github.com/DrewFerg11/split-flap/releases?q=pcb%2Fcontroller-direct)
+[![controller-mini board release](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2FDrewFerg11%2Fsplit-flap%2Fmain%2Fpcb%2FREADME.md&search=%5B%5Cs%5CS%5D%2Areleases%2Ftag%2Fpcb%2Fcontroller-mini%2F%28v%5B0-9.%5D%2B%29&replace=%241&label=controller%20mini&color=3f7d5e&labelColor=161616)](https://github.com/DrewFerg11/split-flap/releases?q=pcb%2Fcontroller-mini)
+
 [![module firmware release](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdrewferg11.github.io%2Fsplit-flap%2Ffirmware%2Findex.json&query=%24.components%5B%27module%27%5D.versions%5B0%5D.version&prefix=v&label=module%20firmware&color=3f68a3&labelColor=161616)](https://github.com/DrewFerg11/split-flap/releases?q=fw%2Fmodule)
 [![controller firmware release](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdrewferg11.github.io%2Fsplit-flap%2Ffirmware%2Findex.json&query=%24.components%5B%27controller%27%5D.versions%5B0%5D.version&prefix=v&label=controller%20firmware&color=3f68a3&labelColor=161616)](https://github.com/DrewFerg11/split-flap/releases?q=fw%2Fcontroller)
 [![Premier League app release](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdrewferg11.github.io%2Fsplit-flap%2Ffirmware%2Findex.json&query=%24.components%5B%27premier-league%27%5D.versions%5B0%5D.version&prefix=v&label=Premier%20League%20app&color=7a56a0&labelColor=161616)](https://github.com/DrewFerg11/split-flap/releases?q=app%2Fpremier-league)
@@ -48,8 +51,8 @@ released yet.
 
 | Part | Status |
 |---|---|
-| Module board | v0.3 released, bench testing under way |
-| Controller boards | First board released; two smaller ones ordered, not tested yet |
+| Module board | v0.3 released and in use in the bench display |
+| Controller boards | Rail released and on the bench; Direct and Mini ordered, not tested yet |
 | Firmware | Release candidates for the module and controller |
 | 3D print files | Not released yet |
 | Applications | [Premier League](applications/premier-league/) in progress; [more planned](applications/) |
