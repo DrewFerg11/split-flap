@@ -34,6 +34,17 @@ The terminal carries the module's J1 pin order: 1 +12V · 2 GND · 3 A · 4 B ·
 module) first, then **J3** (the terminal). A second pair of files, `*-full.csv`, has JLC fit those two as well, for a
 higher price.
 
+The parts you solder, per board:
+
+| Part | LCSC | DigiKey |
+|---|---|---|
+| **U3** ESP32-S3-WROOM-1-N16R8 | `C2913202` | [`5407-ESP32-S3-WROOM-1-N16R8CT-ND`](https://www.digikey.com/en/products/result?keywords=5407-ESP32-S3-WROOM-1-N16R8CT-ND) |
+| **J3** 5-way 2.54 mm screw terminal | `C918123` (DORABO DB125-2.54-5P) | [`ED10564-ND`](https://www.digikey.com/en/products/result?keywords=ED10564-ND) (On Shore OSTVN05A150) |
+
+The two terminals are different makes. By its drawing the On Shore one fits the same holes (2.54 mm pitch, 0.9 × 0.4 mm
+pins in 1.2 mm holes); it has not been fitted to a board yet. Get exactly the N16R8 module with the built-in antenna, not a
+WROOM-1U or another memory size.
+
 Settings, the note to JLC about U1, prices and the steps for both ways: [`design/DESIGN-1.md` §8](design/DESIGN-1.md#8-ordering-and-assembly).
 
 **Before first power, check every board for a short between U1's input and output** (DESIGN-1 §11, step 1).
