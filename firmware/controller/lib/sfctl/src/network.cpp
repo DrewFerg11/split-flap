@@ -73,6 +73,10 @@ std::atomic<uint32_t> nextToken{0};
 int ledPin = -1, setupPin = -1;
 bool ledActiveLow = false, ledPwm = false, heldAtBoot = false;
 bool setupResetEnabled = true;
+// GPIO0, the BOOT button: held through reset it starts the chip's ROM loader, so it only works after start-up. It opens
+// the hotspot and keeps the saved network, because a serial terminal on a dev board's UART port can also pull it low.
+bool bootButton = false, bootHeld = false;
+constexpr uint32_t BOOT_HOLD_MS = 5000;
 
 void timeSynced(struct timeval *) { clockSynced.store(true); }
 
@@ -160,7 +164,7 @@ class Service {
   DNSServer dns;
 
   NetworkPolicy policy;
-  SetupHold setupHold{heldAtBoot, setupResetEnabled};
+  SetupHold setupHold{heldAtBoot || bootHeld, setupResetEnabled, bootButton ? BOOT_HOLD_MS : 10000};
   Provision provision = Provision::idle;
   uint32_t joinedAt = 0, portalRetryAt = 0, token = 0;
   bool joining = false, serving = false, online = false, portalRetryPending = false;
@@ -426,7 +430,10 @@ void Service::request(const Request &input) {
 
 void Service::tick() {
   const uint32_t now = millis();
-  if (setupPin >= 0 && setupHold.update(now, digitalRead(setupPin) == LOW)) clear();
+  if (setupPin >= 0 && setupHold.update(now, digitalRead(setupPin) == LOW)) {
+    if (bootButton) request({RequestType::setup});
+    else clear();
+  }
   if (joining) {
     if (WiFi.status() == WL_CONNECTED && uint32_t(WiFi.localIP()) != 0) connected();
     else if (now - joinedAt >= NetworkPolicy::JOIN_TIMEOUT_MS) {
@@ -489,6 +496,7 @@ void Service::run() {
     // No Wi-Fi, hotspot or scan: the radio and its PHY calibration never start.
     for (;;) {
       publish();
+      if (bootButton && setupHold.update(millis(), digitalRead(setupPin) == LOW) && setRadio(true)) ESP.restart();
       vTaskDelay(pdMS_TO_TICKS(500));
     }
   }
@@ -540,7 +548,9 @@ bool begin(const Pins &pins) {
   }
   if (setupPin >= 0) {
     pinMode(setupPin, INPUT_PULLUP);
-    heldAtBoot = digitalRead(setupPin) == LOW;
+    bootButton = setupPin == 0;
+    const bool held = digitalRead(setupPin) == LOW;
+    (bootButton ? bootHeld : heldAtBoot) = held;
   }
 #ifdef SFCTL_RADIO_OFF
   radioDisabled = true;  // fixed at build time: no NVS read, no SETUP override

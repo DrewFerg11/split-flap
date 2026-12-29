@@ -171,6 +171,9 @@ async function readStatus() {
   element("unlock").hidden = !s.adminEnabled;
   element("app-link").hidden = !s.app;
   element("app-title").textContent = s.appTitle || s.app || "App";
+  const fault = element("power-fault");
+  fault.textContent = s.carrier?.fault || "";
+  fault.hidden = !s.carrier?.fault;
   if (activePage() !== "status") {
     showPause((await api("/api/controls")).controls);
     return;
@@ -213,11 +216,16 @@ async function readStatus() {
     if (typeof value === "number") power.push([name, `${value.toFixed(2)} ${unit}`]);
   };
   if (s.carrier?.supported) {
+    const measured = s.carrier.board === "controller-mini" ? "Module" : "Supply";   // where mini measures current
     reading("Supply voltage", s.carrier.voltage, "V");
-    reading("Supply current", s.carrier.current, "A");
-    reading("Supply power", s.carrier.power, "W");
+    reading("Module voltage", s.carrier.moduleVoltage, "V");
+    reading(`${measured} current`, s.carrier.current, "A");
+    reading(`${measured} power`, s.carrier.power, "W");
     reading("Panel temperature", s.carrier.temperature, "°C");
   }
+
+  element("module-power").hidden = !s.carrier?.moduleSwitch;
+  element("module-power-state").textContent = s.carrier?.moduleSwitch || "";
 
   // Controller: firmware in the Update page's words, uptime, Wi-Fi, time.
   const development = String(s.build).startsWith("dev-");
@@ -695,8 +703,16 @@ async function showPage() {
   if (activePage() === "status" && statusInfo.carrier?.supported) {
     const board = await api("/api/settings/board");
     const fields = element("carrier-form").elements;
-    for (const key of ["shuntMicroOhms", "oled", "statusLed", "panelLed"]) fields[key].value = board[key];
-    fields.fan.checked = board.fan;
+    // Only controller-rail has the shunt setting, the panel and the fan. A hidden field must not block saving.
+    for (const label of element("carrier-form").querySelectorAll("[data-rail]")) {
+      label.hidden = !board.panel;
+      label.querySelector("input, select").disabled = !board.panel;
+    }
+    fields.statusLed.value = board.statusLed;
+    if (board.panel) {
+      for (const key of ["shuntMicroOhms", "oled", "panelLed"]) fields[key].value = board[key];
+      fields.fan.checked = board.fan;
+    }
     element("carrier-settings").hidden = false;
   }
   if (activePage() === "update") await readUpdate(true);
@@ -1097,13 +1113,21 @@ bindForm("network-form", async (form) => {
 });
 bindForm("carrier-form", async (form) => {
   const options = Object.fromEntries(
-    ["shuntMicroOhms", "oled", "statusLed", "panelLed"].map((key) => [key, Number(form.get(key))]),
+    ["shuntMicroOhms", "oled", "statusLed", "panelLed"].filter((key) => form.has(key))
+      .map((key) => [key, Number(form.get(key))]),
   );
-  options.fan = form.has("fan");
+  if (!element("carrier-form").elements.fan.disabled) options.fan = form.has("fan");
   await api("/api/settings/board", "PUT", options);
   await readStatus();
   notice("Controller board settings saved");
 });
+for (const button of document.querySelectorAll("[data-power]")) {
+  button.addEventListener("click", () => action(button, async () => {
+    await api("/api/power", "POST", { action: button.dataset.power });
+    notice("Module power requested");
+    await readStatus();
+  }));
+}
 setInterval(() => {
   if (activePage() === "app") readControls().catch(() => {});
 }, 2000);

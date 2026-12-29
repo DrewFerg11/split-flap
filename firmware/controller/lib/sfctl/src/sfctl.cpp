@@ -9,10 +9,12 @@
 #include <freertos/queue.h>
 #include <freertos/semphr.h>
 #include <freertos/task.h>
+#include "board_io.h"
 #endif
 #include "calib.h"
 #include "module_update_bus.h"
 #include "board_policy.h"
+#include "board_profile.h"
 #include "runtime_timing.h"
 
 using namespace sfbus;
@@ -94,14 +96,39 @@ Pins defaultPins() {
   Pins p{5, 6, 4, 7};
 #if CONFIG_IDF_TARGET_ESP32S3
   p.statusLed = 15;
-  p.setupNext = 16;
-  p.panelDo = 18;
-  p.i2cSda = 8;
-  p.i2cScl = 9;
-  p.inaAlert = 17;
-  p.panelLed1 = 1;
-  p.panelLed2 = 14;
-  p.fanPwm = 42;
+#ifdef SFCTL_COOPERATIVE
+  const auto board = carrier::Board::rail;
+#else
+  const auto board = carrier::boardId().board;
+#endif
+  switch (board) {
+    case carrier::Board::rail:
+      p.setupNext = 16;
+      p.panelDo = 18;
+      p.i2cSda = 8;
+      p.i2cScl = 9;
+      p.inaAlert = 17;
+      p.panelLed1 = 1;
+      p.panelLed2 = 14;
+      p.fanPwm = 42;
+      break;
+    case carrier::Board::direct:
+      p.setupNext = 0;
+      p.modulePower = 2;
+      p.moduleSense = 1;
+      p.tripSense = 10;
+      p.i2cSda = 8;
+      p.i2cScl = 9;
+      break;
+    case carrier::Board::mini:
+      p.setupNext = 0;
+      p.modulePower = 2;
+      p.moduleSense = 1;
+      p.inputSense = 10;
+      p.moduleCurrent = 8;
+      break;
+    default: break;   // not recognised: touch nothing that could switch power
+  }
 #elif CONFIG_IDF_TARGET_ESP32C3
   p.statusLed = 8;
   p.statusLedActiveLow = true;
