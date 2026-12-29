@@ -4,7 +4,7 @@
 
 **Board:** the display's controller: a carrier for an ESP32-S3 dev board that sits at the bottom of the
 display, drives the RS-485 trunk and the ENUM wire, and takes its own 12 V from the PSU.
-**Status (2026-12-10):** steps 1–4 done (this document, schematic ERC-clean, board routed, **DRC 0 errors**,
+**Status (2026-12-27):** steps 1–4 done (this document, schematic ERC-clean, board routed, **DRC 0 errors**,
 **fab package in `fab/`**). Ordered 2026-12-01 (step 5). Board #1 bring-up stages 1–8 pass
 ([BRINGUP-1](BRINGUP-1.md)); it now runs a 3-row, nine-module display on the trunk (J4); next: a full row.
 **Date:** 2026-11-23

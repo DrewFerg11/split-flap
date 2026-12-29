@@ -245,7 +245,8 @@ Most of the difference is Standard's fixed setup and feeder fees, so it shrinks 
 3. In the preview, check that U3 sits on its pads with the antenna to the left, and that J3's wire openings face the
    board's outer edge. Both positions were checked in the preview on 2026-12-23, but no board has been built this way.
 
-**For the order as made**, solder U3 first, then J3: the terminal is in the way of the module's pads. J3's wire openings
+**For the order as made**, solder U3 first, then J3: the terminal is in the way of the module's pads. Part numbers for both,
+LCSC and DigiKey: [README, Ordering](../README.md#ordering). J3's wire openings
 face the board's outer edge.
 
 JLC's production file for this order was compared with ours and approved: U1's mask openings, 0.20 mm dams and paste are as
