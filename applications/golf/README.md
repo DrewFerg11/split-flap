@@ -5,7 +5,7 @@ no flaps printed and no firmware yet. Vote for it on the demo page to move it up
 
 ## What it shows
 
-A tournament leaderboard: a header row plus 10 rows of sixteen 33 mm modules (176 in all). Each row is
+A tournament leaderboard: a header row plus 10 rows of sixteen 1U modules (176 in all). Each row is
 the position (two modules, `T` for tied), the surname spelled on ten character modules, the score to par
 (two) and the holes played or `F` for finished (two). The four groups sit 12 mm apart on the frame so they
 read separately.
@@ -18,7 +18,7 @@ read separately.
 | Birdie | A row flashes red, then shows the new score and climbs. |
 | Playoff | The board clears to the two tied players and the playoff hole, then the champion with the trophy. |
 
-**Why spell the names.** A 200 mm name module holds 44 names, and a tournament field is about 150
+**Why spell the names.** A 5U name module holds 44 names, and a tournament field is about 150
 players, different every week. Ten character modules spell anyone, for 16 modules a row instead of 3.
 The cost is motion: a new name changes most of its ten characters, so a reshuffle turns far more flaps
 than on a name drum. Surnames longer than ten characters are cut; the controller would abbreviate them.

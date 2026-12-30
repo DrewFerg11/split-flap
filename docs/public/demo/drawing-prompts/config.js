@@ -1,7 +1,7 @@
 import flapSets from './flap-sets.generated.js';
 import { COLOURS, TYPOGRAPHY, DISPLAY_OPTIONS, loadDrums, signLayout, view } from '../signs/board.js';
 
-// Two 200 mm modules stacked: a subject, then a constraint. Each turns on its own.
+// Two 5U modules stacked: a subject, then a constraint. Each turns on its own.
 export const drums = loadDrums(flapSets, { colours: COLOURS, icons: {},
   drums: [['subject', 'subject', 'Subject'], ['constraint', 'constraint', 'Constraint']] });
 export const layout = signLayout([
@@ -25,13 +25,13 @@ function createViews() {
     class: view('draw', 'Class warm-up', 'A class warm-up', [pair(10, 3), pair(10, 14), pair(10, 18)],
       'A warm-up with one subject: two minutes, then stamp sized, then from memory.', { ms: 3000 }),
     long: view('other', 'Longest phrases', 'The longest phrases', [pair(11, 9), pair(12, 23)],
-      'The longest subjects and constraints, squeezed sideways to fit the 200 mm face. The flap checks list each squeeze.', { ms: 3000 }),
+      'The longest subjects and constraints, squeezed sideways to fit the 5U face. The flap checks list each squeeze.', { ms: 3000 }),
   };
 }
 
 export const app = {
   id: 'drawing-prompts',
-  description: 'Two 200 mm modules stacked: a subject on top, a constraint below, at the real modules’ proportions. Each module can show only its printed flaps and turns forward through its drum.',
+  description: 'Two 5U modules stacked: a subject on top, a constraint below, at the real modules’ proportions. Each module can show only its printed flaps and turns forward through its drum.',
   drums, layout, colours: COLOURS, icons: {}, stepMs: 35, typography: TYPOGRAPHY,
   defaults: { view: 'keep', zoom: 'fit', anim: 'on', marks: 'on' },
   groups: [['draw', 'Prompts'], ['other', 'Fit']],

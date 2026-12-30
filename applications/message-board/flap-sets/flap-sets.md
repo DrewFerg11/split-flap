@@ -3,7 +3,7 @@
 **This file is the one place for what goes on each flap** of the message board. Status: **planned**,
 for the [demo](https://drewferg11.github.io/split-flap/demo/message-board/); nothing is printed yet.
 
-Three rows of fifteen 33 mm modules, 45 in all, each showing one character. Every module carries the
+Three rows of fifteen 1U modules, 45 in all, each showing one character. Every module carries the
 same drum.
 
 ## How the set works

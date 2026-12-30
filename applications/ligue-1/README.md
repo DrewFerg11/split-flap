@@ -6,7 +6,7 @@ no flaps printed and no firmware yet. Vote for it on the demo page to move it up
 ## What it shows
 
 France's top flight on the same board as the Premier League display: a header row plus 18 club
-rows, each a 200 mm name module and two 33 mm digit modules. Only the flaps differ.
+rows, each a 5U name module and two 1U digit modules. Only the flaps differ.
 
 | Mode | Layout |
 |---|---|

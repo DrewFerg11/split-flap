@@ -4,8 +4,8 @@
 **planned**, for the [demo](https://drewferg11.github.io/split-flap/demo/departures/); nothing is printed
 yet.
 
-Six rows, one departure each: the time on three 33 mm modules (hour, minute tens, minute units), the
-destination on a 200 mm module, the platform on a 33 mm module and the status on a proposed 132 mm
+Six rows, one departure each: the time on three 1U modules (hour, minute tens, minute units), the
+destination on a 5U module, the platform on a 1U module and the status on a proposed 132 mm
 module. A fixed label strip over the board names the columns, and a fixed colon sits between hour and
 minutes. All station names are invented.
 

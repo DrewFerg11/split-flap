@@ -4,7 +4,7 @@
 **planned**, for the [demo](https://drewferg11.github.io/split-flap/demo/print-status/); nothing is
 printed yet.
 
-Two rows of four modules: a 33 mm icon, a 200 mm phrase and two 33 mm digits. The top row is the
+Two rows of four modules: a 1U icon, a 5U phrase and two 1U digits. The top row is the
 printer's state with the percentage done; the bottom row is the detail: `DONE AT` and the finish time,
 `HOURS LEFT`, or what happens next. Both rows use the same three drums.
 

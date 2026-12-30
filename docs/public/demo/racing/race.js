@@ -4,7 +4,7 @@ import { fill, pad } from '../league/views.js';
 import { travel } from '../league/travel.js';
 export { COLOURS, TYPOGRAPHY, DISPLAY_OPTIONS } from '../league/board.js';
 export { loadDrums } from '../league/flaps.js';
-// Running-order boards: a header row plus one row per position, each a 200 mm driver module and two 33 mm
+// Running-order boards: a header row plus one row per position, each a 5U driver module and two 1U
 // digit modules for the car number. The row number is the position. IndyCar and NASCAR share these.
 
 export const RACE_DRUMS = [['driver', 'name', 'Driver'], ['digit', 'digit', 'Digit'], ['header_name', 'hname', 'Header name']];

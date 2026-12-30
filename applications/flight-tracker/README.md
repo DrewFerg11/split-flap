@@ -5,13 +5,13 @@ no flaps printed and no firmware yet. Vote for it on the demo page to move it up
 
 ## What it is
 
-A small field guide to the sky. Two rows: an aircraft card on a 200 mm module (a plan-view silhouette
+A small field guide to the sky. Two rows: an aircraft card on a 5U module (a plan-view silhouette
 of its shape and its type code, `B738`), then the operator on a **132 mm** module (`DELTA`) and where to
 look on a **66 mm** module (`NE`). When something passes over, the card changes; as it crosses the sky,
 only the direction turns, usually one flap per step.
 
 **132 mm and 66 mm are proposed module widths**, not yet built; the demo uses the 200 mm module's
-proportions scaled down. The 200 mm module exists.
+proportions scaled down. The 5U is in test.
 
 - **25 aircraft cards:** 23 types grouped by shape (narrowbody, widebody, four-engine, regional jet,
   turboprop, business jet, light aircraft and helicopter), plus `UNKNOWN` and `CLEAR SKY`. The

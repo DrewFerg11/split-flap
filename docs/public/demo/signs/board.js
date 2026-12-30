@@ -1,7 +1,7 @@
 import { TYPES } from '../league/board.js';
 export { COLOURS, TYPOGRAPHY, DISPLAY_OPTIONS } from '../league/board.js';
 export { loadDrums } from '../league/flaps.js';
-// Sign boards: rows of a 33 mm icon module, a 200 mm phrase module and two 33 mm digit modules (a number
+// Sign boards: rows of a 1U icon module, a 5U phrase module and two 1U digit modules (a number
 // or a time). The home, sky and maker demos share this row; each app names its own drums.
 
 /** One sign row: the icon drum, the phrase drum, and the digit drum on both digit modules. */
@@ -9,8 +9,8 @@ export const signRow = (label, { icon = 'icon', phrase = 'phrase', digit = 'digi
   label, modules: [{ type: 'digit', drum: icon }, { type: 'name', drum: phrase }, { type: 'digit', drum: digit }, { type: 'digit', drum: digit }],
 });
 
-// Module types by face width: the built 33 mm (digit) and 200 mm (name), and the proposed 66 mm and 132 mm
-// (not yet built; same flap height, the face scaled from the 200 mm module's proportions).
+// Module types: 1U (digit) and 5U (name), and the 66 mm and 132 mm widths some demos still propose
+// (not built; same flap height, the face scaled from the 200 mm module's proportions).
 export const MODULE_TYPES = {
   ...TYPES,
   w66: { width: 74, flapWidth: 66, flapHeight: 42, faceWidth: 61.9, showSqueeze: true },

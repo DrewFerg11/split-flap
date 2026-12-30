@@ -1,9 +1,10 @@
 # Flap sets — the single list (52-flap modules)
 
-**This file is the one place for what goes on each flap.** The flap-set build files (`sf-200x52-flaps-epl-teams-2026-27`,
-`sf-200x52-flaps-epl-header`, `sf-1u-52-flaps-epl-digits`) and the outline files (`build/names52-2026-27.json`,
-`build/header-names52-planned.json`, `build/digits52-planned.json`) follow it.
-Written for the **52-flap** name (200 face) and digit modules; last checked against the print files 2026-12-30.
+**This file is the one place for what goes on each flap.** The flap-set build files (`sf-5u-52-flaps-epl-teams-2026-27`,
+`sf-5u-52-flaps-epl-header`, `sf-1u-52-flaps-epl-digits`) and the outline files (`build/names52-5u-2026-27.json`,
+`build/header-names52-5u.json`, `build/digits52-planned.json`) follow it.
+Written for the **52-flap** 5U name module (197 mm flap) and 1U digit modules; last checked against the print files
+2026-12-30. The earlier 200 mm name flaps (`sf-200x52-flaps-epl-…`) carry the same items in the same order.
 The 30-flap plan this file used to hold is kept at the end for reference.
 
 Status key: ✅ in the current print files · 🔲 open (blank placeholder, to be decided) · 💡 candidate
@@ -22,8 +23,8 @@ Status key: ✅ in the current print files · 🔲 open (blank placeholder, to b
   A module homes to blank, and the list starts there. Firmware maps items to slots, so slot numbers
   don't need to mean anything else. (The print files use the same numbering, 01 = blank = home; see the
   build READMEs for which hole.)
-- **Sizes:** League Gothic, letters 38 mm tall on every flap. Name: up to 187.7 mm wide, longer text
-  is squeezed sideways only (Crystal Palace 80 %, Premier League 82 %). Digit: up to 26.6 mm wide, squeezed the
+- **Sizes:** League Gothic, letters 38 mm tall on every flap. Name: up to 184.7 mm wide, longer text
+  is squeezed sideways only (Crystal Palace 79 %, Premier League 81 %). Digit: up to 26.6 mm wide, squeezed the
   same way (10–19 95–100 %, 20 81 %, :00 70 %).
 - **Colours:** black flap, white text (filament 2); colour flaps use filaments 3–7, with a white layer
   (filament 2) under the colour. Slots are in [filaments.md](../../../hardware/filaments.md).
@@ -96,7 +97,7 @@ In firmware flap numbers: the colours sit at 46–51 on every drum, and the divi
 
 ---
 
-## Name module — 52 flaps (200 face)
+## Name module — 52 flaps (5U)
 
 ### Planned set (Drew, 2026-10-19) — replaces the first set below
 
@@ -184,10 +185,10 @@ or which stat); the digits carry the matchweek, round, matchday, leg or a countd
   quarter-final is "R6" only on paper), and European knockout stages have no numbers at all, so the round digits
   alone don't cover them. Spelled out they're too narrow (LEAGUE CUP QUARTER-FINAL ~48 %, FA CUP QUARTER-FINAL
   ~59 %). They cost 4 domestic + 6 European slots, and there's room.
-- **INTERNATIONAL BREAK spelled out** (59 % squeeze, the tightest flap); INTL BREAK if it reads badly.
+- **INTERNATIONAL BREAK spelled out** (58 % squeeze, the tightest flap); INTL BREAK if it reads badly.
 - Use **LEAGUE CUP**, not the sponsor's name (it changes). UCL / UEL / UECL: UEFA's own short names.
-- Next tightest, from the generated outlines: COMMUNITY SHIELD 70 %, SEASON STARTS IN 73 %, LEAGUE CUP FINAL 75 %,
-  GOAL DIFFERENCE 78 %, CLUB WORLD CUP 80 %.
+- Next tightest, from the generated outlines: COMMUNITY SHIELD 69 %, SEASON STARTS IN 72 %, LEAGUE CUP FINAL 73 %,
+  GOAL DIFFERENCE 77 %, CLUB WORLD CUP 79 %.
 
 ### Header digit set (52, same set on both modules)
 

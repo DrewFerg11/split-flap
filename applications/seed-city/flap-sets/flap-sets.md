@@ -3,7 +3,7 @@
 **This file is the one place for what goes on each flap** of Seed City. Status: **planned**, for the
 [demo](https://drewferg11.github.io/split-flap/demo/seed-city/); nothing is printed yet.
 
-One 200 mm module with an illustrated drum: a seed grows roots and a stem, the stem grows stairs and
+One 5U module with an illustrated drum: a seed grows roots and a stem, the stem grows stairs and
 windows, the tree becomes a city, the city sheds its leaves, and a new seed falls. Twelve scenes, drawn
 for this project.
 

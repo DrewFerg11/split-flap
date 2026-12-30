@@ -3,7 +3,7 @@
 **This file is the one place for what goes on each flap** of the room status sign. Status: **planned**,
 for the [demo](https://drewferg11.github.io/split-flap/demo/room-sign/); nothing is printed yet.
 
-One row of four modules: a 33 mm icon, a 200 mm phrase and two 33 mm digits (hour and minute for
+One row of four modules: a 1U icon, a 5U phrase and two 1U digits (hour and minute for
 `BACK AT`). A state turns the icon and the phrase together; the digits stay blank unless the phrase
 needs a time.
 

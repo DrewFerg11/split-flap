@@ -5,7 +5,7 @@ no flaps printed and no firmware yet. Vote for it on the demo page to move it up
 
 ## What it is
 
-Two rows by the printer, each a 33 mm icon module, a 200 mm phrase module and two 33 mm digit modules.
+Two rows by the printer, each a 1U icon module, a 5U phrase module and two 1U digit modules.
 The top row is the printer's state with the percentage done (`PRINTING 47`); the bottom row is the
 detail: `DONE AT 3:45`, `HOURS LEFT`, or the next thing it needs from a person (`REMOVE PART`,
 `INSPECT PART`, `CLEAN SUPPORTS`). It turns green when a print finishes, orange when it pauses for

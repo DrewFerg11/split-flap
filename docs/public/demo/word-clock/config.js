@@ -2,7 +2,7 @@ import flapSets from './flap-sets.generated.js';
 import { COLOURS, TYPOGRAPHY, DISPLAY_OPTIONS, loadDrums, signLayout, view } from '../signs/board.js';
 import { wrap, drums as boardDrums, ROWS as BOARD_ROWS, COLS as BOARD_COLS } from '../message-board/config.js';
 
-// Three 200 mm word modules read top to bottom as one sentence: TWENTY-FIVE TO / SIX / IN THE EVENING.
+// Three 5U word modules read top to bottom as one sentence: TWENTY-FIVE TO / SIX / IN THE EVENING.
 export const drums = loadDrums(flapSets, { colours: COLOURS, icons: {},
   drums: [['minutes', 'minutes', 'Minutes'], ['hour', 'hour', 'Hour'], ['time_of_day', 'when', 'Time of day']] });
 export const layout = signLayout([
@@ -105,7 +105,7 @@ function createViews(state) {
 
 export const app = {
   id: 'word-clock',
-  description: 'Three 200 mm modules, one above the other, at the real modules’ proportions. Each module can show only its printed flaps and turns forward through its drum.',
+  description: 'Three 5U modules, one above the other, at the real modules’ proportions. Each module can show only its printed flaps and turns forward through its drum.',
   drums, layout, colours: COLOURS, icons: {}, stepMs: 35, typography: TYPOGRAPHY,
   defaults: { view: 'pick', time: '17:35', zoom: 'fit', anim: 'on', marks: 'on' },
   groups: [['time', 'Your time'], ['ex', 'Examples'], ['seq', 'Over time']],

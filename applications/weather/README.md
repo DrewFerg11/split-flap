@@ -5,13 +5,13 @@ no flaps printed and no firmware yet. Vote for it on the demo page to move it up
 
 ## What it is
 
-Four rows. The top row is now: a 33 mm icon, the condition on a 200 mm module (`PARTLY CLOUDY`,
-`THUNDERSTORMS`, `STORM WARNING`) and the temperature on two 33 mm modules. Below it, three forecast
-rows, today and the next two days: the day on a **66 mm** module, a 33 mm icon, and the high and low on
-two 33 mm modules each. 22 modules in all.
+Four rows. The top row is now: a 1U icon, the condition on a 5U module (`PARTLY CLOUDY`,
+`THUNDERSTORMS`, `STORM WARNING`) and the temperature on two 1U modules. Below it, three forecast
+rows, today and the next two days: the day on a **66 mm** module, a 1U icon, and the high and low on
+two 1U modules each. 22 modules in all.
 
 **66 mm is a proposed module width**, not yet built; the demo uses the 200 mm module's proportions
-scaled to 66 mm. The 33 mm and 200 mm modules exist. Temperatures are in °F, from -29 to 109; a fixed
+scaled to 66 mm. The 1U is built and the 5U is in test. Temperatures are in °F, from -29 to 109; a fixed
 degree mark can sit after each units module.
 
 ## What the demo shows

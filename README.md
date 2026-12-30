@@ -26,7 +26,8 @@
 Each module turns a drum of 52 printed flaps to show a letter, number, symbol or colour. Modules plug
 together into rows, and rows stack into a board of any size.
 
-- **Two module sizes:** 33 mm for single characters, 200 mm for whole words and names
+- **Module sizes from 1U to 6U:** 1U (a 33 mm flap) for single characters, up to 5U and 6U (197 and 238 mm) for whole
+  words and names. 1U and an earlier 200 mm module are built; [2U to 6U are in test](hardware/module-versions.md)
 - **Finds its own place:** a magnet and an encoder tell each module which flap is showing
 - **One small board per module:** power and data pass from each module to the next
 - **Browser setup:** flash the controller from a web page, then update it over Wi-Fi

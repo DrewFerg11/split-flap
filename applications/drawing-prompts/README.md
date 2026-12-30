@@ -5,7 +5,7 @@ no flaps printed and no firmware yet. Vote for it on the demo page to move it up
 
 ## What it is
 
-Two 200 mm modules stacked: a subject on top (`A HOUSE THAT WALKS`) and a constraint below
+Two 5U modules stacked: a subject on top (`A HOUSE THAT WALKS`) and a constraint below
 (`ONLY THREE SHAPES`). Each has its own button, so a person can keep the subject and change the rule, or
 keep the rule and change the subject, then draw for ten minutes. It sits beside the drawing it caused.
 

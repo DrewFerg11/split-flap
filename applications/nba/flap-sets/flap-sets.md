@@ -3,7 +3,7 @@
 **This file is the one place for what goes on each flap** of the NBA display. Status: **planned**,
 for the [demo](https://drewferg11.github.io/split-flap/demo/nba/); nothing is printed yet.
 
-The board is a header row plus 15 body rows, each a 200 mm name module and two 33 mm digit modules: the
+The board is a header row plus 15 body rows, each a 5U name module and two 1U digit modules: the
 same hardware as the project's other league displays, so only the flaps differ. Team names are plain
 text; no team or league logos are printed.
 

@@ -4,7 +4,7 @@
 **planned**, for the [demo](https://drewferg11.github.io/split-flap/demo/home-assistant/); nothing is printed
 yet.
 
-Four rows, each a 33 mm icon, a 200 mm phrase and two 33 mm digits: locks and doors, chores, energy
+Four rows, each a 1U icon, a 5U phrase and two 1U digits: locks and doors, chores, energy
 and temperature. All four rows use the same three drums, so any row can show any state.
 
 ## How the sets work

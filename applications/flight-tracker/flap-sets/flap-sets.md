@@ -3,9 +3,9 @@
 **This file is the one place for what goes on each flap** of the flight tracker. Status: **planned**,
 for the [demo](https://drewferg11.github.io/split-flap/demo/flight-tracker/); nothing is printed yet.
 
-Two rows: a 200 mm aircraft card on top (a silhouette of the aircraft's shape with its type code, such
+Two rows: a 5U aircraft card on top (a silhouette of the aircraft's shape with its type code, such
 as `B738`), then the operator on a **132 mm** module and where to look on a **66 mm** module. **132 mm
-and 66 mm are proposed module widths**, not yet built; the 200 mm module exists.
+and 66 mm are proposed module widths**, not yet built; the 5U is in test.
 
 ## How the sets work
 
