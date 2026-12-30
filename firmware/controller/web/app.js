@@ -84,7 +84,7 @@ function bindForm(id, handle) {
 }
 
 // The display as it stands (App page): every cell of the layout with the flap its module reports. The layout
-// has no module sizes, so a drum that carries words is drawn six columns wide (200 mm against 33) and any other one.
+// has no module sizes, so a drum that carries words is drawn five columns wide (a 5U module) and any other one (1U).
 let liveLayout = null;
 const LIVE_COLOURS = { yellow: "#e8c45c", blue: "#5b8fd6", orange: "#e39a52", green: "#6bbd8b", red: "#dd5e4e", white: "#ececea" };
 const LIVE_SYMBOLS = {   // viewBox and shapes; any other symbol shows its name
@@ -101,7 +101,7 @@ function renderLive(modules) {
   const drums = liveLayout?.drums || {};
   const wide = {};
   for (const [drum, items] of Object.entries(drums)) {
-    wide[drum] = items.filter((item) => /^[^|#:]{4,}$/.test(item)).length > 5 ? 6 : 1;
+    wide[drum] = items.filter((item) => /^[^|#:]{4,}$/.test(item)).length > 5 ? 5 : 1;
   }
   const rows = new Map();
   for (const cell of (liveLayout?.cells || []).slice().sort((a, b) => a.row - b.row || a.column - b.column)) {
