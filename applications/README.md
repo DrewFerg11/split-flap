@@ -10,6 +10,10 @@ grouped by category and tagged **Built**, **In progress** or **Future**. Future 
 a demo but no hardware yet; their demo pages link to an App Ideas discussion where people vote for what
 gets built next.
 
+Module sizes are in units of row width: **1U** has a 33 mm flap for one character or icon, **5U** a 197 mm flap for a
+word or a name. The 1U is built and the 5U is in test; all sizes are in
+[module-versions.md](../hardware/module-versions.md).
+
 ### Sports
 
 | Folder | Status | What |
@@ -53,7 +57,7 @@ gets built next.
 |---|---|---|
 | [`drawing-prompts/`](drawing-prompts/) | Future | Drawing prompts: a subject and a constraint, each on its own module |
 | [`seed-city/`](seed-city/) | Future | Seed City: a one-module sculpture that grows from a seed to a city and back |
-| [`word-clock/`](word-clock/) | Future | Word clock: the time as a sentence on three 200 mm word modules |
+| [`word-clock/`](word-clock/) | Future | Word clock: the time as a sentence on three 5U word modules |
 
 ## Naming
 

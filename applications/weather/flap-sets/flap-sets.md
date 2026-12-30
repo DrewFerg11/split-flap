@@ -4,9 +4,9 @@
 **planned**, for the [demo](https://drewferg11.github.io/split-flap/demo/weather/); nothing is printed
 yet.
 
-Four rows. The top row is now: a 33 mm icon, the condition on a 200 mm module and the temperature on
-two 33 mm modules. Below, three forecast rows: the day on a proposed 66 mm module, a 33 mm icon, and
-the high and low on two 33 mm modules each. Temperatures are in °F; a fixed degree mark can sit after
+Four rows. The top row is now: a 1U icon, the condition on a 5U module and the temperature on
+two 1U modules. Below, three forecast rows: the day on a proposed 66 mm module, a 1U icon, and
+the high and low on two 1U modules each. Temperatures are in °F; a fixed degree mark can sit after
 the units module.
 
 ## How the sets work

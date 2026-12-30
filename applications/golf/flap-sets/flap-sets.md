@@ -3,14 +3,14 @@
 **This file is the one place for what goes on each flap** of the golf leaderboard. Status: **planned**,
 for the [demo](https://drewferg11.github.io/split-flap/demo/golf/); nothing is printed yet.
 
-The board is a header row plus 10 rows. Each row is 16 modules of 33 mm: two for the position, ten
+The board is a header row plus 10 rows. Each row is sixteen 1U modules: two for the position, ten
 characters for the surname, two for the score to par and two for the hole (thru). Every module carries
 one of two drums.
 
 ## How the sets work
 
 - **52 positions per drum, flap 0 = blank = home**, as on every drum in this project.
-- **Why characters, not a name drum.** A 200 mm name module holds 44 names, and a tournament field is
+- **Why characters, not a name drum.** A 5U name module holds 44 names, and a tournament field is
   about 150 players, different every week. Spelling surnames on ten character modules shows anyone,
   at the cost of 10 modules per row instead of one, and longer turns: a new name changes most of its ten
   characters. Surnames longer than ten characters are cut; the controller would abbreviate them.

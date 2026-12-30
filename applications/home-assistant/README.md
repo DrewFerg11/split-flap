@@ -6,7 +6,7 @@ no flaps printed and no firmware yet. Vote for it on the demo page to move it up
 ## What it is
 
 A home status board that reads its states from [Home Assistant](https://www.home-assistant.io/). Four
-rows, each a 33 mm icon module, a 200 mm phrase module and two 33 mm digit modules:
+rows, each a 1U icon module, a 5U phrase module and two 1U digit modules:
 
 | Row | Shows |
 |---|---|

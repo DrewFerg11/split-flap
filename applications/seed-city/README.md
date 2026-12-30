@@ -5,7 +5,7 @@ no flaps printed and no firmware yet. Vote for it on the demo page to move it up
 
 ## What it is
 
-A one-module sculpture: a single 200 mm module with an illustrated drum and a GROW button. Each press
+A one-module sculpture: a single 5U module with an illustrated drum and a GROW button. Each press
 turns to the next scene: a seed sprouts, grows roots and a stem with stairs, becomes a tree with windows,
 a tree house, a roof garden, towers on the branches and a whole tree city; then the city sheds its
 leaves and a new seed falls. The drum only turns forward, and so does the story.

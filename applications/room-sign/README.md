@@ -5,7 +5,7 @@ no flaps printed and no firmware yet. Vote for it on the demo page to move it up
 
 ## What it is
 
-One row by a door: a 33 mm icon module, a 200 mm phrase module and two 33 mm digit modules. A state
+One row by a door: a 1U icon module, a 5U phrase module and two 1U digit modules. A state
 turns the icon and the phrase together, `KNOCK FIRST` with a raised hand or `ON A CALL` with a phone;
 the digits add a time when the phrase needs one (`BACK AT 2:30`). The whole row can turn green or red
 to read as free or busy from down a corridor.

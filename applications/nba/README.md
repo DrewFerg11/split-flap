@@ -5,7 +5,7 @@ no flaps printed and no firmware yet. Vote for it on the demo page to move it up
 
 ## What it shows
 
-A header row plus 15 team rows, each a 200 mm name module and two 33 mm digit modules. It's the same
+A header row plus 15 team rows, each a 5U name module and two 1U digit modules. It's the same
 hardware as the project's other league displays; only the flaps differ.
 
 | Mode | Layout |

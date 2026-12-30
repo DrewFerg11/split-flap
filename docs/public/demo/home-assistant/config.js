@@ -2,7 +2,7 @@ import { icons } from './icons.js';
 import flapSets from './flap-sets.generated.js';
 import { COLOURS, TYPOGRAPHY, DISPLAY_OPTIONS, loadDrums, signRow, signLayout, sign, colourRow, travel, sum, view } from '../signs/board.js';
 
-// Four rows, each a 33 mm icon, a 200 mm phrase and two 33 mm digits, all on the same three drums.
+// Four rows, each a 1U icon, a 5U phrase and two 1U digits, all on the same three drums.
 export const drums = loadDrums(flapSets, { colours: COLOURS, icons,
   drums: [['icon', 'icon', 'Icon'], ['phrase', 'phrase', 'Phrase'], ['digit', 'digit', 'Digit']] });
 export const layout = signLayout(['1', '2', '3', '4'].map((label) => signRow(label)));
@@ -55,7 +55,7 @@ function createViews() {
 
 export const app = {
   id: 'home-assistant',
-  description: 'Four rows of a 33 mm icon, a 200 mm phrase and two 33 mm digits, at the real modules’ proportions. All readings are invented samples. Each module can show only its printed flaps and turns forward through its drum.',
+  description: 'Four rows of a 1U icon, a 5U phrase and two 1U digits, at the real modules’ proportions. All readings are invented samples. Each module can show only its printed flaps and turns forward through its drum.',
   drums, layout, colours: COLOURS, icons, stepMs: 35, typography: TYPOGRAPHY,
   defaults: { view: 'evening', zoom: 'fit', anim: 'on', marks: 'on' },
   groups: [['glance', 'At a glance'], ['alerts', 'Alerts'], ['numbers', 'Numbers'], ['quiet', 'Quiet modes']],

@@ -4,7 +4,7 @@
 **planned**, for the [demo](https://drewferg11.github.io/split-flap/demo/countdown/); nothing is printed
 yet.
 
-Two rows: a 33 mm icon and the event on a 200 mm module, then the count on three 33 mm digit modules
+Two rows: a 1U icon and the event on a 5U module, then the count on three 1U digit modules
 and what it counts on a proposed 132 mm module (`DAYS TO GO`, `MIN LEFT`, `SEC LEFT`). It counts down
 the days to an event, runs a focus timer, or counts the days since something.
 

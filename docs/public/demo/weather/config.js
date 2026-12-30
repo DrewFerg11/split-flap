@@ -2,8 +2,8 @@ import { icons } from './icons.js';
 import flapSets from './flap-sets.generated.js';
 import { COLOURS, TYPOGRAPHY, DISPLAY_OPTIONS, loadDrums, signLayout, travel, sum, view } from '../signs/board.js';
 
-// Now: a 33 mm icon, the condition on a 200 mm module and the temperature on two 33 mm modules. Then three
-// forecast rows: the day on a proposed 66 mm module, a 33 mm icon, and the high and low on two 33 mm modules each.
+// Now: a 1U icon, the condition on a 5U module and the temperature on two 1U modules. Then three
+// forecast rows: the day on a proposed 66 mm module, a 1U icon, and the high and low on two 1U modules each.
 export const drums = loadDrums(flapSets, { colours: COLOURS, icons,
   drums: [['icon', 'icon', 'Icon'], ['condition', 'cond', 'Condition'], ['tens', 'tens', 'Tens'], ['units', 'units', 'Units'], ['day', 'day', 'Day']] });
 const forecastRow = (label) => ({ label, modules: [{ type: 'w66', drum: 'day' }, { type: 'digit', drum: 'icon' },
@@ -45,7 +45,7 @@ function createViews() {
     snow: view('now', 'Snow day', 'A snow day', [[now('snow', 'HEAVY SNOW', 18), day('TODAY', 'snow', 22, 5), day('MON', 'cloud', 15, -3), day('TUE', 'sun', 12, -8)]],
       'Below zero the tens module shows a minus sign; from 0 to 9 °F it stays blank.'),
     heat: view('now', 'Heat', 'A heat wave', [[now('hot', 'HOT', 101), day('TODAY', 'hot', 104, 79), day('FRI', 'sun', 99, 77), day('SAT', 'storm', 93, 72)]],
-      'From 100 °F the tens module shows 10, squeezed onto the 33 mm flap.'),
+      'From 100 °F the tens module shows 10, squeezed onto the 1U flap.'),
 
     warning: view('alert', 'Storm warning', 'A storm warning', [SUNNY, [[...fill('orange'), ...temp(84)], ...SUNNY.slice(1)], [now('warning', 'STORM WARNING', 84), ...SUNNY.slice(1)]],
       'A warning is issued: the icon and condition turn orange, then say what is coming.', { ms: 2400 }),
@@ -61,7 +61,7 @@ function createViews() {
 
 export const app = {
   id: 'weather',
-  description: 'The weather now over a three-day forecast: 33 mm icon and temperature modules, a 200 mm condition module and the day on proposed 66 mm modules, at the real proportions. All forecasts are invented samples. Each module can show only its printed flaps and turns forward through its drum.',
+  description: 'The weather now over a three-day forecast: 1U icon and temperature modules, a 5U condition module and the day on proposed 66 mm modules, at the real proportions. All forecasts are invented samples. Each module can show only its printed flaps and turns forward through its drum.',
   drums, layout, colours: COLOURS, icons, stepMs: 35, typography: TYPOGRAPHY,
   defaults: { view: 'sunny', zoom: 'fit', anim: 'on', marks: 'on' },
   groups: [['now', 'Conditions'], ['alert', 'Warnings'], ['day', 'Through the day']],
@@ -69,6 +69,6 @@ export const app = {
   createViews,
   notes: [{
     title: 'Planned flap sets',
-    text: '66 mm is a proposed module width; the 33 mm and 200 mm modules exist. Tens and units repeat their digits five times round, so a temperature going up is a short turn; going down turns the units module most of the way round. Temperatures run from -29 to 109 °F. The day drum holds TODAY and the weekdays seven times round, so midnight is one flap (four once every seven weeks, past the open slot, the blank and TODAY). Motion is illustrative, not a calibrated motor-speed simulation.',
+    text: '66 mm is a proposed module width; the 1U is built and the 5U is in test. Tens and units repeat their digits five times round, so a temperature going up is a short turn; going down turns the units module most of the way round. Temperatures run from -29 to 109 °F. The day drum holds TODAY and the weekdays seven times round, so midnight is one flap (four once every seven weeks, past the open slot, the blank and TODAY). Motion is illustrative, not a calibrated motor-speed simulation.',
   }],
 };

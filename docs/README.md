@@ -46,7 +46,7 @@ deployment paths. Use `npm run preview` to inspect the exported site.
   modules unchanged, and the generic route and demo list discover the
   manifest automatically. Reuse `public/demo/engine/` for board rendering,
   font metrics, validation, and forward-only motion.
-- League demos on the 200 mm name + two-digit board build on
+- League demos on the 5U name + two 1U digit board build on
   `public/demo/league/`: the board layout and typography, drum loading,
   number and clock helpers, standings, live-game and pattern views, and the
   single-game boards. A league folder holds its data, views and config; see

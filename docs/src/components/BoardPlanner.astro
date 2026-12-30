@@ -22,13 +22,13 @@ const catalogue = getCatalogue();
   <table class="planner-rows">
     <caption>Rows: each line is one or more identical rows; module order within a row doesn't change the numbers.</caption>
     <thead>
-      <tr><th scope="col">Rows</th><th scope="col">33 mm</th><th scope="col">66 mm*</th><th scope="col">132 mm*</th><th scope="col">200 mm</th><th scope="col">Row width</th><th scope="col"><span class="sr-only">Remove</span></th></tr>
+      <tr><th scope="col">Rows</th><th scope="col">1U</th><th scope="col">66 mm*</th><th scope="col">132 mm*</th><th scope="col">5U</th><th scope="col">Row width</th><th scope="col"><span class="sr-only">Remove</span></th></tr>
     </thead>
     <tbody data-rows></tbody>
   </table>
   <p class="planner-actions">
     <button type="button" data-add>Add rows</button>
-    <small>* 66 mm and 132 mm modules are proposed, not built: their currents are estimates (the 200 mm figures).</small>
+    <small>1U has a 33 mm flap, 5U a 197 mm one. 5U currents are readings of the 200 mm module it replaces. * 66 mm and 132 mm modules are proposed, not built: their currents are estimates from the same readings.</small>
   </p>
 
   <div data-results aria-live="polite"></div>
@@ -108,7 +108,8 @@ const catalogue = getCatalogue();
       const mix = TYPE_ORDER.filter((t) => r.counts[t]).map((t) => r.counts[t] + ' × ' + MODULES[t].label).join(', ');
       out.push(el('h3', 'Modules and size'));
       out.push(para(`${r.modules} modules in ${r.rows} row${r.rows === 1 ? '' : 's'}: ${mix}. ` +
-        `The modules alone make a face ${Math.round(r.size.width)} × ${Math.round(r.size.height)} mm (the widest row, and ${r.rows} × ${ROW_PITCH} mm module height), before any frame, end caps or rail.`));
+        `The modules alone make a face ${Math.round(r.size.width)} × ${Math.round(r.size.height)} mm (the widest row, and ${r.rows} × ${ROW_PITCH} mm module height), before any frame, end caps or rail. `,
+        'Source: ', source('widths'), '.'));
 
       out.push(el('h3', 'Power at 12 V'));
       const c = r.current;
@@ -130,7 +131,7 @@ const catalogue = getCatalogue();
         'Sources: ', source('geometry'), ', ', source('budget'), ', ', source('rowPitch'), '.'));
       out.push(para(`Each figure includes ${amps(CONTROLLER_MA)} for the controller. Size a separate 12 V supply for the worst case; the controller-direct and controller-mini adapters are rated from the same figures. ` +
         'Keep moves ramped and don’t start every module at full duty at once: an unramped start draws up to ~0.44 A per module. ' +
-        'Per-module currents are bench readings from 1–6 modules, scaled up. ' + (r.estimate ? '66 mm and 132 mm modules aren’t built, so they use the 200 mm figures. ' : '') +
+        'Per-module currents are bench readings from 1–6 modules, scaled up. ' + (r.estimate ? '66 mm and 132 mm modules aren’t built, so they use the 200 mm module’s figures. ' : '') +
         'Sources: ', source('current'), ', ', source('budget'), '.'));
 
       out.push(el('h3', 'Controller'));

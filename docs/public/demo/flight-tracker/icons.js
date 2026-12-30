@@ -1,4 +1,4 @@
-// Aircraft cards for the 200 mm drum: a plan-view silhouette (nose to the right) and the type code.
+// Aircraft cards for the 5U drum: a plan-view silhouette (nose to the right) and the type code.
 // Generic shapes drawn for this project, not traced from any aircraft drawing.
 const INK = '#f1eee6';
 const card = (shape, label) => '<svg class="wide" viewBox="0 0 200 42">' +

@@ -3,7 +3,7 @@
 **This file is the one place for what goes on each flap** of the La Liga display. Status: **planned**,
 for the [demo](https://drewferg11.github.io/split-flap/demo/la-liga/); nothing is printed yet.
 
-The board is a header row plus 20 club rows, each a 200 mm name module and two 33 mm digit modules: the
+The board is a header row plus 20 club rows, each a 5U name module and two 1U digit modules: the
 same hardware and layout as the project's Premier League display, so only the flaps differ. Club names are
 plain text for the 2025–26 season; promotion and relegation change them every summer, so check them before
 printing. No club crests or league logos are printed.

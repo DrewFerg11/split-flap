@@ -3,8 +3,8 @@
 **This file is the one place for what goes on each flap** of the moon phase board. Status: **planned**,
 for the [demo](https://drewferg11.github.io/split-flap/demo/moon-phase/); nothing is printed yet.
 
-Two rows of four modules. The top row is a 33 mm moon picture, the phase name on a 200 mm module and the
-percentage lit on two 33 mm digits. The bottom row is an arrow, the rise or set word on a 200 mm module,
+Two rows of four modules. The top row is a 1U moon picture, the phase name on a 5U module and the
+percentage lit on two 1U digits. The bottom row is an arrow, the rise or set word on a 5U module,
 and the time.
 
 ## How the sets work
@@ -14,7 +14,7 @@ and the time.
   names each repeat six times round their drums (flaps 1–48), so each new phase is the next flap. The
   exception is the seam: after the sixth cycle the drum turns past the three spare slots and the blank to
   the first cycle, **5 flaps once every 48 phase changes** (about every six lunar months).
-- **Event** (the bottom row's 200 mm module): `NOT UP TONIGHT`, `SETS`, `RISES` repeated twelve times, the
+- **Event** (the bottom row's 5U module): `NOT UP TONIGHT`, `SETS`, `RISES` repeated twelve times, the
   order a month brings them (new moon; waxing evenings, when the moon sets; full and waning evenings,
   when it rises), so a month is three single steps. After twelve months the seam turn is **17 flaps**
   (past the specials, the six open slots, the colours and the blank). Then `UP ALL NIGHT`, `SUPERMOON` and

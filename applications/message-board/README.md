@@ -5,7 +5,7 @@ no flaps printed and no firmware yet. Vote for it on the demo page to move it up
 
 ## What it is
 
-A general-purpose board: three rows of fifteen 33 mm modules, 45 in all, each showing one character.
+A general-purpose board: three rows of fifteen 1U modules, 45 in all, each showing one character.
 A note on the fridge, a countdown, a quote, the weather, a meeting room: anything that fits three
 rows of fifteen. Words wrap onto the next row and are kept whole, and each line is centred, so most
 messages fill fewer than all 45 modules.

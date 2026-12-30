@@ -3,7 +3,7 @@
 **This file is the one place for what goes on each flap** of the word clock. Status: **planned**, for the
 [demo](https://drewferg11.github.io/split-flap/demo/word-clock/); nothing is printed yet.
 
-Three 200 mm modules, one above the other, read as a sentence: `TWENTY-FIVE TO` / `SIX` /
+Three 5U modules, one above the other, read as a sentence: `TWENTY-FIVE TO` / `SIX` /
 `IN THE EVENING`, or `IT IS` / `NINE` / `O'CLOCK`. The time is shown to the five minutes below it.
 
 ## How the sets work

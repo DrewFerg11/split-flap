@@ -5,8 +5,8 @@ no flaps printed and no firmware yet. Vote for it on the demo page to move it up
 
 ## What it is
 
-Two rows, each four modules. The top row is a 33 mm moon picture, the phase name on a 200 mm module and
-the percentage lit on two 33 mm digits (`FIRST QUARTER 50`). The bottom row is an arrow, `RISES` or
+Two rows, each four modules. The top row is a 1U moon picture, the phase name on a 5U module and
+the percentage lit on two 1U digits (`FIRST QUARTER 50`). The bottom row is an arrow, `RISES` or
 `SETS`, and the local time (`↑ RISES 9:15`). Special evenings get `SUPERMOON`, `ECLIPSE TONIGHT` or
 `UP ALL NIGHT`.
 

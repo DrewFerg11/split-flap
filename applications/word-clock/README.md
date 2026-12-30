@@ -5,7 +5,7 @@ no flaps printed and no firmware yet. Vote for it on the demo page to move it up
 
 ## What it is
 
-The time as a sentence, read down three 200 mm modules:
+The time as a sentence, read down three 5U modules:
 
 ```
 TWENTY-FIVE TO        IT IS

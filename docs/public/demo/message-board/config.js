@@ -1,7 +1,7 @@
 import flapSets from './flap-sets.generated.js';
 import { COLOURS, TYPOGRAPHY, DISPLAY_OPTIONS, loadDrums, signLayout, view } from '../signs/board.js';
 
-// Three rows of fifteen 33 mm modules, one character each, all on the same drum.
+// Three rows of fifteen 1U modules, one character each, all on the same drum.
 export const ROWS = 3, COLS = 15;
 export const drums = loadDrums(flapSets, { colours: COLOURS, icons: {}, drums: [['character', 'char', 'Character']] });
 export const layout = signLayout(Array.from({ length: ROWS }, (_, r) => ({
@@ -143,7 +143,7 @@ function createViews(state) {
 
 export const app = {
   id: 'message-board',
-  description: 'Three rows of fifteen 33 mm modules, one character each, at the real modules’ proportions. Each module can show only its printed flaps and turns forward through its drum.',
+  description: 'Three rows of fifteen 1U modules, one character each, at the real modules’ proportions. Each module can show only its printed flaps and turns forward through its drum.',
   drums, layout, colours: COLOURS, icons: {}, stepMs: 25, typography: TYPOGRAPHY,
   defaults: { view: 'type', message: 'HELLO FROM THE\nMESSAGE BOARD', zoom: 'fit', anim: 'on', marks: 'on' },
   groups: [['type', 'Your message'], ['reveal', 'Reveal styles'], ['samples', 'Messages'], ['pat', 'Colour and pictures']],

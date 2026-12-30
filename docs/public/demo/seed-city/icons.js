@@ -1,4 +1,4 @@
-// The twelve Seed City scenes: line drawings across the whole 200 mm face (viewBox 200 × 42, ground at 37).
+// The twelve Seed City scenes: line drawings across the whole 5U face (viewBox 200 × 42, scaled to fit, ground at 37).
 // Stand-ins for the final artwork, drawn for this project.
 const INK = '#f1eee6';
 // Cropped to the drawing (x 46–154) and sized by height, so each scene fills the flap from top to bottom.

@@ -6,7 +6,7 @@ export const SOURCES = {
   current: 'pcb/module-board/design/current-measurements.md',
   geometry: 'pcb/module-board/design/DESIGN-1.md',
   rowPitch: 'hardware/rail/README.md',
-  widths: 'docs/public/demo/signs/board.js',
+  widths: 'hardware/module-versions.md',
   budget: 'pcb/controller-direct/design/DESIGN-1.md',
   lineup: 'pcb/CONTROLLER-LINEUP.md',
   addresses: 'firmware/controller/README.md',
@@ -14,14 +14,14 @@ export const SOURCES = {
   flaps: 'applications/premier-league/README.md',
 };
 
-// Module widths (mm, side to side) as the demos draw them. The 33 mm module is 43 wide (DESIGN-1 §8);
-// 66 mm and 132 mm modules are proposed, not built.
-// Currents (mA at 12 V) are bench readings; the proposed widths aren't measured and use the 200 mm figures.
+// Module widths: the mm each takes in a row, 41 per unit (module-versions.md). 66 mm and 132 mm modules are
+// proposed, not built. Currents (mA at 12 V) are bench readings of the 1U and of the 200 mm module; the 5U and
+// the proposed widths aren't measured yet and use the 200 mm figures.
 export const MODULES = {
-  digit: { label: '33 mm', width: 43, idle: 15, moving: 45, full: 89, stall: 1000, equivalent: 1 },
+  digit: { label: '1U', width: 41, idle: 15, moving: 45, full: 89, stall: 1000, equivalent: 1 },
   w66: { label: '66 mm', width: 74, idle: 15, moving: 47, full: 130, stall: 1000, equivalent: 1.5, proposed: true },
   w132: { label: '132 mm', width: 140, idle: 15, moving: 47, full: 130, stall: 1000, equivalent: 1.5, proposed: true },
-  name: { label: '200 mm', width: 211, idle: 15, moving: 47, full: 130, stall: 1000, equivalent: 1.5 },
+  name: { label: '5U', width: 205, idle: 15, moving: 47, full: 130, stall: 1000, equivalent: 1.5 },
 };
 /** @type {(keyof typeof MODULES)[]} */
 export const TYPE_ORDER = ['digit', 'w66', 'w132', 'name'];

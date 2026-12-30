@@ -4,7 +4,7 @@
 **planned**, for the [demo](https://drewferg11.github.io/split-flap/demo/drawing-prompts/); nothing is
 printed yet.
 
-Two 200 mm modules stacked: a subject on top, a constraint below. Each turns on its own, so a person can
+Two 5U modules stacked: a subject on top, a constraint below. Each turns on its own, so a person can
 keep the subject and change the constraint, or the other way round, then draw for ten minutes.
 
 ## How the sets work

@@ -3,7 +3,7 @@
 **This file is the one place for what goes on each flap** of the IndyCar display. Status: **planned**,
 for the [demo](https://drewferg11.github.io/split-flap/demo/indycar/); nothing is printed yet.
 
-The board is a header row plus 11 position rows, each a 200 mm name module and two 33 mm digit modules:
+The board is a header row plus 11 position rows, each a 5U name module and two 1U digit modules:
 the same hardware as the project's league displays, so only the flaps differ. The row number is the
 position; the driver's surname goes on the name module and the car number on the two digit modules.
 

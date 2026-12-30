@@ -43,7 +43,7 @@ function createViews() {
 
 export const app = {
   id: 'moon-phase',
-  description: 'Two rows of a 33 mm picture or arrow, a 200 mm phrase and two 33 mm digits, at the real modules’ proportions. Times are invented samples. Each module can show only its printed flaps and turns forward through its drum.',
+  description: 'Two rows of a 1U picture or arrow, a 5U phrase and two 1U digits, at the real modules’ proportions. Times are invented samples. Each module can show only its printed flaps and turns forward through its drum.',
   drums, layout, colours: COLOURS, icons, stepMs: 35, typography: TYPOGRAPHY,
   defaults: { view: 'first-quarter', zoom: 'fit', anim: 'on', marks: 'on' },
   groups: [['wax', 'Waxing'], ['wane', 'Full and waning'], ['pat', 'Sequences']],

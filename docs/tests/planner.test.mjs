@@ -10,6 +10,13 @@ test('planner: module widths match the demos', () => {
   for (const [type, module] of Object.entries(MODULES)) assert.equal(module.width, MODULE_TYPES[type].width, type);
 });
 
+test('planner: a unit is 41 mm of row, and its flap is 8 mm narrower', () => {
+  for (const [type, units] of [['digit', 1], ['name', 5]]) {
+    assert.equal(MODULE_TYPES[type].width, 41 * units, type);
+    assert.equal(MODULE_TYPES[type].flapWidth, 41 * units - 8, type);
+  }
+});
+
 test('planner: every cited source is a committed file', () => {
   for (const path of Object.values(SOURCES)) assert(existsSync(new URL('../../' + path, import.meta.url)), path);
 });
@@ -24,7 +31,7 @@ test('planner: a 3 × 15 board reproduces the controller-direct power budget', (
   assert.equal(result.controller, 'direct');
   assert.equal(result.modules, 45);
   assert.equal(result.flaps, 45 * 52);
-  assert.deepEqual(result.size, { width: 15 * 43, height: 3 * 74.45 });
+  assert.deepEqual(result.size, { width: 15 * 41, height: 3 * 74.45 });
   assert.equal(amps(result.current.stall), '5.2 A');
 });
 
@@ -36,7 +43,7 @@ test('planner: 48 modules reproduce the budget, and controller boundaries follow
   assert.equal(plan([group(1, { digit: 13 })]).controller, 'direct');
   assert.equal(plan([group(1, { digit: 17 })]).controller, 'rail', '16 per row on direct');
   assert.equal(plan([group(5, { digit: 4 })]).controller, 'rail', 'four rows on direct');
-  // A 200 mm module counts as ~1.5 of direct's 48: 4 rows of 10 × 200 mm is 60 loads.
+  // A 5U counts as ~1.5 of direct's 48: 4 rows of 10 × 5U is 60 loads.
   const names = plan([group(4, { name: 10 })]);
   assert.equal(names.controller, 'rail');
   assert.match(names.why.join(), /60 module loads/);
@@ -50,7 +57,7 @@ test('planner: the Premier League board needs the rail, extra addresses and new 
   assert.equal(result.addresses.needsFlag, false);
   assert.equal(plan([group(22, { name: 1, digit: 2 })]).addresses.needsFlag, true);
   assert.equal(result.chainOk, true);
-  // Row of two 33 mm + one 200 mm, one stalled: 130 + 89 + 1000.
+  // Row of two 1U + one 5U, one stalled: 130 + 89 + 1000.
   assert.equal(result.current.worstRow, 1219);
   // All three stalled: 3 A, the chain pin's rating (module-board DESIGN-1 §6.2, current-measurements.md).
   assert.equal(result.current.rowStalled, 3000);

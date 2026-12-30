@@ -4,7 +4,7 @@ import { COLOURS, TYPOGRAPHY, DISPLAY_OPTIONS, TYPES } from '../league/board.js'
 import { loadDrums } from '../league/flaps.js';
 import { travel } from '../league/travel.js';
 
-// A header plus 10 rows of 16 modules of 33 mm: position (2), surname (10 characters), score to par (2),
+// A header plus 10 rows of sixteen 1U modules: position (2), surname (10 characters), score to par (2),
 // holes played (2), in four groups. A field of about 150 won't fit one name drum, so surnames are spelled out.
 export const bodyRows = 10, NAME = 10;
 export const icons = {
@@ -96,7 +96,7 @@ function createViews() {
 
 export const app = {
   id: 'golf',
-  description: 'A header plus ' + bodyRows + ' rows of sixteen 33 mm modules, at the real modules’ proportions. All players and scores are invented samples. Each module can show only its printed flaps and turns forward through its drum.',
+  description: 'A header plus ' + bodyRows + ' rows of sixteen 1U modules, at the real modules’ proportions. All players and scores are invented samples. Each module can show only its printed flaps and turns forward through its drum.',
   drums, layout, colours: COLOURS, icons, stepMs: 25, typography: TYPOGRAPHY,
   defaults: { view: 'leaders', zoom: 'fit', anim: 'on', marks: 'on' },
   groups: [['board', 'Leaderboard'], ['moments', 'Moments']],
@@ -105,7 +105,7 @@ export const app = {
   notes: [
     {
       title: 'Why spell the names',
-      text: 'A 200 mm name module holds 44 names, and a tournament field is about 150 players, different every week. Ten character modules spell anyone, for 16 modules a row instead of 3, and a new name changes most of its characters. Surnames longer than ten characters are cut.',
+      text: 'A 5U name module holds 44 names, and a tournament field is about 150 players, different every week. Ten character modules spell anyone, for 16 modules a row instead of 3, and a new name changes most of its characters. Surnames longer than ten characters are cut.',
     },
     {
       title: 'Planned flap sets',

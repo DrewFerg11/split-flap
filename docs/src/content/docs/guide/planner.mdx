@@ -15,12 +15,14 @@ needs, and how many flaps there are to print.
 
 Every figure is from a file in the repository; the page links each one next to the result it sets.
 
-- **Currents:** bench readings at 12 V of 33 mm and 200 mm modules, alone and in rows of three and six
+- **Currents:** bench readings at 12 V of 1U (33 mm) and 200 mm modules, alone and in rows of three and six
   ([current measurements](https://github.com/DrewFerg11/split-flap/blob/main/pcb/module-board/design/current-measurements.md)).
+  The 5U isn't measured yet and uses the 200 mm readings.
   Larger boards are scaled from those readings, which grew in step with the module count on the bench.
   The controller-direct power budget is worked the same way and should be confirmed with a scope on the
   first 3 × 15 build.
-- **Size:** module widths as drawn in the demos (the 33 mm module is 43 mm wide) and a module height of
-  74.45 mm. Frames, end caps and the rail add to it.
+- **Size:** each module takes 41 mm of the row per unit, so a 1U is 41 mm and a 5U is 205 mm
+  ([module sizes](https://github.com/DrewFerg11/split-flap/blob/main/hardware/module-versions.md)), and a
+  module is 74.45 mm high. Frames, end caps and the rail add to it.
 - **Controller boards:** the [controller lineup](https://github.com/DrewFerg11/split-flap/blob/main/pcb/controllers.md).
   controller-mini and controller-direct are ordered but not yet tested.

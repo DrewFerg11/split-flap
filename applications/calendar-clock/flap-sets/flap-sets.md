@@ -4,9 +4,9 @@
 for the [demo](https://drewferg11.github.io/split-flap/demo/calendar-clock/); nothing is printed yet.
 
 Two rows. The top row is three **66 mm** modules: weekday, month and date. The bottom row is the time:
-the hour on a **66 mm** module, then the minutes on two 33 mm modules (tens and units), with a fixed colon
-insert between hour and minutes. **66 mm is a proposed module width**, not yet built; the 33 mm modules
-exist.
+the hour on a **66 mm** module, then the minutes on two 1U modules (tens and units), with a fixed colon
+insert between hour and minutes. **66 mm is a proposed module width**, not yet built; the 1U is
+built.
 
 ## How the sets work
 

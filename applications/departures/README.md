@@ -5,13 +5,13 @@ no flaps printed and no firmware yet. Vote for it on the demo page to move it up
 
 ## What it is
 
-Six rows, one departure each: the time on three 33 mm modules (hour, minute tens, minute units), the
-destination on a 200 mm module, the platform on a 33 mm module and the status on a **132 mm** module
+Six rows, one departure each: the time on three 1U modules (hour, minute tens, minute units), the
+destination on a 5U module, the platform on a 1U module and the status on a **132 mm** module
 (`ON TIME`, `10 MIN LATE`, `BOARDING`, `DEPARTED`, `CANCELLED`). A fixed label strip over the board
 names the columns, and a fixed colon sits between hour and minutes. 42 modules in all.
 
 **132 mm is a proposed module width**, not yet built; the demo uses the 200 mm module's proportions
-scaled to 132 mm. The 33 mm and 200 mm modules exist. Every station name in the demo is invented.
+scaled to 132 mm. The 1U is built and the 5U is in test. Every station name in the demo is invented.
 
 ## What the demo shows
 

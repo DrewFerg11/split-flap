@@ -2,7 +2,7 @@ import { icons } from './icons.js';
 import flapSets from './flap-sets.generated.js';
 import { COLOURS, TYPOGRAPHY, DISPLAY_OPTIONS, loadDrums, signLayout, travel, sum, view } from '../signs/board.js';
 
-// A 33 mm icon and the event on a 200 mm module; then the count on three 33 mm modules and what it counts
+// A 1U icon and the event on a 5U module; then the count on three 1U modules and what it counts
 // on a proposed 132 mm module.
 export const drums = loadDrums(flapSets, { colours: COLOURS, icons,
   drums: [['icon', 'icon', 'Icon'], ['event', 'event', 'Event'], ['digit', 'digit', 'Digit'], ['unit', 'unit', 'Unit']] });
@@ -68,7 +68,7 @@ function createViews() {
 
 export const app = {
   id: 'countdown',
-  description: 'An icon and the event over a count on three 33 mm modules and what it counts on a proposed 132 mm module, at the real proportions. All events are invented samples. Each module can show only its printed flaps and turns forward through its drum.',
+  description: 'An icon and the event over a count on three 1U modules and what it counts on a proposed 132 mm module, at the real proportions. All events are invented samples. Each module can show only its printed flaps and turns forward through its drum.',
   drums, layout, colours: COLOURS, icons, stepMs: 35, typography: TYPOGRAPHY,
   defaults: { view: 'trip', zoom: 'fit', anim: 'on', marks: 'on' },
   groups: [['days', 'Days to go'], ['timer', 'Timer'], ['up', 'Counting up']],
@@ -76,6 +76,6 @@ export const app = {
   createViews,
   notes: [{
     title: 'Planned flap sets',
-    text: '132 mm is a proposed module width; the 33 mm and 200 mm modules exist. The digit drum is printed counting down, 9 to 0 four times round, so a countdown is one flap a tick; once every 40 ticks it turns 13 flaps, past the open slots, the colours and the blank. Counting up on it costs nine flaps a step. Motion is illustrative, not a calibrated motor-speed simulation.',
+    text: '132 mm is a proposed module width; the 1U is built and the 5U is in test. The digit drum is printed counting down, 9 to 0 four times round, so a countdown is one flap a tick; once every 40 ticks it turns 13 flaps, past the open slots, the colours and the blank. Counting up on it costs nine flaps a step. Motion is illustrative, not a calibrated motor-speed simulation.',
   }],
 };

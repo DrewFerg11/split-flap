@@ -1,7 +1,7 @@
 import flapSets from './flap-sets.generated.js';
 import { COLOURS, TYPOGRAPHY, DISPLAY_OPTIONS, loadDrums, signLayout, travel, sum, view } from '../signs/board.js';
 
-// Six departures, one per row: hour, minute tens and units (33 mm), destination (200 mm), platform (33 mm) and
+// Six departures, one per row: hour, minute tens and units (1U), destination (5U), platform (1U) and
 // status on a proposed 132 mm module. A fixed label strip names the columns; a fixed colon sits after the hour.
 export const ROWS = 6;
 export const drums = loadDrums(flapSets, { colours: COLOURS, icons: {},
@@ -80,7 +80,7 @@ function createViews() {
 
 export const app = {
   id: 'departures',
-  description: 'Six departures: the time on three 33 mm modules, the destination on a 200 mm module, the platform on a 33 mm module and the status on a proposed 132 mm module, at the real proportions. All stations and times are invented. Each module can show only its printed flaps and turns forward through its drum.',
+  description: 'Six departures: the time on three 1U modules, the destination on a 5U module, the platform on a 1U module and the status on a proposed 132 mm module, at the real proportions. All stations and times are invented. Each module can show only its printed flaps and turns forward through its drum.',
   drums, layout, colours: COLOURS, icons: {}, stepMs: 25, typography: TYPOGRAPHY,
   defaults: { view: 'roll', zoom: 'fit', anim: 'on', marks: 'on' },
   groups: [['board', 'The board'], ['changes', 'Changes'], ['compare', 'Rolling or fixed rows']],
@@ -88,6 +88,6 @@ export const app = {
   createViews,
   notes: [{
     title: 'Planned flap sets',
-    text: '132 mm is a proposed module width; the 33 mm and 200 mm modules exist. Hour, minute and platform drums repeat their cycles so a later time or another platform is a short turn. The status drum is in the order a train goes through it, with the delays increasing, so a growing delay or a departure only turns forward. Motion is illustrative, not a calibrated motor-speed simulation.',
+    text: '132 mm is a proposed module width; the 1U is built and the 5U is in test. Hour, minute and platform drums repeat their cycles so a later time or another platform is a short turn. The status drum is in the order a train goes through it, with the delays increasing, so a growing delay or a departure only turns forward. Motion is illustrative, not a calibrated motor-speed simulation.',
   }],
 };
