@@ -9,7 +9,7 @@ The print files are not published yet.
   v0.2 enclosure is the right drum. If your part has the label listed here, there is no need to reprint it.
 - **A size's version** is the version of the whole set. It goes up when any of its parts changes.
 - **Each size has its own version.** A change to the 6U drum only affects the 6U.
-- **Shared parts** (end cap, drum support and others) are one part. If one changes, it changes in every size that uses it.
+- **Shared parts** (end cap with pin, drum support and others) are one part. If one changes, it changes in every size that uses it.
 - **A letter means a test round** (v0.2a, v0.2b, …). The finished version drops the letter.
 - At the public release every part is relabelled v1.0, and the same rules carry on from there.
 
@@ -20,13 +20,13 @@ in and passed the checks in CAD and the slicer, but still has to be printed.
 
 | Size | Files | Flap face | Width in a row | Version | Status |
 |---|---|---|---|---|---|
-| 1U | `sf-033x52-parts` | 33 mm | 41 mm | **v0.2** | Finished 2026-12-30. Enclosure printed and tested. |
+| 1U | `sf-033x52-parts` | 33 mm | 41 mm | **v0.2** | Enclosure printed and tested 2026-12-30. The new end cap is not printed yet. |
 | 2U | `sf-074x52-parts` | 74 mm | 82 mm | v0.2c | Release candidate for v0.2, not printed |
 | 3U | `sf-115x52-parts` | 115 mm | 123 mm | v0.2c | Release candidate for v0.2, not printed |
 | 4U | `sf-156x52-parts` | 156 mm | 164 mm | v0.2c | Release candidate for v0.2, not printed |
 | 5U | `sf-197x52-parts` | 197 mm | 205 mm | v0.2c | Release candidate for v0.2, not printed |
 | 6U | `sf-238x52-parts` | 238 mm | 246 mm | v0.2c | Release candidate for v0.2: drum printed, enclosure and end cap not. 254 mm tall: P2S or A1 only. |
-| 200 | `sf-200x52-parts` | 200 mm | 208 mm | **v0.1** | v0.2k in test: drum printed and tested, new enclosure and end cap not printed. Off the grid; the 5U replaces it later. |
+| 200 | `sf-200x52-parts` | 200 mm | 208 mm | **v0.1** | v0.2k in test: the v0.2e drum is printed and tested; the current v0.2f drum, the enclosure and the end cap are not printed. Off the grid; the 5U replaces it later. |
 
 ## Parts in each size
 
