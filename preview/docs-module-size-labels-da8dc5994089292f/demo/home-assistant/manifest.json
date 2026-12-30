@@ -1,0 +1,7 @@
+{
+  "title": "Home Assistant board",
+  "description": "Locks, chores, energy and temperatures from Home Assistant, with alerts that take over a row.",
+  "category": "home",
+  "status": "future",
+  "discussion": 148
+}
