@@ -1,8 +1,0 @@
-{
-  "title": "NHL team board",
-  "description": "A header plus eight rows following one team: its division, its game and its next game.",
-  "category": "sports",
-  "status": "future",
-  "parent": "nhl",
-  "tab": "Team board"
-}
