@@ -37,8 +37,8 @@ white colour flap and uses slot 2. So each of slots 3–7 needs far less filamen
 | Filament | Finish | Status | Result |
 |---|---|---|---|
 | Polymaker Panchroma Matte PLA, Cotton White ([Amazon B0D7ZW4P79](https://www.amazon.com/dp/B0D7ZW4P79)) | matte | used for the first flaps; dropped | opaque enough; ghosts the plate and wears it out over time |
-| Polymaker Panchroma Basic PLA, Cold White ([Amazon refill](https://www.amazon.com/s?k=Polymaker+Panchroma+PLA+Refill+Cold+White), needs a reusable spool) | basic (not matte) | used from 2026-11-13; replaced by the eSun | 2–3 good 200 mm plates at 50/45 °C bed |
-| eSun PLA+, Cold White ([Amazon](https://www.amazon.com/s?k=eSUN+PLA%2B+Cold+White)) | basic | **in use: the main white for flaps** (2026-12-30) | the best white so far; TD 3.2, among the most opaque whites listed |
+| Polymaker Panchroma Basic PLA, Cold White ([Amazon refill](https://www.amazon.com/s?k=Polymaker+Panchroma+PLA+Refill+Cold+White), needs a reusable spool) | basic (not matte) | used from 2026-11-13; replaced by the eSun | better than the matte Cotton White, not as bright as the eSun; 2–3 good 200 mm plates at 50/45 °C bed |
+| eSun PLA+, Cold White ([Amazon](https://www.amazon.com/s?k=eSUN+PLA%2B+Cold+White)) | basic | **in use: the main white for flaps** (2026-12-30) | the brightest white so far; TD 3.2, among the most opaque whites listed |
 | 3D-Fuel Standard PLA+, Snow White ([3dfuel.com](https://www.3dfuel.com/products/standard-pla-standard-white-1-75mm)) | basic | candidate | TD 3.3 |
 | SUNLU PLA+ 2.0, White | basic | candidate | said to be very opaque; same brand and line as the black |
 | Bambu PLA Matte, Ivory White | matte | unlikely: matte | — |
