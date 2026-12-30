@@ -3,10 +3,9 @@
 **This file is the one place for what goes on each flap** of the calendar clock. Status: **planned**,
 for the [demo](https://drewferg11.github.io/split-flap/demo/calendar-clock/); nothing is printed yet.
 
-Two rows. The top row is three **66 mm** modules: weekday, month and date. The bottom row is the time:
-the hour on a **66 mm** module, then the minutes on two 1U modules (tens and units), with a fixed colon
-insert between hour and minutes. **66 mm is a proposed module width**, not yet built; the 1U is
-built.
+Two rows. The top row is three 2U modules: weekday, month and date. The bottom row is the time:
+the hour on a 2U module, then the minutes on two 1U modules (tens and units), with a fixed colon
+insert between hour and minutes. The 1U is built and the 2U is in test.
 
 ## How the sets work
 

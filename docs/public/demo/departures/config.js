@@ -2,13 +2,13 @@ import flapSets from './flap-sets.generated.js';
 import { COLOURS, TYPOGRAPHY, DISPLAY_OPTIONS, loadDrums, signLayout, travel, sum, view } from '../signs/board.js';
 
 // Six departures, one per row: hour, minute tens and units (1U), destination (5U), platform (1U) and
-// status on a proposed 132 mm module. A fixed label strip names the columns; a fixed colon sits after the hour.
+// status on a 4U module. A fixed label strip names the columns; a fixed colon sits after the hour.
 export const ROWS = 6;
 export const drums = loadDrums(flapSets, { colours: COLOURS, icons: {},
   drums: [['hour', 'hour', 'Hour'], ['minute_tens', 'm10', 'Minute tens'], ['minute_units', 'm1', 'Minute units'],
     ['destination', 'dest', 'Destination'], ['platform', 'plat', 'Platform'], ['status', 'status', 'Status']] });
 const row = (label) => ({ label, modules: [{ type: 'digit', drum: 'hour' }, { type: 'digit', drum: 'm10' },
-  { type: 'digit', drum: 'm1' }, { type: 'name', drum: 'dest' }, { type: 'digit', drum: 'plat' }, { type: 'w132', drum: 'status' }] });
+  { type: 'digit', drum: 'm1' }, { type: 'name', drum: 'dest' }, { type: 'digit', drum: 'plat' }, { type: 'u4', drum: 'status' }] });
 export const layout = signLayout(Array.from({ length: ROWS }, (_, i) => row(String(i + 1))));
 
 // Invented timetable: [time, destination, platform].
@@ -55,7 +55,7 @@ function createViews() {
   const { rolling, fixed } = COMPARE;
   return {
     now: view('board', 'Departures', 'Departures', [board(TRAINS, 0)],
-      'Six departures in time order. Invented stations and times. From a blank board the 42 modules turn ' + sum(fromHome) +
+      'Six departures in time order. Invented stations and times. From a blank board the 36 modules turn ' + sum(fromHome) +
       ' flaps between them; the longest single module turns ' + Math.max(...fromHome) + '.'),
     roll: view('board', 'Rolling up', 'A train leaves', ROLLING,
       'The top train boards and departs (its status turns ' + statusTurns[1] + ' then ' + statusTurns[2] + ' flaps, always forward), then every row moves up one and a new departure fills the bottom. Each move turns ' +
@@ -80,7 +80,7 @@ function createViews() {
 
 export const app = {
   id: 'departures',
-  description: 'Six departures: the time on three 1U modules, the destination on a 5U module, the platform on a 1U module and the status on a proposed 132 mm module, at the real proportions. All stations and times are invented. Each module can show only its printed flaps and turns forward through its drum.',
+  description: 'Six departures: the time on three 1U modules, the destination on a 5U module, the platform on a 1U module and the status on a 4U module, at the real proportions. All stations and times are invented. Each module can show only its printed flaps and turns forward through its drum.',
   drums, layout, colours: COLOURS, icons: {}, stepMs: 25, typography: TYPOGRAPHY,
   defaults: { view: 'roll', zoom: 'fit', anim: 'on', marks: 'on' },
   groups: [['board', 'The board'], ['changes', 'Changes'], ['compare', 'Rolling or fixed rows']],
@@ -88,6 +88,6 @@ export const app = {
   createViews,
   notes: [{
     title: 'Planned flap sets',
-    text: '132 mm is a proposed module width; the 1U is built and the 5U is in test. Hour, minute and platform drums repeat their cycles so a later time or another platform is a short turn. The status drum is in the order a train goes through it, with the delays increasing, so a growing delay or a departure only turns forward. Motion is illustrative, not a calibrated motor-speed simulation.',
+    text: 'The 1U is built, the 4U and 5U are in test. Hour, minute and platform drums repeat their cycles so a later time or another platform is a short turn. The status drum is in the order a train goes through it, with the delays increasing, so a growing delay or a departure only turns forward. Motion is illustrative, not a calibrated motor-speed simulation.',
   }],
 };

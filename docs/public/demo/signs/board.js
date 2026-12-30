@@ -9,13 +9,10 @@ export const signRow = (label, { icon = 'icon', phrase = 'phrase', digit = 'digi
   label, modules: [{ type: 'digit', drum: icon }, { type: 'name', drum: phrase }, { type: 'digit', drum: digit }, { type: 'digit', drum: digit }],
 });
 
-// Module types: 1U (digit) and 5U (name), and the 66 mm and 132 mm widths some demos still propose
-// (not built; same flap height, the face scaled from the 200 mm module's proportions).
-export const MODULE_TYPES = {
-  ...TYPES,
-  w66: { width: 74, flapWidth: 66, flapHeight: 42, faceWidth: 61.9, showSqueeze: true },
-  w132: { width: 140, flapWidth: 132, flapHeight: 42, faceWidth: 123.9, showSqueeze: true },
-};
+// Every module size: 1U (digit), 5U (name), and the ones between and above, with the 5U's margins beside the
+// lettering. See hardware/module-versions.md.
+const wide = (units) => ({ width: 41 * units, flapWidth: 41 * units - 8, flapHeight: 42, faceWidth: 41 * units - 20.3, showSqueeze: true });
+export const MODULE_TYPES = { ...TYPES, u2: wide(2), u3: wide(3), u4: wide(4), u6: wide(6) };
 
 export const signLayout = rows => ({ rowHeight: 74, padding: 12, types: MODULE_TYPES, rows });
 

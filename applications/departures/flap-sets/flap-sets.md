@@ -5,7 +5,7 @@
 yet.
 
 Six rows, one departure each: the time on three 1U modules (hour, minute tens, minute units), the
-destination on a 5U module, the platform on a 1U module and the status on a proposed 132 mm
+destination on a 5U module, the platform on a 1U module and the status on a 4U
 module. A fixed label strip over the board names the columns, and a fixed colon sits between hour and
 minutes. All station names are invented.
 
@@ -18,7 +18,7 @@ minutes. All station names are invented.
   and the six colours at 46–51.
 - **Platform** `1`–`12` four times round, so a platform change averages a quarter of a turn instead
   of half.
-- **Status** (proposed 132 mm) in the order a train goes through them: `ON TIME`, the delays from 5 to
+- **Status** (4U) in the order a train goes through them: `ON TIME`, the delays from 5 to
   60 minutes in increasing order, `DELAYED`, `PLAT CHANGED`, `BOARDING`, `FINAL CALL`, `DEPARTED`;
   then `CANCELLED` and `BUS REPLACES`, and the six colours. Each step of a growing delay is one
   flap, and a train's statuses never wrap past the blank.

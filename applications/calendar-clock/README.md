@@ -5,12 +5,11 @@ no flaps printed and no firmware yet. Vote for it on the demo page to move it up
 
 ## What it is
 
-Two rows. The top row is the weekday, month and date, each on a **66 mm** module (`MON NOV 9`). The
-bottom row is the time: the hour on a 66 mm module, a fixed colon insert, then the minutes on two 1U
+Two rows. The top row is the weekday, month and date, each on a 2U module (`MON NOV 9`). The
+bottom row is the time: the hour on a 2U module, a fixed colon insert, then the minutes on two 1U
 modules (`19:42`). Six modules in all.
 
-**66 mm is a proposed module width**, not yet built; the demo uses the 200 mm module's proportions
-scaled to 66 mm. The 1U is built.
+The 1U is built and the 2U is in test.
 
 **Time only moves forward, and so do the drums.** Every drum repeats its cycle so the next value is one
 flap ahead: minute units five times round, minute tens eight times, hours twice, weekdays seven times,

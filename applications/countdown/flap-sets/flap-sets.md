@@ -5,7 +5,7 @@
 yet.
 
 Two rows: a 1U icon and the event on a 5U module, then the count on three 1U digit modules
-and what it counts on a proposed 132 mm module (`DAYS TO GO`, `MIN LEFT`, `SEC LEFT`). It counts down
+and what it counts on a 3U module (`DAYS TO GO`, `MIN LEFT`, `SEC LEFT`). It counts down
 the days to an event, runs a focus timer, or counts the days since something.
 
 ## How the sets work
@@ -19,7 +19,7 @@ the days to an event, runs a focus timer, or counts the days since something.
   colours.
 - **Icon:** plain drawings: headphones, bell, coffee, plane, cake, star, ball, heart, house, rocket,
   gift, calendar, then the six colours.
-- **Unit** (proposed 132 mm): `DAYS TO GO`, `HOURS TO GO`, `MIN LEFT`, `SEC LEFT`, `DAYS AGO`,
+- **Unit** (3U): `DAYS TO GO`, `HOURS TO GO`, `MIN LEFT`, `SEC LEFT`, `DAYS AGO`,
   `TODAY`, then the six colours.
 
 ## All sets side by side — by flap number (firmware numbering, 0–51)
