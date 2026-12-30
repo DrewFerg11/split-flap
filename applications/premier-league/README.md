@@ -14,7 +14,7 @@ fixed at 20: the EPL build is likely 21 (a header row), and the display is desig
 | Module firmware | auto-addressing over the ENUM chain, homing, flap moves, calibration | [`firmware/module`](../../firmware/module/) |
 | Controller | ESP32-S3 controller: bus, web UI, Home Assistant, updates over Wi-Fi | [`firmware/controller`](../../firmware/controller/) |
 | App firmware | the controller with this app: table, live scores, results and fixtures from premierleague.com, ESPN as the fallback | [`firmware/`](firmware/) |
-| Mechanics | 52-flap digit and name modules printed and working; enclosures and drums being refined (v0.2). The name, header name and digit flap print files follow the planned sets (home = slot 01) | `hardware/modules/`, kept local (git-ignored) until 3D-model distribution is decided |
+| Mechanics | 52-flap digit and name modules printed and working. The digit module is at v0.2; v0.2 of the name module is in test. The name, header name and digit flap print files follow the planned sets (home = slot 01) | `hardware/modules/`, kept local (git-ignored) until 3D-model distribution is decided |
 | Flap sets | the planned 52-flap name, digit and header drums | [`flap-sets/`](flap-sets/) |
 | Rail (trunk up the side) | research, leaning to idea A | [`hardware/rail`](../../hardware/rail/) |
 
