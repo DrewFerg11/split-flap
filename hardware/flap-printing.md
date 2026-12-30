@@ -59,6 +59,28 @@ There are two kinds of mark:
 | Heat whitish marks gently with a heat gun (low, keep moving) | whitening from stress often fades with heat | to test |
 | Keep 2–3 smooth PEI plates and rotate them; treat them as consumables | spreads the wear over a long run | for production |
 
+## Problem: tabs lifting
+
+The small tabs at the ends of a flap (1.85 × 0.8 mm on the long flaps) sometimes don't stick to the plate and print
+deformed. It happens now and then on the 33 and 200 mm flaps. On a first plate of ten 238 mm flaps (2026-12-30), about half
+had a bad tab.
+
+What the slicer shows for a tab's first layer, 238 mm flap:
+
+| Setting | Initial layer line width | Elephant foot compensation | Plastic compared with the tab's size |
+|---|---|---|---|
+| current (default) | 0.5 mm | 0.15 mm | 29% too much: two lines that overlap |
+| to test | 0.42 mm | 0 | 9% too much: two clean lines |
+
+The extra plastic is a likely cause, not a proven one. Tabs on a 238 mm flap also sit about 9 mm from the edge of a 256 mm
+plate, against about 28 mm for a 200 mm flap.
+
+| Change to try, in order | Status |
+|---|---|
+| Initial layer line width 0.42 mm and elephant foot compensation 0, on a freshly washed plate | printing 2026-12-30 |
+| Initial layer bed temperature 5 °C higher | if tabs still lift |
+| Painted brim ears on the tabs | last resort: they have to be trimmed off |
+
 ## Filament choice
 
 Matte PLA is the usual choice for flaps: it's much more opaque than standard PLA. The filler that makes it
