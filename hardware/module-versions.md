@@ -7,6 +7,8 @@ The print files are not published yet.
 
 - **A part's label is the version it last changed in.** Mixed numbers in one module are normal: a v0.1 drum in a
   v0.2 enclosure is the right drum. If your part has the label listed here, there is no need to reprint it.
+- **Parts made for one size also carry the size**, like "5U v0.2b" on an enclosure. Parts that fit several sizes don't.
+  Early prints without the size are the same parts, so there is no need to reprint them.
 - **A size's version** is the version of the whole set. It goes up when any of its parts changes.
 - **Each size has its own version.** A change to the 6U drum only affects the 6U.
 - **Shared parts** (end cap with pin, drum support and others) are one part. If one changes, it changes in every size that uses it.
@@ -18,14 +20,18 @@ The print files are not published yet.
 One unit (1U) is 41 mm of row width. The flap face is 41 × units − 8 mm. A release candidate has all the planned changes
 in and passed the checks in CAD and the slicer, but still has to be printed.
 
+File names give the size, then the number of flaps: `sf-5u-52-parts` is the 5U with 52 flaps. Every module has 52 flaps today,
+so in text "5U" means 52. A module with another count would say so: `sf-5u-64-parts`, called "5U-64". The 200 is off the grid
+and keeps its older name.
+
 | Size | Files | Flap face | Width in a row | Version | Status |
 |---|---|---|---|---|---|
-| 1U | `sf-033x52-parts` | 33 mm | 41 mm | **v0.2** | Enclosure printed and tested 2026-12-30. The new end cap is not printed yet. |
-| 2U | `sf-074x52-parts` | 74 mm | 82 mm | v0.2c | Release candidate for v0.2, not printed |
-| 3U | `sf-115x52-parts` | 115 mm | 123 mm | v0.2c | Release candidate for v0.2, not printed |
-| 4U | `sf-156x52-parts` | 156 mm | 164 mm | v0.2c | Release candidate for v0.2, not printed |
-| 5U | `sf-197x52-parts` | 197 mm | 205 mm | v0.2c | Release candidate for v0.2, not printed |
-| 6U | `sf-238x52-parts` | 238 mm | 246 mm | v0.2c | Release candidate for v0.2: drum printed, enclosure and end cap not. 254 mm tall: P2S or A1 only. |
+| 1U | `sf-1u-52-parts` | 33 mm | 41 mm | **v0.2** | Enclosure printed and tested 2026-12-30. The new end cap is not printed yet. |
+| 2U | `sf-2u-52-parts` | 74 mm | 82 mm | v0.2c | Release candidate for v0.2, not printed |
+| 3U | `sf-3u-52-parts` | 115 mm | 123 mm | v0.2c | Release candidate for v0.2, not printed |
+| 4U | `sf-4u-52-parts` | 156 mm | 164 mm | v0.2c | Release candidate for v0.2, not printed |
+| 5U | `sf-5u-52-parts` | 197 mm | 205 mm | v0.2c | Release candidate for v0.2, not printed |
+| 6U | `sf-6u-52-parts` | 238 mm | 246 mm | v0.2c | Release candidate for v0.2: drum printed, enclosure and end cap not. 254 mm tall: P2S or A1 only. |
 | 200 | `sf-200x52-parts` | 200 mm | 208 mm | **v0.1** | v0.2k in test: the v0.2e drum is printed and tested; the current v0.2f drum, the enclosure and the end cap are not printed. Off the grid; the 5U replaces it later. |
 
 ## Parts in each size
@@ -34,19 +40,21 @@ The current version of each part. A dash means the size doesn't use it.
 
 | Part | 1U | 2U, 3U | 4U, 5U, 6U | 200 (test) | Label on the part |
 |---|---|---|---|---|---|
-| Enclosure | **v0.2** | v0.2b | v0.2b | v0.2j | underside, near the back |
-| Drum, one piece | v0.1 | v0.2a | – | – | outer face of the far disc |
+| Enclosure | **v0.2** | v0.2b | v0.2b | v0.2j | underside, near the back, with the size |
+| Drum, one piece | v0.1 | v0.2a | – | – | outer face of the far disc, size beside it |
 | Drum flange | v0.1 | v0.1 | – | – | outer face |
-| Drum, near half | – | – | v0.2a | v0.2f | outer face of the flange |
-| Drum, far half | – | – | v0.2a | v0.2f | outer face of the far disc |
+| Drum, near half | – | – | v0.2a | v0.2f | outer face of the flange, size beside it |
+| Drum, far half | – | – | v0.2a | v0.2f | outer face of the far disc, size beside it |
 | Drum ring | – | – | v0.2b | v0.2b | far-side face |
 | Motor retainer bar | v0.2 | v0.2 | v0.2 | v0.2 | none |
 | Socket cap | v0.1 | v0.1 | v0.1 | v0.1 | none |
-| End cap, without pin | **v0.2**, not printed yet | – | – | – | floor of the hollow, inside |
+| End cap, without pin | **v0.2**, not printed yet | – | – | – | floor of the hollow, inside, with the size |
 | End cap, with pin | – | v0.2k | v0.2k | v0.2k | floor of the hollow, inside |
 | Drum support | – | v0.2f | v0.2f | v0.2f | on the arm, beside the peg |
 | Chain holder | – | v0.2i | v0.2i | v0.2i | front face |
 | Wall plate | v0.1 | v0.1 | v0.1 | v0.1 | back face |
+
+The 200 has no size on its labels.
 
 **The same part in every size that uses it:** drum flange, drum ring, motor retainer bar, socket cap, end cap with pin,
 drum support, chain holder and wall plate. The test letters on the shared parts come from the 200, where they were designed.

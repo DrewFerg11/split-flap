@@ -11,11 +11,20 @@ plate from marking the flap faces. Started 2026-11-11.
 | Plate | Smooth PEI |
 | Profile | Bambu Studio **0.08 mm High Quality**, otherwise default |
 | Initial layer height | 0.08 mm |
+| Initial layer line width | 0.42 mm (default 0.5) |
+| Elephant foot compensation | 0 (default 0.15 mm) |
 | Initial layer speed | 30 mm/s |
 | Outer wall speed | 40 mm/s |
 | Bed temperature | Bambu Studio default |
 | Black | SUNLU PLA+, Black |
 | White | eSun PLA+ (basic, not matte), Cold White |
+
+Line width and elephant foot compensation were added on 2026-12-30 against lifting tabs, see
+[tabs lifting](#problem-tabs-lifting).
+
+The flap 3MF files (not published yet) carry these settings. In Bambu Studio, **open** the first flap as a project, then import the rest onto
+the same plate. A flap imported into another project takes that project's settings instead. Then pick your own filaments,
+and move the prime tower if a flap covers it.
 
 Removal today: plate into the freezer for 3–9 min, flex it to break most of the bond, then wipe the
 condensation off and dry the plate fully before it goes back in the printer. Take off what's left with a plastic
@@ -61,23 +70,25 @@ There are two kinds of mark:
 
 ## Problem: tabs lifting
 
-The small tabs at the ends of a flap (1.85 × 0.8 mm on the long flaps) sometimes don't stick to the plate and print
-deformed. It happens now and then on the 33 and 200 mm flaps. On a first plate of ten 238 mm flaps (2026-12-30), about half
+**Looks fixed:** four test flaps with the two settings below printed with no bad tabs (2026-12-30). Next check: a full plate.
+
+The small tabs at the ends of a flap (1.85 × 0.8 mm on the long flaps) sometimes didn't stick to the plate and printed
+deformed. It happened now and then on the 33 and 200 mm flaps. On a first plate of ten 238 mm flaps (2026-12-30), about half
 had a bad tab.
 
 What the slicer shows for a tab's first layer, 238 mm flap:
 
 | Setting | Initial layer line width | Elephant foot compensation | Plastic compared with the tab's size |
 |---|---|---|---|
-| current (default) | 0.5 mm | 0.15 mm | 29% too much: two lines that overlap |
-| to test | 0.42 mm | 0 | 9% too much: two clean lines |
+| default | 0.5 mm | 0.15 mm | 29% too much: two lines that overlap |
+| in use now | 0.42 mm | 0 | 9% too much: two clean lines |
 
 The extra plastic is a likely cause, not a proven one. Tabs on a 238 mm flap also sit about 9 mm from the edge of a 256 mm
 plate, against about 28 mm for a 200 mm flap.
 
 | Change to try, in order | Status |
 |---|---|
-| Initial layer line width 0.42 mm and elephant foot compensation 0, on a freshly washed plate | printing 2026-12-30 |
+| Initial layer line width 0.42 mm and elephant foot compensation 0, on a freshly washed plate | **works**: 4 of 4 flaps good, 2026-12-30. Now in the current setup |
 | Initial layer bed temperature 5 °C higher | if tabs still lift |
 | Painted brim ears on the tabs | last resort: they have to be trimmed off |
 
@@ -95,3 +106,4 @@ Record what each change did (filament, plate, number of prints, how the plate lo
 |---|---|---|
 | 2026-11-11 | bed 45 °C (both layers), Cotton White + SUNLU black | white first layer didn't stick; stopped |
 | 2026-11-13 | bed 50 °C initial / 45 °C other layers, Panchroma Cold White + SUNLU PLA+ black | 2–3 good plates of 200 mm flaps |
+| 2026-12-30 | initial layer line width 0.42 mm, elephant foot compensation 0, default bed temperature | 4 test flaps, all tabs good |

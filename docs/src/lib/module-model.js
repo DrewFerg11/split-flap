@@ -1128,7 +1128,7 @@ function buildBoard(m, pieces = false) {
 // gripping the rail) over half the plate's length and is open over the other half, the other way round in
 // each: the lower groove grips at the motor end, the upper at the far end. Slid half a plate's length the
 // rails sit in the open halves, and the enclosure comes straight off. A small latch sits by the lower
-// groove at the far end. From the CAD (sf-033x52-parts, wall-plate).
+// groove at the far end. From the CAD (sf-1u-52-parts, wall-plate).
 export const PLATE = {
   lowerTeeth: [[-51.25, -20.3], [-50.21, -20.3], [-47.95, -22.56], [-47.95, 13.37], [-48.53, 13.95], [-51.25, 13.95], [-51.25, 30.9],
     [-48.53, 30.9], [-47.95, 31.48], [-47.95, 34.05], [-53.75, 34.05], [-53.75, -40.4], [-47.95, -40.4], [-47.95, -34.99],
