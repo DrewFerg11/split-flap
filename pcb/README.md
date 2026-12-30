@@ -12,6 +12,7 @@ One folder per board. A folder holds the newest version; every released version 
 | | v0.2 | released 2026-12-27 | released, not built | renamed controller-rail: silkscreen only, same copper (a v0.1 board is a v0.2 board) | [`pcb/controller-rail/v0.2`](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/controller-rail/v0.2) |
 | [`controller-direct`](controller-direct/) | v0.1 | ordered 2026-12-23 | 5 boards, 2 assembled; not brought up yet | first board: up to 48 × 33 mm modules (a 3 × 15 message board), the same ESP32-S3 dev board as controller-rail, 12 V barrel jack, four fused row outputs, module power switch with over-current shutdown | [`pcb/controller-direct/v0.1`](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/controller-direct/v0.1) |
 | [`controller-mini`](controller-mini/) | v0.1 | ordered 2026-12-23 | 5 boards, 2 assembled; not brought up yet | first board: up to 12 modules on one chain, ESP32-S3-WROOM-1 soldered on, own USB-C, eFuse module output, 57 × 37 mm, 4 layers | [`pcb/controller-mini/v0.1`](https://github.com/DrewFerg11/split-flap/releases/tag/pcb/controller-mini/v0.1) |
+| [`chain-extender`](chain-extender/) | v0.1 | designed 2026-12-30 | not ordered | first board: passive, carries the module chain to the far end of a 2U–6U module; five lengths, 13 mm wide | |
 
 Which controller board to use: [`CONTROLLER-LINEUP.md`](CONTROLLER-LINEUP.md) (rail, direct, mini); side by side:
 [`controllers.md`](controllers.md).

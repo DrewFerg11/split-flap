@@ -1,0 +1,3 @@
+Designator,Value,LCSC,Per board,Note
+J1,CHAIN_IN  5p R/A header,C492413,1,XFCN PZ254R-11-05P: pins point past the THIS MODULE end
+J2,CHAIN_OUT  5p R/A socket,C2897387,1,HCTL PM254-1-05-W-8.5: opening faces out at the NEXT MODULE end
