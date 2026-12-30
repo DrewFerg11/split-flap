@@ -95,11 +95,14 @@ struct Module {
   bool hasStatus = false;
   bool hasUid = false;
   bool moving = false;
+  bool waiting = false;      // its motor start waits for others to finish (setStartBudget)
   int16_t enumPosition = -1;
 };
 const Module *module(uint8_t addr);   // owned by the console/runtime task
 void trackMotion(uint8_t addr);
-uint8_t pollStatus(sfbus::Status &s);  // polls at most one due module, 0 for no status update
+// Polls at most one due module, 0 for no status update. Also starts the next waiting motor that fits; a waiting
+// module's status isn't reported, so its last move can't pass for the one it hasn't started.
+uint8_t pollStatus(sfbus::Status &s);
 bool ping(uint8_t addr, sfbus::Ping &p, int tries = 2);
 // Pings 1..maxAddr (at most MAX_ADDR); calls found() for each module that answers, then re-sends its saved settings if it
 // has reset. Returns how many answered.
@@ -131,6 +134,18 @@ bool getStatus(uint8_t addr, sfbus::Status &s, uint8_t cmd = sfbus::C_STATUS, co
 bool settingsReady(uint8_t addr);  // no saved-settings push is pending
 bool getCfg(uint8_t addr, int32_t *out);          // out[sfbus::K_COUNT]
 bool setKey(uint8_t addr, uint8_t key, int32_t value);
+
+// ---- motor starts
+// Every command that starts a motor goes through here (console task). While the motors' estimated current stays within
+// the budget the command is sent at once, a broadcast as one frame. Otherwise the modules that don't fit wait, and
+// pollStatus() starts them as others finish. C_STOP drops the waiting ones. Payload: at most 4 bytes.
+enum class Start : uint8_t { sent, waiting, failed };
+Start startMotor(uint8_t addr, uint8_t cmd, sfbus::Status &reply, const void *p = nullptr, uint8_t n = 0);
+void setStartBudget(uint32_t budgetMa, uint32_t boardMa);   // any task. The whole board; 0 = no limit
+bool canStart(uint8_t addr, uint8_t cmd);   // it would be sent at once
+bool startsWaiting();
+void cancelStarts();
+uint8_t takeFailedStart();                  // a waiting module that didn't take its command, 0 for none
 
 // ---- settings kept on the ESP32 (flash), one set per address
 bool hasSaved(uint8_t addr);

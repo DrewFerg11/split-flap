@@ -119,31 +119,35 @@ void Runtime::finish(size_t index, MoveError error) {
   if (error != MoveError::none) failures[failed++] = {plan[index].cell, error};
 }
 
-void Runtime::dispatch(size_t index) {
+bool Runtime::dispatch(size_t index) {
   using namespace sfbus;
   DisplayMove &move = plan[index];
+  if (!canStart(move.uid != ModuleUid{} ? addressForUid(move.uid) : move.address, C_FLAP)) return false;
   if (move.uid != ModuleUid{}) {
     move.address = addressForUid(move.uid);
     sfbus::Ping identity{};
     if (!move.address || !ping(move.address, identity) || moduleUid(identity.uid) != move.uid) {
       finish(index, MoveError::noReply);
-      return;
+      return true;
     }
   }
   Status status{};
-  if (!getStatus(move.address, status)) { finish(index, MoveError::noReply); return; }
+  if (!getStatus(move.address, status)) { finish(index, MoveError::noReply); return true; }
   const auto *target = module(move.address);
   if (move.uid == ModuleUid{} && target && target->hasUid && model.hasUid(moduleUid(target->ping.uid))) {
     finish(index, MoveError::noReply);
-    return;
+    return true;
   }
-  if (!settingsReady(move.address)) { finish(index, MoveError::settingsPending); return; }
-  if (!(status.flags & F_HOMED)) { finish(index, MoveError::notHomed); return; }
-  if (status.mode == M_IDLE && showsFlap(status, move)) { finish(index, MoveError::none); return; }
-  const bool acknowledged = getStatus(move.address, status, C_FLAP, &move.flap, 1);
+  if (!settingsReady(move.address)) { finish(index, MoveError::settingsPending); return true; }
+  if (!(status.flags & F_HOMED)) { finish(index, MoveError::notHomed); return true; }
+  if (status.mode == M_IDLE && showsFlap(status, move)) { finish(index, MoveError::none); return true; }
+  const Start start = startMotor(move.address, C_FLAP, status, &move.flap, 1);
+  if (start == Start::waiting) { cancelStarts(); return false; }
+  const bool acknowledged = start == Start::sent;
   // The command reply acknowledges receipt. Classify completion from a later idle poll.
   progress[index] = {millis(), acknowledged ? MovePhase::moving : MovePhase::unconfirmed};
   trackMotion(move.address);
+  return true;
 }
 
 void Runtime::serviceCommit(uint32_t now, uint8_t address, const sfbus::Status &status, bool consoleBusy) {
@@ -159,7 +163,7 @@ void Runtime::serviceCommit(uint32_t now, uint8_t address, const sfbus::Status &
       finish(i, move == MovePhase::unconfirmed ? MoveError::noReply : MoveError::timedOut);
     }
   }
-  if (next < count && !consoleBusy) dispatch(next++);
+  if (next < count && !consoleBusy && !startsWaiting() && dispatch(next)) next++;
   if (completed == count) phase.store(Phase::done, std::memory_order_release);
 }
 

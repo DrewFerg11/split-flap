@@ -176,7 +176,7 @@ const char *startCycle(int step, uint32_t intervalMs) {
   for (int a = 1; a <= MAX_ADDR; ++a) {
     if (!known(a)) continue;
     Status ack;
-    if (!getStatus(a, ack, C_HOME)) return "A module didn't acknowledge home; try again";
+    if (startMotor(a, C_HOME, ack) == Start::failed) return "A module didn't acknowledge home; try again";
     followModule(a);                               // the first step waits until every module has homed
   }
   cycleAddr = ADDR_BCAST;
@@ -209,8 +209,7 @@ int placeModules() {
   for (int a = 1; a <= MAX_ADDR; ++a) {
     Status status{};
     if (!known(a) || !getStatus(a, status) || (status.flags & F_HOMED)) continue;
-    Frame reply;
-    if (!restoreIfReset(a) || !request(a, C_HOME, reply)) continue;
+    if (!restoreIfReset(a) || startMotor(a, C_HOME, status) == Start::failed) continue;
     Console.printf("[%d] homing (new or reset since the last placement)\n", a);
     follow(a);
   }
@@ -272,6 +271,7 @@ static void printHelp() {
     "  wifi forget     return to Wi-Fi setup\n"
     "  radio on|off    start Wi-Fi at boot, or never (restart to apply)\n"
     "  power [on|off|cycle]  module power (controller-direct and controller-mini)\n"
+    "  limit [on|off]  limit how many motors start at once (controller-direct and controller-mini)\n"
 #endif
     "\n");
 }
@@ -292,7 +292,7 @@ static void handle(const std::string &raw) {
 
   manualActivity = cmd != "?" && cmd != "help" && cmd != "info" && cmd != "scan" && cmd != "use" &&
                    cmd != "s" && cmd != "ping" && cmd != "w" && cmd != "cfg" && cmd != "save" &&
-                   !(cmd == "power" && rest.empty());
+                   cmd != "limit" && !(cmd == "power" && rest.empty());
   if (cmd == "?" || cmd == "help") { printHelp(); return; }
   if (cmd == "info") { printInfo(); return; }
 #ifndef SFCTL_COOPERATIVE
@@ -323,6 +323,13 @@ static void handle(const std::string &raw) {
     if (sfctl::modulefw::busy()) { Console.println("A module update is running"); return; }
     const char *why = sfctl::carrier::modulePower(command);
     Console.println(why ? why : "Module power requested");
+    return;
+  }
+  if (cmd == "limit") {
+    if (!rest.empty() && rest != "on" && rest != "off") { Console.println("usage: limit [on|off]"); return; }
+    const char *why = rest.empty() ? nullptr : sfctl::carrier::setMotorLimit(rest == "on");
+    if (why) Console.println(why);
+    else sfctl::carrier::printMotorLimit();
     return;
   }
   if (cmd == "fwlist") {
@@ -464,16 +471,22 @@ static void handle(const std::string &raw) {
   else { Console.printf("unknown command '%s' (? for help)\n", cmd.c_str()); return; }
 
   if (cmd == "x") { cycleLeft = 0; cycleInFlight = cycleHoming = false; }
+  const bool starts = motion || c == C_IDENT;
   if (bcast) {
-    sfctl::request(addr, c, f, payload, n);
-    Console.printf("[*] sent %s\n", cmd.c_str());
+    if (!starts) sfctl::request(addr, c, f, payload, n);
+    if (!starts || sfctl::startMotor(addr, c, s, payload, n) == sfctl::Start::sent)
+      Console.printf("[*] sent %s\n", cmd.c_str());
     if (c == C_SET)
       for (int a = 1; a <= MAX_ADDR; a++)
         if (sfctl::known(a) && !sfctl::autoSave(a)) Console.printf("[%d] not stored here: run '%d save'\n", a, a);
     if (motion) follow(addr);
     return;
   }
-  if (!sfctl::getStatus(addr, s, c, payload, n)) { Console.printf("[%u] no reply\n", addr); return; }
+  if (starts) {
+    const auto start = sfctl::startMotor(addr, c, s, payload, n);
+    if (start == sfctl::Start::waiting) { if (motion) follow(addr); return; }
+    if (start == sfctl::Start::failed) { Console.printf("[%u] no reply\n", addr); return; }
+  } else if (!sfctl::getStatus(addr, s, c, payload, n)) { Console.printf("[%u] no reply\n", addr); return; }
   if (c == C_FLAP && s.stop == R_NOTHOMED) { printResult(addr, s); return; }
   if (motion) follow(addr);
   else if (c == C_SET || c == C_STOP || c == C_ZERO || c == C_IDENT) printStatus(addr, s);
@@ -551,7 +564,13 @@ static void serviceMotion(uint32_t now, uint8_t addr, const Status &status) {
       if (!done) cycleFailed = true;
     }
   }
+  if (const uint8_t a = sfctl::takeFailedStart()) {
+    following[a] = false;
+    if (a == cycleAddr) cycleLeft = 0;
+    else if (cycleAddr == ADDR_BCAST) cycleFailed = true;
+  }
   for (int a = 1; a <= MAX_ADDR; a++) {
+    if (following[a] && sfctl::module(a)->waiting) followStart[a] = now;   // its time starts with its motor
     if (!following[a] || now - followStart[a] <= FOLLOW_MAX_MS) continue;
     following[a] = false;
     Console.printf("[%d] still moving after 30 s, stopped following\n", a);
@@ -590,15 +609,8 @@ static void serviceMotion(uint32_t now, uint8_t addr, const Status &status) {
   const uint8_t flap = cycleNext;
   cycleTarget = flap;
   cycleNext = (cycleNext + cycleStep) % cycleFlaps;
-  bool sent;
-  if (cycleAddr == ADDR_BCAST) {
-    Frame reply;
-    sent = sfctl::request(ADDR_BCAST, C_FLAP, reply, &flap, 1);
-  } else {
-    Status reply;
-    sent = sfctl::getStatus(cycleAddr, reply, C_FLAP, &flap, 1);
-  }
-  if (!sent) { Console.printf("[%u] no reply, cycle stopped\n", cycleAddr); cycleLeft = 0; return; }
+  Status reply;
+  if (sfctl::startMotor(cycleAddr, C_FLAP, reply, &flap, 1) == sfctl::Start::failed) { Console.printf("[%u] no reply, cycle stopped\n", cycleAddr); cycleLeft = 0; return; }
   follow(cycleAddr);
   cycleInFlight = true;
 }
@@ -698,7 +710,7 @@ void runConsole(void *context) {
 #ifndef SFCTL_COOPERATIVE
   cycleRuntime = &runtime;
 #endif
-  bool placePending = true, homePending = false;
+  bool placePending = true, homePending = false, firstPlacement = true;
   uint32_t placedPower = busPowerGeneration(), homedLosses = 0, retryHomeAt = 0;
   // Hot-plug check: while nothing moves, a discover round every PROBE_MS finds a module waiting for an address.
   constexpr uint32_t PROBE_MS = 10000, PROBE_MAX_MS = 600000;
@@ -719,6 +731,7 @@ void runConsole(void *context) {
     if (!busPowered() || powerGeneration != placedPower) {
       runtime.powerRecovery.store(true);
       runtime.cancelCommit();
+      cancelStarts();
       placePending = true;
       homePending = false;
       cycleLeft = 0;
@@ -734,22 +747,24 @@ void runConsole(void *context) {
       placePending = false;
       for (int a = 1; a <= MAX_ADDR; ++a) if (known(a)) { cur = a; break; }
       Console.printf("selected module %u\n", cur);
-      homePending = count && losses != homedLosses;
+      // A board that switches the modules' power has just reset them all, so they need to home at start-up too.
+      homePending = count && (losses != homedLosses || (firstPlacement && carrier::snapshot().hasSwitch));
+      firstPlacement = false;
       homedLosses = losses;
       retryHomeAt = millis();
       runtime.powerRecovery.store(homePending);
     }
     if (homePending && int32_t(millis() - retryHomeAt) >= 0) {
-      Frame reply;
+      Status reply;
       retryHomeAt = millis() + 250;
-      if (restoreIfReset(ADDR_BCAST) && request(ADDR_BCAST, C_HOME, reply)) {
+      if (restoreIfReset(ADDR_BCAST) && startMotor(ADDR_BCAST, C_HOME, reply) != Start::failed) {
         follow(ADDR_BCAST);
         homePending = false;
         runtime.powerRecovery.store(false);
       }
     }
     if (!placePending && !homePending && busPowered() && int32_t(millis() - probeAt) >= 0) {
-      bool idle = !runtime.busy() && cycleLeft == 0 && !modulefw::busy() && !sfctl::calibrating();
+      bool idle = !runtime.busy() && !startsWaiting() && cycleLeft == 0 && !modulefw::busy() && !sfctl::calibrating();
       for (int a = 1; a <= MAX_ADDR && idle; a++) {
         const auto *item = module(a);
         idle = !following[a] && !(item && item->moving);

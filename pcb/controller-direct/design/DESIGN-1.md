@@ -396,8 +396,8 @@ Rejected: the XIAO with a J7 jumper rule (Appendix A).
   ≥ 15 s, §5.5); drop GPIO2
   if the INA226 bus voltage falls below ~9 V (12 V lost while USB keeps the ESP alive) and treat 12 V returning as a
   fresh power-up.
-* **Current budget** of §5.5 enforced from the INA226 in whole-board terms; budget and latch edited together in one
-  settings block.
+* **Current budget** of §5.5 in whole-board terms. As written, it is estimated from each module's settings and the measured
+  module currents, not read from the INA226, whose latch covers what an estimate can't see (a jam).
 * The `controller` image already runs on this dev board (controller-rail bring-up); nothing new to confirm.
 
 ## 11. Bring-up acceptance (first article)

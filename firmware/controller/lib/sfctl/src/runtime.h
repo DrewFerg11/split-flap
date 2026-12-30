@@ -71,7 +71,7 @@ class Runtime {
   void serviceCommit(uint32_t now, uint8_t address, const sfbus::Status &status, bool consoleBusy);
   void cancelCommit();
   void finish(size_t index, MoveError error);
-  void dispatch(size_t index);
+  bool dispatch(size_t index);   // false: its motor has to wait, try again
 
   TaskHandle_t displayProducer = nullptr;
   ha::Entities entities;

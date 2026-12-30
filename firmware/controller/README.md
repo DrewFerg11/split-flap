@@ -552,7 +552,7 @@ To use the optional two-wire J9 fan, connect a TMP117 sensor at 0x48 on the pane
 
 Status and panel LED brightness are independently adjustable from 0 to 255. The status LED defaults to 64 and the panel LEDs to 20. LED1 shows that the controller is alive. LED2 pulses while Wi-Fi is connected and stays lit when MQTT is connected. The hardware power LEDs remain wired to their supplies.
 
-`GET /api/status` includes the board's 12 V supply and its readings. On controller-direct and controller-mini only the status LED brightness can be set. `GET /api/settings/board` returns the settings. Send the same fields with `PUT /api/settings/board` to change them. Use the admin password if write protection is enabled.
+`GET /api/status` includes the board's 12 V supply and its readings. On controller-direct and controller-mini only the status LED brightness and the [motor current limit](#motor-current-limit-controller-direct-and-controller-mini) can be set. `GET /api/settings/board` returns the settings. Send the same fields with `PUT /api/settings/board` to change them. Use the admin password if write protection is enabled.
 
 ## Module power (controller-direct and controller-mini)
 
@@ -571,9 +571,25 @@ A fault that stays off needs **Turn on** or **Power cycle** on the web page's St
     power                 the board, the switch and its readings
     power on|off|cycle    a cycle takes several seconds: it waits for the modules' 12 V to drain
 
-`POST /api/power` with `{"action":"on"}`, `"off"` or `"cycle"` does the same. Restarting the controller also switches the modules off and on, so they are placed again after every update.
+`POST /api/power` with `{"action":"on"}`, `"off"` or `"cycle"` does the same. Restarting the controller also switches the modules off and on, so they are placed and homed again after every update.
 
-Not written yet: limiting how many motors start at once, and controller-mini's rows × columns arrangement. Until then, don't start many modules together on these boards.
+Not written yet: controller-mini's rows × columns arrangement.
+
+## Motor current limit (controller-direct and controller-mini)
+
+One adapter feeds the modules through these boards, so the controller keeps the motors' estimated current within a budget for the whole board: 4.0 A on controller-direct, 2.5 A on controller-mini. While a command fits, it goes out at once and the modules move together. When it doesn't, the modules that don't fit wait, and start as others finish.
+
+| Start | 48 modules on direct | 12 modules on mini |
+|---|---|---|
+| Moves and homing with the default ramp, `fast` up to 50 | together | together, at any `fast` |
+| Moves with the ramp and `fast` 100 | 26 at a time | together |
+| `* d 100`, or `fast` 100 with `ramp` below 100 ms | up to 6 start at a time | up to 4 start at a time |
+
+The estimate comes from each module's settings and the [measured currents](../../pcb/module-board/design/current-measurements.md), and counts every drum as a 200 mm one. It isn't a measurement: a jammed module draws more, which the board's own over-current protection covers.
+
+**Stop all** (`x`) also drops the modules that are still waiting. The limit is on by default. Turn it off under **Controller board settings** on the Status page, with `limit off` on the console, or with `"motorLimit":false` in `PUT /api/settings/board`; the setting is kept over a restart. The hardware protection stays on either way. Controller-rail has no limit, as its supply feeds the module rows directly.
+
+To try the limit on a bench board, build with `-DSFCTL_START_BUDGET_MA=<mA>`, which sets the budget on any board.
 
 ### Assign cells by module UID
 

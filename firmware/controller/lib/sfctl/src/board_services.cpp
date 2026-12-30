@@ -8,6 +8,7 @@
 #include "console_io.h"
 #include "ha.h"
 #include "sfctl.h"
+#include "start_limit.h"
 #include "version.h"
 
 #if CONFIG_IDF_TARGET_ESP32S3
@@ -37,6 +38,8 @@ Modules moduleSummary;
 char lastMessage[24]{};
 bool supported = false;
 bool monitorHasResponded = false;
+StartBudget motorBudget{0, 0};   // 0 = this board has no motor limit
+bool motorLimit = true;
 bool panelBoard = false;   // controller-rail: shunt setting, panel and fan
 QueueHandle_t actions;
 
@@ -247,6 +250,18 @@ void run(void *) {
 
 }  // namespace
 
+void applyMotorLimit() { setStartBudget(motorLimit ? motorBudget.budgetMa : 0, motorBudget.boardMa); }
+
+// Its own key: the settings above are read as one block, which a new field would invalidate.
+bool storeMotorLimit(bool on) {
+  if (on == motorLimit) return true;
+  Preferences nvs;
+  if (!nvs.begin("sfboard") || nvs.putBool("motorlimit", on) != sizeof(uint8_t)) return false;
+  motorLimit = on;
+  applyMotorLimit();
+  return true;
+}
+
 const char *railName(RailState state) {
   switch (state) {
     case RailState::off: return "Display off";
@@ -265,6 +280,14 @@ bool begin(const Pins &pins) {
   if (nvs.begin("sfboard", true) && nvs.getBytesLength("settings") == sizeof profile)
     nvs.getBytes("settings", &profile, sizeof profile);
   statusDuty.store(profile.statusLed);
+#ifdef SFCTL_START_BUDGET_MA
+  motorBudget = {SFCTL_START_BUDGET_MA, DIRECT_BUDGET.boardMa};   // bench tests of the limit on any board
+#else
+  if (boardId().board == Board::direct) motorBudget = DIRECT_BUDGET;
+  if (boardId().board == Board::mini) motorBudget = MINI_BUDGET;
+#endif
+  motorLimit = nvs.getBool("motorlimit", true);
+  applyMotorLimit();
   if (unknown) {
     supported = true;
     readings.rail = RailState::off;
@@ -324,6 +347,10 @@ void status(JsonObject output) {
 #if CONFIG_IDF_TARGET_ESP32S3
   output["board"] = boardName(boardId().board);
 #endif
+  if (motorBudget.budgetMa) {
+    std::lock_guard<std::mutex> guard(lock);
+    output["motorLimit"] = motorLimit;
+  }
   if (current.hasSwitch) output["moduleSwitch"] = current.switchState;
   if (current.moduleValid) output["moduleVoltage"] = current.moduleVolts;
   if (current.fault != PowerFault::none) output["fault"] = faultText(current.fault);
@@ -347,6 +374,7 @@ void printBoard() {
   Console.printf("Board %s (GPIO3 reads %d mV%s)\n", boardName(id.board), id.millivolts,
                  !inMiniBand(std::max(0, id.millivolts)) ? "" : id.miniPin ? ", GPIO11 high" : ", GPIO11 low");
 #endif
+  if (motorBudget.budgetMa) printMotorLimit();
   const auto current = snapshot();
   if (!current.hasSwitch) return;
   Console.printf("Module power %s, supply %.1f V, modules %.1f V", current.switchState, current.power.volts,
@@ -356,11 +384,25 @@ void printBoard() {
   if (current.fault != PowerFault::none) Console.printf("%s\n", faultText(current.fault));
 }
 
+const char *setMotorLimit(bool on) {
+  if (!motorBudget.budgetMa) return "This controller board doesn't limit motor starts";
+  std::lock_guard<std::mutex> guard(lock);
+  return storeMotorLimit(on) ? nullptr : "Could not store the setting";
+}
+
+void printMotorLimit() {
+  if (!motorBudget.budgetMa) { Console.println("This controller board doesn't limit motor starts"); return; }
+  std::lock_guard<std::mutex> guard(lock);
+  if (motorLimit) Console.printf("Motor current limit on: %.1f A for the whole board\n", motorBudget.budgetMa / 1000.0f);
+  else Console.println("Motor current limit off");
+}
+
 void settings(JsonObject output) {
   std::lock_guard<std::mutex> guard(lock);
   output["supported"] = supported;
   output["statusLed"] = profile.statusLed;
   output["panel"] = panelBoard;
+  if (motorBudget.budgetMa) output["motorLimit"] = motorLimit;
   if (!panelBoard) return;
   output["shuntMicroOhms"] = profile.shunt;
   output["oled"] = profile.oled;
@@ -373,6 +415,8 @@ bool configure(JsonObjectConst input) {
   if (panelBoard && (!input["shuntMicroOhms"].is<uint32_t>() || input["shuntMicroOhms"].as<uint32_t>() > 1000000 ||
       !input["oled"].is<uint8_t>() || input["oled"].as<uint8_t>() > 2 || !input["fan"].is<bool>() ||
       !input["panelLed"].is<uint8_t>())) return false;
+  const auto limit = input["motorLimit"];
+  if (!limit.isNull() && (!motorBudget.budgetMa || !limit.is<bool>())) return false;
   std::lock_guard<std::mutex> guard(lock);
   Settings next = profile;
   next.statusLed = input["statusLed"];
@@ -387,7 +431,7 @@ bool configure(JsonObjectConst input) {
   if (profile.shunt != next.shunt) readings.power.currentValid = false;
   profile = next;
   statusDuty.store(next.statusLed);
-  return true;
+  return limit.isNull() || storeMotorLimit(limit.as<bool>());
 }
 
 uint8_t statusLedDuty() { return statusDuty.load(); }

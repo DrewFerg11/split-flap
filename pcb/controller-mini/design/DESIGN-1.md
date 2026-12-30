@@ -333,7 +333,8 @@ setup = BOOT long press; no INA226, no TRIP_SENSE. Bus, ENUM and the console as 
 * **Start stagger** (a small budget, not direct's full one): at most N motors started at once, so 12 unramped starts
   can't reach ~5 A. First article starts conservative (**N = 4**: 4 starting + 8 at full duty + the board ≈ 2.7 A);
   N is then set from measured start envelopes, counting motors already running. Applies to display moves, grouped
-  commands, recovery homing and the console's raw-drive commands.
+  commands, recovery homing and the console's raw-drive commands. As written, it is a 2.5 A budget for the whole board,
+  which gives N = 4 for full-duty starts without a ramp; ramped moves all start together.
 * **Arrangement mapping:** a build setting, **rows × columns** (default 1 × 12), filled row-major in chain order; the
   chain order is saved by module UID (direct's row-by-UID map becomes chain-order-by-UID: one shared enumeration
   path, two maps, no fork). The console shows each module's chain position and its cell; the web UI's ENUM-position
