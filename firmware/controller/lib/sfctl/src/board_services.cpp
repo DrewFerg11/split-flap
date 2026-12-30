@@ -426,12 +426,18 @@ bool configure(JsonObjectConst input) {
     next.panelLed = input["panelLed"];
     next.fan = input["fan"];
   }
+  // All or nothing: the limit goes back if the other settings can't be stored.
+  const bool oldLimit = motorLimit;
+  if (!limit.isNull() && !storeMotorLimit(limit.as<bool>())) return false;
   Preferences nvs;
-  if (!nvs.begin("sfboard") || nvs.putBytes("settings", &next, sizeof next) != sizeof next) return false;
+  if (!nvs.begin("sfboard") || nvs.putBytes("settings", &next, sizeof next) != sizeof next) {
+    storeMotorLimit(oldLimit);
+    return false;
+  }
   if (profile.shunt != next.shunt) readings.power.currentValid = false;
   profile = next;
   statusDuty.store(next.statusLed);
-  return limit.isNull() || storeMotorLimit(limit.as<bool>());
+  return true;
 }
 
 uint8_t statusLedDuty() { return statusDuty.load(); }

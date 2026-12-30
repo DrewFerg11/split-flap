@@ -19,9 +19,9 @@ static void fill(Limit &limit, int modules, int32_t fast, int32_t slow, int32_t 
   for (int a = 1; a <= modules; ++a) limit.setAll(a, values);
 }
 
-static uint32_t total(const Limit &limit, int modules, uint8_t cmd, int8_t drive = 0) {
+static uint32_t total(Limit &limit, int modules, uint8_t cmd, int8_t drive = 0) {
   uint32_t sum = 0;
-  for (int a = 1; a <= modules; ++a) sum += limit.loadFor(a, cmd, drive).startMa;
+  for (int a = 1; a <= modules; ++a) sum += limit.loadFor(a, cmd, drive, 0).startMa;
   return sum;
 }
 
@@ -37,7 +37,7 @@ static int startSome(Limit &limit, int modules, uint8_t cmd, int8_t drive, uint3
   int count = 0;
   for (int a = 1; a <= modules; ++a) {
     if (limit.turning(a)) continue;
-    const auto load = limit.loadFor(a, cmd, drive);
+    const auto load = limit.loadFor(a, cmd, drive, now);
     if (!limit.fits(a, load, now, modules)) continue;
     limit.started(a, load, now);
     ++count;
@@ -103,7 +103,7 @@ static void test_one_motor_may_always_run() {
   TEST_ASSERT_EQUAL(1, startSome(limit, 3, C_DRIVE, 100, 0));
   TEST_ASSERT_TRUE(limit.fitsAll(440, 1));
   limit.heard(1, true, 10);
-  TEST_ASSERT_TRUE(limit.fits(2, limit.loadFor(2, C_DRIVE, 100), 10, 3));
+  TEST_ASSERT_TRUE(limit.fits(2, limit.loadFor(2, C_DRIVE, 100, 10), 10, 3));
 }
 
 static void test_off_means_no_limit() {
@@ -140,11 +140,35 @@ static void test_a_silent_module_is_let_go() {
   limit.configure(1000, 0);
   fill(limit, 2, 40, 20, 150);
   limit.started(1, {900, 900}, 0);
-  const auto load = limit.loadFor(2, C_DRIVE, 100);
+  const auto load = limit.loadFor(2, C_DRIVE, 100, 0);
   TEST_ASSERT_FALSE(limit.fits(2, load, LOAD_EXPIRES_MS - 1, 2));
   limit.heard(1, false, 1000);   // still moving
   TEST_ASSERT_FALSE(limit.fits(2, load, LOAD_EXPIRES_MS, 2));
   TEST_ASSERT_TRUE(limit.fits(2, load, LOAD_EXPIRES_MS + 1000, 2));
+}
+
+static void test_a_running_motor_still_counts_when_the_command_may_not_replace_it() {
+  Limit limit;
+  limit.configure(DIRECT_BUDGET.budgetMa, DIRECT_BUDGET.boardMa);
+  fill(limit, 48, 20, 12, 150);
+  for (int a = 1; a <= 24; ++a) limit.started(a, limit.loadFor(a, C_DRIVE, 100, 0), 0);
+  const uint32_t now = START_WINDOW_MS;
+  // 24 modules run at full duty. A self-test starts only the other 24.
+  for (uint8_t cmd : {C_FLAP, C_TEST, C_IDENT}) {
+    TEST_ASSERT_EQUAL(MOTOR_RUN_MA, limit.loadFor(1, cmd, 0, now).startMa);
+    TEST_ASSERT_EQUAL(MOTOR_RUN_MA, limit.loadFor(1, cmd, 0, now).runMa);
+    TEST_ASSERT_LESS_THAN(MOTOR_RUN_MA, limit.loadFor(25, cmd, 0, now).startMa);
+  }
+  limit.heard(1, true, now);
+  TEST_ASSERT_EQUAL(23, limit.loadFor(1, C_FLAP, 0, now).runMa);
+}
+
+static void test_a_new_move_during_a_move_stays_in_unison() {
+  Limit limit;
+  limit.configure(DIRECT_BUDGET.budgetMa, DIRECT_BUDGET.boardMa);
+  fill(limit, 48, 40, 20, 150);
+  for (int a = 1; a <= 48; ++a) limit.started(a, limit.loadFor(a, C_FLAP, 0, 0), 0);
+  TEST_ASSERT_TRUE(limit.fitsAll(total(limit, 48, C_FLAP), 48));
 }
 
 static void test_odd_setting_values() {
@@ -177,6 +201,8 @@ int main() {
   RUN_TEST(test_reversing_draws_more);
   RUN_TEST(test_home_counts_the_move_to_the_rest_flap);
   RUN_TEST(test_a_silent_module_is_let_go);
+  RUN_TEST(test_a_running_motor_still_counts_when_the_command_may_not_replace_it);
+  RUN_TEST(test_a_new_move_during_a_move_stays_in_unison);
   RUN_TEST(test_odd_setting_values);
   RUN_TEST(test_which_commands_start_a_motor);
   return UNITY_END();

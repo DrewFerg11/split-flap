@@ -585,11 +585,10 @@ static unsigned knownModules() {
 static MotorLoad loadOf(uint8_t addr, uint8_t cmd, int8_t drive) {
   int32_t values[K_COUNT];
   if (!startLimit.settingsKnown(addr)) getCfg(addr, values);   // records them; without a reply the most is assumed
-  return startLimit.loadFor(addr, cmd, drive);
+  return startLimit.loadFor(addr, cmd, drive, millis());
 }
 
-static void noteStart(uint8_t addr, uint8_t cmd, const MotorLoad &load) {
-  if (cmd == C_IDENT && startLimit.turning(addr)) return;       // a moving module only blinks
+static void noteStart(uint8_t addr, const MotorLoad &load) {
   startLimit.started(addr, load, millis());
   trackMotion(addr);                                            // polled until idle, which frees its share
 }
@@ -646,7 +645,7 @@ Start startMotor(uint8_t addr, uint8_t cmd, Status &reply, const void *p, uint8_
         say("[%u] waits for other motors (motor current limit)\n", addr);
         return Start::waiting;
       }
-      noteStart(addr, cmd, load);                               // first: a lost reply doesn't mean it isn't moving
+      noteStart(addr, load);                                    // first: a lost reply doesn't mean it isn't moving
     }
     return getStatus(addr, reply, cmd, payload, n) ? Start::sent : Start::failed;
   }
@@ -663,7 +662,7 @@ Start startMotor(uint8_t addr, uint8_t cmd, Status &reply, const void *p, uint8_
   }
   if (startLimit.fitsAll(total, count)) {
     if (!request(addr, cmd, none, payload, n)) return Start::failed;
-    for (int a = 1; a <= MAX_ADDR; a++) if (known(a)) noteStart(a, cmd, loads[a]);
+    for (int a = 1; a <= MAX_ADDR; a++) if (known(a)) noteStart(a, loads[a]);
     return Start::sent;
   }
   for (int a = 1; a <= MAX_ADDR; a++) if (known(a)) wait(a, cmd, payload, n);
@@ -688,7 +687,7 @@ static void serviceStarts() {
     // A module that has reset gets its settings back first: nothing moves on the compiled defaults.
     Status status{};
     if (restoreIfReset(addr)) {
-      noteStart(addr, entry.cmd, load);
+      noteStart(addr, load);
       if (getStatus(addr, status, entry.cmd, entry.payload, entry.len)) {
         entry = {};
         modules[addr].waiting = false;

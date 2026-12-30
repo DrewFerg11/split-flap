@@ -101,8 +101,16 @@ class StartLimit {
   bool turning(uint8_t addr) const { return entries[addr].active; }
   void forget(uint8_t addr) { entries[addr] = {}; }
 
-  MotorLoad loadFor(uint8_t addr, uint8_t cmd, int8_t drive) const {
-    return motorLoad(cmd, drive, entries[addr].settings, entries[addr].active);
+  // Never less than what the module draws now: it may refuse the command (a flap before homing, a self-test or
+  // identify while moving) or miss it, and carry on.
+  MotorLoad loadFor(uint8_t addr, uint8_t cmd, int8_t drive, uint32_t now) {
+    const uint32_t current = drawn(addr, now);   // first: it lets go of a silent module
+    const auto &entry = entries[addr];
+    MotorLoad load = motorLoad(cmd, drive, entry.settings, entry.active);
+    if (!entry.active) return load;
+    load.startMa = std::max<uint32_t>(load.startMa, current);
+    load.runMa = std::max(load.runMa, entry.load.runMa);
+    return load;
   }
 
   // May this module start now? One motor may always run, whatever the budget.
