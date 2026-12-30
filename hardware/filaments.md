@@ -11,15 +11,16 @@ and digit flaps.
 | Slot | Colour | Used on (flap numbers) | Filament | Status |
 |---|---|---|---|---|
 | 1 | black | every flap (the flap body) | SUNLU PLA+, Black | in use |
-| 2 | white | text, divider, white colour flap | Polymaker Panchroma PLA, Cold White (1 kg refill) | in use; testing alternatives (below) |
-| 3 | CL blue | colour flaps | ELEGOO PLA Basic Refill, Cobalt Blue | ordered 2026-11-30 |
-| 4 | Europa orange | colour flaps | Polymaker Panchroma PLA Refill, Orange | ordered 2026-11-30 |
-| 5 | red | colour flaps (and the digit jersey) | Polymaker Panchroma PLA Refill, Red | ordered 2026-11-30 |
-| 6 | yellow | colour flaps | Polymaker Panchroma PLA Refill, Yellow | ordered 2026-11-30 |
-| 7 | Conference green | colour flaps | Polymaker Panchroma PLA Refill, Green | ordered 2026-11-30 |
+| 2 | white | text, symbols, divider, white colour flap, the layer under the other colours | Polymaker Panchroma PLA, Cold White (1 kg refill) | in use; testing alternatives (below) |
+| 3 | CL blue | colour flaps | ELEGOO PLA Basic Refill, Cobalt Blue | in use |
+| 4 | Europa orange | colour flaps | Polymaker Panchroma PLA Refill, Orange | in use |
+| 5 | red | colour flaps | Polymaker Panchroma PLA Refill, Red | in use |
+| 6 | yellow | colour flaps | Polymaker Panchroma PLA Refill, Yellow | in use; looking for a more opaque one |
+| 7 | Conference green | colour flaps | Polymaker Panchroma PLA Refill, Green | in use |
 
-Slots 3–7 only print on the colour flaps 46–50 (yellow, CL blue, Europa orange, Conference green, red). Flap 51
-is the white colour flap and uses slot 2. So each of slots 3–7 needs far less filament than black or white.
+Slots 3–7 only print on flaps 46–51 (numbered 01–52, as the print files are): 47 yellow, 48 CL blue, 49 Europa
+orange, 50 Conference green, 51 red, plus the back of 46, which carries the bottom half of yellow. Flap 52 is the
+white colour flap and uses slot 2. So each of slots 3–7 needs far less filament than black or white.
 
 ## What to look for
 
@@ -62,9 +63,17 @@ whether it marks the plate.
 ## Colours (slots 3–7)
 
 Ordered 2026-11-30: basic (non-matte) 1 kg refills, Polymaker Panchroma for orange, red, yellow and green,
-ELEGOO for the blue. Print one test colour flap per colour before a full run. Shades to aim for are the
-competition colours: Champions League blue, Europa League orange, Conference League green, and a bright
-but slightly warm yellow and red, since yellow and red double as the cards.
+ELEGOO for the blue. Shades to aim for are the competition colours: Champions League blue, Europa League
+orange, Conference League green, and a bright but slightly warm yellow and red, since yellow and red double as
+the cards.
+
+Print one test colour flap per colour before a full run. Results so far:
+
+| Date | Test | Result |
+|---|---|---|
+| 2026-12-19 | 0.16 mm of colour straight over black | red, blue and green good; yellow and orange dull, black shows through |
+| 2026-12-19 | white behind the colour: 0.16 colour, 0.16 white, 0.16 colour | yellow and orange much better; now on all the colour flaps |
+| 2026-12-20 | first real flaps with the white layer | blue brighter too; yellow still slightly see-through |
 
 ## Other prints
 
