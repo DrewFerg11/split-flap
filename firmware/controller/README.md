@@ -17,9 +17,9 @@ builds on the same library.
 
 | Env | Board | Bus UART | Console |
 |---|---|---|---|
-| `controller` | controller-rail board with ESP32-S3-DevKitC-1-N16R8 | UART1: RX GPIO5, TX GPIO6 | native USB (port marked USB) |
+| `controller` | controller-rail, controller-direct and controller-mini (ESP32-S3, 16 MB flash, 8 MB PSRAM) | UART1: RX GPIO5, TX GPIO6 | native USB (port marked USB on a dev board) |
 
-The controller-rail board's ESP32-S3 is the only supported target so far (the controller-direct profile is not written yet; boards: [`pcb/CONTROLLER-LINEUP.md`](../../pcb/CONTROLLER-LINEUP.md)). DE+RE is GPIO4. The controller-rail board has its own RS-485 transceiver. With a bench
+One image runs on all three controller boards ([`pcb/CONTROLLER-LINEUP.md`](../../pcb/CONTROLLER-LINEUP.md)); it reads which one it is on at boot ([below](#which-board)). The controller-direct and controller-mini profiles have not run on hardware yet. DE+RE is GPIO4. Each board has its own RS-485 transceiver. With a bench
 board, use a MAX3485 adapter or the bridge board (a spare module board flashed with the module's
 `bridge-stm32` env, wired to its J6 pads 5-7). The bridge board handles DE+RE itself. Wiring pages:
 [`wiring/bench-max3485.html`](wiring/bench-max3485.html) (MAX3485 adapter) and
@@ -30,6 +30,32 @@ board, use a MAX3485 adapter or the bridge board (a spare module board flashed w
 
 The serial port is autodetected; add `upload_port` / `monitor_port` to an env to pin one. At boot it places
 the modules (below) and selects the first one.
+
+### Which board
+
+Before it sets up any other pin, the firmware measures GPIO3 with the internal pull-down on:
+
+| GPIO3 | Board |
+|---|---|
+| below 1.0 V | controller-rail, or a bare dev board |
+| 1.2–1.8 V, and GPIO11 reads high | controller-mini |
+| above 2.2 V | controller-direct |
+| anything else | not recognised |
+
+`info` prints the board and the reading, and `GET /api/status` has the board as `carrier.board`. On a board it doesn't recognise the firmware prints a warning, leaves module power and the bus off, and shows the reason on the web page.
+
+| Signal | controller-rail | controller-direct | controller-mini |
+|---|---:|---:|---:|
+| RS-485 DE, RX, TX; ENUM; status LED | 4, 5, 6; 7; 15 | same | same |
+| Setup button | 16 | 0 (BOOT) | 0 (BOOT) |
+| I²C SDA / SCL | 8 / 9 | 8 / 9 | — |
+| Module power switch | — | 2 | 2 |
+| Module voltage (ADC) | — | 1 | 1 |
+| Over-current latch (ADC) | — | 10 | — |
+| Supply voltage (ADC) | INA226 | INA226 | 10 |
+| Current | INA226 | INA226 | 8 (ADC) |
+
+**BOOT button (controller-direct and controller-mini):** hold it for 5 seconds while the controller is running to open the Wi-Fi setup hotspot; the saved network is kept. Holding it through a reset starts the chip's ROM loader instead. On a dev board's UART port, a serial terminal that asserts DTR without RTS also holds this pin low.
 
 ### controller-rail board
 
@@ -526,7 +552,29 @@ To use the optional two-wire J9 fan, connect a TMP117 sensor at 0x48 on the pane
 
 Status and panel LED brightness are independently adjustable from 0 to 255. The status LED defaults to 64 and the panel LEDs to 20. LED1 shows that the controller is alive. LED2 pulses while Wi-Fi is connected and stays lit when MQTT is connected. The hardware power LEDs remain wired to their supplies.
 
-`GET /api/status` includes the board's 12 V supply and its readings. `GET /api/settings/board` returns the settings. Send the same fields with `PUT /api/settings/board` to change them. Use the admin password if write protection is enabled.
+`GET /api/status` includes the board's 12 V supply and its readings. On controller-direct and controller-mini only the status LED brightness can be set. `GET /api/settings/board` returns the settings. Send the same fields with `PUT /api/settings/board` to change them. Use the admin password if write protection is enabled.
+
+## Module power (controller-direct and controller-mini)
+
+These boards switch the modules' 12 V. The switch is off at boot. The firmware turns it on once the supply reads 10.5–15 V and the module side has fallen below 2 V, so every module really resets, then waits for the module voltage to come up before it uses the bus. While module power is off the bus is quiet and ENUM is low.
+
+| What happens | Controller-direct | Controller-mini |
+|---|---|---|
+| Over-current | the INA226 switches the modules off in hardware at 4.9 A (whole board) and stays latched | the eFuse opens at 3 A; the firmware sees the module voltage fall |
+| Modules don't come up within 1 s, or their voltage sags | off until you switch them on again | off, then three more tries after 5, 15 and 60 s |
+| Supply below 9 V | off, then on again when it returns, up to three times in a row | same |
+| Supply above 15 V | off until it is back in range | same |
+| The board's readings are missing, or the INA226 has lost its settings | off, then set up again and retried, up to three times | off, then retried |
+
+A fault that stays off needs **Turn on** or **Power cycle** on the web page's Status page, `power on` on the console, or the 12 V unplugged for more than 5 seconds. A restart of the controller doesn't clear it; the RESET button does. After four restarts in a row while the modules are being switched on, the firmware leaves them off.
+
+    power                 the board, the switch and its readings
+    power on|off|cycle    a cycle takes several seconds: it waits for the modules' 12 V to drain
+
+`POST /api/power` with `{"action":"on"}`, `"off"` or `"cycle"` does the same. Restarting the controller also switches the modules off and on, so they are placed again after every update.
+
+Not written yet: limiting how many motors start at once, and controller-mini's rows × columns arrangement. Until then, don't start many modules together on these boards.
+
 ### Assign cells by module UID
 
 Run `enum` to assign temporary addresses and print each module UID and its in-row position. Use `<address> id` to blink a module, then enter `map <address> <row> <column>` to bind the observed UID to an existing cell in `board.json`. For example, `map 7 2 1` binds the module at address 7 to row 2, column 1. Repeat for each cell and restart to load the map. You can also add or edit `"uid":"00123456-789abcde-f1234567"` in the web layout editor. When you replace a module, identify its new address and bind its UID to that cell.

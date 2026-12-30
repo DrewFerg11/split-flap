@@ -25,8 +25,9 @@ and manages module firmware over the bus (update, revert, erase). It serves a we
 Home Assistant over MQTT, and updates itself over Wi-Fi from the firmware catalog. Without a network it
 still runs the display.
 
-One build, `controller`, for controller-rail (`pcb/controller-rail`, ESP32-S3-DevKitC-1 N16R8); the same
-image is meant for all three controller boards once their profiles exist. A second asset set, `controller-qemu`, is the
+One build, `controller`, for all three controller boards: it reads which board it is on at boot. It is proven on
+controller-rail (`pcb/controller-rail`, ESP32-S3-DevKitC-1 N16R8); the controller-direct and controller-mini profiles
+have not run on hardware yet. A second asset set, `controller-qemu`, is the
 same firmware for the emulator's QEMU runs (radio off, DIO flash); it is not for a real board and the web
 installer doesn't offer it.
 

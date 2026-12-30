@@ -5,6 +5,7 @@
 #include <atomic>
 #include <mutex>
 #include "sfctl_network.h"
+#include "console_io.h"
 #include "ha.h"
 #include "sfctl.h"
 #include "version.h"
@@ -12,6 +13,9 @@
 #if CONFIG_IDF_TARGET_ESP32S3
 #include <U8g2lib.h>
 #include <Wire.h>
+#include "board_io.h"
+#include "i2c_registers.h"
+#include "module_power.h"
 #endif
 
 namespace sfctl::carrier {
@@ -33,11 +37,11 @@ Modules moduleSummary;
 char lastMessage[24]{};
 bool supported = false;
 bool monitorHasResponded = false;
+bool panelBoard = false;   // controller-rail: shunt setting, panel and fan
 QueueHandle_t actions;
 
 #if CONFIG_IDF_TARGET_ESP32S3
-constexpr uint8_t INA = 0x40, OLED = 0x3c, TEMPERATURE = 0x48;
-constexpr uint8_t INA_BUS = 0x02, INA_SHUNT = 0x01, INA_MASK = 0x06, INA_LIMIT = 0x07;
+constexpr uint8_t OLED = 0x3c, TEMPERATURE = 0x48;
 constexpr uint8_t TEMP_VALUE = 0x00, TEMP_ID = 0x0f;
 constexpr uint32_t SAMPLE_MS = 50, PANEL_MS = 250;
 Pins hardware;
@@ -53,27 +57,15 @@ bool probe(uint8_t address) {
   return Wire.endTransmission() == 0;
 }
 
-bool read16(uint8_t address, uint8_t reg, uint16_t &value) {
-  Wire.beginTransmission(address);
-  Wire.write(reg);
-  if (Wire.endTransmission(false) || Wire.requestFrom(address, uint8_t(2)) != 2) return false;
-  const auto high = uint16_t(Wire.read());
-  value = (high << 8) | uint16_t(Wire.read());
-  return true;
-}
-
-bool write16(uint8_t address, uint8_t reg, uint16_t value) {
-  Wire.beginTransmission(address);
-  Wire.write(reg);
-  Wire.write(static_cast<uint8_t>(value >> 8));
-  Wire.write(static_cast<uint8_t>(value));
-  return Wire.endTransmission() == 0;
-}
-
 void storeSnapshot(const Snapshot &current, uint32_t shunt) {
   std::lock_guard<std::mutex> guard(lock);
   readings = current;
   if (shunt != profile.shunt) readings.power.currentValid = false;
+}
+
+void publish(const Snapshot &current) {
+  std::lock_guard<std::mutex> guard(lock);
+  readings = current;
 }
 
 void samplePower(const Settings &settings, Snapshot &current, uint32_t now) {
@@ -266,12 +258,31 @@ const char *railName(RailState state) {
 
 bool begin(const Pins &pins) {
 #if CONFIG_IDF_TARGET_ESP32S3
-  if (pins.i2cSda < 0 || pins.i2cScl < 0) return true;
+  const bool unknown = boardId().board == Board::unknown;
+  if (!unknown && pins.modulePower < 0 && (pins.i2cSda < 0 || pins.i2cScl < 0)) return true;
   hardware = pins;
   Preferences nvs;
   if (nvs.begin("sfboard", true) && nvs.getBytesLength("settings") == sizeof profile)
     nvs.getBytes("settings", &profile, sizeof profile);
   statusDuty.store(profile.statusLed);
+  if (unknown) {
+    supported = true;
+    readings.rail = RailState::off;
+    readings.fault = PowerFault::unknownBoard;
+    setBusPower(false);
+    Console.println("\n*** WARNING ***");
+    printBoard();
+    Console.println("The modules stay without power and the bus stays off. Check the ID resistors on GPIO3 (and GPIO11 on "
+                    "controller-mini).\n");
+    return true;
+  }
+  if (pins.modulePower >= 0) {
+    supported = true;
+    readings.hasSwitch = true;
+    readings.rail = RailState::off;
+    return beginModulePower(pins, publish);
+  }
+  panelBoard = true;
   actions = xQueueCreate(4, sizeof(Action));
   if (!actions) return false;
   supported = true;
@@ -310,24 +321,67 @@ void status(JsonObject output) {
   if (current.temperatureValid) output["temperature"] = current.temperatureCentiC / 100.0;
   else output["temperature"] = nullptr;
   output["fan"] = current.fan;
+#if CONFIG_IDF_TARGET_ESP32S3
+  output["board"] = boardName(boardId().board);
+#endif
+  if (current.hasSwitch) output["moduleSwitch"] = current.switchState;
+  if (current.moduleValid) output["moduleVoltage"] = current.moduleVolts;
+  if (current.fault != PowerFault::none) output["fault"] = faultText(current.fault);
+}
+
+const char *modulePower(PowerCommand command) {
+  const auto current = snapshot();
+  if (current.fault == PowerFault::unknownBoard) return faultText(current.fault);
+  if (!current.hasSwitch) return "This controller board has no module power switch";
+#if CONFIG_IDF_TARGET_ESP32S3
+  requestModulePower(command);
+#else
+  (void)command;
+#endif
+  return nullptr;
+}
+
+void printBoard() {
+#if CONFIG_IDF_TARGET_ESP32S3
+  const auto &id = boardId();
+  Console.printf("Board %s (GPIO3 reads %d mV%s)\n", boardName(id.board), id.millivolts,
+                 !inMiniBand(std::max(0, id.millivolts)) ? "" : id.miniPin ? ", GPIO11 high" : ", GPIO11 low");
+#endif
+  const auto current = snapshot();
+  if (!current.hasSwitch) return;
+  Console.printf("Module power %s, supply %.1f V, modules %.1f V", current.switchState, current.power.volts,
+                 current.moduleVolts);
+  if (current.power.currentValid) Console.printf(", %.2f A", current.power.amps);
+  Console.println();
+  if (current.fault != PowerFault::none) Console.printf("%s\n", faultText(current.fault));
 }
 
 void settings(JsonObject output) {
   std::lock_guard<std::mutex> guard(lock);
   output["supported"] = supported;
+  output["statusLed"] = profile.statusLed;
+  output["panel"] = panelBoard;
+  if (!panelBoard) return;
   output["shuntMicroOhms"] = profile.shunt;
   output["oled"] = profile.oled;
   output["fan"] = profile.fan;
-  output["statusLed"] = profile.statusLed;
   output["panelLed"] = profile.panelLed;
 }
 
 bool configure(JsonObjectConst input) {
-  if (!supported || !input["shuntMicroOhms"].is<uint32_t>() || input["shuntMicroOhms"].as<uint32_t>() > 1000000 ||
+  if (!supported || !input["statusLed"].is<uint8_t>()) return false;
+  if (panelBoard && (!input["shuntMicroOhms"].is<uint32_t>() || input["shuntMicroOhms"].as<uint32_t>() > 1000000 ||
       !input["oled"].is<uint8_t>() || input["oled"].as<uint8_t>() > 2 || !input["fan"].is<bool>() ||
-      !input["statusLed"].is<uint8_t>() || !input["panelLed"].is<uint8_t>()) return false;
-  const Settings next{input["shuntMicroOhms"], input["oled"], input["statusLed"], input["panelLed"], input["fan"]};
+      !input["panelLed"].is<uint8_t>())) return false;
   std::lock_guard<std::mutex> guard(lock);
+  Settings next = profile;
+  next.statusLed = input["statusLed"];
+  if (panelBoard) {
+    next.shunt = input["shuntMicroOhms"];
+    next.oled = input["oled"];
+    next.panelLed = input["panelLed"];
+    next.fan = input["fan"];
+  }
   Preferences nvs;
   if (!nvs.begin("sfboard") || nvs.putBytes("settings", &next, sizeof next) != sizeof next) return false;
   if (profile.shunt != next.shunt) readings.power.currentValid = false;

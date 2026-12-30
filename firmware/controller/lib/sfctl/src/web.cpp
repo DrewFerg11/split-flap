@@ -660,6 +660,16 @@ esp_err_t writeRoute(httpd_req_t *request) {
     restartAt.store((millis() + 500) | 1);
     return json(request, String("{\"accepted\":true}"), "202 Accepted");
   }
+  if (!isPut && !strcmp(path, "/api/power")) {
+    using carrier::PowerCommand;
+    const String action = doc["action"] | "";
+    const auto command = action == "on" ? PowerCommand::on : action == "off" ? PowerCommand::off
+                         : action == "cycle" ? PowerCommand::cycle : PowerCommand::none;
+    if (command == PowerCommand::none) return error(request, "Expected action as on, off or cycle");
+    if (modulefw::busy()) return error(request, "A module update is running", "409 Conflict");
+    if (const char *why = carrier::modulePower(command)) return error(request, why, "409 Conflict");
+    return json(request, String("{\"accepted\":true}"), "202 Accepted");
+  }
   if (isPut && !strcmp(path, "/api/settings/board")) {
     if (!carrier::configure(doc.as<JsonObjectConst>())) return error(request, "Invalid board settings or carrier unavailable");
     return json(request, String("{\"ok\":true}"));

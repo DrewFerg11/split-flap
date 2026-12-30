@@ -37,9 +37,16 @@ struct Pins {
   int panelLed1 = -1;
   int panelLed2 = -1;
   int fanPwm = -1;
+  // controller-direct and controller-mini: the module power switch and what watches it.
+  int modulePower = -1;    // output, high = on. Never read back or pulled up
+  int moduleSense = -1;    // ADC: the switched 12 V
+  int tripSense = -1;      // ADC, direct: high while the over-current latch holds the switch off
+  int inputSense = -1;     // ADC, mini: the 12 V supply
+  int moduleCurrent = -1;  // ADC, mini: the eFuse's current monitor. Never an output or pulled
 };
 
-// Bus defaults for this chip and peripheral defaults for controller-rail (S3).
+// Bus defaults for this chip. On the S3 it reads the board's ID (first call only, before any pin is set up) and adds
+// that board's peripherals.
 Pins defaultPins();
 HardwareSerial &defaultBus();
 

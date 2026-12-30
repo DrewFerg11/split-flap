@@ -226,6 +226,7 @@ static void printInfo() {
   Console.printf("Flash %lu bytes, free heap %lu bytes, PSRAM %lu bytes (%lu free)\n",
                 (unsigned long)ESP.getFlashChipSize(), (unsigned long)ESP.getFreeHeap(),
                 (unsigned long)ESP.getPsramSize(), (unsigned long)ESP.getFreePsram());
+  sfctl::carrier::printBoard();
 #endif
 }
 
@@ -270,6 +271,7 @@ static void printHelp() {
     "  fwerase confirm   erase the selected module's application\n"
     "  wifi forget     return to Wi-Fi setup\n"
     "  radio on|off    start Wi-Fi at boot, or never (restart to apply)\n"
+    "  power [on|off|cycle]  module power (controller-direct and controller-mini)\n"
 #endif
     "\n");
 }
@@ -289,7 +291,8 @@ static void handle(const std::string &raw) {
   Frame f;
 
   manualActivity = cmd != "?" && cmd != "help" && cmd != "info" && cmd != "scan" && cmd != "use" &&
-                   cmd != "s" && cmd != "ping" && cmd != "w" && cmd != "cfg" && cmd != "save";
+                   cmd != "s" && cmd != "ping" && cmd != "w" && cmd != "cfg" && cmd != "save" &&
+                   !(cmd == "power" && rest.empty());
   if (cmd == "?" || cmd == "help") { printHelp(); return; }
   if (cmd == "info") { printInfo(); return; }
 #ifndef SFCTL_COOPERATIVE
@@ -309,6 +312,17 @@ static void handle(const std::string &raw) {
     }
     const char *why = sfctl::modulefw::erase(addr);
     Console.println(why ? why : "Application erased");
+    return;
+  }
+  if (cmd == "power") {
+    using sfctl::carrier::PowerCommand;
+    if (rest.empty()) { sfctl::carrier::printBoard(); return; }
+    const auto command = rest == "on" ? PowerCommand::on : rest == "off" ? PowerCommand::off
+                         : rest == "cycle" ? PowerCommand::cycle : PowerCommand::none;
+    if (command == PowerCommand::none) { Console.println("usage: power [on|off|cycle]"); return; }
+    if (sfctl::modulefw::busy()) { Console.println("A module update is running"); return; }
+    const char *why = sfctl::carrier::modulePower(command);
+    Console.println(why ? why : "Module power requested");
     return;
   }
   if (cmd == "fwlist") {

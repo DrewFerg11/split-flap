@@ -110,6 +110,8 @@ IDs are for traceability into the issues.
 | B3 | 12 V lost while the ESP stays alive (USB): stop bus traffic, hold ENUM low, report "display off"; on return, re-address and home. |
 | B4 | Optional OLED front panel with the page / action menu in the board design §7.4; works with Wi-Fi down. |
 | B5 | Fan PWM from a temperature reading, off when cool. LEDs dimmable. |
+| B6 | One image for controller-rail, controller-direct and controller-mini. Read the board ID (GPIO3, and GPIO11 for mini) before any other pin is set up; on an unclear reading keep module power and the bus off and warn. |
+| B7 | Module power switch on direct and mini: off at boot, on only with a good supply and a discharged module rail; bounded retries; never switch back on by itself after an over-current trip. Direct's INA226 limit is programmed and read back before the switch goes on, and checked while it is on. |
 
 ## 3. Architecture
 
