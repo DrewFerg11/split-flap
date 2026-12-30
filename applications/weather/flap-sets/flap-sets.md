@@ -5,7 +5,7 @@
 yet.
 
 Four rows. The top row is now: a 1U icon, the condition on a 5U module and the temperature on
-two 1U modules. Below, three forecast rows: the day on a proposed 66 mm module, a 1U icon, and
+two 1U modules. Below, three forecast rows: the day on a 3U module, a 1U icon, and
 the high and low on two 1U modules each. Temperatures are in °F; a fixed degree mark can sit after
 the units module.
 
@@ -19,7 +19,7 @@ the units module.
   below zero. 0–9 °F leave the tens module blank.
 - **Units:** `0`–`9` five times round. A rising temperature turns it one flap a degree; a drop of d
   degrees turns it 10 − d, because the drums only turn forward.
-- **Day** (proposed 66 mm): `TODAY`, then the weekdays seven times round, so each midnight steps the
+- **Day** (3U): `TODAY`, then the weekdays seven times round, so each midnight steps the
   forecast rows one flap.
 
 ## All sets side by side — by flap number (firmware numbering, 0–51)

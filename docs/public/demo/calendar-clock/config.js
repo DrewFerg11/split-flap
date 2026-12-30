@@ -1,14 +1,14 @@
 import flapSets from './flap-sets.generated.js';
 import { COLOURS, TYPOGRAPHY, DISPLAY_OPTIONS, loadDrums, signLayout, view } from '../signs/board.js';
 
-// Two rows: weekday, month and date on proposed 66 mm modules; then the hour (66 mm) and the minutes on two
+// Two rows: weekday, month and date on 2U modules; then the hour (2U) and the minutes on two
 // 1U modules. A fixed colon insert sits between hour and minutes on the real build.
 export const drums = loadDrums(flapSets, { colours: COLOURS, icons: {},
   drums: [['day', 'day', 'Day'], ['month', 'month', 'Month'], ['date', 'date', 'Date'], ['hour', 'hour', 'Hour'],
     ['minute_tens', 'm10', 'Minute tens'], ['minute_units', 'm1', 'Minute units']] });
 export const layout = signLayout([
-  { label: '1', modules: [{ type: 'w66', drum: 'day' }, { type: 'w66', drum: 'month' }, { type: 'w66', drum: 'date' }] },
-  { label: '2', modules: [{ type: 'w66', drum: 'hour' }, { type: 'digit', drum: 'm10' }, { type: 'digit', drum: 'm1' }] },
+  { label: '1', modules: [{ type: 'u2', drum: 'day' }, { type: 'u2', drum: 'month' }, { type: 'u2', drum: 'date' }] },
+  { label: '2', modules: [{ type: 'u2', drum: 'hour' }, { type: 'digit', drum: 'm10' }, { type: 'digit', drum: 'm1' }] },
 ]);
 
 const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
@@ -40,7 +40,7 @@ function createViews() {
 
 export const app = {
   id: 'calendar-clock',
-  description: 'Weekday, month and date over the time, on proposed 66 mm modules and 1U modules, at the real proportions. Each module can show only its printed flaps and turns forward through its drum.',
+  description: 'Weekday, month and date over the time, on 2U and 1U modules, at the real proportions. Each module can show only its printed flaps and turns forward through its drum.',
   drums, layout, colours: COLOURS, icons: {}, stepMs: 35, typography: TYPOGRAPHY,
   defaults: { view: 'now', zoom: 'fit', anim: 'on', marks: 'on' },
   groups: [['time', 'Time'], ['date', 'Date changes']],
@@ -48,6 +48,6 @@ export const app = {
   createViews,
   notes: [{
     title: 'Planned flap sets',
-    text: '66 mm is a proposed module width; the 1U minute modules are built. Every drum repeats its cycle so the next value is one flap ahead: minute units five times, minute tens eight times, hours twice, weekdays seven times, months four times. Once per round each turns further, past its open slots and the blank (minute units 3 flaps every 50 minutes; tens, hour and month 5 flaps; weekday 4). The date drum prints 1–31 once, so its month-end wrap is 22–25 flaps. A fixed colon insert sits between the hour and the minutes. Motion is illustrative, not a calibrated motor-speed simulation.',
+    text: 'The 1U is built, the 2U is in test. Every drum repeats its cycle so the next value is one flap ahead: minute units five times, minute tens eight times, hours twice, weekdays seven times, months four times. Once per round each turns further, past its open slots and the blank (minute units 3 flaps every 50 minutes; tens, hour and month 5 flaps; weekday 4). The date drum prints 1–31 once, so its month-end wrap is 22–25 flaps. A fixed colon insert sits between the hour and the minutes. Motion is illustrative, not a calibrated motor-speed simulation.',
   }],
 };

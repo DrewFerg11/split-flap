@@ -6,12 +6,11 @@ no flaps printed and no firmware yet. Vote for it on the demo page to move it up
 ## What it is
 
 Two rows: a 1U icon and the event on a 5U module (`SUMMER TRIP`, `BIRTHDAY`, `FOCUS`), then the
-count on three 1U digit modules and what it counts on a **132 mm** module (`DAYS TO GO`, `MIN LEFT`,
-`SEC LEFT`, `DAYS AGO`). Six modules in all. It counts down the days to an event, runs a focus timer, or
+count on three 1U digit modules and what it counts on a 3U module (`DAYS TO GO`, `MIN LEFT`,
+`SEC LEFT`, `DAYS AGO`). Six modules in all, and both rows are 6U wide. It counts down the days to an event, runs a focus timer, or
 counts the days since something.
 
-**132 mm is a proposed module width**, not yet built; the demo uses the 200 mm module's proportions
-scaled to 132 mm. The 1U is built and the 5U is in test.
+The 1U is built; the 3U and 5U are in test.
 
 ## What the demo shows
 

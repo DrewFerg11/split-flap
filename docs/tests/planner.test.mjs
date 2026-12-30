@@ -11,7 +11,7 @@ test('planner: module widths match the demos', () => {
 });
 
 test('planner: a unit is 41 mm of row, and its flap is 8 mm narrower', () => {
-  for (const [type, units] of [['digit', 1], ['name', 5]]) {
+  for (const [type, units] of [['digit', 1], ['u2', 2], ['u3', 3], ['u4', 4], ['name', 5], ['u6', 6]]) {
     assert.equal(MODULE_TYPES[type].width, 41 * units, type);
     assert.equal(MODULE_TYPES[type].flapWidth, 41 * units - 8, type);
   }
@@ -71,7 +71,7 @@ test('planner: a long row stalled at once is over the chain pin', () => {
   assert.equal(plan([group(2, { digit: 3 })]).chainOk, true);
 });
 
-test('planner: every demo layout converts, and proposed widths are flagged as estimates', async () => {
+test('planner: every demo layout converts, and unmeasured sizes are flagged as estimates', async () => {
   const directory = new URL('../public/demo/', import.meta.url);
   for (const slug of readdirSync(directory)) {
     if (!existsSync(new URL(slug + '/manifest.json', directory))) continue;
@@ -80,8 +80,15 @@ test('planner: every demo layout converts, and proposed widths are flagged as es
     const result = plan(layoutGroups(app.layout));
     assert(result.modules > 0, slug);
   }
-  assert.equal(plan([group(1, { w66: 1 })]).estimate, true);
+  assert.equal(plan([group(1, { u2: 1 })]).estimate, true);
   assert.equal(plan([group(1, { digit: 1, name: 1 })]).estimate, false);
+});
+
+test('demos: the rows of a board line up where they should', async () => {
+  for (const [slug, units] of [['countdown', [6, 6]], ['flight-tracker', [5, 5]], ['weather', [8, 8, 8, 8]]]) {
+    const { layout } = await import(new URL('../public/demo/' + slug + '/config.js', import.meta.url));
+    assert.deepEqual(layout.rows.map((row) => row.modules.reduce((sum, m) => sum + layout.types[m.type].width, 0) / 41), units, slug);
+  }
 });
 
 test('planner: an empty plan is all zeros', () => {

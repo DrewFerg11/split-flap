@@ -14,17 +14,19 @@ export const SOURCES = {
   flaps: 'applications/premier-league/README.md',
 };
 
-// Module widths: the mm each takes in a row, 41 per unit (module-versions.md). 66 mm and 132 mm modules are
-// proposed, not built. Currents (mA at 12 V) are bench readings of the 1U and of the 200 mm module; the 5U and
-// the proposed widths aren't measured yet and use the 200 mm figures.
+// Module widths: the mm each takes in a row, 41 per unit (module-versions.md). Currents (mA at 12 V) are bench
+// readings of the 1U and of the 200 mm module. No other size is measured yet: they use the 200 mm figures, which
+// suit the 5U best; `estimate` marks the rest.
 export const MODULES = {
   digit: { label: '1U', width: 41, idle: 15, moving: 45, full: 89, stall: 1000, equivalent: 1 },
-  w66: { label: '66 mm', width: 74, idle: 15, moving: 47, full: 130, stall: 1000, equivalent: 1.5, proposed: true },
-  w132: { label: '132 mm', width: 140, idle: 15, moving: 47, full: 130, stall: 1000, equivalent: 1.5, proposed: true },
+  u2: { label: '2U', width: 82, idle: 15, moving: 47, full: 130, stall: 1000, equivalent: 1.5, estimate: true },
+  u3: { label: '3U', width: 123, idle: 15, moving: 47, full: 130, stall: 1000, equivalent: 1.5, estimate: true },
+  u4: { label: '4U', width: 164, idle: 15, moving: 47, full: 130, stall: 1000, equivalent: 1.5, estimate: true },
   name: { label: '5U', width: 205, idle: 15, moving: 47, full: 130, stall: 1000, equivalent: 1.5 },
+  u6: { label: '6U', width: 246, idle: 15, moving: 47, full: 130, stall: 1000, equivalent: 1.5, estimate: true },
 };
 /** @type {(keyof typeof MODULES)[]} */
-export const TYPE_ORDER = ['digit', 'w66', 'w132', 'name'];
+export const TYPE_ORDER = ['digit', 'u2', 'u3', 'u4', 'name', 'u6'];
 
 export const ROW_PITCH = 74.45; // mm, module height (hardware/rail/README.md)
 export const FLAPS_PER_DRUM = 52;
@@ -116,7 +118,7 @@ export function plan(groups) {
     },
     flaps: modules * FLAPS_PER_DRUM,
     flapsByType: Object.fromEntries(TYPE_ORDER.map((type) => [type, counts[type] * FLAPS_PER_DRUM])),
-    estimate: TYPE_ORDER.some((type) => MODULES[type].proposed && counts[type] > 0),
+    estimate: TYPE_ORDER.some((type) => MODULES[type].estimate && counts[type] > 0),
   };
 }
 

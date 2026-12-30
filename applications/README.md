@@ -11,7 +11,7 @@ a demo but no hardware yet; their demo pages link to an App Ideas discussion whe
 gets built next.
 
 Module sizes are in units of row width: **1U** has a 33 mm flap for one character or icon, **5U** a 197 mm flap for a
-word or a name. The 1U is built and the 5U is in test; all sizes are in
+word or a name. The sizes between suit short words. The 1U is built, 2U to 6U are in test; all sizes are in
 [module-versions.md](../hardware/module-versions.md).
 
 ### Sports
@@ -38,10 +38,10 @@ word or a name. The 1U is built and the 5U is in test; all sizes are in
 | [`message-board/`](message-board/) | Future | Message board: three rows of fifteen character modules for short messages, words wrapped and centred |
 | [`room-sign/`](room-sign/) | Future | Room status sign: an icon and a phrase by a door (`KNOCK FIRST`, `BACK AT 2:30`) |
 | [`print-status/`](print-status/) | Future | 3D print status: state and percentage, finish time and the next human step |
-| [`calendar-clock/`](calendar-clock/) | Future | Calendar clock: weekday, month and date over the time, one flap per minute (proposed 66 mm modules) |
-| [`departures/`](departures/) | Future | Departures board: time, destination, platform and status for six trains (proposed 132 mm status module) |
+| [`calendar-clock/`](calendar-clock/) | Future | Calendar clock: weekday, month and date over the time, one flap per minute (2U and 1U modules) |
+| [`departures/`](departures/) | Future | Departures board: time, destination, platform and status for six trains (4U status module) |
 | [`home-assistant/`](home-assistant/) | Future | Home Assistant board: locks, chores, energy and temperatures read from Home Assistant |
-| [`weather/`](weather/) | Future | Weather: conditions and temperature now over a three-day forecast (proposed 66 mm day modules) |
+| [`weather/`](weather/) | Future | Weather: conditions and temperature now over a three-day forecast (3U day modules) |
 | [`countdown/`](countdown/) | Future | Countdown: days to an event, a focus timer, or days since, on digits printed counting down |
 
 ### Sky & nature
@@ -49,7 +49,7 @@ word or a name. The 1U is built and the 5U is in test; all sizes are in
 | Folder | Status | What |
 |---|---|---|
 | [`moon-phase/`](moon-phase/) | Future | Moon phase: picture, phase, percentage lit, and rise or set time |
-| [`flight-tracker/`](flight-tracker/) | Future | Overhead flight tracker: aircraft silhouette and type, operator, direction (proposed 132 and 66 mm modules) |
+| [`flight-tracker/`](flight-tracker/) | Future | Overhead flight tracker: aircraft silhouette and type, operator, direction (5U, 4U and 1U modules) |
 
 ### Art & play
 
