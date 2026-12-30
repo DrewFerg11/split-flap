@@ -1,7 +1,7 @@
 # Flap sets — the single list (52-flap modules)
 
 **This file is the one place for what goes on each flap.** The flap-set build files (`sf-200x52-flaps-epl-teams-2026-27`,
-`sf-200x52-flaps-epl-header`, `sf-033x52-flaps-epl-digits`) and the outline files (`build/names52-2026-27.json`,
+`sf-200x52-flaps-epl-header`, `sf-1u-52-flaps-epl-digits`) and the outline files (`build/names52-2026-27.json`,
 `build/header-names52-planned.json`, `build/digits52-planned.json`) follow it.
 Written for the **52-flap** name (200 face) and digit modules; last checked against the print files 2026-12-30.
 The 30-flap plan this file used to hold is kept at the end for reference.
