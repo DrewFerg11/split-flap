@@ -9,10 +9,11 @@ export const TYPES = {
   digit: { width: 41, flapWidth: 33, flapHeight: 42, faceWidth: 30, multiFaceWidth: 26.6 },
 };
 
+// Sets the letter size: the printed flaps have 38 mm letters, which squeezes CRYSTAL PALACE to 79% on a 5U.
 export const TYPOGRAPHY = {
   family: 'League Gothic',
-  reference: { text: 'CRYSTAL PALACE', width: 184.7, squeeze: 0.915 },
-  description: 'League Gothic measured at the real flap height, squeezed sideways to fit the face. CRYSTAL PALACE is calibrated to 91.5% on the 5U name flap, where lettering is up to 184.7 mm wide.',
+  reference: { text: 'CRYSTAL PALACE', width: 184.7, squeeze: 0.791 },
+  description: 'League Gothic with 38 mm letters, as on the printed flaps, squeezed sideways where a word is too long. Lettering is up to 184.7 mm wide on a 5U flap.',
 };
 
 export const rowModules = (header = false) => [

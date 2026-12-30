@@ -3,10 +3,10 @@ import flapSets from './flap-sets.generated.js';
 import { COLOURS, TYPOGRAPHY, DISPLAY_OPTIONS, loadDrums, signLayout, travel, sum, view } from '../signs/board.js';
 
 // Now: a 1U icon, the condition on a 5U module and the temperature on two 1U modules. Then three
-// forecast rows: the day on a proposed 66 mm module, a 1U icon, and the high and low on two 1U modules each.
+// forecast rows: the day on a 3U module, a 1U icon, and the high and low on two 1U modules each.
 export const drums = loadDrums(flapSets, { colours: COLOURS, icons,
   drums: [['icon', 'icon', 'Icon'], ['condition', 'cond', 'Condition'], ['tens', 'tens', 'Tens'], ['units', 'units', 'Units'], ['day', 'day', 'Day']] });
-const forecastRow = (label) => ({ label, modules: [{ type: 'w66', drum: 'day' }, { type: 'digit', drum: 'icon' },
+const forecastRow = (label) => ({ label, modules: [{ type: 'u3', drum: 'day' }, { type: 'digit', drum: 'icon' },
   { type: 'digit', drum: 'tens' }, { type: 'digit', drum: 'units' }, { type: 'digit', drum: 'tens' }, { type: 'digit', drum: 'units' }] });
 export const layout = signLayout([
   { label: 'Now', modules: [{ type: 'digit', drum: 'icon' }, { type: 'name', drum: 'cond' }, { type: 'digit', drum: 'tens' }, { type: 'digit', drum: 'units' }] },
@@ -61,7 +61,7 @@ function createViews() {
 
 export const app = {
   id: 'weather',
-  description: 'The weather now over a three-day forecast: 1U icon and temperature modules, a 5U condition module and the day on proposed 66 mm modules, at the real proportions. All forecasts are invented samples. Each module can show only its printed flaps and turns forward through its drum.',
+  description: 'The weather now over a three-day forecast: 1U icon and temperature modules, a 5U condition module and the day on 3U modules, at the real proportions. All forecasts are invented samples. Each module can show only its printed flaps and turns forward through its drum.',
   drums, layout, colours: COLOURS, icons, stepMs: 35, typography: TYPOGRAPHY,
   defaults: { view: 'sunny', zoom: 'fit', anim: 'on', marks: 'on' },
   groups: [['now', 'Conditions'], ['alert', 'Warnings'], ['day', 'Through the day']],
@@ -69,6 +69,6 @@ export const app = {
   createViews,
   notes: [{
     title: 'Planned flap sets',
-    text: '66 mm is a proposed module width; the 1U is built and the 5U is in test. Tens and units repeat their digits five times round, so a temperature going up is a short turn; going down turns the units module most of the way round. Temperatures run from -29 to 109 °F. The day drum holds TODAY and the weekdays seven times round, so midnight is one flap (four once every seven weeks, past the open slot, the blank and TODAY). Motion is illustrative, not a calibrated motor-speed simulation.',
+    text: 'The 1U is built, the 3U and 5U are in test. Tens and units repeat their digits five times round, so a temperature going up is a short turn; going down turns the units module most of the way round. Temperatures run from -29 to 109 °F. The day drum holds TODAY and the weekdays seven times round, so midnight is one flap (four once every seven weeks, past the open slot, the blank and TODAY). Motion is illustrative, not a calibrated motor-speed simulation.',
   }],
 };
