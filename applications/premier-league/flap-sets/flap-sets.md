@@ -1,11 +1,12 @@
 # Flap sets — the single list (52-flap modules)
 
-**This file is the one place for what goes on each flap.** The flap-set build files (`flaps-200x52-epl-teams`,
-`flaps-200x52-epl-header`, `flaps-033x52-epl-digits`) and the outline files (`build/names200.json`, `build/digits52.json`) follow it.
-Updated 2026-10-18 for the **52-flap** name (200 face) and digit modules. The 30-flap plan this file used to
-hold is kept at the end for reference.
+**This file is the one place for what goes on each flap.** The flap-set build files (`sf-200x52-flaps-epl-teams-2026-27`,
+`sf-200x52-flaps-epl-header`, `sf-033x52-flaps-epl-digits`) and the outline files (`build/names52-2026-27.json`,
+`build/header-names52-planned.json`, `build/digits52-planned.json`) follow it.
+Written for the **52-flap** name (200 face) and digit modules; last checked against the print files 2026-12-30.
+The 30-flap plan this file used to hold is kept at the end for reference.
 
-Status key: ✅ built (in the current print files) · 🔲 open (blank placeholder, to be decided) · 💡 candidate
+Status key: ✅ in the current print files · 🔲 open (blank placeholder, to be decided) · 💡 candidate
 
 ## How a set works (rules that constrain choices)
 
@@ -19,12 +20,13 @@ Status key: ✅ built (in the current print files) · 🔲 open (blank placehold
   flaps. Cycling colours steps one flap, except the wrap back to the first colour (nearly a full turn).
 - **Flap 01 = blank = home on every drum** (name, digit, header name, header digit; Drew 2026-10-18).
   A module homes to blank, and the list starts there. Firmware maps items to slots, so slot numbers
-  don't need to mean anything else. (The built 52-flap print files still use the old numbering, home
-  = 51, until they're regenerated; see the build READMEs for which hole.)
-- **Sizes:** League Gothic, 32.7 mm cap-to-descender on every flap. Name: up to 187.7 mm wide, longer text
-  is squeezed sideways only (Crystal Palace 93 %, Premier League 95 %). Digit: one character, or two squeezed
-  into 26.6 mm (GO, AL, 10–19).
-- **Colours:** black flap, white text (filament 2); digit colour flaps use filaments 3–5.
+  don't need to mean anything else. (The print files use the same numbering, 01 = blank = home; see the
+  build READMEs for which hole.)
+- **Sizes:** League Gothic, letters 38 mm tall on every flap. Name: up to 187.7 mm wide, longer text
+  is squeezed sideways only (Crystal Palace 80 %, Premier League 82 %). Digit: up to 26.6 mm wide, squeezed the
+  same way (10–19 95–100 %, 20 81 %, :00 70 %).
+- **Colours:** black flap, white text (filament 2); colour flaps use filaments 3–7, with a white layer
+  (filament 2) under the colour. Slots are in [filaments.md](../../../hardware/filaments.md).
 - **Trademarks:** club crests and league logos are trademarks; builders decide what to print.
 
 ---
@@ -96,7 +98,7 @@ In firmware flap numbers: the colours sit at 46–51 on every drum, and the divi
 
 ## Name module — 52 flaps (200 face)
 
-### Planned set (Drew, 2026-10-19) — replaces the built set below
+### Planned set (Drew, 2026-10-19) — replaces the first set below
 
 The display tracks EPL clubs in **every competition** they play (league, FA Cup, League Cup, UCL / UEL /
 UECL). The header row names the competition; club rows show the EPL club's own name, and a non-EPL
@@ -104,17 +106,17 @@ opponent shows **OPPONENT**. When two EPL clubs meet in a cup, both real names s
 
 | Slot | Item | Status |
 |---|---|---|
-| 01 | blank (home) | 💡 |
-| 02–21 | **Clubs** (alphabetical): ARSENAL, ASTON VILLA, BOURNEMOUTH, BRENTFORD, BRIGHTON, CHELSEA, COVENTRY CITY, CRYSTAL PALACE, EVERTON, FULHAM, HULL CITY, IPSWICH TOWN, LEEDS UNITED, LIVERPOOL, MAN CITY, MAN UNITED, NEWCASTLE, NOTT'M FOREST, SUNDERLAND, TOTTENHAM | 💡 |
-| 22 | OPPONENT (any non-EPL team) | 💡 |
-| 23–30 | **Match flow**, in order: KICK OFF, 1ST HALF, HALF TIME, 2ND HALF, EXTRA TIME, PENALTIES, FULL TIME, AGGREGATE | 💡 |
-| 31 | POSTPONED | 💡 |
-| 32–35 | **Events:** GOAL!, VAR CHECK, NO GOAL, RED CARD | 💡 |
-| 36–42 | **Days:** MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY (fixtures view: day on the status row, kick-off time on its digits) | 💡 |
-| 43–44 | **Competitions:** EUROPA LEAGUE, CONFERENCE LEAGUE (head a block of rows when both play the same night) | 💡 |
+| 01 | blank (home) | ✅ |
+| 02–21 | **Clubs** (alphabetical): ARSENAL, ASTON VILLA, BOURNEMOUTH, BRENTFORD, BRIGHTON, CHELSEA, COVENTRY CITY, CRYSTAL PALACE, EVERTON, FULHAM, HULL CITY, IPSWICH TOWN, LEEDS UNITED, LIVERPOOL, MAN CITY, MAN UNITED, NEWCASTLE, NOTT'M FOREST, SUNDERLAND, TOTTENHAM | ✅ |
+| 22 | OPPONENT (any non-EPL team) | ✅ |
+| 23–30 | **Match flow**, in order: KICK OFF, 1ST HALF, HALF TIME, 2ND HALF, EXTRA TIME, PENALTIES, FULL TIME, AGGREGATE | ✅ |
+| 31 | POSTPONED | ✅ |
+| 32–35 | **Events:** GOAL!, VAR CHECK, NO GOAL, RED CARD | ✅ |
+| 36–42 | **Days:** MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY (fixtures view: day on the status row, kick-off time on its digits) | ✅ |
+| 43–44 | **Competitions:** EUROPA LEAGUE, CONFERENCE LEAGUE (head a block of rows when both play the same night) | ✅ |
 | 45 | open | 🔲 |
-| 46 | divider bar (same slot on every drum, right before the colours; 2026-11-05) | 💡 |
-| 47–52 | **Colours, all together:** yellow, CL blue, Europa orange, Conference green, red, white (same slots and order on all four drums); 52's back carries the blank's bottom | 💡 |
+| 46 | divider bar (same slot on every drum, right before the colours; 2026-11-05) | ✅ |
+| 47–52 | **Colours, all together:** yellow, CL blue, Europa orange, Conference green, red, white (same slots and order on all four drums); 52's back carries the blank's bottom | ✅ |
 
 - **Match flow in order:** each step of a live game is one flap forward (KICK OFF → 1ST HALF → … → FULL TIME).
   Event flashes (GOAL!, VAR CHECK …) cost one full turn wherever they sit (the drum turns one way).
@@ -128,25 +130,24 @@ opponent shows **OPPONENT**. When two EPL clubs meet in a cup, both real names s
   reprinting its flap and the one before it; alphabetical order may shift neighbours.
 - **Moved to the header set:** PREMIER LEAGUE, MATCHWEEK, LIVE, competitions, rounds.
 - **EUROPA LEAGUE / CONFERENCE LEAGUE here too (Drew 2026-10-24):** both are played on Thursday night but the
-  header names one competition, so the other one's games sit under a row with its name. CONFERENCE LEAGUE ~76 %
-  squeeze. Champions League doesn't need one (Tuesday / Wednesday).
+  header names one competition, so the other one's games sit under a row with its name. CONFERENCE LEAGUE is
+  the tightest name, 66 %. Champions League doesn't need one (Tuesday / Wednesday).
 - **Dropped:** the extra blanks, zone labels (no free row in table mode; the digit colour flaps mark zones),
   HOME / AWAY / VS (the 3-rows-per-game layout shows home on top).
-- **Reuse from the built set:** the blank with ARSENAL on its back (→ 01), ARSENAL … SUNDERLAND (their backs
-  still match), 1ST HALF, HALF TIME: 22 flaps. The other 30 are new.
+- **Nothing is reused from the first set:** its letters are 32.7 mm tall, so its flaps don't match these.
 
-### Built set (was stl/name-52-200-1, removed 2026-11-04 — git history; 2026-10-18; numbered with home = 01)
+### First set (superseded; was stl/name-52-200-1, removed 2026-11-04 — git history; 2026-10-18; numbered with home = 01)
 
 | Slot | Item | Status |
 |---|---|---|
-| 01–02 | blank (home), blank with ARSENAL's bottom half on its back | ✅ |
-| 03–22 | the 20 clubs above | ✅ |
-| 23 | PREMIER LEAGUE | ✅ |
-| 24–27 | 1ST HALF, HALF TIME, 2ND HALF, FULL TIME | ✅ |
-| 28 | GOAL! | ✅ |
-| 29 | divider bar | ✅ |
-| 30–32 | blank | ✅ |
-| 33–52 | blank placeholders | ✅ |
+| 01–02 | blank (home), blank with ARSENAL's bottom half on its back | — |
+| 03–22 | the 20 clubs above | — |
+| 23 | PREMIER LEAGUE | — |
+| 24–27 | 1ST HALF, HALF TIME, 2ND HALF, FULL TIME | — |
+| 28 | GOAL! | — |
+| 29 | divider bar | — |
+| 30–32 | blank | — |
+| 33–52 | blank placeholders | — |
 
 ---
 
@@ -161,33 +162,32 @@ or which stat); the digits carry the matchweek, round, matchday, leg or a countd
 
 | Slot | Item | Digits | Example | Status |
 |---|---|---|---|---|
-| 01 | blank (home) | | | 💡 |
-| 02–03 | PREMIER LEAGUE, MATCHWEEK | blank / 1–38 | MATCHWEEK 12 | 💡 |
-| 04–06 | **Modes:** LIVE, RESULTS, FIXTURES | blank | | 💡 |
-| 07–12 | **Stat labels:** POINTS, GOAL DIFFERENCE, GOALS FOR, GOALS AGAINST, PLAYED, POSITION | blank | GOAL DIFFERENCE | 💡 |
-| 13–16 | FA CUP, FA CUP QF, FA CUP SF, FA CUP FINAL | R3–R5 / blank | FA CUP R4 | 💡 |
-| 17–20 | LEAGUE CUP, LEAGUE CUP QF, LEAGUE CUP SF, LEAGUE CUP FINAL | R1–R4 / blank / L1–L2 (SF) | LEAGUE CUP SF L2 | 💡 |
-| 21–26 | UCL MATCHDAY, UCL PLAY-OFF, UCL LAST 16, UCL QF, UCL SF, UCL FINAL | 1–8 / L1–L2 / blank | UCL LAST 16 L2 | 💡 |
-| 27–32 | UEL MATCHDAY, UEL PLAY-OFF, UEL LAST 16, UEL QF, UEL SF, UEL FINAL | 1–8 / L1–L2 / blank | UEL MATCHDAY 3 | 💡 |
-| 33–38 | UECL MATCHDAY, UECL PLAY-OFF, UECL LAST 16, UECL QF, UECL SF, UECL FINAL | 1–6 / L1–L2 / blank | | 💡 |
-| 39–42 | **Other competitions:** COMMUNITY SHIELD, SUPER CUP, CLUB WORLD CUP, FRIENDLY | blank | | 💡 |
-| 43–44 | INTERNATIONAL BREAK, SEASON STARTS IN | blank / days | SEASON STARTS IN 42 | 💡 |
+| 01 | blank (home) | | | ✅ |
+| 02–03 | PREMIER LEAGUE, MATCHWEEK | blank / 1–38 | MATCHWEEK 12 | ✅ |
+| 04–06 | **Modes:** LIVE, RESULTS, FIXTURES | blank | | ✅ |
+| 07–12 | **Stat labels:** POINTS, GOAL DIFFERENCE, GOALS FOR, GOALS AGAINST, PLAYED, POSITION | blank | GOAL DIFFERENCE | ✅ |
+| 13–16 | FA CUP, FA CUP QF, FA CUP SF, FA CUP FINAL | R3–R5 / blank | FA CUP R4 | ✅ |
+| 17–20 | LEAGUE CUP, LEAGUE CUP QF, LEAGUE CUP SF, LEAGUE CUP FINAL | R1–R4 / blank / L1–L2 (SF) | LEAGUE CUP SF L2 | ✅ |
+| 21–26 | UCL MATCHDAY, UCL PLAY-OFF, UCL LAST 16, UCL QF, UCL SF, UCL FINAL | 1–8 / L1–L2 / blank | UCL LAST 16 L2 | ✅ |
+| 27–32 | UEL MATCHDAY, UEL PLAY-OFF, UEL LAST 16, UEL QF, UEL SF, UEL FINAL | 1–8 / L1–L2 / blank | UEL MATCHDAY 3 | ✅ |
+| 33–38 | UECL MATCHDAY, UECL PLAY-OFF, UECL LAST 16, UECL QF, UECL SF, UECL FINAL | 1–6 / L1–L2 / blank | | ✅ |
+| 39–42 | **Other competitions:** COMMUNITY SHIELD, SUPER CUP, CLUB WORLD CUP, FRIENDLY | blank | | ✅ |
+| 43–44 | INTERNATIONAL BREAK, SEASON STARTS IN | blank / days | SEASON STARTS IN 42 | ✅ |
 | 45 | open | | | 🔲 |
-| 46 | divider bar (as the name divider, same slot on every drum; 2026-11-05) | blank | | 💡 |
-| 47–52 | **Colours:** yellow, CL blue, Europa orange, Conference green, red, white; 52's back carries the blank's bottom | blank | colour patterns | 💡 |
+| 46 | divider bar (as the name divider, same slot on every drum; 2026-11-05) | blank | | ✅ |
+| 47–52 | **Colours:** yellow, CL blue, Europa orange, Conference green, red, white; 52's back carries the blank's bottom | blank | colour patterns | ✅ |
 
 - **Stat labels:** standings can cycle points / goal difference / goals for / against / played; the header says
   which number the rows show. POSITION is for the Champions League league phase (36 clubs: 1–8 last 16, 9–24
   play-off).
 - **QF / SF kept (Drew 2026-10-24):** the domestic cups name their late rounds, not number them (the FA Cup
   quarter-final is "R6" only on paper), and European knockout stages have no numbers at all, so the round digits
-  alone don't cover them. Spelled out they're too narrow (LEAGUE CUP QUARTER-FINAL ~56 %, FA CUP QUARTER-FINAL
-  ~69 %). They cost 4 domestic + 6 European slots, and there's room.
-- **INTERNATIONAL BREAK spelled out** (~69 % squeeze, the tightest flap); INTL BREAK if it reads badly.
+  alone don't cover them. Spelled out they're too narrow (LEAGUE CUP QUARTER-FINAL ~48 %, FA CUP QUARTER-FINAL
+  ~59 %). They cost 4 domestic + 6 European slots, and there's room.
+- **INTERNATIONAL BREAK spelled out** (59 % squeeze, the tightest flap); INTL BREAK if it reads badly.
 - Use **LEAGUE CUP**, not the sponsor's name (it changes). UCL / UEL / UECL: UEFA's own short names.
-- Squeeze estimates (League Gothic advance widths, calibrated PREMIER LEAGUE 95 % / CRYSTAL PALACE 93 %):
-  CONFERENCE LEAGUE 76 %, COMMUNITY SHIELD 81 %, SEASON STARTS IN 85 %, LEAGUE CUP FINAL 87 %,
-  GOAL DIFFERENCE 91 %. Confirm when the outlines are generated.
+- Next tightest, from the generated outlines: COMMUNITY SHIELD 70 %, SEASON STARTS IN 73 %, LEAGUE CUP FINAL 75 %,
+  GOAL DIFFERENCE 78 %, CLUB WORLD CUP 80 %.
 
 ### Header digit set (52, same set on both modules)
 
@@ -207,26 +207,26 @@ or which stat); the digits carry the matchweek, round, matchday, leg or a countd
 
 ## Digit module — 52 flaps
 
-### Planned set (Drew, 2026-10-18) — replaces the built set below
+### Planned set (Drew, 2026-10-18) — replaces the first set below
 
 Numbers run like a number line: blank → −5 … −1 → − → 0 → 9 → 10 … 23, one copy each. A rising number
 (points, a score, the tens of a 3-digit number, goal difference improving) is always **one flap forward**.
 
 | Slot | Item | Status |
 |---|---|---|
-| 01 | blank (home; the left module's leading blank) | 💡 |
-| 02–07 | −5, −4, −3, −2, −1, − (left module: goal difference to −59; − alone = −1…−9, next to 0) | 💡 |
-| 08–17 | 0–9 | 💡 |
-| 18–31 | 10–23 (left module's two-digit flaps: a pair shows 0–199; 20–23 for 24-hour kick-off times) | 💡 |
-| 32–35 | :00, :15, :30, :45 (right module: kick-off minutes, colon on the left so "17 :30" reads as a time; :00 also the left module's midnight hour) | 💡 |
-| 36–39 | ↑, ↓, = (position movement), ? (data unavailable) | 💡 |
-| 40–41 | PL lion, trophy (simple PL-trophy silhouette: crown on top, handles) | 💡 |
-| 42 | football boot (side view: white outline, stripes and sole on the black flap; toe facing right, so boot + ball across the two digit modules reads as a kick) | 💡 |
-| 43 | ball | 💡 |
-| 44 | goal net (goal in three-quarter view with its mouth turned toward the left module, posts and crossbar with the net behind; ball + net across the two digit modules shows the ball going in) | 💡 |
-| 45 | **star: the my-team flap** (marks the builder's club wherever the left digit is free; a builder can print their club's crest here instead) | 💡 |
-| 46 | divider (bar at the same height and thickness as the name divider, so a divider row reads as one line; same slot on every drum, right before the colours — moved here 2026-11-05) | 💡 |
-| 47–52 | **Colours, all together:** yellow (champions / yellow card), CL blue, Europa orange, Conference green, red (relegation / red card), white; 52's back carries the blank's bottom | 💡 |
+| 01 | blank (home; the left module's leading blank) | ✅ |
+| 02–07 | −5, −4, −3, −2, −1, − (left module: goal difference to −59; − alone = −1…−9, next to 0) | ✅ |
+| 08–17 | 0–9 | ✅ |
+| 18–31 | 10–23 (left module's two-digit flaps: a pair shows 0–199; 20–23 for 24-hour kick-off times) | ✅ |
+| 32–35 | :00, :15, :30, :45 (right module: kick-off minutes, colon on the left so "17 :30" reads as a time; :00 also the left module's midnight hour) | ✅ |
+| 36–39 | ↑, ↓, = (position movement), ? (data unavailable) | ✅ |
+| 40–41 | PL lion, trophy (simple PL-trophy silhouette: crown on top, handles) | ✅ |
+| 42 | football boot (side view: white outline, stripes and sole on the black flap; toe facing right, so boot + ball across the two digit modules reads as a kick) | ✅ |
+| 43 | ball | ✅ |
+| 44 | goal net (goal in three-quarter view with its mouth turned toward the left module, posts and crossbar with the net behind; ball + net across the two digit modules shows the ball going in) | ✅ |
+| 45 | **star: the my-team flap** (marks the builder's club wherever the left digit is free; a builder can print their club's crest here instead) | ✅ |
+| 46 | divider (bar at the same height and thickness as the name divider, so a divider row reads as one line; same slot on every drum, right before the colours — moved here 2026-11-05) | ✅ |
+| 47–52 | **Colours, all together:** yellow (champions / yellow card), CL blue, Europa orange, Conference green, red (relegation / red card), white; 52's back carries the blank's bottom | ✅ |
 
 - **No duplicate 0–9:** a falling number (a score reset, goal difference rising back towards zero) takes up
   to a full turn, and the right digit wraps 9 → 0 over ~43 flaps (e.g. once every 10 minutes when showing
@@ -263,23 +263,22 @@ Numbers run like a number line: blank → −5 … −1 → − → 0 → 9 → 
   left module steps boot → ball and the right module ball → net, one flap each (reordered 2026-12-07; the
   ball was slot 40).
   The three wildcards (Liver bird, jersey, boot) became boot, goal net and star (Drew 2026-12-07).
-- Most of the built set below changes, so the 52-flap digit flaps need regenerating.
 
-### Built set (was stl/digit-52-1, removed 2026-11-04 — git history; 2026-10-18)
+### First set (superseded; was stl/digit-52-1, removed 2026-11-04 — git history; 2026-10-18)
 
 | Slot | Item | Status |
 |---|---|---|
-| 01–10 | 0–9 | ✅ |
-| 11–15 | ↑, ↓, =, +, ' (minute mark) | ✅ |
-| 16–19 | CL blue, Europa orange, relegation red, white (solid colour flaps) | ✅ |
-| 20–22 | ball, PL lion, Liver bird | ✅ |
-| 23–26 | GO, AL, LI, VE (GOAL / LIVE across two modules) | ✅ |
-| 27–36 | 0–9 (second set, half a turn from 01–10) | ✅ |
-| 37–46 | 10–19 (tens flaps: a pair of digit modules shows 0–199) | ✅ |
-| 47–49 | FT, HT, KO | ✅ |
-| 50–52 | blank (51 = home; 52's back carries the bottom of "0") | ✅ |
+| 01–10 | 0–9 | — |
+| 11–15 | ↑, ↓, =, +, ' (minute mark) | — |
+| 16–19 | CL blue, Europa orange, relegation red, white (solid colour flaps) | — |
+| 20–22 | ball, PL lion, Liver bird | — |
+| 23–26 | GO, AL, LI, VE (GOAL / LIVE across two modules) | — |
+| 27–36 | 0–9 (second set, half a turn from 01–10) | — |
+| 37–46 | 10–19 (tens flaps: a pair of digit modules shows 0–199) | — |
+| 47–49 | FT, HT, KO | — |
+| 50–52 | blank (51 = home; 52's back carries the bottom of "0") | — |
 
-The built set has no minus sign; the planned set above fixes that.
+The first set had no minus sign; the planned set above fixes that.
 
 ---
 

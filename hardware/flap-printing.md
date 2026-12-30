@@ -13,9 +13,9 @@ plate from marking the flap faces. Started 2026-11-11.
 | Initial layer height | 0.08 mm |
 | Initial layer speed | 30 mm/s |
 | Outer wall speed | 40 mm/s |
-| Bed temperature | 50 °C initial layer, 45 °C other layers |
+| Bed temperature | Bambu Studio default |
 | Black | SUNLU PLA+, Black |
-| White | Polymaker Panchroma PLA (basic, not matte), Cold White, 1 kg refill |
+| White | eSun PLA+ (basic, not matte), Cold White |
 
 Removal today: plate into the freezer for 3–9 min, flex it to break most of the bond, then wipe the
 condensation off and dry the plate fully before it goes back in the printer. Take off what's left with a plastic
@@ -52,7 +52,7 @@ There are two kinds of mark:
 | Wash a ghosted plate with dish soap and hot water, then look again | tells film (comes off) from surface damage (stays) | 2026-11-11: marks stayed after washing, so treat them as surface damage (type 2). No solvents (acetone can haze PEI); next, test any buffing as below |
 | Print one plate in a glossy (non-matte) PLA on a freshly washed plate | checks whether the matte filler is the cause | to test |
 | Wash the plate with dish soap and hot water every 1–3 plates; IPA alone smears the film around | removes the PLA film | to test |
-| Bed temperature 45–50 °C instead of the default (55 °C) | flaps are thin and flat and need little hold | 2026-11-11: 45 °C on both layers: the white first layer didn't stick, print stopped. 50 °C initial / 45 °C other layers works: 2–3 good 200 mm plates |
+| Bed temperature 45–50 °C instead of the default (55 °C) | flaps are thin and flat and need little hold | 2026-11-11: 45 °C on both layers: the white first layer didn't stick, print stopped. 50 °C initial / 45 °C other layers works: 2–3 good 200 mm plates. 2026-12-30: back on the default for now; may be tried again |
 | Plastic scraper only (bought plastic razor blades, not a printed scraper), and only if a flap won't release when cold | stops scratches on the plate | ordered 2026-11-11: kwbgjq plastic razor scraper, 4 holders + 100 blades (arriving 2026-11-12) |
 | Wipe condensation off after the freezer and make sure the plate is dry before printing | water on the plate weakens adhesion and can rust the steel edges | to test |
 | Buff marks that won't wash off with a melamine sponge, first on a sacrificial corner or a spare plate, never straight onto the production plate | it abrades the surface the flap faces print from, so confirm it helps before using it on a plate you need | if needed, after a hot wash has failed |

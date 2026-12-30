@@ -6,15 +6,15 @@ fixed at 20: the EPL build is likely 21 (a header row), and the display is desig
 
 **Try it in the browser:** [Premier League demo](https://drewferg11.github.io/split-flap/demo/premier-league/).
 
-## Current state (2026-11-08)
+## Current state (2026-12-30)
 
 | Part | State | Where |
 |---|---|---|
-| Module board | v0.1 ordered and brought up (power, SWD, motor, encoder, hall, RS-485) | [`pcb/module-board`](../../pcb/module-board/) |
+| Module board | v0.3 released and in use in the bench display | [`pcb/module-board`](../../pcb/module-board/) |
 | Module firmware | auto-addressing over the ENUM chain, homing, flap moves, calibration | [`firmware/module`](../../firmware/module/) |
 | Controller | ESP32-S3 controller: bus, web UI, Home Assistant, updates over Wi-Fi | [`firmware/controller`](../../firmware/controller/) |
 | App firmware | the controller with this app: table, live scores, results and fixtures from premierleague.com, ESPN as the fallback | [`firmware/`](firmware/) |
-| Mechanics | 52-flap digit module built and printed; name module designed, not yet printed. The flap print files still use the old numbering (home = slot 51) and need regenerating for the planned sets | `hardware/modules/`, kept local (git-ignored) until 3D-model distribution is decided |
+| Mechanics | 52-flap digit and name modules printed and working. The digit module is at v0.2; v0.2 of the name module is in test. The name, header name and digit flap print files follow the planned sets (home = slot 01) | `hardware/modules/`, kept local (git-ignored) until 3D-model distribution is decided |
 | Flap sets | the planned 52-flap name, digit and header drums | [`flap-sets/`](flap-sets/) |
 | Rail (trunk up the side) | research, leaning to idea A | [`hardware/rail`](../../hardware/rail/) |
 
