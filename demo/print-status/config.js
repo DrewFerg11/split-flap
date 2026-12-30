@@ -54,7 +54,7 @@ function createViews() {
 
 export const app = {
   id: 'print-status',
-  description: 'Two rows of a 33 mm icon, a 200 mm phrase and two 33 mm digits, at the real modules’ proportions. All states and times are invented samples. Each module can show only its printed flaps and turns forward through its drum.',
+  description: 'Two rows of a 1U icon, a 5U phrase and two 1U digits, at the real modules’ proportions. All states and times are invented samples. Each module can show only its printed flaps and turns forward through its drum.',
   drums, layout, colours: COLOURS, icons, stepMs: 35, typography: TYPOGRAPHY,
   defaults: { view: 'printing', zoom: 'fit', anim: 'on', marks: 'on' },
   groups: [['print', 'Printing'], ['after', 'After the print'], ['problem', 'Problems'], ['pat', 'Sequences']],

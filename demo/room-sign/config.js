@@ -26,7 +26,7 @@ function createViews() {
     lunch: view('away', 'At lunch', 'At lunch', one('coffee', 'AT LUNCH'), 'At lunch.'),
     out: view('away', 'Out today', 'Out today', one('sun', 'OUT TODAY'), 'Out for the day.'),
     home: view('away', 'Working from home', 'Working from home', one('house', 'WORKING FROM HOME'),
-      'The longest phrase on the drum, squeezed to fit the 200 mm face.'),
+      'The longest phrase on the drum, squeezed to fit the 5U face.'),
     asleep: view('home', 'Asleep', 'Asleep', one('moon', 'ASLEEP'), 'A bedroom door at night.'),
     quiet: view('home', 'Quiet please', 'Quiet please', one('', 'QUIET PLEASE'), 'A phrase without an icon: the icon module stays blank.'),
     glue: view('home', 'Deep in glue', 'Deep in glue', one('hand', 'DEEP IN GLUE'),
@@ -43,7 +43,7 @@ function createViews() {
 
 export const app = {
   id: 'room-sign',
-  description: 'One row: a 33 mm icon, a 200 mm phrase and two 33 mm digits, at the real modules’ proportions. Each module can show only its printed flaps and turns forward through its drum.',
+  description: 'One row: a 1U icon, a 5U phrase and two 1U digits, at the real modules’ proportions. Each module can show only its printed flaps and turns forward through its drum.',
   drums, layout, colours: COLOURS, icons, stepMs: 35, typography: TYPOGRAPHY,
   defaults: { view: 'knock', zoom: 'fit', anim: 'on', marks: 'on' },
   groups: [['work', 'Working'], ['away', 'Away'], ['home', 'At home'], ['pat', 'Sequences']],

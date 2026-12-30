@@ -1,16 +1,18 @@
-// The league board: a header row plus one row per team, each a 200 mm name module and two 33 mm digit
+// The league board: a header row plus one row per team, each a 5U name module and two 1U digit
 // modules, at the real modules' proportions. Every league demo on this board shares it.
 export const COLOURS = { yellow: '#f2c230', blue: '#1f5fbf', orange: '#ee7a1f', green: '#23a05a', red: '#c8231f', white: '#eeeeea' };
 
+// Sizes in mm. A module takes 41 mm of the row per unit (1U, 5U) and its flap is 8 mm narrower;
+// `faceWidth` is the widest the lettering gets. See hardware/module-versions.md.
 export const TYPES = {
-  name: { width: 211, flapWidth: 200, flapHeight: 42, faceWidth: 187.7, showSqueeze: true },
-  digit: { width: 43, flapWidth: 33, flapHeight: 42, faceWidth: 30, multiFaceWidth: 26.6 },
+  name: { width: 205, flapWidth: 197, flapHeight: 42, faceWidth: 184.7, showSqueeze: true },
+  digit: { width: 41, flapWidth: 33, flapHeight: 42, faceWidth: 30, multiFaceWidth: 26.6 },
 };
 
 export const TYPOGRAPHY = {
   family: 'League Gothic',
-  reference: { text: 'CRYSTAL PALACE', width: 187.7, squeeze: 0.93 },
-  description: 'League Gothic measured at the real flap height, squeezed sideways to fit the face. CRYSTAL PALACE is calibrated to 93% on the 187.7 mm name face.',
+  reference: { text: 'CRYSTAL PALACE', width: 184.7, squeeze: 0.915 },
+  description: 'League Gothic measured at the real flap height, squeezed sideways to fit the face. CRYSTAL PALACE is calibrated to 91.5% on the 5U name flap, where lettering is up to 184.7 mm wide.',
 };
 
 export const rowModules = (header = false) => [

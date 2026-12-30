@@ -2,7 +2,7 @@ import { icons } from './icons.js';
 import flapSets from './flap-sets.generated.js';
 import { COLOURS, TYPOGRAPHY, DISPLAY_OPTIONS, loadDrums, signLayout, view } from '../signs/board.js';
 
-// Two rows: the aircraft card (silhouette and type) on the 200 mm module; then the operator on a proposed
+// Two rows: the aircraft card (silhouette and type) on the 5U module; then the operator on a proposed
 // 132 mm module and where to look on a proposed 66 mm module.
 export const drums = loadDrums(flapSets, { colours: COLOURS, icons,
   drums: [['aircraft', 'aircraft', 'Aircraft'], ['operator', 'operator', 'Operator'], ['direction', 'direction', 'Direction']] });
@@ -36,7 +36,7 @@ function createViews() {
 
 export const app = {
   id: 'flight-tracker',
-  description: 'An aircraft card on a 200 mm module over the operator and direction on proposed 132 mm and 66 mm modules, at the real proportions. All sightings are invented samples. Each module can show only its printed flaps and turns forward through its drum.',
+  description: 'An aircraft card on a 5U module over the operator and direction on proposed 132 mm and 66 mm modules, at the real proportions. All sightings are invented samples. Each module can show only its printed flaps and turns forward through its drum.',
   drums, layout, colours: COLOURS, icons, stepMs: 35, typography: TYPOGRAPHY,
   defaults: { view: 'over', zoom: 'fit', anim: 'on', marks: 'on' },
   groups: [['sky', 'Airliners'], ['low', 'Low and small'], ['state', 'Unknown, clear']],
@@ -44,6 +44,6 @@ export const app = {
   createViews,
   notes: [{
     title: 'Planned flap sets',
-    text: '132 mm and 66 mm are proposed module widths; the 200 mm module exists. 25 aircraft cards (23 types grouped by shape, plus UNKNOWN and CLEAR SKY), 28 operators as plain text (21 airlines and cargo carriers, plus PRIVATE, MILITARY, MEDICAL, POLICE, NEWS, FLIGHT SCHOOL and UNKNOWN), and the eight compass points six times round. The silhouettes are generic shapes drawn for this project. Motion is illustrative, not a calibrated motor-speed simulation.',
+    text: '132 mm and 66 mm are proposed module widths; the 5U is in test. 25 aircraft cards (23 types grouped by shape, plus UNKNOWN and CLEAR SKY), 28 operators as plain text (21 airlines and cargo carriers, plus PRIVATE, MILITARY, MEDICAL, POLICE, NEWS, FLIGHT SCHOOL and UNKNOWN), and the eight compass points six times round. The silhouettes are generic shapes drawn for this project. Motion is illustrative, not a calibrated motor-speed simulation.',
   }],
 };

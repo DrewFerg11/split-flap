@@ -2,7 +2,7 @@ import { icons } from './icons.js';
 import flapSets from './flap-sets.generated.js';
 import { COLOURS, TYPOGRAPHY, DISPLAY_OPTIONS, loadDrums, signLayout, view } from '../signs/board.js';
 
-// One 200 mm module with an illustrated drum: twelve scenes from seed to city and back, printed four times.
+// One 5U module with an illustrated drum: twelve scenes from seed to city and back, printed four times.
 export const drums = loadDrums(flapSets, { colours: COLOURS, icons, drums: [['scene', 'scene', 'Scene']] });
 export const layout = signLayout([{ label: '1', modules: [{ type: 'name', drum: 'scene' }] }]);
 
@@ -25,7 +25,7 @@ function createViews() {
 
 export const app = {
   id: 'seed-city',
-  description: 'One 200 mm module with an illustrated drum, at the real module’s proportions. The drawings are stand-ins for the final artwork. The module can show only its printed flaps and turns forward through its drum.',
+  description: 'One 5U module with an illustrated drum, at the real module’s proportions. The drawings are stand-ins for the final artwork. The module can show only its printed flaps and turns forward through its drum.',
   drums, layout, colours: COLOURS, icons, stepMs: 35, typography: TYPOGRAPHY,
   defaults: { view: 'grow', zoom: 'fit', anim: 'on', marks: 'on' },
   groups: [['story', 'Story'], ['scene1', 'Growing'], ['scene2', 'The city']],
