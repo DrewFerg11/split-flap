@@ -15,7 +15,7 @@ plate from marking the flap faces. Started 2026-11-11.
 | Outer wall speed | 40 mm/s |
 | Bed temperature | 50 °C initial layer, 45 °C other layers |
 | Black | SUNLU PLA+, Black |
-| White | Polymaker Panchroma PLA (basic, not matte), Cold White, 1 kg refill |
+| White | eSun PLA+ (basic, not matte), Cold White |
 
 Removal today: plate into the freezer for 3–9 min, flex it to break most of the bond, then wipe the
 condensation off and dry the plate fully before it goes back in the printer. Take off what's left with a plastic
