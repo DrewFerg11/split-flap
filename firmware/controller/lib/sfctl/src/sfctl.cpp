@@ -16,6 +16,7 @@
 #include "board_policy.h"
 #include "board_profile.h"
 #include "runtime_timing.h"
+#include "start_limit.h"
 
 using namespace sfbus;
 
@@ -33,6 +34,15 @@ static StatusSchedule<MAX_ADDR> statusSchedule;
 static int32_t        saved[MAX_ADDR + 1][K_COUNT];
 static bool           savedValid[MAX_ADDR + 1];
 static bool           pushPending[MAX_ADDR + 1];   // reset seen, stored settings not fully pushed yet
+
+struct WaitingStart {
+  uint8_t cmd = 0, len = 0, tries = 0;
+  bool failed = false;
+  uint8_t payload[4]{};
+};
+static StartLimit<MAX_ADDR> startLimit;               // console task, like modules[]
+static WaitingStart         waitingStart[MAX_ADDR + 1];
+static std::atomic<uint32_t> startBudget{0}, startBoard{0};
 static std::atomic<uint32_t> timeoutCount{0};
 static std::atomic<uint32_t> lastBusReply{0};
 
@@ -196,6 +206,8 @@ static void rememberUid(uint8_t addr, const Ping &ping) {
     return;
   }
   record = {};
+  waitingStart[addr] = {};
+  startLimit.forget(addr);
   record.ping = ping;
   record.hasUid = true;
   savedValid[addr] = false;
@@ -441,7 +453,7 @@ void ModuleUpdateBus::run(void *arg, bool allowed) {
   transfer.complete(transfer.context, transfer.job);
 }
 
-bool request(uint8_t addr, uint8_t cmd, Frame &out, const void *p, uint8_t n, int tries) {
+static bool transact(uint8_t addr, uint8_t cmd, Frame &out, const void *p, uint8_t n, int tries) {
   if (n > MAX_PAYLOAD || (n && !p) || tries < 1) return false;
   if (onBusTask()) return busExclusive && requestOnBus(addr, cmd, out, p, n, tries);
 #ifdef SFCTL_COOPERATIVE
@@ -475,6 +487,30 @@ bool request(uint8_t addr, uint8_t cmd, Frame &out, const void *p, uint8_t n, in
   xSemaphoreTake(result.ready, portMAX_DELAY);
 #endif
   return result.ok;
+}
+
+static int8_t driveDuty(uint8_t cmd, const uint8_t *payload, uint8_t n) {
+  return cmd == C_DRIVE && n ? static_cast<int8_t>(payload[0]) : 0;
+}
+
+static void dropWaiting(uint8_t addr) {
+  for (int a = 1; a <= MAX_ADDR; a++) {
+    if (addr != ADDR_BCAST && a != addr) continue;
+    waitingStart[a] = {};
+    modules[a].waiting = false;
+  }
+}
+
+bool request(uint8_t addr, uint8_t cmd, Frame &out, const void *p, uint8_t n, int tries) {
+  // Before the bus: a stop that doesn't get through must not start motors later.
+  if (cmd == C_STOP || (cmd == C_DRIVE && n && !driveDuty(cmd, static_cast<const uint8_t *>(p), n))) dropWaiting(addr);
+  const bool ok = transact(addr, cmd, out, p, n, tries);
+  if (ok && cmd == C_SET && n == sizeof(SetMsg)) {
+    SetMsg m;
+    memcpy(&m, p, sizeof m);
+    for (int a = 1; a <= MAX_ADDR; a++) if (addr == ADDR_BCAST || a == addr) startLimit.set(a, m.key, m.value);
+  }
+  return ok;
 }
 
 bool busRecentlyUp(uint32_t now) {
@@ -511,6 +547,8 @@ static void noteReply(uint8_t addr) {
   lastBusReply.store(modules[addr].lastSeen);
 }
 
+static void serviceStarts();
+
 void trackMotion(uint8_t addr) {
   if (!known(addr)) return;
   modules[addr].moving = true;
@@ -518,11 +556,151 @@ void trackMotion(uint8_t addr) {
 }
 
 uint8_t pollStatus(Status &s) {
+  serviceStarts();
   const uint8_t addr = statusSchedule.next(millis(), modules);
   if (!addr) return 0;
   const bool received = getStatus(addr, s);
   statusSchedule.defer(addr, millis());
-  return received ? addr : 0;
+  return received && !modules[addr].waiting ? addr : 0;
+}
+
+// -------------------------------------------------------- motor starts ---
+
+void setStartBudget(uint32_t budgetMa, uint32_t boardMa) {
+  startBoard.store(boardMa);
+  startBudget.store(budgetMa);
+}
+
+static bool limitStarts() {
+  startLimit.configure(startBudget.load(), startBoard.load());
+  return startLimit.enabled();
+}
+
+static unsigned knownModules() {
+  unsigned count = 0;
+  for (int a = 1; a <= MAX_ADDR; a++) count += modules[a].known;
+  return count;
+}
+
+static MotorLoad loadOf(uint8_t addr, uint8_t cmd, int8_t drive) {
+  int32_t values[K_COUNT];
+  if (!startLimit.settingsKnown(addr)) getCfg(addr, values);   // records them; without a reply the most is assumed
+  return startLimit.loadFor(addr, cmd, drive, millis());
+}
+
+static void noteStart(uint8_t addr, const MotorLoad &load) {
+  startLimit.started(addr, load, millis());
+  trackMotion(addr);                                            // polled until idle, which frees its share
+}
+
+bool canStart(uint8_t addr, uint8_t cmd) {
+  if (!limitStarts() || !inRange(addr)) return true;
+  return startLimit.fits(addr, loadOf(addr, cmd, 0), millis(), knownModules());
+}
+
+bool startsWaiting() {
+  for (const auto &module : modules) if (module.waiting) return true;
+  return false;
+}
+
+void cancelStarts() { dropWaiting(ADDR_BCAST); }
+
+uint8_t takeFailedStart() {
+  for (int a = 1; a <= MAX_ADDR; a++) {
+    if (!waitingStart[a].failed) continue;
+    waitingStart[a] = {};
+    return a;
+  }
+  return 0;
+}
+
+static void wait(uint8_t addr, uint8_t cmd, const uint8_t *payload, uint8_t n) {
+  auto &entry = waitingStart[addr];
+  entry = {};
+  entry.cmd = cmd;
+  entry.len = n;
+  memcpy(entry.payload, payload, n);
+  modules[addr].waiting = true;
+  trackMotion(addr);
+}
+
+Start startMotor(uint8_t addr, uint8_t cmd, Status &reply, const void *p, uint8_t n) {
+  uint8_t payload[sizeof(WaitingStart::payload)]{};
+  if (n > sizeof payload || (n && !p) || (addr != ADDR_BCAST && !inRange(addr))) return Start::failed;
+  if (n) memcpy(payload, p, n);
+  dropWaiting(addr);                                            // the new command replaces it
+  const int8_t drive = driveDuty(cmd, payload, n);
+  const bool limited = limitStarts() && startsMotor(cmd) && !(cmd == C_DRIVE && !drive);
+
+  if (addr != ADDR_BCAST) {
+    MotorLoad load;
+    if (limited) {
+      load = loadOf(addr, cmd, drive);
+      // A module that isn't homed refuses a flap without moving: let it answer.
+      const auto &record = modules[addr];
+      const bool refuses = cmd == C_FLAP && record.hasStatus && !(record.status.flags & F_HOMED);
+      if (!refuses && !startLimit.fits(addr, load, millis(), knownModules())) {
+        if (!known(addr)) return Start::failed;
+        wait(addr, cmd, payload, n);
+        say("[%u] waits for other motors (motor current limit)\n", addr);
+        return Start::waiting;
+      }
+      noteStart(addr, load);                                    // first: a lost reply doesn't mean it isn't moving
+    }
+    return getStatus(addr, reply, cmd, payload, n) ? Start::sent : Start::failed;
+  }
+
+  Frame none;
+  if (!limited) return request(addr, cmd, none, payload, n) ? Start::sent : Start::failed;
+  MotorLoad loads[MAX_ADDR + 1];
+  uint32_t total = 0;
+  const unsigned count = knownModules();
+  for (int a = 1; a <= MAX_ADDR; a++) {
+    if (!known(a)) continue;
+    loads[a] = loadOf(a, cmd, drive);
+    total += loads[a].startMa;
+  }
+  if (startLimit.fitsAll(total, count)) {
+    if (!request(addr, cmd, none, payload, n)) return Start::failed;
+    for (int a = 1; a <= MAX_ADDR; a++) if (known(a)) noteStart(a, loads[a]);
+    return Start::sent;
+  }
+  for (int a = 1; a <= MAX_ADDR; a++) if (known(a)) wait(a, cmd, payload, n);
+  say("[*] the motors start in turns (motor current limit)\n");
+  return Start::waiting;
+}
+
+// Starts at most one waiting module.
+static void serviceStarts() {
+  constexpr uint8_t START_TRIES = 3;
+  static uint8_t cursor = 0;
+  if (!startsWaiting()) return;
+  limitStarts();
+  const unsigned count = knownModules();
+  for (int i = 0; i < MAX_ADDR; i++) {
+    cursor = cursor % MAX_ADDR + 1;
+    const uint8_t addr = cursor;
+    if (!modules[addr].waiting) continue;
+    auto &entry = waitingStart[addr];
+    const auto load = loadOf(addr, entry.cmd, driveDuty(entry.cmd, entry.payload, entry.len));
+    if (!startLimit.fits(addr, load, millis(), count)) continue;
+    // A module that has reset gets its settings back first: nothing moves on the compiled defaults.
+    Status status{};
+    if (restoreIfReset(addr)) {
+      noteStart(addr, load);
+      if (getStatus(addr, status, entry.cmd, entry.payload, entry.len)) {
+        entry = {};
+        modules[addr].waiting = false;
+        return;
+      }
+    }
+    if (++entry.tries < START_TRIES) return;
+    entry = {};
+    entry.failed = true;
+    modules[addr].waiting = false;
+    say("[%u] did not take its waiting command\n", addr);
+    return;
+  }
 }
 
 bool hasSaved(uint8_t addr) { return inRange(addr) && modules[addr].hasUid && savedValid[addr]; }
@@ -552,6 +730,8 @@ bool getStatus(uint8_t addr, Status &s, uint8_t cmd, const void *p, uint8_t n) {
   Frame f;
   if (!request(addr, cmd, f, p, n) || f.len < sizeof(Status)) return false;
   memcpy(&s, f.data, sizeof s);
+  startLimit.heard(addr, s.mode == M_IDLE, millis());
+  if (s.flags & F_FRESH) startLimit.setAll(addr, KEY_DEFAULTS);   // it has reset
   if (!modules[addr].hasUid || (s.flags & F_FRESH)) {
     Ping identity{};
     if (!ping(addr, identity)) return false;
@@ -579,6 +759,7 @@ bool getCfg(uint8_t addr, int32_t *out) {
   Frame f;
   if (!request(addr, C_GET, f) || f.len < sizeof(int32_t) * K_COUNT) return false;
   memcpy(out, f.data, sizeof(int32_t) * K_COUNT);
+  startLimit.setAll(addr, out);
   return true;
 }
 
@@ -597,6 +778,13 @@ bool ping(uint8_t addr, Ping &p, int tries) {
   return true;
 }
 
+static void forgetModule(uint8_t addr) {
+  modules[addr] = {};
+  waitingStart[addr] = {};
+  startLimit.forget(addr);
+  savedValid[addr] = pushPending[addr] = false;
+}
+
 int scan(int maxAddr, void (*found)(uint8_t addr, const Ping &p)) {
   int count = 0;
   for (int a = 1; a <= maxAddr && a <= MAX_ADDR; a++) {
@@ -606,8 +794,7 @@ int scan(int maxAddr, void (*found)(uint8_t addr, const Ping &p)) {
       if (found) found(a, p);
       restoreIfReset(a);                       // a module that just powered up gets its settings back now
     } else {
-      modules[a] = {};
-      savedValid[a] = pushPending[a] = false;
+      forgetModule(a);
     }
   }
   timeoutCount = 0;
@@ -675,8 +862,7 @@ static int placeAll(const Frame *r, int n, uint8_t &next, int position, FoundFn 
 
 static int enumerateOnBus(FoundFn found) {
   for (int a = 1; a <= MAX_ADDR; a++) {
-    modules[a] = Module{};
-    savedValid[a] = pushPending[a] = false;
+    forgetModule(a);
   }
 
   // everyone forgets their address and drops ENUM_OUT; the head drops too so the whole chain is low
@@ -859,6 +1045,7 @@ static void abandonCalibration() {
 
 void calibrate(uint8_t addr, int revs) {
   if (calibrating()) return;
+  if (startsWaiting()) { say("[%u] motors are still waiting to start; try again\n", addr); return; }
   if (revs < 1 || revs > 32) { say("[%u] cal needs 1..32 revs\n", addr); return; }
   if (!getCfg(addr, cal.v)) { say("[%u] no reply\n", addr); return; }
 
@@ -917,7 +1104,9 @@ void serviceCalibration(bool abort) {
     return;
   }
   if (!cal.homing) {
-    if (!request(addr, C_HOME, f)) { abandonCalibration(); return; }
+    Status started{};
+    if (!canStart(addr, C_HOME)) { pollStatus(started); return; }   // other modules still move
+    if (startMotor(addr, C_HOME, started) != Start::sent) { cancelStarts(); abandonCalibration(); return; }
     cal.wait.start(millis());
     cal.homing = true;
     return;

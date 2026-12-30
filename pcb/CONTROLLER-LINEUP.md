@@ -102,7 +102,8 @@ bus pins (the mini's are set by its own pin map).
 
 **Status:** the board-ID read and the module switch (MOD_SENSE, TRIP_SENSE, latch policy, mini's eFuse) are in the
 controller firmware, not yet run on either board ([README](../firmware/controller/README.md#module-power-controller-direct-and-controller-mini)).
-Still to write before full-chain bring-up: direct's current budget, mini's start stagger and its arrangement mapping.
+So is the limit on motor starts, one budget for each board ([README](../firmware/controller/README.md#motor-current-limit-controller-direct-and-controller-mini)).
+Still to write before full-chain bring-up: mini's arrangement mapping.
 
 ## 7. controller-mini: brief
 
@@ -134,4 +135,4 @@ controller-rail.
 | # | Question | When |
 |---|---|---|
 | 1–4 | Mini connector, regulator, outputs and pin map: settled in its DESIGN-1 (2026-12-18) | done |
-| 5 | Firmware (§6): board ID and module switch written, to be proven at bring-up; current budget, start stagger and arrangement mapping still to write | before full-chain bring-up |
+| 5 | Firmware (§6): board ID, module switch and motor start limit written, to be proven at bring-up; arrangement mapping still to write | before full-chain bring-up |

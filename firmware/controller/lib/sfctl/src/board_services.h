@@ -36,6 +36,9 @@ bool configure(JsonObjectConst input);
 // Switches the modules' 12 V. Returns why not, or nullptr. A cycle waits until the modules have really lost power.
 const char *modulePower(PowerCommand command);
 void printBoard();
+// The limit on how many motors start at once: controller-direct and controller-mini, kept over restarts, on by default.
+const char *setMotorLimit(bool on);   // returns why not, or nullptr
+void printMotorLimit();
 uint8_t statusLedDuty();
 Action nextAction();
 void publishModules(const Modules &modules);

@@ -493,10 +493,12 @@ bool serviceConsole(Runtime &runtime, bool &stopCycle) {
     if (work->id == "pause" && (work->value == "ON" || work->value == "OFF")) {
       runtime.pauseAutomaticUpdates(work->value == "ON");
     } else if (work->value == "PRESS" && (work->id == "stop" || work->id == "home")) {
-      sfbus::Frame reply;
       const bool stop = work->id == "stop";
       if (stop || restoreIfReset(sfbus::ADDR_BCAST)) {
-        interrupts = request(sfbus::ADDR_BCAST, stop ? sfbus::C_STOP : sfbus::C_HOME, reply);
+        sfbus::Frame none;
+        sfbus::Status reply;
+        interrupts = stop ? request(sfbus::ADDR_BCAST, sfbus::C_STOP, none)
+                          : startMotor(sfbus::ADDR_BCAST, sfbus::C_HOME, reply) != Start::failed;
         if (stop) stopCycle = true;
         else if (interrupts) for (unsigned address = 1; address <= MAX_ADDR; ++address) trackMotion(address);
       }

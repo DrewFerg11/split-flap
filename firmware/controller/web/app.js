@@ -713,6 +713,9 @@ async function showPage() {
       for (const key of ["shuntMicroOhms", "oled", "panelLed"]) fields[key].value = board[key];
       fields.fan.checked = board.fan;
     }
+    // Only boards that limit motor starts report it.
+    element("motor-limit").hidden = fields.motorLimit.disabled = board.motorLimit === undefined;
+    fields.motorLimit.checked = board.motorLimit === true;
     element("carrier-settings").hidden = false;
   }
   if (activePage() === "update") await readUpdate(true);
@@ -1116,7 +1119,8 @@ bindForm("carrier-form", async (form) => {
     ["shuntMicroOhms", "oled", "statusLed", "panelLed"].filter((key) => form.has(key))
       .map((key) => [key, Number(form.get(key))]),
   );
-  if (!element("carrier-form").elements.fan.disabled) options.fan = form.has("fan");
+  for (const key of ["fan", "motorLimit"])
+    if (!element("carrier-form").elements[key].disabled) options[key] = form.has(key);
   await api("/api/settings/board", "PUT", options);
   await readStatus();
   notice("Controller board settings saved");

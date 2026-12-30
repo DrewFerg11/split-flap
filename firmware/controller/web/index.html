@@ -48,6 +48,8 @@
           <label data-rail>Panel LED brightness <input type="number" name="panelLed" min="0" max="255" required><small>0–255</small></label>
           <label data-rail>Fan <span class="check"><input type="checkbox" name="fan"> Thermostatic</span>
             <small>Runs the fan from the TMP117 temperature.</small></label>
+          <label id="motor-limit" hidden>Motor current limit <span class="check"><input type="checkbox" name="motorLimit" disabled> On</span>
+            <small>Normal moves aren't affected. Motors only take turns when starting them all at once could overload the 12 V supply.</small></label>
           <div class="actions"><button type="submit">Save board settings</button></div>
         </form>
       </details>

@@ -1012,8 +1012,8 @@ const char *takeAction(const Job &work, JsonObject result) {
   }
   if (work.action == Action::homeAll) {
     if (!sfctl::restoreIfReset(ADDR_BCAST)) return "Saved module settings have not finished restoring";
-    Frame response;
-    if (!sfctl::request(ADDR_BCAST, C_HOME, response)) return "Could not send home command";
+    Status response{};
+    if (sfctl::startMotor(ADDR_BCAST, C_HOME, response) == sfctl::Start::failed) return "Could not send home command";
     for (int i = 1; i <= MAX_ADDR; ++i) sfctl::trackMotion(i);
     return nullptr;
   }
@@ -1046,7 +1046,10 @@ const char *takeAction(const Job &work, JsonObject result) {
       size = sizeof work.counts;
     }
   }
-  if (!sfctl::getStatus(address, status, command, payload, size)) return "No module reply";
+  if (command == C_STOP) return sfctl::getStatus(address, status, command) ? nullptr : "No module reply";
+  const auto start = sfctl::startMotor(address, command, status, payload, size);
+  if (start == sfctl::Start::failed) return "No module reply";
+  if (start == sfctl::Start::waiting) return nullptr;
   if (work.action == Action::flap && status.stop == R_NOTHOMED) return "Home the module first";
   return nullptr;
 }
