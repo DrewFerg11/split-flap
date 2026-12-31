@@ -3,17 +3,17 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildModule, wireGeometry, wireMaterial, plugGeometry, showFaces, restingFaces, inEnclosureColour } from './module-model.js';
-import { STEP, PIN_R, FLAPS, GUIDE_FACES, shownIndex, wirePaths } from './module-data.js';
+import { wireGeometry, wireMaterial, plugGeometry, showFaces, restingFaces, inEnclosureColour } from './module-model.js';
+import { buildUnit, softBlack, VERSION } from './module-units.js';
+import { STEP, PIN_R, UNIT, unitFaces, shownIndex, wirePaths } from './module-data.js';
 import { STEPS_BY_SIZE, PART_IDS, CLAMP, CLAMP_FACES, evaluate, flapPose, wideFlapPose, clampJaws, createPlayback, cameraAt } from './assembly-steps.js';
 
 const FLY = 0.8; // seconds for the camera to move to a step's view
 
 /** Mount the guide in `root` (markup in AssemblyGuide.astro, its size in data-size). Returns a dispose function. */
 export async function mountAssembly(root) {
-  const size = root.dataset.size || '33';
+  const size = root.dataset.size || '1', n = Number(size);
   const STEPS = STEPS_BY_SIZE[size];
-  const wide = size !== '33';
   const stageEl = root.querySelector('[data-stage]');
   const canvas = stageEl.querySelector('canvas');
   const labelLayer = root.querySelector('[data-labels]');
@@ -45,13 +45,13 @@ export async function mountAssembly(root) {
   key.position.set(-90, 170, 120);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
-  const reach = wide ? 240 : 120; // a wide module is long, and its drum comes in from well past the far end
+  const reach = n > 1 ? 240 : 120; // a 5U is long, and its drum comes in from well past the far end
   Object.assign(key.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 10, far: 500 + reach });
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.4;
   key.shadow.radius = 5;
   scene.add(key);
-  const rim = new THREE.DirectionalLight('#dfe8ff', 0.7);
+  const rim = new THREE.DirectionalLight('#ffffff', 0.9);
   rim.position.set(140, 60, -120);
   scene.add(rim);
   const floorMat = new THREE.ShadowMaterial({ opacity: 0.35, depthWrite: false });
@@ -61,7 +61,9 @@ export async function mountAssembly(root) {
   floor.receiveShadow = true;
   scene.add(floor);
 
-  const model = await buildModule({ size, faces: GUIDE_FACES[size] });
+  const model = await buildUnit(n, { faces: unitFaces(n), version: VERSION, complete: true, atlas: 4096, bend: true });
+  softBlack(model);
+  model.root.matrix.setPosition((UNIT * n) / 2, 3, 13); // centred on the origin along the axis
   inEnclosureColour(model.materials); // before the highlight copies below, so they share it
   scene.add(model.root);
   const { root: moduleRoot, parts, spin, flaps, flangeSpin, ringSpin, magnet } = model;
@@ -328,6 +330,7 @@ export async function mountAssembly(root) {
     const w = stageEl.clientWidth, h = stageEl.clientHeight;
     const alpha = state.drum * STEP;
     const centre = controls.target.clone().project(camera);
+    const placed = []; // the labels already down in this frame, so a later one can step clear
     state.callouts.forEach((c, i) => {
       const { el, line, dot } = callout(i);
       const p = toScene(c.on === 'drum' ? onDrum(c.anchor, alpha) : c.anchor).project(camera);
@@ -336,7 +339,14 @@ export async function mountAssembly(root) {
       const reach = w < 520 ? 30 : 56;
       el.textContent = c.text;
       const bw = el.offsetWidth, bh = el.offsetHeight;
-      const lx = Math.max(bw / 2 + 4, Math.min(w - bw / 2 - 4, x + (dx / d) * reach)), ly = Math.max(bh / 2 + 4, Math.min(h - bh / 2 - 4, y + (dy / d) * reach - 10 * i));
+      const lx = Math.max(bw / 2 + 4, Math.min(w - bw / 2 - 4, x + (dx / d) * reach));
+      const inside = (at) => Math.max(bh / 2 + 4, Math.min(h - bh / 2 - 4, at));
+      let ly = inside(y + (dy / d) * reach);
+      for (const o of placed) {
+        const room = (bh + o.bh) / 2 + 6, below = o.ly + room;
+        if (Math.abs(lx - o.lx) < (bw + o.bw) / 2 + 6 && Math.abs(ly - o.ly) < room) ly = inside(below) === below ? below : o.ly - room;
+      }
+      placed.push({ lx, ly, bw, bh });
       el.style.opacity = '1';
       el.style.transform = `translate(${lx}px, ${ly}px) translate(-50%, -50%)`;
       line.setAttribute('x1', x); line.setAttribute('y1', y); line.setAttribute('x2', lx); line.setAttribute('y2', ly);

@@ -1,8 +1,9 @@
 ---
 import { STEPS_BY_SIZE } from '../lib/assembly-steps.js';
 
-interface Props { size?: '33' | '200' }
-const { size = '33' } = Astro.props;
+// `size` in units: the guide has steps for the 1U and the 5U.
+interface Props { size?: '1' | '5' }
+const { size = '1' } = Astro.props;
 const STEPS = STEPS_BY_SIZE[size];
 ---
 
@@ -13,7 +14,7 @@ const STEPS = STEPS_BY_SIZE[size];
     ))}
   </ol>
   <div class="ag-stage" data-stage>
-    <canvas aria-label={`An animated 3D model of the ${size} mm module's assembly step. Drag to turn it.`}></canvas>
+    <canvas aria-label={`An animated 3D model of the ${size}U module's assembly step. Drag to turn it.`}></canvas>
     <svg class="ag-leaders" data-leaders aria-hidden="true"></svg>
     <div class="ag-labels" data-labels aria-hidden="true"></div>
     <p class="ag-loading" data-loading>Loading the 3D model…</p>

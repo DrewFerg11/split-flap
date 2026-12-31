@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildModule, pocketLinings, wireGeometry, showFaces, restingFaces, inEnclosureColour } from './module-model.js';
-import { buildUnit, unitPocketLinings } from './module-units.js';
+import { buildUnit, softBlack, unitPocketLinings, VERSION } from './module-units.js';
 import {
   FLAPS, STEP, CPR, AFTER_HALL, PIN_R, REST, HALL_EDGE, EXPLODE as FILM_EXPLODE, UNIT, unitExplode, unitReach, unitFaces, PITCH, JOIN_GAP, TAB_OUT, JOIN, stage, flapDirection, hallActive, shownIndex, explodeOffset, wirePaths,
 } from './module-data.js';
@@ -18,9 +18,6 @@ const label = (item) => (item === '' ? 'blank' : item.startsWith('c:') ? item.sl
 const PLAY_AT = [7, 26, 3, 52, 1];
 const PLAY_SAYS = 'Turning to 7, 26, 3 and 52: each is reached by turning forward, so 3 after 26 goes nearly all the way round.';
 const SPEEDS = { slow: 1.5 * STEP, quick: 14 * STEP }; // radians per second
-
-// The version engraved on the parts: the one the public release starts at.
-const VERSION = 'v1.0';
 
 // Labels: part, text, anchor (module coordinates, moves with the part), and one line on what it does.
 // First the motor end's, the same on every size.
@@ -62,19 +59,6 @@ function unitLabels(n) {
     ['endCap', 'End cap', [8, 34, far + 9.6], `Closes the last module in a row: its pockets go over the lugs.${n === 1 ? '' : ' Its pin holds the far end of the drum in line.'}`],
     ['endCapScrews', 'End cap screws', [15.5, 34, far + 4.5], 'Three M3 × 8 countersunk screws through the end cap into the lugs: two from the top, one from below.'],
   ];
-}
-
-/**
- * The page's look: soft black, as the modules are printed and as the videos show them, matte enough that no
- * face glares as the model turns. The engraved labels are lighter than the plastic, so they can be read.
- */
-function softBlack(unit) {
-  for (const id of ['enclosure', 'cap', 'plate', 'retainer', 'drum', 'flange']) {
-    unit.materials[id].color.set('#26272a');
-    unit.materials[id].roughness = 0.72;
-  }
-  unit.root.traverse((o) => { if (o.material?.name === 'engraving') o.material.color.set('#85888e'); });
-  for (const face of unit.flaps.material.slice(0, 2)) { face.roughness = 0.85; face.envMapIntensity = 0.45; }
 }
 
 const VIEWS = {

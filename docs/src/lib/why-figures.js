@@ -1,31 +1,34 @@
 // The Why page's small figures: see WhyFigure.astro.
+import { MODULE_SIZES } from './module-data.js';
 import { turn } from './night-board.js';
 
-// The widths on show, in columns of 33 mm, each with the words on its flaps. `built` ones exist today.
+// The widths on show, in units, each with the words on its flaps, in pairs that make three rows of seven units.
+// `built` ones are built and tested; the rest are in test.
 export const WIDTHS = [
-  { n: 1, mm: 33, built: true, words: [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'], every: 1 },
-  { n: 2, mm: 66, words: ['24', '25', '26', '27'], every: 2 },
-  { n: 3, mm: 100, words: ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'], every: 3 },
-  { n: 4, mm: 132, words: ['ON TIME', 'LATE', 'SUNNY', 'GOAL'], every: 4 },
-  { n: 6, mm: 200, built: true, words: ['LONDON', 'ARRIVED', 'DINNER', 'THURSDAY'], every: 3 },
+  { n: 1, built: true, words: [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'], every: 1 },
+  { n: 6, words: ['EUROPA LEAGUE', 'KITCHEN', 'HAPPY BIRTHDAY', 'GOOD MORNING'], every: 4 },
+  { n: 2, words: ['24', '25', '26', '27'], every: 2 },
+  { n: 5, words: ['LONDON', 'ARRIVED', 'DINNER', 'THURSDAY'], every: 3 },
+  { n: 3, words: ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'], every: 3 },
+  { n: 4, words: ['ON TIME', 'LATE', 'SUNNY', 'GOAL'], every: 4 },
 ];
-/** How many letters a flap of `n` columns holds at full height. */
-export const fits = (n) => n * 1.75;
+/** How many letters a flap of `n` units holds at full height. */
+export const fits = (n) => (MODULE_SIZES[n - 1].flap / MODULE_SIZES[0].flap) * 1.75;
 
-// Each row lists its modules as [columns, text]. Every layout is made from the same set of modules.
+// Each row lists its modules as [units, text]. Every layout is made from the same set of modules.
 export const LAYOUTS = [
   { name: 'A departures board', rows: [
-    [[2, '09'], [2, '15'], [6, 'LONDON'], [1, '2'], [4, 'ON TIME']],
-    [[2, '09'], [2, '30'], [6, 'OXFORD'], [1, '5'], [4, 'LATE']],
-    [[2, '09'], [2, '48'], [6, 'BATH'], [1, '1'], [4, 'ON TIME']]] },
+    [[2, '09'], [2, '15'], [5, 'LONDON'], [1, '2'], [4, 'ON TIME']],
+    [[2, '09'], [2, '30'], [5, 'OXFORD'], [1, '5'], [4, 'LATE']],
+    [[2, '09'], [2, '48'], [5, 'BATH'], [1, '1'], [4, 'ON TIME']]] },
   { name: 'A scoreboard', rows: [
-    [[6, 'HOME'], [1, '2']],
-    [[6, 'AWAY'], [1, '1']],
-    [[4, 'HALF'], [1, '2'], [2, '67']]] },
+    [[5, 'HOME'], [1, '2']],
+    [[5, 'AWAY'], [1, '1']],
+    [[4, '2ND HALF'], [2, '67']]] },
   { name: 'A family calendar', rows: [
-    [[6, 'THURSDAY'], [2, '24'], [4, 'DEC']],
-    [[2, '7'], [2, 'PM'], [6, 'DINNER'], [2, '']],
-    [[4, 'SUNNY'], [2, '21'], [6, 'NO RAIN']]] },
+    [[5, 'THURSDAY'], [2, '24'], [4, 'DEC']],
+    [[2, '7'], [2, 'PM'], [5, 'DINNER'], [2, '']],
+    [[4, 'SUNNY'], [2, '21'], [5, 'NO RAIN']]] },
 ];
 /** What the controller looks after, each on a flap of its own. */
 export const CONTROLLER = [
@@ -33,9 +36,10 @@ export const CONTROLLER = [
   { name: 'League app', words: ['KICK OFF', 'GOAL', 'HALF TIME', 'FULL TIME'] },
   { name: 'Home Assistant', words: ['DOOR LOCKED', 'LIGHTS OFF', 'WASH DONE'] },
 ];
-const COLUMNS = 15, SET = { 1: 3, 2: 6, 4: 3, 6: 3 };
+export const COLUMNS = 14;
+const SET = { 1: 3, 2: 6, 4: 3, 5: 3 };
 
-/** Where each module of the set goes in a layout, in columns and rows; the spare ones fade out.
+/** Where each module of the set goes in a layout, in units and rows; the spare ones fade out.
  *  @returns {{ x: number, y: number, n: number, text: string, on: boolean }[]} */
 export function place(layout) {
   /** @type {Record<string, any[]>} */
