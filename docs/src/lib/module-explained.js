@@ -90,7 +90,7 @@ const VIEWS = {
  * units). The view, speed, enclosure and slider start as the controls stand. Returns a dispose function.
  */
 export async function mountModule(root) {
-  // ?film hands the viewer to a film: module-film.js, or with ?film=league, build or landing another. The
+  // ?film hands the viewer to a film: module-film.js, or with ?film=league, build, landing or lineup another. The
   // films are made with module-model.js's 33 mm module, so they keep it.
   const film = new URLSearchParams(location.search).get('film');
   const n = film !== null ? 1 : Number(root.dataset.size) || 1, far = UNIT * n, reach = unitReach(n);
@@ -659,7 +659,7 @@ export async function mountModule(root) {
   say(`${explode ? 'Pulled apart' : 'Assembled'}. Drag to turn the model; use the slider or Exploded to pull it apart.`);
   // A film sets every frame itself.
   if (film !== null) {
-    const { startFilm } = await (film === 'league' ? import('./league-film.js') : film === 'build' || film === 'landing' ? import('./build-film.js') : import('./module-film.js'));
+    const { startFilm } = await (film === 'league' ? import('./league-film.js') : film === 'lineup' ? import('./lineup-film.js') : film === 'build' || film === 'landing' ? import('./build-film.js') : import('./module-film.js'));
     controls.enabled = false;
     window.mxFilm = await startFilm({
       THREE, renderer, root, stageEl, camera, key, rim, floor, parts,
