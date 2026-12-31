@@ -1,8 +1,0 @@
-{
-  "title": "La Liga match (2 rows)",
-  "description": "One game on two rows, home and away, using the full board's modules and flaps.",
-  "category": "sports",
-  "status": "future",
-  "parent": "la-liga",
-  "tab": "Match, 2 rows"
-}
