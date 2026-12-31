@@ -166,7 +166,7 @@ class Service {
   NetworkPolicy policy;
   SetupHold setupHold{heldAtBoot || bootHeld, setupResetEnabled, bootButton ? BOOT_HOLD_MS : 10000};
   Provision provision = Provision::idle;
-  uint32_t joinedAt = 0, portalRetryAt = 0, token = 0;
+  uint32_t joinedAt = 0, portalRetryAt = 0, portalUsedAt = 0, token = 0;
   bool joining = false, serving = false, online = false, portalRetryPending = false;
   bool pending = false, rebootOnSave = false, forcedPortal = heldAtBoot;
   bool scanRequested = true, scanning = false;
@@ -234,6 +234,7 @@ bool Service::onPortalInterface() {
 
 void Service::showPortal() {
   if (!onPortalInterface()) return;
+  portalUsedAt = millis();
   String html(FPSTR(PORTAL_HEAD));
   if (provision == Provision::failed) html += F("<p class=note>Could not join or save that network. Check the settings and try again.</p>");
   if (pending) html += F("<p class=note>Trying the network. The controller will restart if the settings are saved.</p>");
@@ -260,6 +261,7 @@ void Service::showPortal() {
 
 void Service::submitPortal() {
   if (!onPortalInterface()) return;
+  portalUsedAt = millis();
 
   const auto ssid = server.arg("ssid");
   const auto password = server.arg("password");
@@ -311,6 +313,7 @@ void Service::portal() {
   dns.start(53, "*", WiFi.softAPIP());
   server.begin();
   serving = true;
+  portalUsedAt = millis();
   scanRequested = true;
 }
 
@@ -451,8 +454,16 @@ void Service::tick() {
   }
   if (online && WiFi.status() != WL_CONNECTED) offline();
   const uint32_t scheduleAt = millis();
+  const bool savedNetwork = active.ssid[0] != 0;
+  // A hotspot opened by hand beside a saved network: closed again once its page has gone unused, and the
+  // saved network is retried from the next tick.
+  if (serving && forcedPortal && !pending && NetworkPolicy::portalIdle(scheduleAt, portalUsedAt, savedNetwork)) {
+    forcedPortal = false;
+    closePortal();
+    policy.reset(scheduleAt);
+  }
   if (!online && !joining && (!portalRetryPending || int32_t(scheduleAt - portalRetryAt) >= 0) &&
-      (forcedPortal || !active.ssid[0] || policy.portalDue(scheduleAt))) portal();
+      NetworkPolicy::portalWanted(forcedPortal, savedNetwork)) portal();
   serviceScan();
   if (!online && !joining && !forcedPortal && active.ssid[0] && policy.retryDue(scheduleAt) && !scanning)
     startJoin(active);
@@ -504,6 +515,7 @@ void Service::run() {
   server.on("/save", HTTP_POST, [this] { submitPortal(); });
   server.on("/scan", HTTP_POST, [this] {
     if (!onPortalInterface()) return;
+    portalUsedAt = millis();
     scanRequested = true;
     redirectPortal();
   });

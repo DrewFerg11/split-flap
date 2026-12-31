@@ -259,9 +259,18 @@ the last four hexadecimal digits of its Wi-Fi MAC address. Open the captive port
 Enter the password, hostname and POSIX time zone, then save. The controller restarts after joining
 and saving the profile. The setup form is available through the hotspot interface.
 
-When a saved network drops, the controller retries with increasing delays. It opens the setup
-hotspot after about a minute offline. To force setup on the S3, hold SETUP / NEXT during power-up and
-release it once the hotspot appears. On controller-rail, SETUP and panel NEXT share a pin. To clear the
+When a saved network drops, the controller keeps retrying it, with up to 16 seconds between tries. It
+does not open the setup hotspot by itself: the hotspot has no password, and anyone who joins it can move
+the controller to another network. The hotspot opens by itself only while no network is saved.
+
+To change the network when the saved one is gone, open the hotspot by hand: on controller-rail hold
+SETUP / NEXT during power-up and release it once the hotspot appears, or hold DO on the panel’s Wi-Fi
+page for 5 seconds; on controller-direct and controller-mini hold BOOT for 5 seconds while it is running.
+The saved network is kept. A hotspot opened this way closes after 10 minutes with nobody using its page,
+and the controller goes back to the saved network. `wifi set` in the console and Improv over USB also
+work with no hotspot.
+
+On controller-rail, SETUP and panel NEXT share a pin. To clear the
 network profile while running, hold DO on the panel’s Reset page for ten seconds or enter
 `wifi forget` in the console. Module settings, app settings and files on LittleFS stay in place.
 

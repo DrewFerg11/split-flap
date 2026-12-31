@@ -72,7 +72,7 @@ IDs are for traceability into the issues.
 | ID | Requirement |
 |---|---|
 | N1 | Credentials in NVS (own namespace), never in the source or logs. |
-| N2 | Setup hotspot `split-flap-XXXX` with a captive portal when there is no saved network, or the saved one can't be joined for ~1 minute; also on SETUP / NEXT held at power-up. On the carrier, hold DO on the Reset page for ~10 s to clear the network profile. A dedicated SETUP input on a build without panel controls can also reset the profile. |
+| N2 | Setup hotspot `split-flap-XXXX` with a captive portal when there is no saved network; also on SETUP / NEXT held at power-up, BOOT held for 5 s, or the panel's Wi-Fi page. A saved network that can't be joined is retried and never opens the hotspot by itself (the hotspot has no password); one opened by hand beside a saved network closes after 10 minutes unused. On the carrier, hold DO on the Reset page for ~10 s to clear the network profile. A dedicated SETUP input on a build without panel controls can also reset the profile. |
 | N3 | **Improv Wi-Fi over serial** so the first setup can be done from the flasher page right after flashing. |
 | N4 | Reconnect with backoff; the display keeps working on its own while offline. |
 | N5 | mDNS hostname `split-flap-XXXX.local` (settable) with an `_http._tcp` service. |
@@ -219,7 +219,7 @@ To be settled in phase 6, before the issue is written.
 | 3 | Decided: auto-install is an option, off by default (U6). |
 | 4 | Decided: module images can be uploaded through the web UI (M11). |
 | 5 | Decided: controllers see only stable releases by default (U10). The first stable release is v1, once the firmware and controller code are stable. |
-| 6 | Decided: setup hotspot after ~1 minute without a joinable network (N2, board design §10). Issue #11 was updated to match. |
+| 6 | Decided: setup hotspot after ~1 minute without a joinable network (N2, board design §10). Issue #11 was updated to match. **Changed 2026-12-31 (#232):** with a saved network the hotspot no longer opens by itself, because it has no password and a dropped network would let anyone in range re-provision the controller. It opens from the SETUP or BOOT button or the panel. |
 
 ## 8. Existing issues to update when this is agreed
 
