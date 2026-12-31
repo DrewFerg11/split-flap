@@ -1,25 +1,27 @@
 ---
 title: Inside a module
-description: A 3D model of one split-flap module, 33 mm or 200 mm, pulled apart, turning its flaps and homing on its hall sensor.
+description: A 3D model of one split-flap module, in six sizes from 1U to 6U, pulled apart, turning its flaps and homing on its hall sensor.
 ---
 
 import ModuleExplained from '../../../components/ModuleExplained.astro';
 import SizePicker from '../../../components/SizePicker.astro';
+import { MODULE_SIZES } from '../../../lib/module-data.js';
 
 Every display is built from the same kind of module: one drum of 52 printed flaps, turned by a small
-geared motor, with its own board on the bus. The 33 mm module shows a digit or a letter; the 200 mm
-one shows a name, with the same motor end and a three-part drum. Drag the model to turn it, right-drag
-(or drag with two fingers) to move it, scroll or pinch over it to zoom, pull it apart with the slider or **Exploded**, hover over or tap a part to see
-what it does, and step the drum.
+geared motor, with its own board on the bus. It comes in six sizes. One unit (1U) is 41 mm of row width,
+and the flaps are 8 mm narrower than the module: the 1U (33 mm flap) shows a digit or a letter, the 5U
+(197 mm flap) a name. They all have the same motor end; the body, the drum and the flaps get longer.
 
-<SizePicker />
+Pick a size. Drag the model to turn it, right-drag (or drag with two fingers) to move it, scroll or pinch
+over it to zoom, pull it apart with the slider or **Exploded**, hover over or tap a part to see what it
+does, and step the drum.
 
-<div data-for-size="33">
-  <ModuleExplained size="33" />
-</div>
-<div data-for-size="200" hidden>
-  <ModuleExplained size="200" />
-</div>
+<SizePicker sizes={MODULE_SIZES} old={{ 33: '1', 200: '5' }} />
+
+<ModuleExplained />
+
+The 1U is built and tested. The 2U to 6U are in test: their design is complete, and the first parts are
+being printed. The 5U replaces an earlier 200 mm module.
 
 <figure class="module-video">
   <a href="https://youtu.be/mLrHYYWpPRA">
@@ -27,8 +29,8 @@ what it does, and step the drum.
       alt="A wall of 27 split-flap modules spelling BUILD ME! between two rainbow stripes" />
   </a>
   <figcaption>
-    [Watch on YouTube](https://youtu.be/mLrHYYWpPRA) (54 s): the 33 mm module taken apart, two modules joined,
-    then a wall of 27.
+    [Watch on YouTube](https://youtu.be/mLrHYYWpPRA) (54 s): the 1U (33 mm) module taken apart, two modules
+    joined, then a wall of 27. It shows an earlier version of the enclosure.
   </figcaption>
 </figure>
 
@@ -41,44 +43,53 @@ what it does, and step the drum.
 The model is built by hand from the module's dimensions: every part is drawn from simple shapes
 (boxes, cylinders and extruded outlines) at its real size and in its real place, with the module
 board's parts placed from its layout. Small details such as fillets, print seams and the screws'
-threads are simplified. The flaps are numbered 1 to 52, as in the build steps (spelled out on the 200 mm
-module), so each can be followed round. The parts below are the
-33 mm module's; the 200 mm one adds a drum-ring between its two drum halves and an end cap, and has no
-wall plate.
+threads are simplified. The flaps are numbered 1 to 52, as in the build steps (spelled out on the 4U
+to 6U), so each can be followed round.
 
-To put one together, follow [Assemble a module](../assemble/): the same model, a step at a time.
+The version engraved on the parts is v1.0, the one they get at the public release. Parts printed before then
+say v0.1 or v0.2: [module versions](https://github.com/DrewFerg11/split-flap/blob/main/hardware/module-versions.md)
+lists the current version of each.
+
+To put one together, follow [Assemble a module](../assemble/): a step at a time. It still shows
+the earlier versions of the 1U (33 mm) and the 200 mm module.
 
 ## The parts
 
+The same for all six sizes unless it says otherwise. Sizes are in mm.
+
+### Printed parts
+
 | Part | What it does | Size |
 |---|---|---|
-| Enclosure | One printed part: the motor wall, the body round the flaps and the board, the window's bezels, and three solid lugs on the far side that plug into the next module's motor-wall pockets, each with a Ø2.5 hole for a tab screw. The motor wall's outer edge steps in 1.1 mm all round so the next module's rim slides over it. The far side is open; the next module, or an end cap at the end of a row, closes it. | 42 wide (49 with the lugs), 74.5 tall, 70 deep (73 with the rails) |
-| Access slot | A slot through the back wall, behind the board's programming pads (J6): reach them to flash the board in place, without taking the module apart. | 18.6 × 5.2 |
-| Drum | Turns on a boss that sticks out of the motor wall, driven by the motor shaft in its far hub. Carries the flaps on 52 pins. | Ø44.1 discs, pins on a Ø41.4 circle |
-| Flaps | Each has the top half of one character on its front and the bottom half of the next on its back; characters are 38 mm tall, centred on the split. On colour flaps the colour stops 3.25 mm short of the free edge, leaving a black band, so a flap that has fallen doesn't show a strip of its colour past the next one. A narrow neck at the hinge lets it turn between the drum's discs. | 32.8 wide, 21 from the hinge to the edge, 0.48 thick |
-| Drum-flange and magnet | The drum's motor-side disc, printed separately and glued on: a key fits it one way only, and marks on both parts line up at the blank flap's pin hole. It carries the other 52 pin holes and one Ø3 × 1 mm magnet, so the drum has one marked point per turn. | magnet on a 13 mm radius |
-| Socket cap | Glued onto the end of the motor boss inside the drum; two keys of different widths fit slots in the boss, so it goes on one way. | Ø18.5 |
-| Hall sensor | An A3144 in a pocket in the motor wall, facing the magnet's path. Its three leads run back to the board in a channel. | TO-92S |
-| N20 motor and encoder | A 12 V gear motor on the drum axis, driving the drum directly. Its magnetic encoder counts the shaft's turns, so the board knows how far the drum has moved between magnet passes. | 12 × 10 gearbox, 24 mm motor and encoder, Ø3 D shaft |
-| Retainer bar | Holds the motor in its slot, sitting in a 2 mm recess in the motor wall. Two thin arms close the motor's wire slot and the hall leads' channel from outside (the wall's rib sits in the gap between them), the strap is cut back over the motor's connector, and a block with rounded edges stands into the leads' channel beside the hall sensor's pocket. | 44 tall, 28 wide |
-| M3 nuts | The retainer bar's two M3 × 6 countersunk screws pass through the wall into two M3 hex nuts, captive in hex traps on the wall's inside face, so they pull the bar tight. | traps 5.7 across the flats, 3.3 deep |
-| Tab screws | Two M3 countersunk screws from the top and one from below go through this module's motor-wall pockets into the next module's lugs, locking the row together. | front M3 × 6, back and bottom M3 × 8 |
-| Module board | Drives the motor, reads the encoder and hall sensor, and talks to the controller over the RS-485 bus. It slides into rails behind the flaps; its 5-pin header reaches through to the next module's board. Both faces are drawn from its KiCad layout: copper, pads, vias and silkscreen. | 32 × 54 × 1.6, 39.6 across the connector ears |
-| Wall plate | Screwed to the wall. Teeth along its two grooves grip the enclosure's rails, each over half the plate's length; slid sideways by half that, the rails sit in the open halves and the enclosure comes straight off. | |
-| Wires | The hall sensor's three leads run back in their channel to a 3-way JST PH plug in the board's J5; the motor's six wires run through the motor slot to a 6-way JST ZH plug in J3. | |
+| Enclosure | The motor wall and the body round the flaps and the board, in one piece. Three tabs on the far side plug into the next module. A slot in the back wall reaches the board's programming pads (J6), to flash it in place. | 74.5 tall, 70 deep (73 with the wall plate's rails) |
+| Drum | Turns on a boss on the motor wall, driven by the motor shaft. 52 holes round each end disc hold the flaps' tabs. One piece on the 1U to 3U; two halves joined by a square plug on the 4U to 6U. | Ø44.1 |
+| Drum-flange | The drum's motor-side disc, glued on; it fits one way only. It holds the magnet. On the 4U to 6U it is part of the drum's motor-side half. | Ø44.1 |
+| Drum-ring | 4U to 6U only. Sits between the drum's halves and holds the middle of the long flaps. | Ø44.6, 1.6 thick |
+| Flaps | 52. Each has the top half of one character or word on its front and the bottom half of the next on its back. | 21 from the hinge to the edge, 0.48 thick; characters 38 tall |
+| Socket cap | Glued onto the end of the motor boss, inside the drum. It fits one way only. | Ø18.5 |
+| Retainer bar | Holds the motor in its slot and the hall sensor in its pocket, and covers their wires. | 44 tall, 34 wide |
+| End cap | Closes the last module in a row. On the 2U to 6U its pin also holds the far end of the drum, so the 1U has its own cap. Between two modules, a small printed support does the pin's job. | 9.6 thick |
+| Wall plate | Screwed to the wall. The enclosure hangs on it by its rails: slide it sideways by half a plate and it comes straight off. The 1U takes one, the 2U to 6U take two. | 41 wide, 74.5 tall |
 
-Per module: 3 × M3 × 8 and 3 × M3 × 6 countersunk screws (the board screw is the third M3 × 8) and 2 M3 hex
-nuts.
+### Bought parts
+
+| Part | What it does | Size |
+|---|---|---|
+| Motor and encoder | A 12 V N20 gear motor that drives the drum directly. Its encoder counts the shaft's turns. | 12 × 10 gearbox, 24 long, Ø3 D shaft |
+| Hall sensor | An A3144 in the motor wall. It switches when the magnet passes, once per turn. | TO-92S |
+| Magnet | Marks one point on the drum. | Ø3 × 1 |
+| Module board | Drives the motor, reads the encoder and the hall sensor, and talks to the controller over the RS-485 bus. On the 1U, its 5-pin header plugs straight into the next module's board. | 32 × 54 |
+| Screws and nuts | 3 tab screws join the module to the one before it, 1 holds the board, and 2 hold the retainer bar, with a nut each. An end cap takes 3 more tab screws. | 4 × M3 × 8, 2 × M3 × 6, all countersunk; 2 × M3 hex nut |
+| Wires | From the hall sensor to J5 on the board, and from the motor to J3. | 3-way JST PH, 6-way JST ZH |
 
 Part sources and the board: [parts shortlist](https://github.com/DrewFerg11/split-flap/blob/main/hardware/parts-shortlist.md),
-[module board](https://github.com/DrewFerg11/split-flap/tree/main/pcb/module-board),
-[screws](https://github.com/DrewFerg11/split-flap/blob/main/hardware/screws-33mm.svg).
+[module board](https://github.com/DrewFerg11/split-flap/tree/main/pcb/module-board).
 
 ## How a flap falls
 
-The drum only turns one way: at the front, the pins move down. The flap at the top of the window
+The drum only turns one way: at the front, the flaps' hinges move down. The flap at the top of the window
 stands against the window's top edge, showing the top half of its character. As the drum turns by one
-flap (1/52 of a turn), that flap's pin passes the front, the flap tips forward and falls, and it hangs
+flap (1/52 of a turn), that flap's hinge passes the front, the flap tips forward and falls, and it hangs
 down. Its back now shows the bottom half of the next character, and the flap behind it stands up with
 the top half. Use **Slow motion** and **Next flap** to watch one fall; hide the enclosure to see the
 whole stack.

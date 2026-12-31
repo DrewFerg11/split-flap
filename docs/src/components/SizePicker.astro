@@ -1,18 +1,29 @@
 ---
 // Picks which module size the page shows: everything marked data-for-size="<size>" is shown for that size
-// and hidden for the others. The choice is kept in the URL (?size=200), so a link opens the right build.
+// and hidden for the others, and a "size-picked" event tells the page's 3D viewer. The choice is kept in the
+// URL (?size=200), so a link opens the right size. `old` are sizes a link may still name: { '200': '5' }.
+// Sizes that come with their lengths show them under the buttons.
 import { SIZES } from '../lib/module-data.js';
 
-const sizes = Object.values(SIZES);
+interface Props { sizes?: { id: string; label: string; flap?: number; row?: number; enclosure?: number }[]; old?: Record<string, string> }
+const { old = {} } = Astro.props;
+const sizes: NonNullable<Props['sizes']> = Astro.props.sizes ?? Object.values(SIZES);
 ---
 
-<div class="size-picker not-content" role="group" aria-label="Module size" data-size-picker>
+<div class="size-picker not-content" role="group" aria-label="Module size" data-size-picker data-old={JSON.stringify(old)}>
   <span class="size-picker-label">Module size</span>
   {sizes.map(({ id, label }, i) => (
     <button type="button" data-pick={id} aria-pressed={i === 0 ? 'true' : 'false'}>{label}</button>
   ))}
 </div>
-<noscript><style>[data-for-size][hidden] { display: block !important; }</style></noscript>
+{sizes.map(({ id, label, flap, row, enclosure }, i) => flap && (
+  <dl class="size-facts not-content" data-for-size={id} hidden={i > 0} aria-label={`${label} lengths`}>
+    <div><dt>Flap</dt><dd>{flap} mm</dd></div>
+    <div><dt>Enclosure</dt><dd>{enclosure} mm <span>with its tabs</span></dd></div>
+    <div><dt>Space in a row</dt><dd>{row} mm</dd></div>
+  </dl>
+))}
+<noscript><style>[data-for-size][hidden] { display: revert !important; }</style></noscript>
 
 <script>
   const picker = document.querySelector<HTMLElement>('[data-size-picker]');
@@ -21,8 +32,10 @@ const sizes = Object.values(SIZES);
     const show = (size: string) => {
       for (const el of document.querySelectorAll<HTMLElement>('[data-for-size]')) el.hidden = el.dataset.forSize !== size;
       for (const b of picker.querySelectorAll<HTMLButtonElement>('[data-pick]')) b.setAttribute('aria-pressed', String(b.dataset.pick === size));
+      document.dispatchEvent(new CustomEvent('size-picked', { detail: size }));
     };
-    const fromUrl = new URLSearchParams(location.search).get('size');
+    const asked = new URLSearchParams(location.search).get('size') || '';
+    const fromUrl = JSON.parse(picker.dataset.old || '{}')[asked] || asked;
     show(fromUrl && sizes.includes(fromUrl) ? fromUrl : sizes[0]);
     picker.addEventListener('click', (event) => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-pick]');
@@ -37,6 +50,11 @@ const sizes = Object.values(SIZES);
 </script>
 
 <style>
+  .size-facts { display: flex; flex-wrap: wrap; gap: 0.6rem 2rem; margin-block: 1rem; }
+  .size-facts[hidden] { display: none; }
+  .size-facts dt { font-size: 0.8rem; color: var(--sl-color-gray-2); }
+  .size-facts dd { margin: 0; font: 600 1.15rem var(--sl-font); color: var(--sl-color-white); }
+  .size-facts span { font-size: 0.8rem; font-weight: 400; color: var(--sl-color-gray-2); }
   .size-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-block: 1rem; }
   .size-picker-label { font-size: 0.85rem; color: var(--sl-color-gray-2); margin-inline-end: 0.3rem; }
   .size-picker button {

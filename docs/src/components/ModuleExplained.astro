@@ -1,11 +1,11 @@
 ---
-interface Props { size?: '33' | '200' }
-const { size = '33' } = Astro.props;
+// The 3D viewer of one module. It shows the size in data-size (1 to 6 units) and changes it when the size
+// picker on the page says so.
 ---
 
-<div class="mx not-content" data-module-explained data-size={size}>
+<div class="mx not-content" data-module-explained data-size="1">
   <div class="mx-stage" data-stage>
-    <canvas aria-label={`A 3D model of one ${size} mm split-flap module. Drag to turn it.`}></canvas>
+    <canvas aria-label="A 3D model of one split-flap module, in the size picked above. Drag to turn it."></canvas>
     <svg class="mx-leaders" data-leaders aria-hidden="true"></svg>
     <div class="mx-labels" data-labels aria-hidden="true"></div>
     <p class="mx-loading" data-loading>Loading the 3D model…</p>
@@ -20,12 +20,10 @@ const { size = '33' } = Astro.props;
         <button type="button" data-view="far" aria-pressed="false">Far side</button>
         <button type="button" data-view="exploded" aria-pressed="false">Exploded</button>
       </span>
-      {size === '33' && (
-        <span class="mx-group" role="group" aria-label="Modules">
-          <button type="button" data-modules="1" aria-pressed="true">One module</button>
-          <button type="button" data-modules="2" aria-pressed="false">Two modules</button>
-        </span>
-      )}
+      <span class="mx-group" role="group" aria-label="Modules" data-only-size="1">
+        <button type="button" data-modules="1" aria-pressed="true">One module</button>
+        <button type="button" data-modules="2" aria-pressed="false">Two modules</button>
+      </span>
     </div>
     <label class="mx-slider">
       <span>Assembled</span>
@@ -55,16 +53,39 @@ const { size = '33' } = Astro.props;
 <script>
   // Load three.js and build the model only when the viewer is about to scroll into view.
   for (const root of document.querySelectorAll<HTMLElement>('[data-module-explained]')) {
+    const loading = root.querySelector<HTMLElement>('[data-loading]');
+    const show = (size: string) => {
+      root.dataset.size = size;
+      for (const el of root.querySelectorAll<HTMLElement>('[data-only-size]')) el.hidden = el.dataset.onlySize !== size;
+    };
+    // One model at a time: a new size waits for the one before it, then takes its place.
+    let started = false, current = Promise.resolve(), dispose: (() => void) | undefined;
     const start = () => {
-      import('../lib/module-explained.js')
-        .then(({ mountModule }) => mountModule(root))
-        .catch((error) => {
+      started = true;
+      current = current.then(async () => {
+        const size = root.dataset.size;
+        if (dispose && root.dataset.shown === size) return; // picked again, or another pick came first
+        if (loading) loading.hidden = false;
+        try {
+          dispose?.();
+          dispose = undefined;
+          const { mountModule } = await import('../lib/module-explained.js');
+          dispose = await mountModule(root);
+          root.dataset.shown = size;
+        } catch (error) {
           const fallback = root.querySelector<HTMLElement>('[data-fallback]');
           if (fallback) fallback.hidden = false;
           console.error(error);
-        })
-        .finally(() => root.querySelector<HTMLElement>('[data-loading]')?.remove());
+        }
+        if (loading) loading.hidden = true;
+      });
     };
+    document.addEventListener('size-picked', (event) => {
+      show((event as CustomEvent<string>).detail);
+      if (started) start();
+    });
+    const picked = document.querySelector<HTMLElement>('[data-size-picker] [aria-pressed="true"]')?.dataset.pick;
+    if (picked) show(picked);
     const near = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) { near.disconnect(); start(); }
     }, { rootMargin: '300px' });
@@ -112,7 +133,7 @@ const { size = '33' } = Astro.props;
   }
   .mx-labels :global(.mx-label.mx-focus) { background: var(--sl-color-accent-low); border-color: var(--sl-color-accent); }
   .mx-loading, .mx-fallback { position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; text-align: center; margin: 0; color: var(--sl-color-gray-2); }
-  .mx-fallback[hidden] { display: none; }
+  .mx-loading[hidden], .mx-fallback[hidden], .mx-group[hidden] { display: none; }
   .mx-controls { display: grid; gap: 0.6rem; padding: 0.8rem 1rem 1rem; border-top: 1px solid var(--sl-color-hairline-light); }
   .mx-controls p { margin: 0; }
   .mx-slider { display: flex; align-items: center; gap: 0.6rem; font-size: 0.8rem; color: var(--sl-color-gray-2); }

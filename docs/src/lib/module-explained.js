@@ -1,59 +1,81 @@
-// "Inside a module": one 33 mm module in 3D, assembled or pulled apart, turning its drum forward one
-// flap at a time and homing on its hall sensor. The parts are built in module-model.js from the
-// design's dimensions; the numbers and the kinematics are in module-data.js.
+// "Inside a module": one module in 3D, 1U to 6U, assembled or pulled apart, turning its drum forward one
+// flap at a time and homing on its hall sensor. The modules are built in module-units.js from the design's
+// dimensions, with the parts in module-model.js; the numbers and the kinematics are in module-data.js.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { buildModule, pocketLinings, wireGeometry, showFaces, restingFaces, inEnclosureColour } from './module-model.js';
+import { buildUnit, unitPocketLinings } from './module-units.js';
 import {
-  FLAPS, STEP, CPR, AFTER_HALL, PIN_R, REST, HALL_EDGE, EXPLODES, WIDE, GUIDE_FACES, PITCH, JOIN_GAP, TAB_OUT, JOIN, stage, flapDirection, hallActive, shownIndex, explodeOffset, wirePaths,
+  FLAPS, STEP, CPR, AFTER_HALL, PIN_R, REST, HALL_EDGE, EXPLODE as FILM_EXPLODE, UNIT, unitExplode, unitReach, unitFaces, PITCH, JOIN_GAP, TAB_OUT, JOIN, stage, flapDirection, hallActive, shownIndex, explodeOffset, wirePaths,
 } from './module-data.js';
 
 const tau = 2 * Math.PI;
 const wrap = (a) => ((a % tau) + tau) % tau;
 const label = (item) => (item === '' ? 'blank' : item.startsWith('c:') ? item.slice(2) : item);
-// The flaps are numbered 1 to 52 as in the build steps (spelled out on the 200 mm module); Play turns to a
+// The flaps are numbered 1 to 52 as in the build steps (spelled out on the 4U to 6U); Play turns to a
 // few of them, each reached by turning forward.
 const PLAY_AT = [7, 26, 3, 52, 1];
 const PLAY_SAYS = 'Turning to 7, 26, 3 and 52: each is reached by turning forward, so 3 after 26 goes nearly all the way round.';
 const SPEEDS = { slow: 1.5 * STEP, quick: 14 * STEP }; // radians per second
 
+// The version engraved on the parts: the one the public release starts at.
+const VERSION = 'v1.0';
+
 // Labels: part, text, anchor (module coordinates, moves with the part), and one line on what it does.
+// First the motor end's, the same on every size.
 const LABELS = [
-  ['enclosure', 'Enclosure', [8, 34, 30], 'One printed part: the motor wall, the body round the flaps and the board, and three lugs that plug into the next module.'],
-  ['rotor', 'Drum', [0, -21, 40.7], 'Turns on the motor boss, driven by the motor shaft in its far hub; carries the flaps on 52 pins.'],
-  ['flaps', '52 flaps', [21.5, 12, 30],'Each 0.48 mm flap shows the top half of one character on its front and the bottom half of the next on its back.'],
-  ['drumFlange', 'Drum-flange and magnet', [0, 22, 8], 'Glued to the drum’s motor-side end (a key fits it one way only): the other 52 pin holes, a mark lined up with the drum’s, and a Ø3 × 1 mm magnet that marks one point per turn.'],
   ['cap', 'Socket cap', [0, 9.3, 32], 'Glued onto the end of the motor boss inside the drum; two keys fit it one way.'],
   ['hall', 'Hall sensor', [-1.4, -14.9, 5.4], 'A3144 in a pocket in the motor wall. It switches as the magnet passes; its leads run back in a channel.'],
   ['motor', 'N20 motor and encoder', [0, 6, 14], '12 V gear motor on the drum axis, driving it directly. The magnetic encoder on its back shaft counts its turns.'],
-  ['retainer', 'Retainer bar', [-9.5, 16.2, 1], 'Holds the motor in its slot. Its two arms close the motor’s wire slot and the hall leads’ channel from outside, and a block on its inside stands in the channel beside the hall sensor, keeping the leads in place.'],
+  ['retainer', 'Retainer bar', [-9.5, 16.2, 1], 'Holds the motor in its slot. Its two arms close the motor’s wire slot and the hall leads’ channel from outside, a block on its inside stands in the leads’ channel, and a pad on the block holds the hall sensor in its pocket.'],
   ['retainerScrews', 'M3 screws', [-9.52, -23.73, 0.24], 'Two M3 × 6 countersunk screws through the retainer bar and the wall into the nuts on the inside.'],
   ['nuts', 'M3 nuts', [-9.52, 15.1, 5.9], 'Two M3 hex nuts, captive in hex traps on the inside face of the motor wall, so the retainer bar’s screws pull it tight.'],
-  ['tabScrews', 'Tab screws', [-41.95, 34.05, 4.5], 'Three M3 countersunk screws, two from the top and one from below, go through this module’s motor-wall pockets into the next module’s lugs.'],
+  ['tabScrews', 'Tab screws', [-41.45, 34, 4.5], 'Three M3 × 8 countersunk screws, two from the top and one from below, go through this module’s motor-wall pockets into the lugs of the module before it.'],
   ['wires', 'Wires', [-30, -27, 12], 'The hall sensor’s three leads run back in their channel to a JST PH plug in J5; the motor’s six wires run through the motor slot to a JST ZH plug in J3.'],
   ['board', 'Module board', [-42, 12, 17], 'PY32F003 microcontroller, DRV8870 motor driver and RS-485 transceiver on a 32 × 54 mm board, drawn from its KiCad layout front and back. Its 5-pin header plugs into the next module’s board.'],
   ['slot', 'Access slot', [-47.9, -7.07, 31.37], 'Access slot: reach the programming header (J6) to flash the board in place, without taking the module apart.'],
   ['boardScrew', 'Board screw', [-48, 18.6, 17.6], 'One M3 screw through the back wall holds the board in its rails.'],
-  ['plate', 'Wall plate', [-53.8, -30, 20], 'Screwed to the wall. Teeth along its two grooves grip the enclosure’s rails, each over half the plate’s length; slid sideways by half that, the rails sit in the open halves and the enclosure comes straight off.'],
 ];
 
-// The 200 mm module's own labels: its drum is three parts, the flaps are 200 wide, and an end cap closes
-// the far end. It has no wall plate.
-const WIDE_LABELS = (() => {
-  const only33 = ['plate', 'drumFlange', 'rotor', 'flaps'];
+/** All the labels of a module of n units. */
+function unitLabels(n) {
+  const far = UNIT * n, flap = far - 8, middle = n === 1 ? 30 : far / 2, ringed = n >= 4;
+  const enclosure = n === 1
+    ? 'One printed part: the motor wall, the body round the flaps and the board, and three lugs that plug into the next module.'
+    : `One printed part, ${far + 8} mm long with its lugs: the same motor wall and board bay as the 1U, a longer body with an opening in the back wall, and three lugs that plug into the next module.`;
+  const drum = n === 1 ? 'Turns on the motor boss, driven by the motor shaft in its hub; the holes round its end disc hold the flaps’ tabs.'
+    : 'One piece: turns on the motor boss, driven by the motor shaft in its hub. Its far end is hollow, so the end cap’s pin can hold it in line.';
   return [
-    ...LABELS.filter(([id]) => !only33.includes(id)).map((l) => (l[0] === 'enclosure'
-      ? ['enclosure', 'Enclosure', [8, 34, 108], 'One printed part: the 33 mm module’s motor wall and board bay, a hollow middle with a window in the back wall, and the far end with its lugs, 216 long.']
-      : l)),
-    ['rotor', 'Drum-far', [0, -21, WIDE.farDisc[1]], 'The far half of the drum: its keyed square spigot goes through the drum-ring into drum-near’s socket, and the far disc carries the other 52 pin holes.'],
-    ['flaps', '52 flaps', [21.5, 12, 108], 'Each 200 mm flap has a tab at each end and a knuckle at the middle that snaps into the drum-ring; the front shows the top half of one word, the back the bottom half of the next.'],
-    ['drumRing', 'Drum-ring', [0, 22.3, WIDE.ring.z1], 'Sits on drum-far’s spigot between the halves; a slot for each flap’s knuckle holds the flaps’ middles.'],
-    ['drumFlange', 'Drum-near and magnet', [0, 22, 8], 'The motor-side half of the drum: its disc has 52 pin holes, a mark and the Ø3 × 1 mm magnet; the motor shaft drives its D-bore hub.'],
-    ['endCap', 'End cap', [8, 34, WIDE.endCap.z1], 'Closes the far end: its pockets go over the lugs, its peg into drum-far’s hub, holding the drum’s far end in line.'],
-    ['endCapScrews', 'Tab screws', [17, 34.05, 212.5], 'Three M3 countersunk screws through the end cap into the lugs: two from the top, one from below.'],
+    ['enclosure', 'Enclosure', [8, 34, middle], enclosure],
+    ['flaps', '52 flaps', [21.5, 12, middle], `Each ${flap} mm flap is 0.48 mm thick, with the top half of one ${n < 4 ? 'character' : 'word'} on its front and the bottom half of the next on its back.${ringed ? ' A knuckle at the middle snaps into the drum-ring.' : ''}`],
+    ...(ringed ? [
+      ['rotor', 'Drum-far', [0, -21, far - 0.3], 'The far half of the drum: its keyed square plug goes through the drum-ring into drum-near, and its far disc carries the other 52 pin holes. Its end is hollow, so the end cap’s pin can hold it in line.'],
+      ['drumRing', 'Drum-ring', [0, 22.3, far / 2 + 4.2], 'Sits between the drum’s halves; a slot for each flap’s knuckle holds the flaps’ middles.'],
+      ['drumFlange', 'Drum-near and magnet', [0, 22, 8], 'The motor-side half of the drum: its disc has 52 pin holes, a mark and the Ø3 × 1 mm magnet that marks one point per turn; the motor shaft drives its hub.'],
+    ] : [
+      ['rotor', 'Drum', [0, -21, far - 0.3], drum],
+      ['drumFlange', 'Drum-flange and magnet', [0, 22, 8], 'Glued to the drum’s motor-side end (a key fits it one way only): the other 52 pin holes, a mark lined up with the drum’s, and a Ø3 × 1 mm magnet that marks one point per turn.'],
+    ]),
+    ...LABELS,
+    ['plate', n === 1 ? 'Wall plate' : 'Wall plates', [-53.8, 30, 20], `${n === 1 ? 'Screwed to the wall.' : 'Two, one at each end, screwed to the wall.'} Teeth along the plate’s two grooves grip the enclosure’s rails, each over half its length; slid sideways by half that, the rails sit in the open halves and the enclosure comes straight off.`],
+    ['endCap', 'End cap', [8, 34, far + 9.6], `Closes the last module in a row: its pockets go over the lugs.${n === 1 ? '' : ' Its pin holds the far end of the drum in line.'}`],
+    ['endCapScrews', 'End cap screws', [15.5, 34, far + 4.5], 'Three M3 × 8 countersunk screws through the end cap into the lugs: two from the top, one from below.'],
   ];
-})();
+}
+
+/**
+ * The page's look: soft black, as the modules are printed and as the videos show them, matte enough that no
+ * face glares as the model turns. The engraved labels are lighter than the plastic, so they can be read.
+ */
+function softBlack(unit) {
+  for (const id of ['enclosure', 'cap', 'plate', 'retainer', 'drum', 'flange']) {
+    unit.materials[id].color.set('#26272a');
+    unit.materials[id].roughness = 0.72;
+  }
+  unit.root.traverse((o) => { if (o.material?.name === 'engraving') o.material.color.set('#85888e'); });
+  for (const face of unit.flaps.material.slice(0, 2)) { face.roughness = 0.85; face.envMapIntensity = 0.45; }
+}
 
 const VIEWS = {
   threequarter: { dir: [-0.62, 0.42, 0.66], explode: null },
@@ -63,12 +85,25 @@ const VIEWS = {
   exploded: { dir: [-0.3, 0.42, 0.86], explode: 1 },
 };
 
-/** Mount the viewer in `root` (markup in ModuleExplained.astro). Returns a dispose function. */
+/**
+ * Mount the viewer in `root` (markup in ModuleExplained.astro), showing the size in its data-size (1 to 6
+ * units). The view, speed, enclosure and slider start as the controls stand. Returns a dispose function.
+ */
 export async function mountModule(root) {
-  const size = root.dataset.size || '33', wide = size !== '33';
-  const EXPLODE = EXPLODES[size];
-  const ITEMS = GUIDE_FACES[size], PLAY = PLAY_AT.map((n) => ITEMS[n - 1]);
-  const SHOWN_LABELS = wide ? WIDE_LABELS : LABELS;
+  // ?film hands the viewer to a film: module-film.js, or with ?film=league, build or landing another. The
+  // films are made with module-model.js's 33 mm module, so they keep it.
+  const film = new URLSearchParams(location.search).get('film');
+  const n = film !== null ? 1 : Number(root.dataset.size) || 1, far = UNIT * n, reach = unitReach(n);
+  const EXPLODE = film !== null ? FILM_EXPLODE : unitExplode(n);
+  const ITEMS = unitFaces(n), PLAY = PLAY_AT.map((k) => ITEMS[k - 1]);
+  const SHOWN_LABELS = unitLabels(n);
+  const makeOne = async () => {
+    if (film !== null) return buildModule({ faces: ITEMS });
+    const unit = await buildUnit(n, { faces: ITEMS, version: VERSION, complete: true, atlas: 4096 });
+    softBlack(unit);
+    unit.root.matrix.setPosition(far / 2, 3, 13); // centred on the origin along the axis
+    return unit;
+  };
   const stageEl = root.querySelector('[data-stage]');
   const canvas = root.querySelector('canvas');
   const labelLayer = root.querySelector('[data-labels]');
@@ -101,31 +136,30 @@ export async function mountModule(root) {
   key.position.set(-90, 170, 120);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
-  const reach = wide ? 340 : 170; // the 200 mm module is long, and pulls apart further
-  key.shadow.camera.left = -reach; key.shadow.camera.right = reach;
-  key.shadow.camera.top = reach; key.shadow.camera.bottom = -reach;
-  key.shadow.camera.near = 10; key.shadow.camera.far = 430 + reach;
+  const span = 130 + far; // half of what it covers pulled apart
+  key.shadow.camera.left = -span; key.shadow.camera.right = span;
+  key.shadow.camera.top = span; key.shadow.camera.bottom = -span;
+  key.shadow.camera.near = 10; key.shadow.camera.far = 430 + span;
   key.shadow.bias = -0.0004;
   key.shadow.normalBias = 0.4;
   key.shadow.radius = 5;
   scene.add(key);
-  const rim = new THREE.DirectionalLight('#dfe8ff', 0.7);
+  const rim = film !== null ? new THREE.DirectionalLight('#dfe8ff', 0.7) : new THREE.DirectionalLight('#ffffff', 0.9);
   rim.position.set(140, 60, -120);
   scene.add(rim);
 
-  const model = await buildModule({ size, faces: ITEMS });
+  const model = await makeOne();
   scene.add(model.root);
   const { parts, spin, materials } = model;
   inEnclosureColour(materials);
-  if (wide) parts.plate.visible = false; // the 200 mm module has no wall plate
-  // Pulled apart, the drum (drum-far on the 200 mm) leaves its flaps: it moves in its own group in the rotor.
+  // Pulled apart, the drum (drum-far on the 4U to 6U) leaves its flaps: it moves in its own group in the rotor.
   const drum = new THREE.Group();
   parts.rotor.add(drum); drum.add(spin);
   const placed = (id) => (id === 'drum' ? drum : parts[id]);
 
   // A soft shadow on an invisible floor under the module.
   const floorMat = new THREE.ShadowMaterial({ opacity: 0.35, depthWrite: false });
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), floorMat);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), floorMat);
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -37.6;
   floor.receiveShadow = true;
@@ -197,9 +231,10 @@ export async function mountModule(root) {
     return { el, line, dot };
   });
 
-  let alpha = 0, goal = 0, speed = 'slow', explode = 0, dirty = true;
+  const chosen = (name) => root.querySelector(`[data-${name}][aria-pressed="true"]`)?.dataset[name];
+  let alpha = 0, goal = 0, speed = chosen('speed') || 'slow', explode = film === null ? Number(explodeInput.value) : 0, dirty = true;
   let playing = false, playIndex = 0, dwell = 0, homing = null;
-  let enclosureMode = 'solid', hovered = null, selected = null;
+  let enclosureMode = chosen('enclosure') || 'solid', hovered = null, selected = null;
   let fly = null; // camera transition
   // Two modules: the next one in the row joins this one's far side; the slider then joins them.
   let pair = false, join = 1, joining = false, next = null, nextLoading = null, joinGap = JOIN_GAP;
@@ -215,11 +250,11 @@ export async function mountModule(root) {
   function fitDistance() {
     const aspect = camera.aspect || 4 / 3;
     const e = explode * explode * (3 - 2 * explode);
-    // Assembled, the 33 mm module is about 100 across (the 200 mm one 250 long); pulled apart, the parts
-    // span about 300 along the axis (700 on the 200, its drum lifted above the flaps) but less up and down.
-    // Two modules leave room for the next one to slide on from JOIN_GAP away.
-    const width = pair ? 112 + PITCH + JOIN_GAP : wide ? 250 + 560 * e : 112 + 250 * e;
-    const height = pair ? 118 : wide ? 120 + 130 * e : 112 + 104 * e;
+    // Assembled, the 1U is about 100 across and the 6U 290 long. Pulled apart, the parts reach from the
+    // retainer's screws, 110 out on the motor side, to the end cap, and from the bottom tab screw to the
+    // wall plates. Two modules leave room for the next one to slide on from JOIN_GAP away.
+    const width = pair ? 112 + PITCH + JOIN_GAP : film !== null ? 112 + 250 * e : 128 + 0.95 * (far - UNIT) + e * (far * 0.05 + 1.15 * reach.cap + 60);
+    const height = pair ? 118 : film !== null ? 112 + 104 * e : 128 + 118 * e;
     const vFov = THREE.MathUtils.degToRad(camera.fov);
     const fitH = height / 2 / Math.tan(vFov / 2);
     const fitW = width / 2 / (Math.tan(vFov / 2) * aspect);
@@ -228,7 +263,9 @@ export async function mountModule(root) {
   // The model's centre drifts as parts move apart (the drum goes further than the motor), so aim between.
   const centre = () => {
     if (pair) return new THREE.Vector3(-(PITCH + JOIN_GAP) / 2, 0, 0);
-    const e = explode * explode * (3 - 2 * explode); return new THREE.Vector3((wide ? -120 : -20) * e, (wide ? 25 : 2) * e, -6 * e); };
+    const e = explode * explode * (3 - 2 * explode);
+    return new THREE.Vector3((film !== null ? -20 : 40 - 0.58 * reach.cap) * e, (film !== null ? 2 : 27) * e, -6 * e);
+  };
 
   function setView(name, animate = !reduced.matches) {
     const view = VIEWS[name];
@@ -263,7 +300,7 @@ export async function mountModule(root) {
 
   // The next module in the row: the same model again. Its enclosure gets its own materials for See-through.
   async function loadNext() {
-    const b = await buildModule({ size, faces: ITEMS });
+    const b = await makeOne();
     inEnclosureColour(b.materials);
     // Its wall plate's key (z -1.9 to 1.1) sits in this plate's far-end notch (z 38.9 to 42), so the plates lock.
     b.enclosureMaterials = [];
@@ -273,7 +310,7 @@ export async function mountModule(root) {
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
     });
     b.joint = glow(named(b.parts.board, 'J1'), PINS);
-    const pockets = new THREE.Mesh(pocketLinings(), materials.enclosure);
+    const pockets = new THREE.Mesh(film !== null ? pocketLinings() : unitPocketLinings(), materials.enclosure);
     pockets.name = 'pockets';
     b.parts.enclosure.add(pockets);
     // Double-sided, so the pocket's walls light inside it, not only its rim.
@@ -344,6 +381,8 @@ export async function mountModule(root) {
     for (const mat of partMaterials.enclosure) clear(mat);
     parts.enclosure.traverse((o) => { if (o.isMesh) o.castShadow = !see; });
     for (const { o, plain, lit } of joint) o.material = pair && jointLit ? lit : plain;
+    // A row's end cap closes its last module, so it is off while two are shown.
+    for (const id of ['endCap', 'endCapScrews', 'endCapScrewBottom']) for (const mdl of [model, next]) if (mdl?.parts[id]) mdl.parts[id].visible = !pair;
     if (next) {
       // The next module, PITCH along the axis (to the left), slides on and then gets its tab screws.
       next.holder.visible = pair;
@@ -602,7 +641,7 @@ export async function mountModule(root) {
     camera.position.copy(controls.target).addScaledVector(dir, fitDistance());
     say(explode === 0 ? 'Assembled. Drag to turn the model.'
       : explode === 1 ? 'Exploded: every part pulled apart along the way it goes in. Hover over or tap a part to see what it does.'
-        : 'Pulling apart, outside in: wall plate, screws, retainer, motor, board, then the drum and its flaps.');
+        : 'Pulling apart, outside in: screws, wall plate, end cap, retainer, motor, board, then the drum and its flaps.');
     dirty = true;
   };
   explodeInput.addEventListener('input', onExplode);
@@ -614,14 +653,12 @@ export async function mountModule(root) {
 
   theme();
   resize();
-  setView('threequarter', false);
+  setView(chosen('view') || 'threequarter', false);
   updateReadout();
   describe(null);
-  say('Assembled. Drag to turn the model; use the slider or Exploded to pull it apart.');
-  // ?film hands the 33 mm viewer to the film (module-film.js), which sets every frame itself; ?film=league
-  // to the league board's film (league-film.js).
-  const film = new URLSearchParams(location.search).get('film');
-  if (!wide && film !== null) {
+  say(`${explode ? 'Pulled apart' : 'Assembled'}. Drag to turn the model; use the slider or Exploded to pull it apart.`);
+  // A film sets every frame itself.
+  if (film !== null) {
     const { startFilm } = await (film === 'league' ? import('./league-film.js') : film === 'build' || film === 'landing' ? import('./build-film.js') : import('./module-film.js'));
     controls.enabled = false;
     window.mxFilm = await startFilm({
@@ -636,7 +673,7 @@ export async function mountModule(root) {
       },
       loadNext: async () => (next = await (nextLoading ||= loadNext())),
       // A module with the real character drum (blank, A–Z, 0–9, signs, colours), for the film's finale.
-      makeModule: async (options = { size }) => { const c = await buildModule(options); inEnclosureColour(c.materials); return c; },
+      makeModule: async (options = {}) => { const c = await buildModule(options); inEnclosureColour(c.materials); return c; },
       model, scene, pose: poseDrum,
       place: layout,
       draw: () => renderer.render(scene, camera),
@@ -646,6 +683,9 @@ export async function mountModule(root) {
 
   return () => {
     cancelAnimationFrame(frame);
+    // Leave the controls as the next size starts: one module, not playing.
+    stopPlay();
+    if (pair) setPair(false);
     onResize.disconnect();
     onView.disconnect();
     themeWatch.disconnect();
@@ -660,5 +700,9 @@ export async function mountModule(root) {
     envMap.dispose();
     pmrem.dispose();
     renderer.dispose();
+    renderer.forceContextLoss(); // frees the model and its textures; a canvas can't have a second context
+    canvas.replaceWith(canvas.cloneNode());
+    labelLayer.replaceChildren();
+    leaders.replaceChildren();
   };
 }
