@@ -1,0 +1,8 @@
+{
+  "title": "NFL game (3 rows)",
+  "description": "One game on a status row plus away and home rows, using the full board's modules and flaps.",
+  "category": "sports",
+  "status": "future",
+  "parent": "nfl",
+  "tab": "Game, 3 rows"
+}

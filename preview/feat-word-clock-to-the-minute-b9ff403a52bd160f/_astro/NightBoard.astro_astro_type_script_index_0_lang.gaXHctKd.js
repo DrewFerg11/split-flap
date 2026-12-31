@@ -1,0 +1,1 @@
+import{t as e}from"./night-board.me2pNPHB.js";for(let t of document.querySelectorAll(`[data-night-board]`))e(t);
