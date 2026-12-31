@@ -73,7 +73,8 @@ them and builds every board env on each PR (`.github/workflows/firmware.yml`).
 
 `src/node.cpp` reaches the chip only through [`include/hw.h`](include/hw.h) (time, LED, ENUM pins, encoder, hall
 sensor, motor PWM, current ADC, chip identity) and the bus UART in `src/usart.h`. `src/hw_stm32.cpp` implements
-the seam for the STM32G031 with the register sequences that used to sit in `node.cpp`; the unit tests implement it
+the seam for the STM32G031 with the register sequences that used to sit in `node.cpp`, and starts the same ~0.5 s
+watchdog as the PY32 (fed after every `loop()`; not yet run on a board); the unit tests implement it
 with the fake, and a host-side simulation can implement it against a model of the motor. `src/py32/` is the
 PY32F003 implementation (module board v0.3): register-level, no HAL, with its own startup, 24 MHz clock setup and
 a ~0.5 s watchdog; Puya's device header is in `py32/` (BSD-3-Clause, unmodified). Its 16-bit encoder timer is
