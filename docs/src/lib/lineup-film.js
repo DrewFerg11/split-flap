@@ -275,6 +275,7 @@ export async function startFilm(rig) {
   for (const n of UNITS) {
     const unit = first[n] = await buildUnit(n, { faces: WORDS[n], materials });
     for (const m of unit.flaps.material.slice(0, 2)) { deepen(m); m.roughness = 0.85; m.envMapIntensity = 0.45; }
+    // add() moves these parts out of unit.root, so copy() finds only the rest there.
     const shell = new THREE.Group();
     shell.add(...SHELL.map((id) => unit.parts[id]));
     shellOf[n] = joined(shell);
@@ -328,7 +329,7 @@ export async function startFilm(rig) {
     root.matrixAutoUpdate = false;
     const shell = meshes(shellOf[n]);
     root.add(shell);
-    const part = {};
+    const part = {}; // everything but the SHELL parts, which are the merged shell above
     for (const o of from) if (whole || !INSIDE.includes(o.name)) { part[o.name] = o.clone(); root.add(part[o.name]); }
     const flaps = part.rotor.children.find((o) => o.isInstancedMesh);
     flaps.geometry = flaps.geometry.clone();
