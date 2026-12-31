@@ -204,8 +204,9 @@ static Ping moduleIdentity() {
   update::Image image{};
   update::parseImage(reinterpret_cast<const uint8_t *>(moduleBoot::METADATA),
                      update::HEADER_BYTES, image);
-  return { FW_VERSION, { uid[0], uid[1], uid[2] }, image.version, moduleBoot::VERSION, hw::deviceId(),
-           moduleBoot::REVISION };
+  // The bootloader's version comes from the bootloader that is on this board, not from this build.
+  return { FW_VERSION, { uid[0], uid[1], uid[2] }, image.version,
+           update::bootloaderVersionFrom(moduleBoot::mailbox()[0]), hw::deviceId(), moduleBoot::REVISION };
 #else
   return { FW_VERSION, { uid[0], uid[1], uid[2] }, 0, 0, hw::deviceId(), 0 };
 #endif

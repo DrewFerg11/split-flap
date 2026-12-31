@@ -130,21 +130,24 @@ bool eraseRange(uint32_t start, uint32_t end) {
 }
 
 struct FlashPort {
-  uint32_t installed = 0;
+  SlotVersions versions;
   bool reset = false;
   uint32_t capacity() const { return CAPACITY; }
   uint16_t chip() const { return hw::deviceId(); }
   uint16_t revision() const { return REVISION; }
-  uint32_t installedVersion() const { return installed; }
+  uint32_t installedVersion() const { return versions.floor; }
   bool clear() {
     if (!eraseAt(METADATA, false)) return false;
-    installed = 0;
+    versions.erased();
     return eraseRange(APPLICATION, METADATA);
   }
   bool prepare(const Image &) {
     // Invalidate the slot only: every chunk erases and rewrites its own page, so the old application's pages
     // need no erase here, and bytes past the new image's size are outside its CRC. Keeps BEGIN quick.
-    return eraseAt(METADATA, false);
+    // The last installed version stays as the downgrade floor; Ping reports none from here on.
+    if (!eraseAt(METADATA, false)) return false;
+    versions.replacing();
+    return true;
   }
   bool store(uint32_t offset, const uint8_t *bytes, size_t length) {
     // Chunks are 64-byte aligned, so a chunk never crosses a 128-byte page.
@@ -180,7 +183,7 @@ void reply(uint8_t command, const void *payload, uint8_t length) {
 }
 
 Ping identity() {
-  return {FW_VERSION, {uid[0], uid[1], uid[2]}, flash.installed, VERSION, flash.chip(), REVISION};
+  return {FW_VERSION, {uid[0], uid[1], uid[2]}, flash.versions.shown, VERSION, flash.chip(), REVISION};
 }
 
 void handle(const Frame &request) {
@@ -209,6 +212,12 @@ void handle(const Frame &request) {
   } else if (address && request.addr == address && request.cmd == C_UPDATE_ENTER) {
     const ReplyMsg outcome{0, request.len ? Result::invalid : Result::ok};
     reply(request.cmd, &outcome, sizeof outcome);
+  } else if (address && request.addr == address && request.cmd == C_UPDATE_EXIT) {
+    // Back to the application the slot still holds (a refused update, a lost reply). With none, stay.
+    const bool leave = !request.len && flash.versions.shown;
+    const ReplyMsg outcome{0, leave ? Result::ok : Result::invalid};
+    reply(request.cmd, &outcome, sizeof outcome);
+    if (leave) hw::systemReset();
   } else if (address && request.addr == address && request.cmd == C_UPDATE_ERASE) {
     Result result = Result::invalid;
     if (!request.len) {
@@ -236,10 +245,15 @@ void setup() {
   const bool requested = mailbox()[0] == REQUEST;
   const uint32_t placement = mailbox()[1];
   mailbox()[0] = 0;
+  bus_init(BAUD);
+  // The reset window (module_update_dispatch.h): the way back in when the application can't be asked.
+  const bool held = !requested && heldAtReset(parser, bus_read, hw::millis);
   Image image{};
   if (applicationImage(flash.chip(), image)) {
-    flash.installed = image.version;
-    if (!requested) {
+    flash.versions.booted(image.version);
+    if (!requested && !held) {
+      RCC->APBRSTR1 |= RCC_APBRSTR1_USART2RST;    // the application sets the bus UART up from reset values
+      RCC->APBRSTR1 &= ~RCC_APBRSTR1_USART2RST;
       __disable_irq();
       SysTick->CTRL = 0;
       SCB->ICSR = SCB_ICSR_PENDSTCLR_Msk | SCB_ICSR_PENDSVCLR_Msk;
@@ -248,6 +262,7 @@ void setup() {
       SCB->VTOR = APPLICATION;
       __DSB();
       __ISB();
+      mailbox()[0] = handoverWord(VERSION);    // the application reports which bootloader it runs behind
       const auto *vectors = reinterpret_cast<const uint32_t *>(APPLICATION);
       jump(vectors[0], vectors[1]);
     }
@@ -256,7 +271,6 @@ void setup() {
   hw::enumInit();                              // ENUM_IN input with pull-down, ENUM_OUT low
   hw::enumOut(requested && address && (placement & 0x100));
   hw::uid(uid);
-  bus_init(BAUD);
 }
 
 void loop() {

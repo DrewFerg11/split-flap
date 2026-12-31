@@ -5,6 +5,42 @@
 
 namespace sfbus::update {
 
+// ---- reset window (bootloader v2) ------------------------------------------------------------------------
+// A bootloader starts a valid application by itself, so an application that runs but can't be talked to (a bad
+// release, a broken bus handler) would leave no way back in. So after every reset that the application didn't
+// ask for, the bootloader first listens for HOLD_WINDOW_MS. A broadcast C_UPDATE_HOLD in that time keeps it in
+// update mode, unplaced, where discovery finds it and a new image can be installed. The controller repeats the
+// command every HOLD_PERIOD_MS while the modules are power-cycled, so several fall inside each window.
+constexpr uint32_t HOLD_WINDOW_MS = 50;
+constexpr uint32_t HOLD_PERIOD_MS = 10;
+
+inline bool holdsBootloader(const Frame &frame) {
+  return frame.cmd == C_UPDATE_HOLD && frame.addr == ADDR_BCAST && frame.len == 0;
+}
+
+// Listens for the reset window. read() gives the next bus byte or a negative value, clock() the time in ms.
+// The module sends nothing meanwhile.
+template <typename Read, typename Clock>
+bool heldAtReset(Parser &parser, Read read, Clock clock) {
+  const uint32_t start = clock();
+  while (clock() - start < HOLD_WINDOW_MS) {
+    const int byte = read();
+    if (byte >= 0 && parser.feed(uint8_t(byte), clock()) && holdsBootloader(parser.frame())) return true;
+  }
+  return false;
+}
+
+// What the bootloader knows about the application slot. `floor` is the version a transfer may not go below
+// without ALLOW_DOWNGRADE; it survives the slot being cleared for a new image. `shown` is what Ping reports:
+// zero from the moment the slot stops holding a runnable application, so an interrupted update never passes
+// for an installed one.
+struct SlotVersions {
+  uint32_t floor = 0, shown = 0;
+  void booted(uint32_t version) { floor = shown = version; }
+  void replacing() { shown = 0; }
+  void erased() { floor = shown = 0; }
+};
+
 // Returns true when an addressed request produced a reply. Broadcast DATA
 // and END are processed silently. ENTER and ERASE belong to the chip port.
 template <size_t MaxChunks, typename Port>

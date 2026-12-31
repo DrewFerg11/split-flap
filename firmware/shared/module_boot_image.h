@@ -5,6 +5,18 @@
 
 namespace sfbus::update {
 
+// Which bootloader started the application. The application is built without knowing: the bootloader is
+// flashed once over SWD and stays, while applications come and go over the bus. So a bootloader (v2 and
+// later) leaves this word in the mailbox as it starts the application: a tag in the top half, its version
+// in the bottom. A v1 bootloader leaves zero there, which reads as version 1.
+constexpr uint32_t HANDOVER_TAG = 0x42560000;   // "BV"; not the top half of the update request word
+
+constexpr uint32_t handoverWord(uint16_t version) { return HANDOVER_TAG | version; }
+
+constexpr uint16_t bootloaderVersionFrom(uint32_t word) {
+  return (word & 0xffff0000u) == HANDOVER_TAG && (word & 0xffffu) ? uint16_t(word) : 1;
+}
+
 struct BootSlot {
   uint32_t applicationAddress;
   uint32_t ramAddress;

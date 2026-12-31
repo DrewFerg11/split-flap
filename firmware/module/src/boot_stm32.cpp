@@ -42,20 +42,22 @@ static bool program(uint32_t address, const uint8_t *bytes, size_t size) {
 }
 
 struct FlashPort {
-  uint32_t installed = 0;
+  SlotVersions versions;
   bool reset = false;
   uint32_t capacity() const { return CAPACITY; }
   uint16_t chip() const { return uint16_t(HAL_GetDEVID()); }
   uint16_t revision() const { return REVISION; }
-  uint32_t installedVersion() const { return installed; }
+  uint32_t installedVersion() const { return versions.floor; }
   bool clear() {
     if (!erase(METADATA, 1)) return false;
-    installed = 0;
+    versions.erased();
     return erase(APPLICATION, CAPACITY / FLASH_PAGE_SIZE);
   }
   bool prepare(const Image &) {
-    // Preserve the last installed version in RAM while replacing the slot.
-    return erase(METADATA, 1) && erase(APPLICATION, CAPACITY / FLASH_PAGE_SIZE);
+    // The last installed version stays as the downgrade floor while the slot is replaced; Ping reports none.
+    if (!erase(METADATA, 1)) return false;
+    versions.replacing();
+    return erase(APPLICATION, CAPACITY / FLASH_PAGE_SIZE);
   }
   bool store(uint32_t offset, const uint8_t *bytes, size_t length) {
     return program(APPLICATION + offset, bytes, length);
@@ -98,7 +100,7 @@ static void handle(const Frame &request) {
   } else if (request.cmd == C_ADVANCE && request.addr == ADDR_BCAST && address) {
     setEnum(true);
   } else if (request.addr == ADDR_NEW && !address && (GPIOB->IDR & (1u << 7))) {
-    const Ping ping{FW_VERSION, {uid[0], uid[1], uid[2]}, flash.installed, VERSION,
+    const Ping ping{FW_VERSION, {uid[0], uid[1], uid[2]}, flash.versions.shown, VERSION,
                     flash.chip(), REVISION};
     if (request.cmd == C_DISCOVER && request.len == 1) {
       delayMicroseconds(discoverSlot(uid, request.data[0]) * SLOT_US);
@@ -112,12 +114,18 @@ static void handle(const Frame &request) {
       }
     }
   } else if (address && request.addr == address && request.cmd == C_PING && !request.len) {
-    const Ping ping{FW_VERSION, {uid[0], uid[1], uid[2]}, flash.installed, VERSION,
+    const Ping ping{FW_VERSION, {uid[0], uid[1], uid[2]}, flash.versions.shown, VERSION,
                     flash.chip(), REVISION};
     reply(request.cmd, &ping, sizeof ping);
   } else if (address && request.addr == address && request.cmd == C_UPDATE_ENTER) {
     const ReplyMsg outcome{0, request.len ? Result::invalid : Result::ok};
     reply(request.cmd, &outcome, sizeof outcome);
+  } else if (address && request.addr == address && request.cmd == C_UPDATE_EXIT) {
+    // Back to the application the slot still holds (a refused update, a lost reply). With none, stay.
+    const bool leave = !request.len && flash.versions.shown;
+    const ReplyMsg outcome{0, leave ? Result::ok : Result::invalid};
+    reply(request.cmd, &outcome, sizeof outcome);
+    if (leave) NVIC_SystemReset();
   } else if (address && request.addr == address && request.cmd == C_UPDATE_ERASE) {
     Result result = Result::invalid;
     if (!request.len) {
@@ -143,10 +151,15 @@ void setup() {
   const bool requested = mailbox()[0] == REQUEST;
   const uint32_t placement = mailbox()[1];
   mailbox()[0] = 0;
+  bus_init(BAUD);
+  // The reset window (module_update_dispatch.h): the way back in when the application can't be asked.
+  const bool held = !requested && heldAtReset(parser, bus_read, millis);
   Image image{};
   if (applicationImage(flash.chip(), image)) {
-    flash.installed = image.version;
-    if (!requested) {
+    flash.versions.booted(image.version);
+    if (!requested && !held) {
+      __HAL_RCC_USART1_FORCE_RESET();          // the application sets the bus UART up from reset values
+      __HAL_RCC_USART1_RELEASE_RESET();
       HAL_RCC_DeInit();
       __disable_irq();
       SysTick->CTRL = 0;
@@ -156,6 +169,7 @@ void setup() {
       SCB->VTOR = APPLICATION;
       __DSB();
       __ISB();
+      mailbox()[0] = handoverWord(VERSION);    // the application reports which bootloader it runs behind
       const auto *vectors = reinterpret_cast<const uint32_t *>(APPLICATION);
       jump(vectors[0], vectors[1]);
     }
@@ -174,7 +188,6 @@ void setup() {
   uid[0] = HAL_GetUIDw0();
   uid[1] = HAL_GetUIDw1();
   uid[2] = HAL_GetUIDw2();
-  bus_init(BAUD);
 }
 
 void loop() {
