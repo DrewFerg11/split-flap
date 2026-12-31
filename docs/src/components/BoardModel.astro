@@ -1,0 +1,200 @@
+---
+// The Premier League board in 3D, with the choices that set its size, the fit checks, the screw holes and the parts.
+import { DEFAULTS, COVERS, PSUS, LAYERS, VIEWS, STATUS } from '../lib/board-data.js';
+---
+
+<div class="bm not-content" data-board-model>
+  <div class="bm-viewer" data-viewer>
+    <div class="bm-stage" data-stage>
+      <canvas aria-label="A 3D model of the whole Premier League board. Drag to turn it."></canvas>
+      <svg class="bm-lines" data-lines aria-hidden="true"></svg>
+      <div class="bm-labels" data-labels></div>
+      <p class="bm-over" data-loading>Loading the 3D model…</p>
+      <p class="bm-over" data-fallback hidden>This browser can't show the 3D model (WebGL is off or unavailable). The checks and tables below still work.</p>
+    </div>
+    <div class="bm-panel">
+      <div class="bm-row" role="group" aria-label="View">
+        {Object.entries(VIEWS).map(([id, view]) => <button type="button" data-view={id} aria-pressed={id === 'whole' ? 'true' : 'false'}>{view.label}</button>)}
+      </div>
+      <div class="bm-row">
+        <button type="button" data-act="dims" aria-pressed="false">Measurements</button>
+        <button type="button" data-act="measure" aria-pressed="false">Measure two points</button>
+        <button type="button" data-act="status" aria-pressed="false">Colour by status</button>
+        <button type="button" data-act="screen">Turn the flaps</button>
+        <button type="button" data-act="full">Full screen</button>
+      </div>
+      <p class="bm-key" data-key hidden>
+        {Object.values(STATUS).map((s) => <span><i style={`--c:${s.colour}`}></i><b>{s.label}</b>: {s.says}</span>)}
+      </p>
+      <p class="bm-status" data-status aria-live="polite"></p>
+      <div class="bm-part" data-part hidden>
+        <strong data-title></strong> <span class="bm-state" data-state></span>
+        <p data-text></p>
+        <button type="button" data-act="hide">Hide this</button> <button type="button" data-act="only">Show only this</button>
+      </div>
+      <p class="bm-hint" data-hint>No part picked.</p>
+      <label class="bm-slider"><span>Pull apart</span><input type="range" min="0" max="1" step="0.01" value="0" data-apart /></label>
+      <div class="bm-slider">
+        <label>Take row <input type="number" min="1" max={DEFAULTS.rows} value="2" data-row /> off</label>
+        <input type="range" min="0" max="1" step="0.01" value="0" data-off aria-label="Take the row off" />
+      </div>
+      <div class="bm-row" role="group" aria-label="Module bodies">
+        <span>Module bodies</span>
+        <button type="button" data-bodies="solid" aria-pressed="true">Solid</button>
+        <button type="button" data-bodies="glass" aria-pressed="false">See-through</button>
+        <button type="button" data-bodies="hidden" aria-pressed="false">Hidden</button>
+      </div>
+      <fieldset class="bm-layers">
+        <legend>Show</legend>
+        {LAYERS.map(([name], i) => <label><input type="checkbox" checked data-layer={i} /> {name}</label>)}
+        <button type="button" data-act="all">Show everything</button>
+      </fieldset>
+    </div>
+  </div>
+
+  <form class="bm-choices" data-choices>
+    <label>Rows <input type="number" name="rows" min="1" max="30" value={DEFAULTS.rows} /></label>
+    <label>Row spacing, mm <input type="number" name="pitch" min="74.5" max="80" step="0.05" value={DEFAULTS.pitch} /></label>
+    <label>Side covers
+      <select name="cover">{Object.entries(COVERS).map(([id, c]) => <option value={id}>{c.label}, {c.wall} mm{c.one ? ', one piece' : ''}</option>)}</select>
+    </label>
+    <label>Cover width, mm <input type="number" name="side" min="14" max="80" value={DEFAULTS.side} /></label>
+    <label>Box height, mm <input type="number" name="box" min="150" max="320" step="5" value={DEFAULTS.box} /></label>
+    <label>PSU <select name="psu">{Object.keys(PSUS).map((id) => <option>{id}</option>)}</select></label>
+  </form>
+  <p class="bm-size" data-size aria-live="polite"></p>
+
+  <h2>Fit checks</h2>
+  <ul class="bm-checks" data-checks></ul>
+  <h2>Screw holes</h2>
+  <p>Measured from the back board's top left corner, seen from the front. The rail and the 5U wall plates aren't final, so don't drill from this yet.</p>
+  <div class="bm-scroll" data-holes></div>
+  <h2>Box wiring</h2>
+  <p>The last column says which Shelly channel turns each wire off: channel 1 is the modules, channel 2 the controller. The inlet’s own switch turns everything off. Unplug the cord before working in the box: the mains side stays live with both channels off.</p>
+  <div class="bm-scroll" data-wiring></div>
+  <h2>Parts</h2>
+  <div class="bm-scroll" data-parts></div>
+</div>
+
+<script>
+  import { layout, checks, drillPlan, partsList, both, DEFAULTS, WIRING } from '../lib/board-data.js';
+
+  const STATES: Record<string, string> = { ok: 'Fits', look: 'Look', no: 'Fix', open: 'Open' };
+  const el = (tag: string, text = '', className = '') => { const node = document.createElement(tag); node.textContent = text; if (className) node.className = className; return node; };
+  function table(head: string[], rows: (string | number)[][]) {
+    const t = el('table'), top = el('tr'), body = el('tbody'), thead = el('thead');
+    for (const h of head) { const th = el('th', h); th.setAttribute('scope', 'col'); top.append(th); }
+    thead.append(top);
+    for (const row of rows) { const tr = el('tr'); for (const cell of row) tr.append(el('td', String(cell))); body.append(tr); }
+    t.append(thead, body);
+    return t;
+  }
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-board-model]')) {
+    const get = (name: string) => root.querySelector<HTMLElement>(`[data-${name}]`)!;
+    const form = root.querySelector<HTMLFormElement>('[data-choices]')!;
+    const choices = () => {
+      const out: Record<string, string | number> = {};
+      for (const field of form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select')) {
+        if (field instanceof HTMLInputElement) {
+          const value = field.value === '' ? NaN : Number(field.value), usual = DEFAULTS[field.name as 'rows'];
+          out[field.name] = Number.isFinite(value) ? Math.min(Number(field.max), Math.max(Number(field.min), field.name === 'rows' ? Math.round(value) : value)) : usual;
+        } else out[field.name] = field.value;
+      }
+      return out;
+    };
+    const write = () => {
+      const l = layout(choices()), { board } = l, plan = drillPlan(l), mm = (v: number) => (Math.round(v * 10) / 10).toFixed(1);
+      get('size').textContent = `${both(board.width)} wide, ${both(board.height)} tall, ${l.p.rows * 3} modules.`;
+      get('checks').replaceChildren(...checks(l).map(({ state, title, detail }) => {
+        const li = el('li', '', `bm-${state}`);
+        li.append(el('b', STATES[state]), el('strong', title), el('span', detail));
+        return li;
+      }));
+      get('holes').replaceChildren(table(['Part', 'From the left, mm', 'Down to row 1, mm', `Down to row ${plan.rows}, mm`],
+        plan.holes.map((h) => [h.part, mm(h.x), mm(h.y), mm(h.y + (plan.rows - 1) * plan.step)])), el('p', `Every row repeats ${plan.step} mm lower.`));
+      get('parts').replaceChildren(table(['Part', 'How many'], partsList(l)));
+    };
+    write();
+    get('wiring').replaceChildren(table(['From', 'To', 'Wire', 'Turned off by'], WIRING.map(([from, to, wire, by]) => [`${from}`, `${to}`, `${wire}`, by.length > 1 ? 'Both channels' : by.length ? `Channel ${by[0]}` : 'Always connected'])));
+
+    let viewer: { set: (next: object) => void } | undefined;
+    const start = async () => {
+      try {
+        const { mountBoard } = await import('../lib/board-viewer.js');
+        viewer = await mountBoard(get('viewer'), choices());
+        if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).boardViewer = viewer;
+      } catch (error) {
+        get('fallback').hidden = false;
+        console.error(error);
+      }
+      get('loading').hidden = true;
+    };
+    const near = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) { near.disconnect(); start(); } }, { rootMargin: '300px' });
+    near.observe(root);
+    form.addEventListener('submit', (event) => event.preventDefault());
+    form.addEventListener('change', () => { write(); viewer?.set(choices()); });
+  }
+</script>
+
+<style>
+  .bm { margin-block: 1.5rem; }
+  .bm-viewer { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; border: 1px solid var(--sl-color-hairline-light); border-radius: 4px; background: var(--sl-color-bg); overflow: hidden; }
+  .bm-stage { position: relative; min-height: min(80vh, 46rem); overflow: hidden; cursor: grab; background: radial-gradient(90% 80% at 50% 45%, color-mix(in srgb, var(--sl-color-gray-5) 60%, transparent), transparent 75%); }
+  .bm-stage:active { cursor: grabbing; }
+  .bm-stage.bm-measuring { cursor: crosshair; }
+  .bm-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .bm-lines, .bm-labels { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .bm-lines :global(line) { stroke: var(--sl-color-white); stroke-width: 1.3; }
+  .bm-lines :global(line.bm-ext) { stroke: var(--sl-color-gray-3); stroke-width: 0.8; stroke-dasharray: 3 3; }
+  .bm-lines :global(circle) { fill: var(--sl-color-white); }
+  .bm-lines :global(line.bm-mine) { stroke: var(--sl-color-accent); stroke-width: 2; }
+  .bm-labels :global(span) { position: absolute; left: 0; top: 0; padding: 0.05rem 0.3rem; border-radius: 3px; font: 500 0.7rem var(--sl-font-mono); white-space: nowrap; color: var(--sl-color-white); background: var(--sl-color-bg); }
+  .bm-labels :global(span.bm-mine) { color: #0a0a0a; background: var(--sl-color-accent); }
+  .bm-over { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 1rem; text-align: center; color: var(--sl-color-gray-2); }
+  .bm [hidden] { display: none; }
+  .bm-panel { display: grid; align-content: start; gap: 0.75rem; padding: 0.9rem; font-size: 0.85rem; border-inline-start: 1px solid var(--sl-color-hairline-light); overflow-y: auto; max-height: min(80vh, 46rem); }
+  .bm-panel p { margin: 0; }
+  .bm-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
+  .bm button { font: 500 0.78rem var(--sl-font); color: var(--sl-color-white); background: var(--sl-color-bg); border: 1px solid var(--sl-color-gray-5); border-radius: 3px; padding: 0.35rem 0.55rem; cursor: pointer; }
+  .bm button[aria-pressed='true'] { color: var(--sl-color-black); background: var(--sl-color-white); border-color: var(--sl-color-white); }
+  .bm-key { display: grid; gap: 0.25rem; }
+  .bm-key i { display: inline-block; width: 0.7rem; height: 0.7rem; margin-inline-end: 0.35rem; border-radius: 2px; background: var(--c); }
+  .bm-status { min-height: 2.6em; color: var(--sl-color-gray-2); }
+  .bm-part { padding: 0.6rem 0.7rem; border-inline-start: 4px solid var(--sl-color-accent); background: var(--sl-color-gray-6); }
+  .bm-part p { margin-block: 0.35rem 0.5rem; }
+  .bm-state { display: block; font: 0.72rem var(--sl-font-mono); }
+  .bm-state::before { content: ''; display: inline-block; width: 0.6rem; height: 0.6rem; margin-inline-end: 0.35rem; border-radius: 2px; background: var(--c); }
+  .bm-hint { color: var(--sl-color-gray-3); }
+  .bm-slider { display: grid; grid-template-columns: 8.2rem 1fr; align-items: center; gap: 0.5rem; }
+  .bm-slider input[type='range'] { min-width: 0; width: 100%; }
+  .bm input[type='number'], .bm select { font: inherit; color: var(--sl-color-white); background: var(--sl-color-bg); border: 1px solid var(--sl-color-gray-5); border-radius: 3px; padding: 0.25rem 0.35rem; }
+  .bm-slider input[type='number'] { width: 3rem; }
+  .bm-layers { display: grid; gap: 0.25rem; margin: 0; padding: 0; border: 0; }
+  .bm-layers legend { font-weight: 600; padding: 0; margin-bottom: 0.2rem; }
+  .bm-layers button { justify-self: start; margin-top: 0.3rem; }
+  .bm-choices { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; margin-top: 1rem; font-size: 0.85rem; }
+  .bm-choices label { display: grid; gap: 0.2rem; }
+  .bm-choices input { width: 6rem; }
+  .bm-size { margin-block: 0.9rem 0; font-weight: 600; color: var(--sl-color-white); }
+  .bm h2 { margin-block: 2rem 0.6rem; font-size: 1.35rem; color: var(--sl-color-white); }
+  .bm-checks { list-style: none; margin: 0; padding: 0; }
+  .bm-checks :global(li) { display: grid; grid-template-columns: 3.4rem 15rem 1fr; gap: 0.2rem 0.8rem; padding: 0.55rem 0; border-top: 1px solid var(--sl-color-hairline-light); font-size: 0.9rem; }
+  .bm-checks :global(b) { align-self: start; text-align: center; font-size: 0.75rem; line-height: 1.6; color: #0a0a0a; border-radius: 3px; background: #949494; }
+  .bm-checks :global(.bm-ok b) { background: var(--sf-green); }
+  .bm-checks :global(.bm-look b) { background: var(--sf-yellow); }
+  .bm-checks :global(.bm-no b) { background: var(--sf-red); }
+  .bm-checks :global(strong) { color: var(--sl-color-white); }
+  .bm-scroll { overflow-x: auto; font-size: 0.9rem; }
+  .bm-scroll :global(table) { border-collapse: collapse; }
+  .bm-scroll :global(th), .bm-scroll :global(td) { padding: 0.35rem 1.2rem 0.35rem 0; text-align: start; border-bottom: 1px solid var(--sl-color-hairline-light); }
+  .bm-viewer:fullscreen { grid-template-rows: 100vh; border: 0; border-radius: 0; }
+  .bm-viewer:fullscreen .bm-panel { max-height: 100vh; }
+  @media (max-width: 60rem) {
+    .bm-viewer { grid-template-columns: minmax(0, 1fr); }
+    .bm-stage { min-height: 70vh; }
+    .bm-panel { max-height: none; border-inline-start: 0; border-top: 1px solid var(--sl-color-hairline-light); }
+    .bm-checks :global(li) { grid-template-columns: 3.4rem 1fr; }
+    .bm-checks :global(span) { grid-column: 1 / -1; }
+  }
+</style>

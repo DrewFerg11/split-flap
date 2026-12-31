@@ -8,6 +8,8 @@ export const SECTIONS = [
 ];
 /** Pages about the project as a whole: no number, and not on the board. */
 export const PROJECT = { id: 'project', n: '', title: 'Project', href: 'guide/overview/' };
+/** Whole displays, planned and built. Not a kind of release, so no number, and not on the board. */
+export const BUILDS = { id: 'builds', n: '', title: 'Builds', href: 'guide/premier-league-board/' };
 
 /** The area a page belongs to, from its address inside the site. */
 export function sectionOf(path) {
@@ -15,5 +17,6 @@ export function sectionOf(path) {
   if (/^\/?guide\/firmware/.test(path)) return SECTIONS[2];
   if (/^\/?guide\/boards/.test(path)) return SECTIONS[1];
   if (/^\/?guide\/(module|assemble|planner)/.test(path)) return SECTIONS[0];
+  if (/^\/?guide\/premier-league-board/.test(path)) return BUILDS;
   if (/^\/?guide\//.test(path)) return PROJECT;
 }
