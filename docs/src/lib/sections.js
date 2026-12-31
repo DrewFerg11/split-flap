@@ -1,7 +1,7 @@
 // The site's areas, as the home board lists them. They are the project's four kinds of release, and each
 // has the hue its release announcements use (tools/release/announce.py), softened for the site.
 export const SECTIONS = [
-  { id: 'hardware', n: '1', title: 'Hardware', detail: ['33 / 200 mm', 'See inside', 'Step by step'], href: 'guide/module/', label: 'Hardware: look inside a module, then see it go together' },
+  { id: 'hardware', n: '1', title: 'Hardware', detail: ['1U to 6U', 'See inside', 'Step by step'], href: 'guide/module/', label: 'Hardware: look inside a module, then see it go together' },
   { id: 'boards', n: '2', title: 'Boards', detail: ['One per module', 'Controllers'], href: 'guide/boards/', label: 'Boards: the module board and the controllers' },
   { id: 'firmware', n: '3', title: 'Firmware', detail: ['Web install', 'Over Wi-Fi'], href: 'guide/firmware/', label: 'Firmware: install it from your browser' },
   { id: 'apps', n: '4', title: 'Apps', detail: ['Premier League', 'Departures', 'Calendar', 'Golf'], href: 'demo/', label: 'Apps: try the demos on screen' },
