@@ -43,6 +43,21 @@ Addresses come out 1, 2, 3... in chain order. Nothing is stored on the module: a
 every time the controller starts (or on `enum`). Which row a group of modules belongs to is set once on the
 controller, not here.
 
+## When a move isn't working
+
+Every motion ends by itself, whatever the encoder reports:
+
+- **No headway (stall):** a move, a home and an identify turn all run forward, so the count has to pass the
+  furthest point it has reached within the `stall` time (300 ms by default, after 400 ms to get going). A
+  jammed drum, an encoder that only dithers on an edge, and one that counts the wrong way (swapped phases) all
+  stop with `STALL`. `stall` is held between 50 ms and 60 s: no value turns the guard off. A plain `d <pct>`
+  drive accepts any change in the count, so the drum can still be watched turning on a board with a fault.
+- **Too long (timeout):** a move gets 20 s for each drum revolution of its distance plus 2 s, a home gets the
+  time for two revolutions, an identify turn 20 s and a drive 10 s. Past that it stops with `drive timeout`.
+- **Too far:** a home gives up after two revolutions with no hall edge, and a move of more than 2^30 counts
+  is refused.
+- **Zeroed mid-move:** `z` during a move stops it, since its target is on the old count.
+
 ## Tests
 
     pio test -e native      unit tests on the PC: protocol (CRC, framing, parser, wire sizes, defaults),
@@ -58,7 +73,8 @@ them and builds every board env on each PR (`.github/workflows/firmware.yml`).
 
 `src/node.cpp` reaches the chip only through [`include/hw.h`](include/hw.h) (time, LED, ENUM pins, encoder, hall
 sensor, motor PWM, current ADC, chip identity) and the bus UART in `src/usart.h`. `src/hw_stm32.cpp` implements
-the seam for the STM32G031 with the register sequences that used to sit in `node.cpp`; the unit tests implement it
+the seam for the STM32G031 with the register sequences that used to sit in `node.cpp`, and starts the same ~0.5 s
+watchdog as the PY32 (fed after every `loop()`; not yet run on a board); the unit tests implement it
 with the fake, and a host-side simulation can implement it against a model of the motor. `src/py32/` is the
 PY32F003 implementation (module board v0.3): register-level, no HAL, with its own startup, 24 MHz clock setup and
 a ~0.5 s watchdog; Puya's device header is in `py32/` (BSD-3-Clause, unmodified). Its 16-bit encoder timer is

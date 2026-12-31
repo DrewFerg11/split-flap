@@ -225,8 +225,20 @@ static void test_equivalent_to_legacy() {
   }
 }
 
+void test_move_time_limit() {
+  TEST_ASSERT_EQUAL_UINT32(2000, moveTimeLimit(0, 10856, 20000, 2000));
+  TEST_ASSERT_EQUAL_UINT32(22000, moveTimeLimit(10856, 10856, 20000, 2000));        // one revolution
+  TEST_ASSERT_EQUAL_UINT32(2000 + 383, moveTimeLimit(208, 10856, 20000, 2000));     // one flap
+  TEST_ASSERT_EQUAL_UINT32(32 * 20000 + 2000, moveTimeLimit(32 * 200000LL, 200000, 20000, 2000));
+  TEST_ASSERT_EQUAL_UINT32(2000, moveTimeLimit(-5, 10856, 20000, 2000));            // nothing to do
+  // Saturates: the largest distance on the smallest cpr would overflow 32 bits many times over.
+  TEST_ASSERT_EQUAL_UINT32((uint32_t)INT32_MAX, moveTimeLimit(1LL << 30, 1, 20000, 2000));
+  TEST_ASSERT_EQUAL_UINT32((uint32_t)INT32_MAX, moveTimeLimit(1LL << 30, 0, 20000, 2000));   // cpr never divides by zero
+}
+
 int main() {
   UNITY_BEGIN();
+  RUN_TEST(test_move_time_limit);
   RUN_TEST(test_wrap_flap);
   RUN_TEST(test_flap_target_window);
   RUN_TEST(test_flap_target_lands_on_flap);

@@ -59,6 +59,15 @@ inline int moveDuty(int rampDuty, int32_t remaining, int fast, int slow, int zon
   return rampDuty;
 }
 
+// The longest a forward move of `counts` may take before it is given up: `revMs` for each drum revolution of
+// `cpr` counts, plus `spareMs` to start and stop. Saturates instead of wrapping.
+inline uint32_t moveTimeLimit(int64_t counts, int32_t cpr, uint32_t revMs, uint32_t spareMs) {
+  if (counts < 0) counts = 0;
+  if (cpr < 1) cpr = 1;
+  const uint64_t ms = (uint64_t)counts * revMs / (uint32_t)cpr + spareMs;
+  return ms > INT32_MAX ? (uint32_t)INT32_MAX : (uint32_t)ms;
+}
+
 // Self-test verdict from the forward and reverse count changes (30 % each way, 250 ms).
 inline uint8_t testVerdict(int32_t fwd, int32_t back) {
   int32_t af = fwd < 0 ? -fwd : fwd, ab = back < 0 ? -back : back;

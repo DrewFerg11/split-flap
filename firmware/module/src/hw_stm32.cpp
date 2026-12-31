@@ -140,4 +140,30 @@ void systemReset() {
 }
 
 }  // namespace hw
+
+// ---- watchdog --------------------------------------------------------------------------------------------
+// The independent watchdog, about 0.5 s (LSI 32 kHz / 32, reload 500), as on the PY32 (py32/system_py32.cpp):
+// a hang with the PWM running must not leave the motor driving until someone cuts the power. A watchdog reset
+// puts every pin back to its reset state, so the motor coasts, and the module comes back unplaced. It stops
+// with any reset, so the bus bootloader (which has none) runs without it.
+//
+// The Arduino core's main() calls serialEventRun() after every loop() and declares it weak for a sketch to
+// override. This build has no core Serial, so there are no serial events to dispatch and it carries the
+// watchdog instead: started on the first pass, after setup(), and fed on every pass after that. The longest
+// wait inside loop() is an enumeration reply slot (up to 14 ms). (The core declares it in namespace arduino; a
+// definition outside it links without error and is never called.)
+void arduino::serialEventRun(void) {
+  static bool started = false;
+  if (started) { IWDG->KR = 0xAAAA; return; }
+  started = true;
+  __HAL_RCC_DBGMCU_CLK_ENABLE();
+  __HAL_DBGMCU_FREEZE_IWDG();                  // a debugger halt doesn't reset the chip
+  IWDG->KR = 0xCCCC;                           // start (the chip starts the LSI for it)
+  IWDG->KR = 0x5555;                           // unlock PR / RLR
+  IWDG->PR = 3;                                // /32: 1 kHz
+  IWDG->RLR = 500;                             // ~0.5 s
+  const uint32_t t0 = ::millis();
+  while (IWDG->SR && ::millis() - t0 < 50) {}  // bounded, so a clock fault can't hang start-up
+  IWDG->KR = 0xAAAA;
+}
 #endif

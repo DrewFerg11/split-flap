@@ -44,7 +44,12 @@ using hw::millis;
 static const uint32_t REPLY_DELAY_US = 500;    // let the host turn its transceiver round
 static const uint32_t SETTLE_MS     = 200;
 static const uint32_t DRIVE_MAX_MS  = 10000;
-static const uint32_t IDENT_MAX_MS  = 20000;   // an identify turn takes ~5 s; past this it stops whatever the encoder says
+static const uint32_t REV_MAX_MS    = 20000;   // the longest one drum revolution may take: about 5 s at the slow-zone duty
+static const uint32_t IDENT_MAX_MS  = REV_MAX_MS;   // an identify turn is one revolution; past this it stops whatever the encoder says
+static const uint32_t MOVE_SPARE_MS = 2000;    // on top of a move's distance: the start-up ramp and the last few counts
+static const uint32_t HOMING_MAX_MS = 2 * REV_MAX_MS + MOVE_SPARE_MS;   // homing gives up after two revolutions
+static const int32_t  MOVE_MAX_COUNTS = 1 << 30;   // count differences are exact below 2^31: no move comes near it
+static const int32_t  STALL_MIN_MS  = 50, STALL_MAX_MS = 60000;   // the stall guard can be tuned, not switched off
 static const uint32_t ILIM_HOLD_MS  = 250;
 
 template <typename T> static T clampTo(T v, T lo, T hi) { return v < lo ? lo : (v > hi ? hi : v); }
@@ -68,11 +73,13 @@ static int32_t  brakeLead = 0;                 // for the move under way: the le
 static int      dutyPct = 0;
 static int32_t  lastErr = 0, aux = 0;
 static uint32_t moveStartMs = 0, lastMoveMs = 0;
+static uint32_t moveLimitMs = 0;               // the move under way stops with R_TIMEOUT past this
 static int32_t  moveStartCount = 0, lastSeenCount = 0;
 static uint32_t settleUntil = 0;
 enum Settle { S_MOVE, S_HOME, S_STOP };
 static Settle   settleKind = S_STOP;
 static uint32_t identUntil = 0, rxFlashUntil = 0;
+static bool     identBlink = false, rxFlash = false;   // the times above are only read while these are set
 static uint32_t milliamps = 0, peakmA = 0, overSince = 0;
 static int      testStage = 0;
 static uint32_t testT0 = 0;
@@ -155,14 +162,16 @@ static void goFlap(int flap) {
   targetFlap = flap;
   target = flapTarget(flap);
   brakeLead = cfg[K_LEAD];
+  moveLimitMs = motion::moveTimeLimit(motion::countDiff(target, enc()), cfg[K_CPR], REV_MAX_MS, MOVE_SPARE_MS);
   startMotion(M_MOVE, cfg[K_FAST]);
 }
 
-static void moveBy(int32_t delta) {
-  if (delta <= 0) return;                      // forward only: flaps only fall one way
+static void moveBy(int64_t delta) {
+  if (delta <= 0 || delta > MOVE_MAX_COUNTS) return;   // forward only: flaps only fall one way
   target = motion::countAdd(enc(), delta);
   targetFlap = 255;
-  brakeLead = motion::countMoveLead(cfg[K_LEAD], delta);
+  brakeLead = motion::countMoveLead(cfg[K_LEAD], (int32_t)delta);
+  moveLimitMs = motion::moveTimeLimit(delta, cfg[K_CPR], REV_MAX_MS, MOVE_SPARE_MS);
   startMotion(M_MOVE, cfg[K_FAST]);
 }
 
@@ -251,6 +260,7 @@ static void handle(const Frame &f) {
   bool mine = f.addr == myAddr;
   if (!mine && f.addr != ADDR_BCAST) return;
   rxFlashUntil = millis() + 40;
+  rxFlash = true;
 
   switch (f.cmd) {
 #ifdef SFBUS_RELOCATED
@@ -291,7 +301,7 @@ static void handle(const Frame &f) {
       }
       break;
     case C_MOVE:  if (f.len >= 4) { int32_t d; memcpy(&d, f.data, 4); moveBy(d); } break;
-    case C_REV:   if (f.len >= 2) { int16_t n; memcpy(&n, f.data, 2); moveBy((int32_t)n * cfg[K_CPR]); } break;
+    case C_REV:   if (f.len >= 2) { int16_t n; memcpy(&n, f.data, 2); moveBy((int64_t)n * cfg[K_CPR]); } break;
     case C_SET:
       if (f.len >= sizeof(SetMsg)) {
         SetMsg m; memcpy(&m, f.data, sizeof m);
@@ -304,12 +314,18 @@ static void handle(const Frame &f) {
         }
       }
       break;
-    case C_ZERO:  hw::encZero(); homed = false; break;
+    case C_ZERO:
+      // A move under way is aimed at a count on the old scale: stop it rather than let it chase that.
+      if (mode != M_IDLE && mode != M_SETTLE) stopNow(R_USER);
+      hw::encZero();
+      homed = false;
+      break;
     case C_TEST:
       if (mode == M_IDLE) { mode = M_TEST; testStage = 1; testT0 = millis(); testC0 = enc(); stopReason = R_NONE; setDuty(30); }
       break;
     case C_IDENT:
       identUntil = millis() + 3000;
+      identBlink = true;
       // One forward drum revolution at the slow-zone duty: every flap goes past and the same flap shows again, so the display
       // and the homed count are unchanged. Never interrupts a move: then it only blinks.
       if (mode == M_IDLE) {
@@ -408,6 +424,10 @@ void loop() {
     if (remaining <= brakeLead) {
       stopReason = R_DONE;
       settle(S_MOVE, now);
+    } else if (now - moveStartMs > moveLimitMs) {
+      // The count never got there in the time its distance allows: an encoder that isn't following the drum
+      // must not keep the motor running.
+      stopNow(R_TIMEOUT);
     } else {
       int duty = motion::moveDuty(rampUpDuty(fast, now), remaining, fast, slow, zone, dzone);
       if (duty != dutyPct) setDuty(duty);
@@ -416,24 +436,29 @@ void loop() {
     int duty = rampUpDuty(cfg[K_HOME], now);
     if (duty != dutyPct) setDuty(duty);
     if (motion::countDiff(c, moveStartCount) > 2 * cfg[K_CPR]) stopNow(R_NOHALL);
+    else if (now - moveStartMs > HOMING_MAX_MS) stopNow(R_TIMEOUT);
   } else if (mode == M_DRIVE) {
     if (now - moveStartMs > DRIVE_MAX_MS) stopNow(R_TIMEOUT);
   } else if (mode == M_TEST) {
     testStep(now);
   } else if (mode == M_IDENT) {
     // The slow-zone duty throughout. Stops at the brake lead without learning from it: the lead is tuned for
-    // moves at the fast duty. The time limit holds even if the count runs the wrong way (swapped encoder
-    // phases), which neither the target nor the stall watchdog would catch.
+    // moves at the fast duty. The time limit holds whatever the encoder says.
     // The brake lead is learnt at the fast duty; the drum runs on less at the slow duty, so scale it down.
     const int32_t lead = cfg[K_FAST] > 0 ? cfg[K_LEAD] * cfg[K_SLOW] / cfg[K_FAST] : cfg[K_LEAD];
     if (now - moveStartMs > IDENT_MAX_MS) stopNow(R_TIMEOUT);
     else if (motion::countDiff(target, c) <= lead) settle(S_STOP, now);
   }
 
-  // stall watchdog
+  // Stall guard: the count has to make headway. A move, a home and an identify turn all run forward, so
+  // headway is a count beyond the furthest reached: an encoder that only dithers, or counts the wrong way
+  // (swapped phases), doesn't pass for a turning drum. A plain drive is the bench command, can be asked to run
+  // either way and has its own time limit: there any change counts.
   if (mode == M_DRIVE || mode == M_MOVE || mode == M_HOMING || mode == M_IDENT) {
-    if (c != lastSeenCount) { lastSeenCount = c; lastMoveMs = now; }
-    else if (now - moveStartMs > 400 && now - lastMoveMs > (uint32_t)cfg[K_STALL]) stopNow(R_STALL);
+    const bool headway = mode == M_DRIVE ? c != lastSeenCount : motion::countDiff(c, lastSeenCount) > 0;
+    const uint32_t stallMs = (uint32_t)clampTo<int32_t>(cfg[K_STALL], STALL_MIN_MS, STALL_MAX_MS);
+    if (headway) { lastSeenCount = c; lastMoveMs = now; }
+    else if (now - moveStartMs > 400 && now - lastMoveMs > stallMs) stopNow(R_STALL);
   }
 
   // settled: coast, record where it stopped
@@ -454,10 +479,13 @@ void loop() {
   // LED: unplaced = 2 Hz; address blinks once placed, then heartbeat; lit while moving / on traffic; fast blink to identify
   bool led;
   uint32_t since = now - placedMs;
-  if (now < identUntil)            led = (now % 200) < 100;
+  // Ended by a signed difference, so both still end on time when millis() wraps (every 49.7 days).
+  if (identBlink && (int32_t)(now - identUntil) >= 0) identBlink = false;
+  if (rxFlash && (int32_t)(now - rxFlashUntil) >= 0) rxFlash = false;
+  if (identBlink)                  led = (now % 200) < 100;
   else if (myAddr == ADDR_NEW)     led = (now % 500) < 250;
   else if (since < 600u * myAddr + 500) led = since >= 500 && ((since - 500) % 600) < 300;
-  else                             led = mode != M_IDLE || now < rxFlashUntil || (now % 1000) < 60;
+  else                             led = mode != M_IDLE || rxFlash || (now % 1000) < 60;
   hw::ledSet(led);
 }
 #endif
