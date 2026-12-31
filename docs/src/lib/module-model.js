@@ -501,9 +501,8 @@ function buildWideNear(m) {
 }
 
 /** The drum-ring: sits between the halves on the square spigot; its keyholes take the flaps' knuckles. */
-function buildWideRing(m) {
+function buildWideRing(m, { ring, hole } = { ring: WIDE.ring, hole: keyedSquare(WIDE.spigot.half + 0.03, 2) }) {
   const g = new THREE.Group();
-  const { ring, spigot } = WIDE;
   // A slot for each flap's knuckle at its pin: a mouth open to the rim (so the ring's rim is teeth with
   // gaps between) into an eye on the pin circle.
   const h = ring.mouth / 2, eyeAt = Math.sqrt(ring.eye ** 2 - h ** 2), rim = Math.sqrt(ring.r ** 2 - h ** 2);
@@ -519,7 +518,7 @@ function buildWideRing(m) {
     for (let i = 1; i < 12; i++) { const t = from - ((2 * Math.PI - 2 * Math.abs(from)) * i) / 12; outline.push(at(ring.keyR + ring.eye * Math.cos(t), ring.eye * Math.sin(t))); }
     outline.push(at(ring.keyR + eyeAt, h), at(rim, h));
   }
-  g.add(mesh(prism(outline, ring.z0, ring.z1, [keyedSquare(spigot.half + 0.03, 2)]), m.flange));
+  g.add(mesh(prism(outline, ring.z0, ring.z1, [hole]), m.flange));
   g.add(mark(m.hole, 15, 17.5, ring.z0 - 0.02, ring.z0 + 0.01), mark(m.hole, 15, 17.5, ring.z1 - 0.01, ring.z1 + 0.02));
   return g;
 }
@@ -1258,3 +1257,10 @@ export async function buildModule({ size = '33', faces, faceWidth, icons, iconSc
   const magnet = flangeSpin.getObjectByName('magnet');
   return { root, parts, spin, flaps, flangeSpin, ringSpin, magnet, materials: m, size };
 }
+
+// For module-units.js, which builds the 1U to 6U from the same shapes and parts.
+export {
+  arc, circle, rect, prism, zCyl, boxGeo, drill, mesh, Bin, screws, lathe, pinHoles, lugWithHole as lugSolid,
+  BODY, BAY, VOID, WALL_BAY, HALL_POCKET_EDGE, MOTOR_POCKET, SCREW_AT, trap, BOARD_SCREW,
+  buildDrum, buildFlange, buildWideRing, buildCap, buildNuts, buildFlaps, buildMotor, buildHall, buildRetainer, buildBoard, buildWires,
+};
