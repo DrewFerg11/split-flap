@@ -1,21 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { STEPS, STEPS_BY_SIZE, WIDE_STEPS, WIDE_STAGES, WIDE_PACE, STAGE_MOTION, holdStages, FLAP_STAGES, FLAP_LIFT, SLOW_FLAPS, FULL_SPEED_AT, loadingDirection, flapPose, PART_IDS, PROP_IDS, CLAMP_FACES, evaluate, wideFlapPose, clampJaws, createPlayback, cameraAt } from '../src/lib/assembly-steps.js';
-import { FLAPS, STEP, REST, PIN_R, MARK_AT, SIZES, WIDE, WIDE_FLAP, FLAP, GUIDE_FACES, CONNECTORS, flapDirection, plugEnd, wirePaths, WIRES } from '../src/lib/module-data.js';
+import { STEPS, STEPS_BY_SIZE, SHAFT_TIP, WIDE_STEPS, WIDE_STAGES, WIDE_PACE, STAGE_MOTION, holdStages, FLAP_STAGES, FLAP_LIFT, SLOW_FLAPS, FULL_SPEED_AT, loadingDirection, flapPose, PART_IDS, PROP_IDS, CLAMP_FACES, evaluate, wideFlapPose, clampJaws, createPlayback, cameraAt } from '../src/lib/assembly-steps.js';
+import { FLAPS, STEP, REST, PIN_R, MARK_AT, UNIT, MODULE_SIZES, FLAP, CONNECTORS, ringedDrum, unitFaces, flapDirection, plugEnd, wirePaths, WIRES } from '../src/lib/module-data.js';
+import { unitFlap, unitSize } from '../src/lib/module-units.js';
 
 const TAU = 2 * Math.PI;
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
 const sameAngle = (a, b) => near(Math.atan2(Math.sin(a - b), Math.cos(a - b)), 0, 1e-9);
+const W = ringedDrum(5), FAR = 5 * UNIT, F = unitFlap(unitSize(5), true);
 const at = (id) => WIDE_STEPS.findIndex((s) => s.id === id);
 
-test('sizes: every size has its steps, and the 33 mm guide is unchanged', () => {
-  assert.deepEqual(Object.keys(STEPS_BY_SIZE).sort(), Object.keys(SIZES).sort());
-  assert.equal(STEPS_BY_SIZE[33], STEPS);
-  assert.equal(SIZES[200].extra, 200 - 33);
+test('sizes: the guide covers the 1U and the 5U, both real module sizes', () => {
+  assert.deepEqual(Object.keys(STEPS_BY_SIZE), ['1', '5']);
+  assert.equal(STEPS_BY_SIZE[1], STEPS);
+  assert.equal(STEPS_BY_SIZE[5], WIDE_STEPS);
+  for (const size of Object.keys(STEPS_BY_SIZE)) assert(MODULE_SIZES.some((m) => String(m.id ?? m) === size), size);
 });
 
-test('200 mm guide: every step names real parts and props, a usable camera and a timeline', () => {
+test('size picker: the guide greys out exactly the sizes it has no steps for, and old links open the 1U and 5U', () => {
+  const page = readFileSync(new URL('../src/content/docs/guide/assemble.mdx', import.meta.url), 'utf8');
+  const later = [...page.match(/later=\{\[([^\]]*)\]\}/)[1].matchAll(/'(\d)'/g)].map((m) => m[1]);
+  assert.deepEqual([...later, ...Object.keys(STEPS_BY_SIZE)].sort(), ['1', '2', '3', '4', '5', '6']);
+  assert.match(page, /old=\{\{ 33: '1', 200: '5' \}\}/);
+  const picker = readFileSync(new URL('../src/components/SizePicker.astro', import.meta.url), 'utf8');
+  assert.match(picker, /<button[^>]*disabled[^>]*aria-describedby="size-picker-later"/);
+});
+
+test('5U guide: every step names real parts and props, a usable camera and a timeline', () => {
   for (const step of WIDE_STEPS) {
     assert(step.title && step.text, step.id);
     for (const id of [...step.placed, ...step.adds, ...Object.keys(step.aside || {})]) assert(PART_IDS.includes(id), `${step.id}: unknown part ${id}`);
@@ -32,20 +44,24 @@ test('200 mm guide: every step names real parts and props, a usable camera and a
     if (step.cameras) assert.equal(step.cameras[0].at, 0, `${step.id}: views start at 0`);
     const i = WIDE_STEPS.indexOf(step);
     for (const t of [0, step.duration / 3, step.duration]) {
-      evaluate(i, t, '200');
-      assert(cameraAt(i, t, '200'), `${step.id}: a view at ${t}`);
+      evaluate(i, t, '5');
+      assert(cameraAt(i, t, '5'), `${step.id}: a view at ${t}`);
     }
   }
 });
 
-test('200 mm guide: the drum, then the 33’s enclosure steps, then the drum in and the end cap last', () => {
+test('5U guide: the drum, then the 1U’s enclosure steps, then the drum in and the end cap last', () => {
   assert.deepEqual(WIDE_STEPS.map((s) => s.id), ['wideDrum', 'magnet', 'flaps', 'cap', 'wire', 'motor', 'board', 'retainer', 'drumIn', 'endCap']);
-  for (const id of ['cap', 'wire', 'motor', 'retainer']) assert.equal(WIDE_STEPS[at(id)], STEPS.find((s) => s.id === id), `${id} is the 33's step`);
+  for (const id of ['cap', 'wire', 'motor', 'retainer']) {
+    // The same step, seen from its own angle where the longer top wall would hide the part.
+    const { camera, cameras, ...own } = WIDE_STEPS[at(id)], { camera: c1, cameras: c2, ...one } = STEPS.find((s) => s.id === id);
+    assert.deepEqual(own, one, `${id} is the 1U's step`);
+  }
 });
 
-test('200 mm guide: fitted parts end where the finished module has them, highlights gone, and stay fitted', () => {
+test('5U guide: fitted parts end where the finished module has them, highlights gone, and stay fitted', () => {
   WIDE_STEPS.forEach((step, i) => {
-    const s = evaluate(i, step.duration, '200');
+    const s = evaluate(i, step.duration, '5');
     for (const id of [...step.placed, ...step.adds]) {
       assert(s.parts[id].visible, `${step.id}: ${id} shown`);
       assert.deepEqual(s.parts[id].offset.map((v) => +v.toFixed(9)), [0, 0, 0], `${step.id}: ${id} in place`);
@@ -58,11 +74,11 @@ test('200 mm guide: fitted parts end where the finished module has them, highlig
       assert(WIDE_STEPS[i].placed.includes(id), `${WIDE_STEPS[i].id}: keeps ${id}`);
     }
   }
-  const end = evaluate(at('endCap'), WIDE_STEPS[at('endCap')].duration, '200');
+  const end = evaluate(at('endCap'), WIDE_STEPS[at('endCap')].duration, '5');
   for (const id of ['endCapScrews', 'endCapScrewBottom']) assert(near(end.parts[id].turn, 8 * TAU), `${id} turned all the way in`);
 });
 
-test('200 mm guide: a part’s moves run one after another, each from where the last ended', () => {
+test('5U guide: a part’s moves run one after another, each from where the last ended', () => {
   for (const step of WIDE_STEPS) {
     const byPart = Map.groupBy(step.timeline.filter((a) => a.type === 'move'), (a) => a.part);
     for (const [part, moves] of byPart) {
@@ -74,31 +90,31 @@ test('200 mm guide: a part’s moves run one after another, each from where the 
   }
 });
 
-test('200 mm drum: the ring goes onto drum-far’s spigot, then drum-near over it, along the axis; clamped on both outer faces', () => {
+test('5U drum: the ring goes onto drum-far’s plug, then drum-near over it, along the axis; clamped on both outer faces', () => {
   const step = WIDE_STEPS[at('wideDrum')];
   const move = (part) => step.timeline.find((a) => a.type === 'move' && a.part === part);
   for (const part of ['drumRing', 'drumFlange']) {
     const m = move(part);
     assert(m.from[0] === 0 && m.from[1] === 0 && m.from[2] < 0, `${part} comes from the motor side, on the axis`);
   }
-  // drum-near's socket starts clear of the spigot: socket mouth (z 106.8 moved back) short of the spigot's end.
-  assert(WIDE.socket.z1 + move('drumFlange').from[2] < WIDE.spigot.z0);
+  // drum-near's socket starts clear of the plug: its mouth, moved back, short of the plug's end.
+  assert(W.socket[1] + move('drumFlange').from[2] < W.plug[0]);
   assert(move('drumRing').start < move('drumFlange').start, 'the ring first');
-  assert(WIDE.spigot.z0 < WIDE.ring.z0 && WIDE.ring.z1 === WIDE.spigot.z1, 'the ring sits on the spigot, against drum-far');
-  const [nearFace, farFace] = CLAMP_FACES[200];
-  const closed = clampJaws(1, CLAMP_FACES[200]);
+  assert(W.plug[0] < W.ring[0] && W.ring[1] === W.plug[1], 'the ring sits on the plug, against drum-far');
+  const [nearFace, farFace] = CLAMP_FACES[5];
+  const closed = clampJaws(1, CLAMP_FACES[5]);
   assert(near(closed.nearPad[1], nearFace) && near(closed.farPad[0], farFace), 'pads on drum-near’s and drum-far’s outer faces');
-  assert.deepEqual([nearFace, farFace], [WIDE.nearDisc[0], WIDE.farDisc[1]]);
+  assert.deepEqual([nearFace, farFace], [W.nearDisc[0], W.farDisc[1]]);
 });
 
-test('the guide’s own flap faces: 1–52 on the 33 mm, spelled out on the 200 mm, in drum order', () => {
-  assert.deepEqual(GUIDE_FACES[33], Array.from({ length: FLAPS }, (_, k) => String(k + 1)));
-  assert.equal(GUIDE_FACES[200].length, FLAPS);
-  assert.deepEqual([GUIDE_FACES[200][0], GUIDE_FACES[200][12], GUIDE_FACES[200][20], GUIDE_FACES[200][44], GUIDE_FACES[200][51]],
+test('the guide’s own flap faces: 1–52 on the 1U, spelled out on the 5U, in drum order', () => {
+  assert.deepEqual(unitFaces(1), Array.from({ length: FLAPS }, (_, k) => String(k + 1)));
+  assert.equal(unitFaces(5).length, FLAPS);
+  assert.deepEqual([unitFaces(5)[0], unitFaces(5)[12], unitFaces(5)[20], unitFaces(5)[44], unitFaces(5)[51]],
     ['ONE', 'THIRTEEN', 'TWENTY-ONE', 'FORTY-FIVE', 'FIFTY-TWO']);
 });
 
-test('200 mm flaps: each goes in in its stages and ends where it rests, the drum turning a step between', () => {
+test('5U flaps: each goes in in its stages and ends where it rests, the drum turning a step between', () => {
   const i = at('flaps'), step = WIDE_STEPS[i];
   // Flap 0 at the station, where the flaps go in (the drum 13 steps back from rest).
   const station = WIDE_STEPS[i].drum;
@@ -119,8 +135,8 @@ test('200 mm flaps: each goes in in its stages and ends where it rests, the drum
   assert(sameAngle(sb.direction, sb.theta + Math.PI / 2) && sb.lift.bend > 0 && sb.lift.bow > 0, 'bowed, tab still up');
   const s3 = pose(slot);
   assert(sameAngle(s3.direction, s3.theta + Math.PI / 2) && s3.lift.bend === 0 && s3.lift.bow > 0, 'bowed, tab lowered');
-  const pulledIn = (Math.PI * s3.lift.bow) ** 2 / (4 * ((WIDE_FLAP.z1 - WIDE_FLAP.z0) / 2));
-  assert(pulledIn > WIDE_FLAP.z1 - WIDE_FLAP.neckZ1, 'the bow pulls the far tab in past its length');
+  const pulledIn = (Math.PI * s3.lift.bow) ** 2 / (4 * ((F.z1 - F.z0) / 2));
+  assert(pulledIn > F.z1 - F.neckZ1, 'the bow pulls the far tab in past its length');
   // The bow let out: the tab in.
   const s4 = pose(flip);
   assert(s4.lift.bow === 0 && s4.lift.bend === 0 && s4.lift.tilt === 0, 'straight again, tab in');
@@ -132,30 +148,30 @@ test('200 mm flaps: each goes in in its stages and ends where it rests, the drum
   assert(sameAngle(pose(1, 0).direction, loadingDirection(s0.theta, 0)) && sameAngle(loadingDirection(s0.theta, 0), s0.theta - Math.PI / 2));
   assert(sameAngle(pose(1, 1).direction, flapDirection(s0.theta)));
   // The whole step: every flap ends in, settled, and the drum back at rest with the blank at the marks.
-  const end = evaluate(i, step.duration, '200');
+  const end = evaluate(i, step.duration, '5');
   assert.equal(end.flapMode, 'wide');
   assert.equal(end.flapSettle, 1);
   assert(end.flaps.every((f) => f.state === 'in'));
   assert(near(((end.drum * STEP) % TAU + TAU) % TAU, 0, 1e-9), 'drum back at rest');
   assert(sameAngle(wideFlapPose(0, end.drum, 1, end.flapSettle).theta, MARK_AT));
   // Mid-step, the loaded flaps still lie forward; in later steps they rest.
-  assert.equal(evaluate(i, step.duration / 2, '200').flapSettle, 0);
-  assert.equal(evaluate(at('drumIn'), 0, '200').flapSettle, 1);
+  assert.equal(evaluate(i, step.duration / 2, '5').flapSettle, 0);
+  assert.equal(evaluate(at('drumIn'), 0, '5').flapSettle, 1);
 });
 
-test('200 mm flaps: the far tab never passes through drum-far’s rim on its way into the hole', () => {
+test('5U flaps: the far tab never passes through drum-far’s rim on its way into the hole', () => {
   // The tab's tip along the axis (the bow pulls it in by about (pi h)^2 / 4L) and how far its underside
   // is from the axis (the hinge's radius, raised by the tilt and the bend; the bow's arch ends at the tab).
-  const farHalf = (WIDE_FLAP.z1 - WIDE_FLAP.z0) / 2, t = WIDE_FLAP.t;
+  const farHalf = (F.z1 - F.z0) / 2, t = F.t;
   for (let p = 0; p < WIDE_STAGES.slot; p += 0.001) {
     const pose = wideFlapPose(0, -13, p, 0);
-    const tip = WIDE_FLAP.z1 + pose.z - (Math.PI * pose.lift.bow) ** 2 / (4 * farHalf);
+    const tip = F.z1 + pose.z - (Math.PI * pose.lift.bow) ** 2 / (4 * farHalf);
     const under = PIN_R + pose.out + pose.lift.tilt + pose.lift.bend - t / 2;
-    if (tip > WIDE.farDisc[0]) assert(under >= 22.05, `p ${p.toFixed(3)}: tab tip at z ${tip.toFixed(2)} is over the disc, so it must be above the rim (${under.toFixed(2)})`);
+    if (tip > W.farDisc[0]) assert(under >= 22.05, `p ${p.toFixed(3)}: tab tip at z ${tip.toFixed(2)} is over the disc, so it must be above the rim (${under.toFixed(2)})`);
   }
   // At the slot stage it is pulled in clear of the wall and level with the hole; let out, it is in.
   const s = wideFlapPose(0, -13, WIDE_STAGES.slot, 0);
-  assert(WIDE_FLAP.z1 - (Math.PI * s.lift.bow) ** 2 / (4 * farHalf) < WIDE.farDisc[0] && s.lift.bend === 0);
+  assert(F.z1 - (Math.PI * s.lift.bow) ** 2 / (4 * farHalf) < W.farDisc[0] && s.lift.bend === 0);
 });
 
 test('both sizes: a loaded flap never jumps as the drum carries it round; it settles only at rest', () => {
@@ -188,7 +204,7 @@ test('both sizes: a loaded flap never jumps as the drum carries it round; it set
     }
   }
   // The settle (lying as they fell in → resting) only once the drum has stopped at rest.
-  for (const size of ['33', '200']) {
+  for (const size of ['1', '5']) {
     const step = STEPS_BY_SIZE[size].find((s) => s.id === 'flaps');
     const settle = step.timeline.find((a) => a.type === 'settle'), turn = step.timeline.find((a) => a.type === 'turn');
     assert(settle.start >= turn.start + turn.dur, `${size}: settles after the turn`);
@@ -197,7 +213,7 @@ test('both sizes: a loaded flap never jumps as the drum carries it round; it set
   }
 });
 
-test('33 mm flaps: straight out and bowed, both tabs clear of the end walls, then in and laid forward', () => {
+test('1U flaps: straight out and bowed, both tabs clear of the end walls, then in and laid forward', () => {
   const station = STEPS.find((s) => s.id === 'flaps').drum;
   const pose = (p) => flapPose(0, station, p, 0);
   const { release, forward } = FLAP_STAGES;
@@ -229,26 +245,26 @@ test('33 mm flaps: straight out and bowed, both tabs clear of the end walls, the
 
 test('both sizes: two flaps slowly, speeding up to full speed by the fifth, all the same way', () => {
   const durations = (size) => STEPS_BY_SIZE[size].find((s) => s.id === 'flaps').timeline.find((a) => a.type === 'flaps').schedule.map((s) => s.insert + s.turn);
-  for (const size of ['33', '200']) {
+  for (const size of ['1', '5']) {
     const dur = durations(size);
-    assert(size === '200' ? dur[0] === WIDE_PACE.first && dur[0] > dur[1] : near(dur[0], dur[1]), `${size}: the first two slow (the 200's first slowest)`);
+    assert(size === '5' ? dur[0] === WIDE_PACE.first && dur[0] > dur[1] : near(dur[0], dur[1]), `${size}: the first two slow (the 5U's first slowest)`);
     assert(dur[1] > dur[2] && dur[2] > dur[3] && dur[3] > dur[4], `${size}: speeding up`);
     assert(dur[4] < dur[0] / 4);
     assert.equal(FULL_SPEED_AT, 4);
     assert.equal(SLOW_FLAPS, 2);
   }
-  // The 33: full speed from the fifth to the end.
-  const d33 = durations('33');
-  assert(d33.slice(FULL_SPEED_AT).every((d) => near(d, d33[FULL_SPEED_AT])));
-  // The 200: quicker still from the tenth flap, then the last two slowing again.
-  const d200 = durations('200');
-  assert(d200.slice(FULL_SPEED_AT, WIDE_PACE.fastFrom).every((d) => near(d, WIDE_PACE.quick)), 'full speed from the fifth');
-  assert(d200.slice(WIDE_PACE.fastFrom, FLAPS - 2).every((d) => near(d, WIDE_PACE.fast)) && WIDE_PACE.fast < WIDE_PACE.quick, 'quicker from the tenth');
+  // The 1U: full speed from the fifth to the end.
+  const d1U = durations('1');
+  assert(d1U.slice(FULL_SPEED_AT).every((d) => near(d, d1U[FULL_SPEED_AT])));
+  // The 5U: quicker still from the tenth flap, then the last two slowing again.
+  const d5U = durations('5');
+  assert(d5U.slice(FULL_SPEED_AT, WIDE_PACE.fastFrom).every((d) => near(d, WIDE_PACE.quick)), 'full speed from the fifth');
+  assert(d5U.slice(WIDE_PACE.fastFrom, FLAPS - 2).every((d) => near(d, WIDE_PACE.fast)) && WIDE_PACE.fast < WIDE_PACE.quick, 'quicker from the tenth');
   assert(WIDE_PACE.fastFrom === 9, 'the tenth flap is flap 9');
-  assert(d200[FLAPS - 2] > WIDE_PACE.quick && d200[FLAPS - 1] > d200[FLAPS - 2], 'the last two slow down');
+  assert(d5U[FLAPS - 2] > WIDE_PACE.quick && d5U[FLAPS - 1] > d5U[FLAPS - 2], 'the last two slow down');
 });
 
-test('200 mm flaps: the first flap holds at each stage with its label up; the rest move straight through', () => {
+test('5U flaps: the first flap holds at each stage with its label up; the rest move straight through', () => {
   const i = at('flaps'), step = WIDE_STEPS[i];
   const flaps = step.timeline.find((a) => a.type === 'flaps'), slot = flaps.schedule[0];
   const starts = flaps.stages.map((st) => st.from), edges = [...starts, 1], n = starts.length;
@@ -259,17 +275,17 @@ test('200 mm flaps: the first flap holds at each stage with its label up; the re
     assert(near(holdStages(u0 + (u1 - u0) * STAGE_MOTION, starts), edges[j + 1], 1e-9), `stage ${j}: moved by the hold`);
     assert(near(holdStages(u0 + (u1 - u0) * 0.99, starts), edges[j + 1], 1e-9), `stage ${j}: still held`);
     // The label during the hold is the stage's own, and the hold is long enough to read it.
-    const s = evaluate(i, slot.start + slot.insert * (u0 + (u1 - u0) * 0.9), '200');
+    const s = evaluate(i, slot.start + slot.insert * (u0 + (u1 - u0) * 0.9), '5');
     assert(s.callouts.some((c) => c.text === flaps.stages[j].text), `stage ${j}: its label up while it holds`);
     assert(slot.insert * (u1 - u0) * (1 - STAGE_MOTION) >= 1.8, `stage ${j}: held long enough to read`);
   }
   // The second flap moves straight through.
-  const s2 = flaps.schedule[1], mid = evaluate(i, s2.start + s2.insert / 2, '200');
+  const s2 = flaps.schedule[1], mid = evaluate(i, s2.start + s2.insert / 2, '5');
   assert(near(mid.flaps[1].progress, 0.5, 1e-9));
 });
 
 test('the slider: seeking pauses the step at that moment, and Play carries on from there', () => {
-  for (const size of ['33', '200']) {
+  for (const size of ['1', '5']) {
     const pb = createPlayback({ reduced: false, size }).show(2);
     pb.tick(0.5).seek(7.25);
     assert(!pb.playing && pb.t === 7.25, `${size}: paused at the moment dragged to`);
@@ -283,7 +299,7 @@ test('the slider: seeking pauses the step at that moment, and Play carries on fr
 });
 
 test('Pause stops a step where it is and Play carries on; a finished step plays again', () => {
-  for (const size of ['33', '200']) {
+  for (const size of ['1', '5']) {
     const pb = createPlayback({ reduced: false, size }).show(2);
     pb.tick(1);
     const t = pb.t;
@@ -308,16 +324,15 @@ test('Pause stops a step where it is and Play carries on; a finished step plays 
   }
 });
 
-test('200 mm flap: the 33’s profile at the 200’s length, tabs into both discs, knuckle at the drum-ring', () => {
-  const F = WIDE_FLAP;
-  assert(F.z1 - F.z0 === 200);
-  assert(F.tabZ0 >= WIDE.nearDisc[0] && F.neckZ0 >= WIDE.nearDisc[1], 'near tab in drum-near’s disc');
-  assert(F.tabZ1 <= WIDE.farDisc[1] && F.neckZ1 <= WIDE.farDisc[0], 'far tab in drum-far’s disc');
-  assert(F.knuckle.z0 < WIDE.ring.z0 && F.knuckle.z1 > WIDE.ring.z1, 'the knuckle spans the drum-ring');
+test('5U flap: the 1U’s profile at the 5U’s length, tabs into both discs, knuckle at the drum-ring', () => {
+  assert(near(F.z1 - F.z0, 197, 1e-6));
+  assert(F.tabZ0 >= W.nearDisc[0] && F.neckZ0 >= W.nearDisc[1], 'near tab in drum-near’s disc');
+  assert(F.tabZ1 <= W.farDisc[1] && F.neckZ1 <= W.farDisc[0], 'far tab in drum-far’s disc');
+  assert(F.knuckle.z0 < W.ring[0] && F.knuckle.z1 > W.ring[1], 'the knuckle spans the drum-ring');
   assert(near((F.knuckle.z0 + F.knuckle.z1) / 2, (F.z0 + F.z1) / 2, 0.1), 'at the middle of the flap');
 });
 
-test('200 mm guide: the drum goes in from past the far end, turns onto the shaft, then home', () => {
+test('5U guide: the drum goes in from past the far end, turns onto the shaft, then home', () => {
   const i = at('drumIn'), step = WIDE_STEPS[i];
   const moves = (part) => step.timeline.filter((a) => a.type === 'move' && a.part === part);
   const strip = (ms) => ms.map(({ from, to, start, dur }) => [from, to, start, dur]);
@@ -325,41 +340,40 @@ test('200 mm guide: the drum goes in from past the far end, turns onto the shaft
   assert.deepEqual(strip(moves('drumRing')), strip(moves('rotor')));
   assert.deepEqual(strip(moves('drumFlange')), strip(moves('rotor')));
   const [slide, home] = moves('rotor'), turn = step.timeline.find((a) => a.type === 'turn');
-  assert(slide.from[2] + WIDE.nearDisc[0] > 41 + SIZES[200].extra + 7, 'starts clear of the far end and its lugs');
-  assert(near(slide.to[2], WIDE.shaftTip - WIDE.hub.z0, 0.5) && slide.to[2] > WIDE.shaftTip - WIDE.hub.z0, 'stops at the shaft');
+  assert(slide.from[2] + W.nearDisc[0] > FAR + 7, 'starts clear of the far end and its lugs');
+  assert(near(slide.to[2], SHAFT_TIP - W.hub, 0.5) && slide.to[2] > SHAFT_TIP - W.hub, 'stops at the shaft');
   assert(slide.start + slide.dur <= turn.start && turn.start + turn.dur <= home.start);
   assert(turn.from < 0 && turn.to === 0);
-  const done = evaluate(i, step.duration, '200');
+  const done = evaluate(i, step.duration, '5');
   assert.equal(done.drum, 0);
   for (const id of ['rotor', 'drum', 'drumRing', 'drumFlange', 'magnet', 'flaps']) assert.deepEqual(done.parts[id].offset.map((v) => +v.toFixed(9)), [0, 0, 0], `${id} home`);
 });
 
-test('200 mm guide: the end cap goes on along the axis, its peg into drum-far’s hub', () => {
+test('5U guide: the end cap goes on along the axis, its pin into drum-far’s hollow end', () => {
   const step = WIDE_STEPS[at('endCap')];
   assert.equal(at('endCap'), WIDE_STEPS.length - 1, 'the last step');
   const m = step.timeline.find((a) => a.type === 'move' && a.part === 'endCap');
   assert(m.from[0] === 0 && m.from[1] === 0 && m.from[2] > 0, 'from the far side, on the axis');
-  assert(WIDE.endCap.peg.z0 > WIDE.farHub.z0 && WIDE.endCap.peg.z0 < WIDE.farDisc[0], 'the peg reaches into the hub');
-  assert(WIDE.endCap.z0 > WIDE.farDisc[1], 'the plate clears the drum');
+  assert(W.capPin > W.ring[1] && W.capPin < W.farDisc[0], 'the pin reaches into drum-far');
 });
 
-test('200 mm guide: the board step’s wires stay on their pins and end as the finished module’s', () => {
+test('5U guide: the board step’s wires stay on their pins and end as the finished module’s', () => {
   const i = at('board'), step = WIDE_STEPS[i];
   for (const t of [0, 4.4, 8.8, 12, step.duration]) {
-    const s = evaluate(i, t, '200');
+    const s = evaluate(i, t, '5');
     for (const path of wirePaths(s.wires)) {
       const w = WIRES.find((x) => x.id === path.wire);
       const end = plugEnd(w.connector, path.pin).map((v, k) => v + s.wires.offsets.board[k]);
       assert.deepEqual(path.points.at(-1).map((v) => +v.toFixed(9)), end.map((v) => +v.toFixed(9)));
     }
   }
-  const done = evaluate(i, step.duration, '200');
+  const done = evaluate(i, step.duration, '5');
   assert.deepEqual(wirePaths(done.wires).map((p) => p.points), wirePaths().map((p) => p.points));
 });
 
 for (const reduced of [false, true]) {
-  test(`200 mm guide: Play all plays every step to the end${reduced ? ' (reduced motion)' : ''}`, () => {
-    const pb = createPlayback({ reduced, size: '200' }).show(0, { play: false });
+  test(`5U guide: Play all plays every step to the end${reduced ? ' (reduced motion)' : ''}`, () => {
+    const pb = createPlayback({ reduced, size: '5' }).show(0, { play: false });
     pb.togglePlayAll();
     const seen = [pb.index];
     for (let n = 0; n < 200000 && pb.playing; n++) {

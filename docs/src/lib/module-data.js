@@ -246,6 +246,16 @@ export const EXPLODE = {
 // enclosure is 8 mm more, tabs included (they go into the next module).
 export const UNIT = 41;
 export const MODULE_SIZES = [1, 2, 3, 4, 5, 6].map((n) => ({ id: String(n), label: `${n}U`, flap: UNIT * n - 8, row: UNIT * n, enclosure: UNIT * n + 8 }));
+/**
+ * The 4U to 6U's drum along the axis: its two outer discs, the drum-ring between the halves (2.6 past the
+ * middle), drum-far's square plug, which goes through the ring into drum-near's square socket, and the mouth of
+ * the shaft's hub. `capPin` is how far in the end cap's pin reaches.
+ */
+export function ringedDrum(n) {
+  const far = UNIT * n, ring = far / 2 + 2.6;
+  return { nearDisc: [7.1, 8.85], hub: 33.5, socket: [ring - 16.2, ring], ring: [ring, ring + 1.6], ringR: 22.3,
+    plug: [ring - 12, ring + 1.6], plugHalf: 9.5, farDisc: [far - 2.05, far - 0.3], capPin: far - 20.1 };
+}
 export const DRUM_LIFT = 80; // mm the drum rises: its bottom (r 22.3) clears the flaps' tips (r ≈ 43)
 export const DRUM_SPLIT = 30; // mm its parts draw apart
 /** How far a size's parts go along the axis: the drum and flaps out of the far end, and the end cap past them. */
@@ -377,5 +387,5 @@ export const GUIDE_FACES = {
   33: Array.from({ length: FLAPS }, (_, k) => String(k + 1)),
   200: Array.from({ length: FLAPS }, (_, k) => spellOut(k + 1)),
 };
-/** "Inside a module" uses the same: figures up to 3U, words on the sizes with room for them. */
+/** By unit size, for "Inside a module" and the build guide: figures up to 3U, words on the sizes with room for them. */
 export const unitFaces = (n) => GUIDE_FACES[n < 4 ? 33 : 200];

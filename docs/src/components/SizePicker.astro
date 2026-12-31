@@ -1,22 +1,28 @@
 ---
 // Picks which module size the page shows: everything marked data-for-size="<size>" is shown for that size
 // and hidden for the others, and a "size-picked" event tells the page's 3D viewer. The choice is kept in the
-// URL (?size=200), so a link opens the right size. `old` are sizes a link may still name: { '200': '5' }.
-// Sizes that come with their lengths show them under the buttons.
-import { SIZES } from '../lib/module-data.js';
+// URL (?size=5), so a link opens the right size. `old` are sizes a link may still name: { '200': '5' }.
+// `later` are the ids of sizes the page doesn't cover yet: greyed out, with a line saying so, and never picked,
+// by a link either. Sizes that come with their lengths show them under the buttons.
+import { MODULE_SIZES } from '../lib/module-data.js';
 
-interface Props { sizes?: { id: string; label: string; flap?: number; row?: number; enclosure?: number }[]; old?: Record<string, string> }
-const { old = {} } = Astro.props;
-const sizes: NonNullable<Props['sizes']> = Astro.props.sizes ?? Object.values(SIZES);
+interface Props { sizes?: { id: string; label: string; flap?: number; row?: number; enclosure?: number }[]; old?: Record<string, string>; later?: string[] }
+const { old = {}, later = [] } = Astro.props;
+const sizes: NonNullable<Props['sizes']> = Astro.props.sizes ?? MODULE_SIZES;
+const ready = sizes.filter(({ id }) => !later.includes(id));
+const coming = sizes.filter(({ id }) => later.includes(id)).map(({ label }) => label);
+const comingText = coming.length > 0 && `${[coming.slice(0, -1).join(', '), coming.at(-1)].filter(Boolean).join(' and ')} coming later`;
 ---
 
 <div class="size-picker not-content" role="group" aria-label="Module size" data-size-picker data-old={JSON.stringify(old)}>
   <span class="size-picker-label">Module size</span>
-  {sizes.map(({ id, label }, i) => (
-    <button type="button" data-pick={id} aria-pressed={i === 0 ? 'true' : 'false'}>{label}</button>
+  {sizes.map(({ id, label }) => (later.includes(id)
+    ? <button type="button" disabled aria-describedby="size-picker-later">{label}</button>
+    : <button type="button" data-pick={id} aria-pressed={id === ready[0].id ? 'true' : 'false'}>{label}</button>
   ))}
+  {comingText && <span class="size-picker-label" id="size-picker-later">{comingText}</span>}
 </div>
-{sizes.map(({ id, label, flap, row, enclosure }, i) => flap && (
+{ready.map(({ id, label, flap, row, enclosure }, i) => flap && (
   <dl class="size-facts not-content" data-for-size={id} hidden={i > 0} aria-label={`${label} lengths`}>
     <div><dt>Flap</dt><dd>{flap} mm</dd></div>
     <div><dt>Enclosure</dt><dd>{enclosure} mm <span>with its tabs</span></dd></div>
@@ -66,5 +72,6 @@ const sizes: NonNullable<Props['sizes']> = Astro.props.sizes ?? Object.values(SI
     padding: 0.4rem 0.8rem;
     cursor: pointer;
   }
+  .size-picker button:disabled { color: var(--sl-color-gray-3); border-style: dashed; cursor: not-allowed; }
   .size-picker button[aria-pressed='true'] { background: var(--sl-color-accent-low); border-color: var(--sl-color-accent); }
 </style>

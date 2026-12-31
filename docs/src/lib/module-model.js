@@ -435,7 +435,9 @@ function buildDrum(m) {
  * the drum and the drum-flange line up and the blank flap goes in the right place.
  */
 function mark(material, r0, r1, z0, z1, width = 0.6) {
-  return mesh(boxGeo(r0, -width / 2, z0, r1, width / 2, z1).rotateZ(MARK_AT), material, false);
+  const m = mesh(boxGeo(r0, -width / 2, z0, r1, width / 2, z1).rotateZ(MARK_AT), material, false);
+  m.name = 'mark';
+  return m;
 }
 
 function buildFlange(m) {
@@ -1266,5 +1268,5 @@ export async function buildModule({ size = '33', faces, faceWidth, icons, iconSc
 export {
   arc, circle, rect, prism, zCyl, boxGeo, drill, mesh, Bin, screws, lathe, pinHoles, lugWithHole as lugSolid,
   BODY, BAY, VOID, WALL_BAY, HALL_POCKET_EDGE, MOTOR_POCKET, SCREW_AT, trap, BOARD_SCREW,
-  buildDrum, buildFlange, buildWideRing, buildCap, buildNuts, buildFlaps, buildMotor, buildHall, buildRetainer, buildBoard, buildWires, buildPlate,
+  buildDrum, buildFlange, buildWideRing, buildCap, buildNuts, buildFlaps, buildMotor, buildHall, buildRetainer, buildBoard, buildWires, buildPlate, mark,
 };

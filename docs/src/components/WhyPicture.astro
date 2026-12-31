@@ -31,8 +31,8 @@ const rows = {
       <div class="wp-board">
         {rows.map(([what, state, colour]) => (
           <div>
-            <span class="nb-flap wp-six"><span class="nb-face" style={'--k:' + wideScale(what, fits(6))}>{what}</span></span>
-            <span class="nb-flap wp-six"><span class="nb-face" style={'--k:' + wideScale(state, fits(6))}>{state}</span></span>
+            <span class="nb-flap wp-six"><span class="nb-face" style={'--k:' + wideScale(what, fits(5))}>{what}</span></span>
+            <span class="nb-flap wp-six"><span class="nb-face" style={'--k:' + wideScale(state, fits(5))}>{state}</span></span>
             <span class="nb-flap" style={`background:var(--sf-${colour})`}></span>
           </div>
         ))}

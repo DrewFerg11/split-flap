@@ -123,5 +123,5 @@ Don't recolour, tilt or stretch it.
 - Capitals only for flap lettering. Headings are in sentence case.
 - Names: "Split-flap" for the project in the site's header, "split-flap display" in a sentence, "SPLIT FLAP" on
   flaps. Module sizes are "1U" to "6U", no space. On a page for newcomers, give the flap width the
-  first time: "5U (197 mm flap)". The build guide and the videos still show the "33 mm" (1U) and "200 mm" modules.
+  first time: "5U (197 mm flap)". The videos still show the "33 mm" (1U) and "200 mm" modules.
 - The licence is for noncommercial use, so don't call the project open source.

@@ -21,7 +21,7 @@
 //   slack    the cables' slack looped through the board bay, growing or tucked away (mm)
 //   arrow    an arrow showing which way something goes
 //   callout  a label with a leader line
-import { FLAPS, STEP, REST, PIN_R, HALL, MAGNET_AT_REST, MARK_AT, BOARD, CONNECTORS, flapDirection, boardYZ, WIDE, WIDE_ITEMS, GUIDE_FACES, WIDE_KEY_AT as WIDE_KEY_AT_REST } from './module-data.js';
+import { FLAPS, STEP, REST, PIN_R, HALL, MAGNET_AT_REST, MARK_AT, BOARD, CONNECTORS, UNIT, flapDirection, boardYZ, ringedDrum, unitFaces, WIDE_KEY_AT } from './module-data.js';
 
 const deg = (d) => (d * Math.PI) / 180;
 const polar = (r, a, z) => [r * Math.cos(a), r * Math.sin(a), z];
@@ -30,12 +30,12 @@ const polar = (r, a, z) => [r * Math.cos(a), r * Math.sin(a), z];
 // the props it adds.
 export const PART_IDS = ['enclosure', 'plate', 'retainer', 'retainerScrews', 'nuts', 'tabScrews', 'tabScrewBottom', 'boardScrew',
   'motor', 'hall', 'board', 'cap', 'drumFlange', 'rotor', 'wires', 'drum', 'flaps', 'magnet',
-  // a wide module's own parts
+  // the 5U's own parts
   'drumRing', 'endCap', 'endCapScrews', 'endCapScrewBottom'];
 export const PROP_IDS = ['glueDrum', 'glueMagnet', 'glueCap', 'clamp'];
 
-// The guide's flaps are numbered 1–52 in drum order (GUIDE_FACES); flap 1 goes in at the marks.
-export const ITEMS = GUIDE_FACES[33];
+// The guide's flaps are numbered 1–52 in drum order (unitFaces); flap 1 goes in at the marks.
+export const ITEMS = unitFaces(1);
 
 // Flaps go in at the top of the drum. Turning the drum forward one step brings the next pin hole there.
 // At the start the blank's hole (the marks) is at the station: the drum is 13 steps back from rest.
@@ -51,11 +51,10 @@ const MAGNET = polar(HALL.r, MAGNET_AT_REST, 7.39);
 // wired up (step 5): each the same distance out from where it goes, so all three come straight in along
 // the axis, and the board lines up with the bay it slides into (step 7).
 const ASIDE = [0, 0, -60];
-// Which way one flat of the wide drum's square spigot faces (for the glue on it).
-const WIDE_KEY_SIDE = WIDE_KEY_AT_REST;
-// The drum goes in from the far side. The motor shaft's tip (z 41.1) meets the hub's bore (from z 36.87)
+// The drum goes in from the far side. The motor shaft's tip meets the hub's bore (from z 36.87 on the 1U)
 // with the drum this far out; it turns forward to line the D-bore up with the shaft's flat, then goes home.
-const SHAFT_MEETS_HUB = 41.1 - 36.87 + 0.2;
+export const SHAFT_TIP = 41.1;
+const SHAFT_MEETS_HUB = SHAFT_TIP - 36.87 + 0.2;
 const DRUM_IN_TURN = 9; // flap steps, about 62°
 const add3 = (a, b) => a.map((v, i) => v + b[i]);
 /** The middle of a seated plug in J3 or J5, with the board aside (module coordinates). */
@@ -106,9 +105,10 @@ function filled(end, start, done, anchor) {
     { type: 'callout', text: done, anchor, on: 'drum', start: settleAt + FILLED.settle, dur: FILLED.done },
   ];
 }
-// The stages a 33 mm flap goes in by, as fractions of its time (see flapPose).
+// The stages a 1U flap goes in by, as fractions of its time (see flapPose).
 export const FLAP_STAGES = { approach: 0, release: 0.42, forward: 0.66 };
 
+// ---- the 1U -----------------------------------------------------------------------------------------
 export const STEPS = [
   {
     id: 'drum',
@@ -276,9 +276,9 @@ export const STEPS = [
   },
   {
     id: 'retainer',
-    title: 'Bolt on the retainer',
-    text: 'Drop the two M3 nuts into the hex traps on the inside face of the motor wall, above and below the motor. Put the retainer on from the motor side: its strap goes over the motor, its arms over the wire slot and the leads’ channel, holding the wires down where step 7 laid them. Drive the two M3 × 6 countersunk screws through it into the nuts until it sits snug and flush.',
-    parts: ['2 × M3 hex nut', 'Retainer', '2 × M3 × 6 countersunk screw'],
+    title: 'Bolt on the retainer bar',
+    text: 'Drop the two M3 nuts into the hex traps on the inside face of the motor wall, above and below the motor. Put the retainer bar on from the motor side: its strap goes over the motor, its arms over the wire slot and the leads’ channel, holding the wires down where step 7 laid them, and its pad behind the hall sensor. Drive the two M3 × 6 countersunk screws through it into the nuts until it is snug. It sits a little inside the wall’s face.',
+    parts: ['2 × M3 hex nut', 'Retainer bar', '2 × M3 × 6 countersunk screw'],
     tools: ['Phillips screwdriver, size 1 (PH1)'],
     consumables: [],
     cameras: [
@@ -331,15 +331,15 @@ export const STEPS = [
   },
 ];
 
-// ---- the 200 mm module ------------------------------------------------------------------------------
-// Its own drum steps (three parts glued, the magnet, the flaps in stages), the 33's enclosure steps, then
-// the drum goes in and the end cap goes on. The drum's part ids follow the 33's: drumFlange is drum-near
-// (the disc with the magnet) and drum is drum-far; drumRing and the end cap are its own.
-const W = WIDE;
+// ---- the 5U -----------------------------------------------------------------------------------------
+// Its own drum steps (the two halves glued with the drum-ring between them, the magnet, the flaps in stages),
+// the 1U's enclosure steps, then the drum goes in and the end cap goes on. The drum's part ids follow the 1U's:
+// drumFlange is drum-near (the half with the magnet) and drum is drum-far; drumRing and the end cap are its own.
+const W = ringedDrum(5), WIDE_FAR = 5 * UNIT, WIDE_MIDDLE = W.ring[0];
 // The stages a wide flap goes in by, as fractions of its time (see wideFlapPose).
 export const WIDE_STAGES = { tab: 0, middle: 0.16, turn: 0.32, bow: 0.46, lower: 0.56, slot: 0.64, flip: 0.74 };
 const WIDE_START = START_STEPS;
-const wideName = (k) => GUIDE_FACES[200][k];
+const wideName = (k) => unitFaces(5)[k];
 // The first two flaps slowly, each in its stages, speeding up to full speed by the fifth.
 // From the tenth flap quicker still, and the last two slowing again so the drum filling up shows.
 // The first flap takes its time: each stage moves, then holds with its label up (see holdStages).
@@ -352,11 +352,11 @@ const WIDE_STAGE_AT = (stage) => WIDE_FLAP_TIMES[0].start + (WIDE_FLAP_TIMES[0].
 const WIDE_FLAPS_END = WIDE_FLAP_TIMES.at(-1).start + WIDE_FLAP_TIMES.at(-1).insert + WIDE_FLAP_TIMES.at(-1).turn;
 const WIDE_MAGNET = polar(HALL.r, MAGNET_AT_REST, W.nearDisc[0] + 0.29);
 // The drum goes in from the far side and stops where the motor shaft's tip meets drum-near's hub.
-const WIDE_MEETS_HUB = W.shaftTip - W.hub.z0 + 0.2;
-const WIDE_OUT = 215; // fully clear of the far end (lugs to z 216)
+const WIDE_MEETS_HUB = SHAFT_TIP - W.hub + 0.2;
+const WIDE_OUT = WIDE_FAR + 10; // fully clear of the far end and its lugs, 8 long
 const ENCLOSURE_STEPS = (ids) => STEPS.filter((st) => ids.includes(st.id));
-/** One of the 33's steps, by id. */
-function step33(id) {
+/** One of the 1U's steps, by id. */
+function step1U(id) {
   const found = STEPS.find((st) => st.id === id);
   if (!found) throw new Error('no step ' + id);
   return found;
@@ -366,13 +366,13 @@ export const WIDE_STEPS = [
   {
     id: 'wideDrum',
     title: 'Glue the drum together',
-    text: 'The drum is printed in three parts: drum-near, the drum-ring and drum-far. Slide the drum-ring onto drum-far’s square spigot. Put a little superglue on the spigot, then push it into drum-near’s square socket. One corner of the square is cut off, so it only goes together one way, and the marks on drum-near, the drum-ring and drum-far line up. Clamp it until the glue has set, then take the clamps off.',
+    text: 'The drum is two halves, drum-near and drum-far, with the drum-ring between them. Slide the drum-ring onto drum-far’s square plug. Put a little superglue on the end of the plug, then push it into drum-near’s square socket. One corner of the square is cut off, so it only goes together one way, and the marks on drum-near, the drum-ring and drum-far line up. Clamp it until the glue has set, then take the clamps off.',
     parts: ['Drum-near', 'Drum-ring', 'Drum-far'],
     tools: ['2 clamps'],
     consumables: ['Superglue (cyanoacrylate)'],
     cameras: [
-      { at: 0, dir: [0.45, 0.5, 0.74], target: [0, 2, 92], distance: 380 },
-      { at: 8.6, dir: [0.45, 0.5, 0.74], target: [0, 2, 108], distance: 360 },
+      { at: 0, dir: [0.45, 0.5, 0.74], target: [0, 2, WIDE_MIDDLE - 15], distance: 380 },
+      { at: 8.6, dir: [0.45, 0.5, 0.74], target: [0, 2, WIDE_MIDDLE], distance: 360 },
     ],
     drum: WIDE_START,
     placed: ['drum'],
@@ -380,20 +380,20 @@ export const WIDE_STEPS = [
     duration: 15,
     timeline: [
       { type: 'move', part: 'drumRing', from: [0, 0, -50], to: [0, 0, 0], start: 0.4, dur: 2.4 },
-      { type: 'callout', text: 'Drum-ring onto the square spigot', anchor: polar(W.ring.r, MARK_AT, W.ring.z0), on: 'drum', start: 0.8, dur: 2.6 },
+      { type: 'callout', text: 'Drum-ring onto the square plug', anchor: polar(W.ringR, MARK_AT, W.ring[0]), on: 'drum', start: 0.8, dur: 2.6 },
       { type: 'glue', id: 'glueDrum', start: 3.2, dur: 1.2, hideAt: 6.6,
-        points: [0, 1, 2, 3].map((i) => polar(W.spigot.half + 0.2, WIDE_KEY_SIDE + deg(90 * i), 100)), on: 'drum' },
+        points: [0, 1, 2, 3].map((i) => polar(W.plugHalf + 0.2, WIDE_KEY_AT + deg(45 + 90 * i), W.plug[0] + 3.5)), on: 'drum' },
       { type: 'move', part: 'drumFlange', from: [0, 0, -60], to: [0, 0, 0], start: 4.4, dur: 3.0 },
       { type: 'arrow', from: [0, 28, -50], to: [0, 28, -10], start: 4.4, dur: 3.0 },
-      { type: 'callout', text: 'One corner cut off: one way only. Line up the three marks', anchor: polar(18.25, MARK_AT, W.nearDisc[0]), on: 'drum', start: 5.0, dur: 3.6 },
+      { type: 'callout', text: 'One corner cut off: one way only. Line up the three marks', anchor: polar(W.ringR, MARK_AT, W.ring[0]), on: 'drum', start: 5.0, dur: 3.6 },
       { type: 'clamp', id: 'clamp', start: 9.0, dur: 5.6 },
-      { type: 'callout', text: 'Clamp until the glue sets', anchor: [0, -26, 108], start: 10.0, dur: 3.0 },
+      { type: 'callout', text: 'Clamp until the glue sets', anchor: [0, -26, WIDE_MIDDLE], start: 10.0, dur: 3.0 },
     ],
   },
   {
     id: 'magnet',
     title: 'Glue the magnet into drum-near',
-    text: 'Put a drop of superglue in the round pocket on drum-near’s outer face and press the Ø3 × 1 mm magnet in, flush or just below the face. As on the 33 mm module, the magnet goes in south pole out, toward the motor wall and the hall sensor (per the A3144 datasheet, the sensor switches when a south pole faces it).',
+    text: 'Put a drop of superglue in the round pocket on drum-near’s outer face and press the Ø3 × 1 mm magnet in, flush or just below the face. As on the 1U, the magnet goes in south pole out, toward the motor wall and the hall sensor (per the A3144 datasheet, the sensor switches when a south pole faces it).',
     parts: ['Drum', 'Ø3 × 1 mm magnet'],
     tools: [],
     consumables: ['Superglue (cyanoacrylate)'],
@@ -412,7 +412,7 @@ export const WIDE_STEPS = [
   {
     id: 'flaps',
     title: 'Add the flaps in order',
-    text: 'Start with flap ONE at the marks (on a real drum, that is the blank). Hold it straight out from the drum, tilted so its far end is up, and put its near tab into the marked hole in drum-near first. Then seat the middle: the knuckle goes into the drum-ring’s keyhole. Turn the flap 90° backwards: its far end now rests on drum-far’s wall. Bow the far half of the flap up a little, keeping the far tab level: the bow pulls the tab in, clear of the wall, in line with the hole. Let the bow out and the tab slides into drum-far’s hole. Then rotate the flap 180° to the front, out of the way, to make room for the next. Turn the drum forward one hole and add flap 1, then 2, 3 and so on round the drum, in drum order. With every flap in, turn the drum once round and on to rest: the flaps fall into place, flap ONE at the front.',
+    text: 'Start with flap ONE at the marks (on a real drum, that is the blank). Hold it straight out from the drum, tilted so its far end is up, and put its near tab into the marked hole in drum-near first. Then seat the middle: the knuckle goes into the drum-ring’s keyhole. Turn the flap 90° backwards: its far end now rests on drum-far’s wall. Bow the far half of the flap up a little, keeping the far tab level: the bow pulls the tab in, clear of the wall, in line with the hole. Let the bow out and the tab slides into drum-far’s hole. Then rotate the flap 180° to the front, out of the way, to make room for the next. Turn the drum forward one hole and add flap TWO, then THREE, FOUR and so on round the drum, in drum order. With every flap in, turn the drum once round and on to rest: the flaps fall into place, flap ONE at the front.',
     parts: ['Drum', '52 flaps, in drum order'],
     tools: [],
     consumables: [],
@@ -420,11 +420,12 @@ export const WIDE_STEPS = [
       // The first flap: its near tab close up; the whole flap as the middle seats; the far end close up
       // as it turns and its tab goes in; the whole drum as it is pushed over and for the rest.
       { at: 0, dir: [-0.3, 0.6, 0.74], target: [0, 14, 24], distance: 150 },
-      { at: WIDE_STAGE_AT('middle') - 0.2, dir: [-0.42, 0.56, 0.72], target: [0, 6, 108], distance: 340 },
-      { at: WIDE_STAGE_AT('turn') - 0.2, dir: [-0.55, 0.66, 0.5], target: [0, 18, 196], distance: 140 },
-      // From low at the side, the flap's edge on: the bow arching up and the far tab coming in.
-      { at: WIDE_STAGE_AT('bow') - 0.2, dir: [-0.3, 0.16, 0.94], target: [-8, 24, 165], distance: 150 },
-      { at: WIDE_STAGE_AT('flip'), dir: [-0.42, 0.56, 0.72], target: [0, 6, 108], distance: 340 },
+      { at: WIDE_STAGE_AT('middle') - 0.2, dir: [-0.42, 0.56, 0.72], target: [0, 6, WIDE_MIDDLE], distance: 340 },
+      { at: WIDE_STAGE_AT('turn') - 0.2, dir: [-0.55, 0.66, 0.5], target: [0, 18, WIDE_FAR - 12], distance: 140 },
+      // From low at the side, the flap's edge on: the bow arching up and the far tab coming in. Aimed above
+      // the flap, so the labels sit below it.
+      { at: WIDE_STAGE_AT('bow') - 0.2, dir: [-0.3, 0.16, 0.94], target: [-8, 36, WIDE_FAR - 43], distance: 150 },
+      { at: WIDE_STAGE_AT('flip'), dir: [-0.42, 0.56, 0.72], target: [0, 6, WIDE_MIDDLE], distance: 340 },
     ],
     drum: WIDE_START,
     placed: ['drum', 'drumRing', 'drumFlange', 'magnet'],
@@ -435,37 +436,42 @@ export const WIDE_STEPS = [
         callouts: [0, 1, 2].map((k) => `Flap ${wideName(k)}`), // flap 0's are its stages, below
         stages: [
           { from: WIDE_STAGES.tab, text: 'Flap ONE, tilted: near tab into the marked hole first', z: 12 },
-          { from: WIDE_STAGES.middle, text: 'Then the middle: the knuckle into the drum-ring', z: W.ring.z0 },
+          { from: WIDE_STAGES.middle, text: 'Then the middle: the knuckle into the drum-ring', z: W.ring[0] },
           { from: WIDE_STAGES.turn, text: 'Turn it 90° backwards: the far end rests on drum-far’s wall', z: W.farDisc[0] - 6 },
-          { from: WIDE_STAGES.bow, text: 'Bow the far half up: the tab stays level and comes in, clear of the wall', z: 160 },
-          { from: WIDE_STAGES.lower, text: 'Lower the tab into line with drum-far’s hole', z: W.farDisc[0] - 6 },
-          { from: WIDE_STAGES.slot, text: 'Let the bow out: the tab slides into drum-far’s hole', z: W.farDisc[0] - 6 },
-          { from: WIDE_STAGES.flip, text: 'Rotate it 180° to the front, out of the way of the next', z: 108 },
+          { from: WIDE_STAGES.bow, text: 'Bow the far half up: the tab stays level and comes in, clear of the wall', z: WIDE_FAR - 48 },
+          { from: WIDE_STAGES.lower, text: 'Lower the tab into line with drum-far’s hole', z: WIDE_FAR - 48 },
+          { from: WIDE_STAGES.slot, text: 'Let the bow out: the tab slides into drum-far’s hole', z: WIDE_FAR - 48 },
+          { from: WIDE_STAGES.flip, text: 'Rotate it 180° to the front, out of the way of the next', z: WIDE_MIDDLE },
         ] },
-      { type: 'callout', text: 'In order: the firmware counts from the blank', anchor: [0, -24, 108], start: WIDE_FLAP_TIMES[FULL_SPEED_AT].start, dur: 5 },
+      { type: 'callout', text: 'In order: the firmware counts from the blank', anchor: [0, -24, WIDE_MIDDLE], start: WIDE_FLAP_TIMES[FULL_SPEED_AT].start, dur: 5 },
       ...filled(WIDE_FLAPS_END, WIDE_START, 'Done: flap ONE at the front', polar(18.25, MARK_AT, W.farDisc[1])),
     ],
   },
-  ...ENCLOSURE_STEPS(['cap', 'wire', 'motor']),
+  // Seen from lower down than the 1U: the top wall is longer and would hide the motor boss.
+  { ...step1U('cap'), camera: { dir: [-0.8, 0.06, 0.52], target: [0, 15, 34], distance: 175 } },
+  ...ENCLOSURE_STEPS(['wire', 'motor']),
   {
-    // As the 33's, but the slack goes into the hollow middle behind the board bay, where the back wall
-    // has a window to reach it through.
-    ...step33('board'),
-    text: 'The board is still behind the motor wall, in line with the board bay, its parts toward the flaps. Push the wires’ slack through the bay so it goes on into the hollow middle of the enclosure. Slide the board into its slots from the motor side, laying the wires into their channels in the motor wall as it goes in. Drive the M3 × 8 countersunk screw through the back wall to hold the board in its slots. Then, through the window in the back wall, push the slack into the open space above or below the board. Each wire behaves a little differently, so take it slowly.',
+    // As the 1U's, but the slack goes on into the hollow middle past the board bay, where the back wall has
+    // an opening to reach it through.
+    ...step1U('board'),
+    text: 'The board is still behind the motor wall, in line with the board bay, its parts toward the flaps. Push the wires’ slack through the bay so it goes on into the hollow middle of the enclosure. Slide the board into its slots from the motor side, laying the wires into their channels in the motor wall as it goes in. Drive the M3 × 8 countersunk screw through the back wall to hold the board in its slots. Then, through the opening in the back wall, push the slack into the open space above or below the board. Each wire behaves a little differently, so take it slowly.',
     cameras: [
       { at: 0, dir: [0.45, 0.3, -0.84], target: [-46, -12, 40], distance: 230 },
       { at: 4.2, dir: [0.7, 0.36, -0.62], target: [-36, -10, -14], distance: 200 },
       { at: 9.4, dir: [0.3, 0.45, -0.84], target: [-46, 10, 18], distance: 150 },
       { at: 14.2, dir: [0.45, 0.3, -0.84], target: [-46, -12, 50], distance: 200 },
     ],
-    timeline: step33('board').timeline.map((a) => {
+    timeline: step1U('board').timeline.map((a) => {
       if (a.type !== 'callout' || !/slack|far side/i.test(a.text)) return a;
       return a.text.startsWith('Tuck')
-        ? { ...a, text: 'Through the window: tuck the slack above or below the board', anchor: [-46, -13, 52] }
+        ? { ...a, text: 'Through the opening: tuck the slack above or below the board', anchor: [-46, -13, 52] }
         : { ...a, text: 'Slack through the bay, into the hollow middle', anchor: [-46, -13, 50] };
     }),
   },
-  ...ENCLOSURE_STEPS(['retainer']),
+  {
+    ...step1U('retainer'),
+    cameras: [{ at: 0, dir: [-0.82, 0.02, 0.5], target: [-8, 0, 8], distance: 150 }, ...step1U('retainer').cameras.slice(1)],
+  },
   {
     id: 'drumIn',
     title: 'Put the drum in',
@@ -475,7 +481,7 @@ export const WIDE_STEPS = [
     consumables: [],
     cameras: [
       { at: 0, dir: [-0.62, 0.42, 0.66], target: [0, 0, 150], distance: 560 },
-      { at: 5.4, dir: [-0.72, 0.4, 0.56], target: [0, 8, 200], distance: 230 },
+      { at: 5.4, dir: [-0.72, 0.4, 0.56], target: [0, 8, WIDE_FAR - 8], distance: 230 },
     ],
     drum: -DRUM_IN_TURN,
     placed: ['enclosure', 'cap', 'wires', 'motor', 'hall', 'board', 'boardScrew', 'nuts', 'retainer', 'retainerScrews'],
@@ -487,10 +493,10 @@ export const WIDE_STEPS = [
         { type: 'move', part, from: [0, 0, WIDE_OUT], to: [0, 0, WIDE_MEETS_HUB], start: 0.5, dur: 4.4 },
         { type: 'move', part, from: [0, 0, WIDE_MEETS_HUB], to: [0, 0, 0], start: 9.0, dur: 1.4 },
       ]).sort((a, b) => a.start - b.start),
-      { type: 'arrow', from: [0, 0, 270], to: [0, 0, 245], start: 0.5, dur: 4.4 },
+      { type: 'arrow', from: [0, 0, WIDE_FAR + 62], to: [0, 0, WIDE_FAR + 37], start: 0.5, dur: 4.4 },
       { type: 'callout', text: 'Drum-near first, over the motor boss', anchor: [0, -24, 120], start: 1.2, dur: 3.6 },
       { type: 'turn', from: -DRUM_IN_TURN, to: 0, start: 5.8, dur: 2.8 },
-      { type: 'arrow', from: polar(27, deg(110), 218), to: polar(27, deg(70), 218), start: 5.8, dur: 2.8 },
+      { type: 'arrow', from: polar(27, deg(110), WIDE_FAR + 9), to: polar(27, deg(70), WIDE_FAR + 9), start: 5.8, dur: 2.8 },
       { type: 'callout', text: 'Turn it forward until the D-bore drops onto the shaft', anchor: polar(18, MARK_AT, W.farDisc[1] + WIDE_MEETS_HUB), start: 6.0, dur: 2.8 },
       { type: 'callout', text: 'Push it home: a push fit', anchor: [0, 0, W.farDisc[1]], start: 9.2, dur: 2.8 },
     ],
@@ -498,13 +504,13 @@ export const WIDE_STEPS = [
   {
     id: 'endCap',
     title: 'Fit the end cap',
-    text: 'Slide the end cap onto the far end: its peg goes into drum-far’s hub and holds the drum’s far end in line, and its pockets go over the three lugs. Drive the three M3 countersunk tab screws through the end cap into the lugs, two from the top and one from below.',
-    parts: ['End cap', '1 × M3 × 6 and 2 × M3 × 8 countersunk screws'],
+    text: 'Slide the end cap onto the far end: its pin goes into drum-far’s hollow end and holds it in line, and its pockets go over the three lugs. Drive the three M3 × 8 countersunk screws through the end cap into the lugs, two from the top and one from below.',
+    parts: ['End cap', '3 × M3 × 8 countersunk screw'],
     tools: ['Phillips screwdriver, size 1 (PH1)'],
     consumables: [],
     cameras: [
-      { at: 0, dir: [-0.62, 0.42, 0.66], target: [-10, -2, 205], distance: 250 },
-      { at: 5.6, dir: [-0.55, 0.7, 0.45], target: [-10, 20, 212], distance: 210 },
+      { at: 0, dir: [-0.62, 0.42, 0.66], target: [-10, -2, WIDE_FAR - 3], distance: 250 },
+      { at: 5.6, dir: [-0.55, 0.7, 0.45], target: [-10, 20, WIDE_FAR + 4], distance: 210 },
     ],
     drum: 0,
     placed: ['enclosure', 'cap', 'wires', 'motor', 'hall', 'board', 'boardScrew', 'nuts', 'retainer', 'retainerScrews', 'drum', 'drumRing', 'drumFlange', 'magnet', 'flaps'],
@@ -513,17 +519,17 @@ export const WIDE_STEPS = [
     duration: 12,
     timeline: [
       { type: 'move', part: 'endCap', from: [0, 0, 50], to: [0, 0, 0], start: 0.5, dur: 2.8 },
-      { type: 'arrow', from: [-10, 40, 270], to: [-10, 40, 232], start: 0.5, dur: 2.8 },
-      { type: 'callout', text: 'Peg into drum-far’s hub; pockets over the lugs', anchor: [0, 0, W.endCap.z1], start: 1.0, dur: 4.0 },
+      { type: 'arrow', from: [-10, 40, WIDE_FAR + 62], to: [-10, 40, WIDE_FAR + 24], start: 0.5, dur: 2.8 },
+      { type: 'callout', text: 'Pin into the drum’s hollow end; pockets over the lugs', anchor: [0, 0, WIDE_FAR + 9.6], start: 1.0, dur: 4.0 },
       { type: 'screw', part: 'endCapScrews', from: [0, 16, 0], to: [0, 0, 0], turns: 8, start: 6.0, dur: 4.0 },
       { type: 'screw', part: 'endCapScrewBottom', from: [0, -16, 0], to: [0, 0, 0], turns: 8, start: 6.0, dur: 4.0 },
-      { type: 'callout', text: 'PH1: three tab screws into the lugs', anchor: [17, 34.05, 212.5], start: 6.2, dur: 5.4 },
+      { type: 'callout', text: 'PH1: three M3 × 8 into the lugs', anchor: [15.5, 34, WIDE_FAR + 4.5], start: 6.2, dur: 5.4 },
     ],
   },
 ];
 
 /** The steps for each size. */
-export const STEPS_BY_SIZE = { 33: STEPS, 200: WIDE_STEPS };
+export const STEPS_BY_SIZE = { 1: STEPS, 5: WIDE_STEPS };
 
 export const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 /** Which of n stages a staged flap is in at time share u: each stage gets the same time. */
@@ -554,7 +560,7 @@ function along(action, t) {
  * The scene at time t (seconds) into step i. Returns drum angle (in flap steps from rest), each part's
  * visibility, offset and highlight, the flaps (in place, going in, or not yet), props, arrows and callouts.
  */
-export function evaluate(i, t, size = '33') {
+export function evaluate(i, t, size = '1') {
   const steps = STEPS_BY_SIZE[size];
   const step = steps[i];
   const state = { drum: step.drum, parts: {}, flaps: [], props: {}, arrows: [], callouts: [] };
@@ -567,7 +573,7 @@ export function evaluate(i, t, size = '33') {
   if (t < step.duration) for (const id of step.adds) state.parts[id].highlight = true;
   // Flaps already fitted in earlier steps sit in place; in this step they follow the flaps action.
   const before = steps.slice(0, i).some((s) => s.adds.includes('flaps'));
-  state.flapMode = size === '33' ? 'flap' : 'wide';
+  state.flapMode = size === '1' ? 'flap' : 'wide';
   state.flapSettle = 1; // loaded wide flaps lie forward until a settle action lets them fall to rest
   state.flaps = Array.from({ length: FLAPS }, () => ({ state: before ? 'in' : 'out', progress: before ? 1 : 0 }));
   for (const id of PROP_IDS) state.props[id] = null;
@@ -642,7 +648,7 @@ export function evaluate(i, t, size = '33') {
 }
 
 /** The camera for step i at time t: its single view, or the last of its views that has started. */
-export function cameraAt(i, t, size = '33') {
+export function cameraAt(i, t, size = '1') {
   const step = STEPS_BY_SIZE[size][i];
   if (!step.cameras) return step.camera;
   return step.cameras.filter((c) => c.at <= t).at(-1) || step.cameras[0];
@@ -679,13 +685,13 @@ function loadedWay(theta, settle, travelled) {
   return fell + wrap(flapDirection(theta) - fell) * settle;
 }
 
-// A 33 mm flap goes in in stages (fractions of its time, FLAP_STAGES): held straight out from the drum
+// A 1U flap goes in in stages (fractions of its time, FLAP_STAGES): held straight out from the drum
 // and bowed so both its tabs draw in between the drum's end walls, it comes down to its holes
 // (approach); the bow lets out and the tabs spring in (release); it is laid forward, out of the way of the
 // next (forward).
 export const FLAP_LIFT = { bow: 6.5 }; // its two tabs come in about 1.6 mm each
 /**
- * Where a 33 mm flap lies while it goes in (see FLAP_STAGES). `settle` (0–1) is how far loaded flaps have
+ * Where a 1U flap lies while it goes in (see FLAP_STAGES). `settle` (0–1) is how far loaded flaps have
  * fallen from how they went in to how they rest: 0 while the drum is being filled and turned, 1 once it
  * is at rest (evaluate() gives it as state.flapSettle).
  */
@@ -739,10 +745,10 @@ export function wideFlapPose(k, drumSteps, progress, settle) {
 }
 
 // The spring clamps of step 1: each jaw is an arm with a pad on its inner side; closed, the pads sit on the
-// drum's two outer faces: the drum-flange's (z 7.1) and the far disc's (z 40.7) on the 33, drum-near's
-// and drum-far's on a wide drum.
+// drum's two outer faces: the drum-flange's (z 7.1) and the far disc's (z 40.7) on the 1U, drum-near's
+// and drum-far's on the 5U.
 export const CLAMP = { padRadius: 18, padThickness: 1.6, padInset: 2.1, faces: [7.1, 40.7], openGap: 6 };
-export const CLAMP_FACES = { 33: CLAMP.faces, 200: [WIDE.nearDisc[0], WIDE.farDisc[1]] };
+export const CLAMP_FACES = { 1: CLAMP.faces, 5: [W.nearDisc[0], W.farDisc[1]] };
 
 /** Where the two jaws (their arms) are, and the faces of their pads, at `closed` (0 open – 1 closed). */
 export function clampJaws(closed, [near, far] = CLAMP.faces) {
@@ -761,7 +767,7 @@ export function clampJaws(closed, [near, far] = CLAMP.faces) {
  * Playback: which step, how far into it, playing or not, and Play all. tick(dt) moves it on. With reduced
  * motion each step shows its end pose at once and Play all holds there a moment before the next step.
  */
-export function createPlayback({ reduced = false, size = '33' } = {}) {
+export function createPlayback({ reduced = false, size = '1' } = {}) {
   const STEPS = STEPS_BY_SIZE[size];
   const isReduced = typeof reduced === 'function' ? reduced : () => reduced; // a live media query works too
   const pb = { index: 0, t: 0, playing: false, playAll: false, held: 0 };

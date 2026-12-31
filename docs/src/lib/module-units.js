@@ -4,20 +4,22 @@
 // and the flaps. Coordinates are module-data.js's: z runs from the outer face of the motor wall (0) to the
 // far end (41 n), where the next module's motor wall goes on.
 import * as THREE from 'three';
-import { BOARD, FACE, FLAP, FLAPS, HALL, MAGNET_AT_REST, MAGNET_POCKET, SLOT, UNIT, WIDE, WIDE_KEY_AT } from './module-data.js';
+import { BOARD, FACE, FLAP, FLAPS, HALL, MAGNET_AT_REST, MAGNET_POCKET, SLOT, UNIT, WIDE, WIDE_KEY_AT, ringedDrum } from './module-data.js';
 import {
   makeMaterials, arc, circle, rect, prism, zCyl, boxGeo, drill, mesh, Bin, screws, lathe, pinHoles, lugSolid,
   BODY, BAY, VOID, WALL_BAY, HALL_POCKET_EDGE, MOTOR_POCKET, SCREW_AT, trap, BOARD_SCREW,
-  buildDrum, buildFlange, buildWideRing, buildCap, buildNuts, buildFlaps, buildMotor, buildHall, buildRetainer, buildBoard, buildWires, buildPlate, liningsOf, ITEMS,
+  buildDrum, buildFlange, buildWideRing, buildCap, buildNuts, buildFlaps, buildMotor, buildHall, buildRetainer, buildBoard, buildWires, buildPlate, liningsOf, ITEMS, mark,
 } from './module-model.js';
 
 export { UNIT };
+/** The version engraved on the parts on the site: the one the public release starts at. */
+export const VERSION = 'v1.0';
 export const UNITS = [1, 2, 3, 4, 5, 6];
 /** The numbers that follow from a size of n units. */
 export function unitSize(n) {
   const far = UNIT * n, extra = far - UNIT;
   // 4U to 6U have a two-part drum with the drum-ring between the halves, 2.6 past the middle.
-  const ring = n >= 4 ? far / 2 + 2.6 : null;
+  const ring = n >= 4 ? ringedDrum(n).ring[0] : null;
   return { n, far, extra, flap: far - 8, ring, version: n === 1 ? '1U v0.2' : `${n}U v0.2b` };
 }
 
@@ -158,12 +160,20 @@ function farDisc(g, material, far) {
   g.add(mesh(prism(circle(0, 0, DISC_R, 96), z0, z1, [...pinHoles(), circle(0, 0, 14.97, 64)], 0.12), material));
   g.add(mesh(lathe([[14.97, z1 - 0.05], [14.6, z1], [3.25, z1 - 11.35], [3.25, z1 - 22.75], [5, z1 - 22.75], [5, z1 - 11.72], [14.97, z0]]), material));
 }
+// In the CAD the drum's parts are drawn with the magnet at the hall sensor; this turns them to rest.
+const DRUM_TURN = WIDE_KEY_AT - Math.PI / 4;
+const atRest = (outline) => outline.map(([x, y]) => [x * Math.cos(DRUM_TURN) - y * Math.sin(DRUM_TURN), x * Math.sin(DRUM_TURN) + y * Math.cos(DRUM_TURN)]);
 /** The keyed square of the drum's joint. */
-const joint = (half) => [[half - 2, half], [half, half - 2], [half, -half], [-half, -half], [-half, half]];
+const joint = (half) => atRest([[half - 2, half], [half, half - 2], [half, -half], [-half, -half], [-half, half]]);
+/** The marks at the first flap's pin hole, on both faces of a disc: a slot in each. */
+const marksOn = (g, m, [z0, z1]) => g.add(mark(m.hole, 17, 19.5, z0 - 0.01, z0 + 0.02), mark(m.hole, 17, 19.5, z1 - 0.02, z1 + 0.01));
 function magnetIn(g, m) {
   const magnet = new THREE.Group();
   magnet.name = 'magnet';
-  magnet.add(mesh(zCyl(1.5, 7.39, 8.41, 0, 24), m.magnet));
+  // Its two halves are the poles, which the build guide colours: south faces out, toward the hall sensor.
+  const south = mesh(zCyl(1.5, 7.39, 7.9, 0, 24), m.magnet), north = mesh(zCyl(1.5, 7.9, 8.41, 0, 24), m.magnet);
+  south.name = 'south'; north.name = 'north';
+  magnet.add(south, north);
   magnet.position.set(HALL.r * Math.cos(MAGNET_AT_REST), HALL.r * Math.sin(MAGNET_AT_REST), 0);
   g.add(magnet);
 }
@@ -188,6 +198,7 @@ function buildNear(m, { ring }) {
   g.add(mesh(lathe([[9.5, z + 1.7], [10.7, z + 1.7], [10.7, z + 25.5], [WALL_R, z + 18.1], [WALL_R, z + 20.2], [10.7, z + 27.6], [3.5, z + 33.5], [3.5, z + 34.1], [1.68, z + 34.1], [1.68, z + 26.4], [9.5, z + 26.4]]), d));
   g.add(mesh(prism(circle(0, 0, 13.71, 64), ring - 16.2, ring - 4, [joint(9.58)]), d));
   g.add(mesh(prism(circle(0, 0, WALL_R + 0.1, 64), ring - 4, ring, [joint(9.58)]), d));
+  marksOn(g, m, [z, z + 1.75]);
   magnetIn(g, m);
   return g;
 }
@@ -195,8 +206,9 @@ function buildNear(m, { ring }) {
 function buildFar(m, { far, ring }) {
   const g = new THREE.Group(), d = m.drum, z = ring + 1.6;
   g.add(mesh(lathe([[4.6, z], [SEAT_R, z], [SEAT_R, far - 2.05], [WALL_R, far - 2.05], [WALL_R, z + 13.5]]), d));
-  g.add(mesh(prism(joint(9.5), z - 13.6, z, [rect(-7.5, -7.5, 7.5, 7.5)]), d));
+  g.add(mesh(prism(joint(9.5), z - 13.6, z, [atRest(rect(-7.5, -7.5, 7.5, 7.5))]), d));
   farDisc(g, d, far);
+  marksOn(g, m, [far - 2.05, far - 0.3]);
   return g;
 }
 
@@ -307,12 +319,17 @@ export function buildExtenderHolder(m, { far }) {
 }
 
 // ---- flaps -----------------------------------------------------------------------------------------
-/** A flap of n units: the 1U's profile at its own length; from 4U a notch and a slot clear the drum-ring. */
-export function unitFlap({ n, far, ring }) {
-  if (n === 1) { const { bow, bandStep, ...flap } = FLAP; return flap; }
+/**
+ * A flap of n units: the 1U's profile at its own length; from 4U a notch and a slot clear the drum-ring. With
+ * `bend` it can bow as it goes into the drum (see FLAP): the 1U all along, the 4U to 6U from the drum-ring to the
+ * far tab, out over its front.
+ */
+export function unitFlap({ n, far, ring }, bend = false) {
+  if (n === 1) { if (bend) return FLAP; const { bow, bandStep, ...flap } = FLAP; return flap; }
   const z0 = 7.4, z1 = far - 0.6, neck = n < 4 ? 1.75 : 1.85, more = n < 4 ? 0 : 0.15;
   return { t: FLAP.t, tail: FLAP.tail, length: FLAP.length, neck: FLAP.neck, z0, z1, neckZ0: z0 + neck, neckZ1: z1 - neck, tabZ0: z0 - more, tabZ1: z1 + more,
-    ...(ring && { knuckle: { z0: ring - 0.5, z1: ring + 2.1, edge: 0.47, slot: [0.65, 8.5] } }) };
+    ...(ring && { knuckle: { z0: ring - 0.5, z1: ring + 2.1, edge: 0.47, slot: [0.65, 8.5] } }),
+    ...(ring && bend && { bow: { z0: ring + 0.8, z1: z1 + more, anchor: ring + 0.8, side: -1 }, bandStep: 4 }) };
 }
 /** Printed letters are 38 mm tall over the curves of an O or a 0, on every size; a flat-topped one, like an H, is this. */
 const LETTER = 37.19;
@@ -320,9 +337,9 @@ const LETTER = 37.19;
  * What is printed on a size's flaps. `items`: up to 52 faces, '' for a blank, 'c:<colour>' a colour flap; the
  * rest of the drum is blank. The 1U has the character drum unless told otherwise.
  */
-function flapSet(size, items = size.n === 1 ? ITEMS : [], atlas = 8192) {
+function flapSet(size, items = size.n === 1 ? ITEMS : [], atlas = 8192, bend = false) {
   if (items.length > FLAPS) throw new Error(`${size.n}U: ${items.length} faces, a drum has ${FLAPS}`);
-  const flap = unitFlap(size), wide = flap.z1 - flap.z0;
+  const flap = unitFlap(size, bend), wide = flap.z1 - flap.z0;
   // The faces in a grid of cells, as sharp as fits, with the same pixels per mm across as up: letters keep their shape.
   const [maxW, maxH, sharpest] = [atlas, 4096, 7.8];
   const rowsFor = (cols) => Math.ceil((2 * FLAPS + 1) / cols);
@@ -334,8 +351,6 @@ function flapSet(size, items = size.n === 1 ? ITEMS : [], atlas = 8192) {
 }
 
 // ---- labels, wall plates, retainer -----------------------------------------------------------------
-// In the CAD the drum's parts are drawn with the magnet at the hall sensor; this turns them to rest.
-const DRUM_TURN = WIDE_KEY_AT - Math.PI / 4;
 /** Labels cut into a drum part's flat face at z, facing the far side (dir 1) or the motor: [text, x, y, size, turn]. */
 function labelDrum(part, z, dir, labels) {
   const g = new THREE.Group();
@@ -379,9 +394,9 @@ export const unitPocketLinings = () => liningsOf(POCKETS, 6.2);
  * 41 n to the left. `materials` can be shared between modules. `version` ("v1.0") labels every part with it
  * in place of the enclosure's own version. `complete` adds what stands round a single module: its wall
  * plates (one at each end of a long module), the end cap and the tab screws. `atlas` (pixels) limits the
- * flaps' texture.
+ * flaps' texture. `bend` lets the flaps bow as they go into the drum, for the build guide.
  */
-export async function buildUnit(n, { faces, materials: m = makeMaterials(), version, complete = false, atlas } = {}) {
+export async function buildUnit(n, { faces, materials: m = makeMaterials(), version, complete = false, atlas, bend = false } = {}) {
   const size = unitSize(n);
   if (version) size.version = `${n}U ${version}`;
   const root = new THREE.Group();
@@ -420,10 +435,27 @@ export async function buildUnit(n, { faces, materials: m = makeMaterials(), vers
     for (const [id, end] of [['tabScrews', 0], ['endCapScrews', size.far]]) parts[id] = part(id, unitScrews(m, end, true));
     for (const [id, end] of [['tabScrewBottom', 0], ['endCapScrewBottom', size.far]]) parts[id] = part(id, unitScrews(m, end, false));
   }
-  const flaps = await buildFlaps(m, flapSet(size, faces, atlas));
+  const flaps = await buildFlaps(m, flapSet(size, faces, atlas, bend));
   parts.rotor.add(spin, flaps);
   const flangeSpin = parts.drumFlange.children[0];
   const ringSpin = parts.drumRing?.children[0] || null;
   if (version && complete) labelParts({ parts, spin, flangeSpin, ringSpin }, size, version);
   return { n, size, root, parts, spin, flaps, flangeSpin, ringSpin, magnet: flangeSpin.getObjectByName('magnet'), materials: m };
+}
+
+/**
+ * The site's look: soft black, as the modules are printed and as the videos show them, matte enough that no
+ * face glares as the model turns. The engraved labels and marks are lighter than the plastic, so they can be read.
+ */
+export function softBlack(unit) {
+  for (const id of ['enclosure', 'cap', 'plate', 'retainer', 'drum', 'flange']) {
+    unit.materials[id].color.set('#26272a');
+    unit.materials[id].roughness = 0.72;
+  }
+  const marks = new THREE.MeshStandardMaterial({ color: '#85888e', roughness: 0.9 });
+  unit.root.traverse((o) => {
+    if (o.material?.name === 'engraving') o.material.color.set('#85888e');
+    if (o.name === 'mark' && o.material === unit.materials.hole) o.material = marks;
+  });
+  for (const face of unit.flaps.material.slice(0, 2)) { face.roughness = 0.85; face.envMapIntensity = 0.45; }
 }

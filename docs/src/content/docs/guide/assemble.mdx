@@ -1,10 +1,11 @@
 ---
 title: Assemble a module
-description: An animated, step-by-step guide to putting a split-flap module together, for the 33 mm and 200 mm modules, from the drum and its flaps to the finished module.
+description: An animated, step-by-step guide to putting a split-flap module together, for the 1U and 5U sizes, from the drum and its flaps to the finished module.
 ---
 
 import AssemblyGuide from '../../../components/AssemblyGuide.astro';
 import SizePicker from '../../../components/SizePicker.astro';
+import { MODULE_SIZES } from '../../../lib/module-data.js';
 
 How to put one module together, a step at a time. Each step plays on the
 [3D model](../module/): the parts already fitted stay in place, the part being added is
@@ -12,16 +13,17 @@ highlighted, and arrows show which way it goes. Drag to turn the model at any po
 drag with two fingers) to move it, and scroll or pinch over it to zoom; use **Next** and **Back** to move through the steps, or **Play all**. Drag the
 bar under the model to go to any moment of a step.
 
-Pick the size you are building. The 200 mm module has the same motor end as the 33 mm one (motor,
-hall sensor, board and retainer); its drum is three parts glued together, and an end cap closes it.
+Pick the size you are building: the 1U (33 mm flap) or the 5U (197 mm flap). Both have the same motor end
+(motor, hall sensor, board and retainer bar). The 5U's drum is two halves with a ring between them, and an
+end cap holds its far end. The 1U is built and tested. The 5U is still in test, so its steps may change.
 
-<SizePicker />
+<SizePicker sizes={MODULE_SIZES} old={{ 33: '1', 200: '5' }} later={['2', '3', '4', '6']} />
 
 ## What you need
 
-<div data-for-size="33">
+<div data-for-size="1">
 
-- **Printed parts:** the enclosure, drum, drum-flange, socket cap and motor retainer bar
+- **Printed parts:** the enclosure, drum, drum-flange, socket cap and retainer bar
   (`enclosure.stl`, `drum.stl`, `drum-flange.stl`, `socket-cap.stl`, `motor-retainer-bar.stl`), and 52
   flaps for the application's characters.
 - **Electronics:** the module board, an N20 gear motor with its encoder and 6-wire lead (JST ZH 6
@@ -29,45 +31,47 @@ hall sensor, board and retainer); its drum is three parts glued together, and an
 - **Hardware:** a Ø3 × 1 mm magnet, 2 × M3 hex nuts, 2 × M3 × 6 and 1 × M3 × 8 countersunk screws.
 - **Glue and tools:** superglue (cyanoacrylate), 2 small spring clamps, and a size 1 Phillips (PH1)
   screwdriver.
-- **Before you start:** remove the supports from the tab slots on the bottom of the enclosure.
+- **Before you start:** remove the supports from the enclosure's motor slot and from the recess for the
+  retainer bar, and snap out the four loose strips in its wire tunnels.
 
 </div>
-<div data-for-size="200" hidden>
+<div data-for-size="5" hidden>
 
-- **Printed parts:** the enclosure, drum-near, drum-ring, drum-far, socket cap, motor retainer bar and
+- **Printed parts:** the enclosure, drum-near, drum-ring, drum-far, socket cap, retainer bar and
   end cap (`enclosure.stl`, `drum-near.stl`, `drum-ring.stl`, `drum-far.stl`, `socket-cap.stl`,
   `motor-retainer-bar.stl`, `end-cap.stl`), and 52 flaps for the application's names.
 - **Electronics:** the module board, an N20 gear motor with its encoder and 6-wire lead (JST ZH 6
   plug), and an A3144 hall sensor with its 3 wires (JST PH 3 plug).
 - **Hardware:** a Ø3 × 1 mm magnet, 2 × M3 hex nuts, 2 × M3 × 6 and 1 × M3 × 8 countersunk screws for
-  the retainer and the board, and 1 × M3 × 6 and 2 × M3 × 8 countersunk screws for the end cap.
-- **Glue and tools:** superglue (cyanoacrylate), 2 clamps that reach along the 200 mm drum, and a size
+  the retainer bar and the board, and 3 × M3 × 8 countersunk screws for the end cap.
+- **Glue and tools:** superglue (cyanoacrylate), 2 clamps that reach along the drum (198 mm), and a size
   1 Phillips (PH1) screwdriver.
-- **Before you start:** remove the supports from the tab slots on the bottom of the enclosure.
+- **Before you start:** remove the supports from the enclosure's motor slot and from the recess for the
+  retainer bar, and snap out the four loose strips in its wire tunnels.
 
 </div>
 
-<div data-for-size="33">
-  <AssemblyGuide size="33" />
+<div data-for-size="1">
+  <AssemblyGuide size="1" />
 </div>
-<div data-for-size="200" hidden>
-  <AssemblyGuide size="200" />
+<div data-for-size="5" hidden>
+  <AssemblyGuide size="5" />
 </div>
 
-<div data-for-size="33">
+<div data-for-size="1">
 
 Steps 1–3 build the drum: the drum and drum-flange glued together, the magnet, and the 52 flaps.
 Steps 4–8 build up the enclosure: the socket cap; the motor and hall sensor wired to the board, then
 fitted in the motor wall; the board slid into its bay, the wires laid in their channels and the slack
-tucked in beside it; and last the retainer, which holds the motor and clamps the wires where they lie.
+tucked in beside it; and last the retainer bar, which holds the motor and clamps the wires where they lie.
 Step 9 puts the drum in from the far side, a push fit onto the motor shaft, and the module is done.
 
 </div>
-<div data-for-size="200" hidden>
+<div data-for-size="5" hidden>
 
 Steps 1–3 build the drum: drum-near, the drum-ring and drum-far glued together, the magnet, and the 52
-flaps, each put in in stages. Steps 4–8 build up the enclosure as on the 33 mm module; on the 200 the
-wires' slack goes on into the hollow middle, which a window in the back wall opens onto. Step 9 puts
+flaps, each put in in stages. Steps 4–8 build up the enclosure as on the 1U; on the 5U the wires' slack
+goes on into the hollow middle, which you reach through an opening in the back wall. Step 9 puts
 the drum in from the far end, a push fit onto the motor shaft, and step 10 closes the far end with the
 end cap.
 
@@ -78,16 +82,21 @@ end cap.
 - **Connectors.** J3 is a 6-way JST ZH (1.5 mm): pin 1 motor out 1, then ground, encoder A, encoder B,
   3.3 V and motor out 2. J5 is a 3-way JST PH (2 mm): pin 1 the hall sensor's output, then ground and
   12 V. Both plugs only go in one way.
-- **Screws.** The retainer's two M3 × 6 countersunk screws go into nuts held in hex traps on the
-  inside of the motor wall. The heads are Phillips: use a size 1 (PH1) screwdriver.
-
+- **Screws.** The retainer bar's two M3 × 6 countersunk screws go into nuts held in hex traps on the
+  inside of the motor wall. The module's other screws are M3 × 8 and go straight into the plastic. The heads are
+  Phillips: use a size 1 (PH1) screwdriver.
+- **The far end.** The end cap closes the last module in a row, with three M3 × 8 screws. The 5U always needs
+  something there to hold the far end of its drum: the end cap's pin, or a small printed drum support when
+  another module follows. The 1U's drum doesn't, so its own end cap has no pin and isn't a step here.
+- **On the wall.** The enclosure hangs on wall plates by the rails on its back: one plate for the 1U, two for
+  the 5U.
 - **The marks.** The drum and the drum-flange each have a small mark on the same pin hole: a slot in
   the drum-flange's faces and the drum's far face, and a ridge on the drum's tube. That hole takes the
   blank flap. The key on the drum's near end only fits the drum-flange one way, so if the marks don't
   line up, the drum-flange is upside down. With every flap in and the blank showing, the blank's two
   black halves meet at the marks: the top half stands from the marked hole, and the bottom half (the
   back of the last flap) hangs from the hole just below it.
-- **The 200 mm drum.** Drum-far's square spigot goes through the drum-ring into drum-near's square
+- **The 5U's drum.** Drum-far's square plug goes through the drum-ring into drum-near's square
   socket. One corner of the square is cut off, so the three parts go together one way only, and the
   marks on drum-near, the drum-ring and drum-far line up on the blank flap's hole. The drum-ring has a
   slot for each flap's knuckle, open to its rim.
@@ -97,7 +106,7 @@ end cap.
 - **Flap order.** Flaps go in drum order, blank first: the firmware homes on the magnet and counts
   flaps from the blank, so one flap out of place shifts every character after it. The order is the
   application's flap list. To make the order easy to follow, the guide's flaps are simply numbered in
-  drum order: 1–52 on the 33 mm module and ONE to FIFTY-TWO on the 200 mm one, with flap 1 (on a real
+  drum order: 1–52 on the 1U and ONE to FIFTY-TWO on the 5U, with flap 1 (on a real
   drum, the blank) at the marks.
 - **The flap wall.** The flaps rest against the flap wall and ride it as the drum turns; that is by
   design, and the wall is what keeps them lined up. Which flap shows once the drum is on depends on
