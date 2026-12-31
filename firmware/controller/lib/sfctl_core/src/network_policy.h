@@ -6,19 +6,29 @@ namespace sfctl {
 
 class NetworkPolicy {
  public:
-  static constexpr uint32_t PORTAL_DELAY_MS = 60000;
   static constexpr uint32_t JOIN_TIMEOUT_MS = 10000;
+  static constexpr uint32_t PORTAL_IDLE_MS = 10 * 60 * 1000;
 
-  void reset(uint32_t now) { offlineSince = retryAt = now; backoff = 1000; }
-  bool portalDue(uint32_t now) const { return now - offlineSince >= PORTAL_DELAY_MS; }
+  void reset(uint32_t now) { retryAt = now; backoff = 1000; }
   bool retryDue(uint32_t now) const { return int32_t(now - retryAt) >= 0; }
   void failed(uint32_t now) {
     retryAt = now + backoff;
     if (backoff < 16000) backoff *= 2;
   }
 
+  // The setup hotspot has no password, and whoever joins it can move the controller to another network.
+  // So it opens by itself only while there is no saved network to protect. With one saved it opens when
+  // asked for (the SETUP or BOOT button, the panel), and a lost network is retried for as long as it takes.
+  static bool portalWanted(bool requested, bool savedNetwork) { return requested || !savedNetwork; }
+
+  // A hotspot opened by hand beside a saved network closes once nobody has used its page for this long,
+  // and the controller goes back to that network.
+  static bool portalIdle(uint32_t now, uint32_t lastUsed, bool savedNetwork) {
+    return savedNetwork && now - lastUsed >= PORTAL_IDLE_MS;
+  }
+
  private:
-  uint32_t offlineSince = 0, retryAt = 0, backoff = 1000;
+  uint32_t retryAt = 0, backoff = 1000;
 };
 
 class SetupHold {

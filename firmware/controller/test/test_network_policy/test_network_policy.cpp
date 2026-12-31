@@ -9,13 +9,11 @@ using namespace sfctl;
 void setUp() {}
 void tearDown() {}
 
-static void test_portal_and_retry_timing() {
+static void test_retry_timing() {
   NetworkPolicy policy;
   const uint32_t started = UINT32_MAX - 500;
   policy.reset(started);
   TEST_ASSERT_TRUE(policy.retryDue(started));
-  TEST_ASSERT_FALSE(policy.portalDue(started + 59999));
-  TEST_ASSERT_TRUE(policy.portalDue(started + 60000));
   uint32_t now = started;
   const uint32_t delays[] = {1000, 2000, 4000, 8000, 16000, 16000};
   for (uint32_t delay : delays) {
@@ -25,9 +23,34 @@ static void test_portal_and_retry_timing() {
     TEST_ASSERT_TRUE(policy.retryDue(now));
   }
   policy.reset(now);
-  TEST_ASSERT_FALSE(policy.portalDue(now));
   policy.failed(now);
   TEST_ASSERT_TRUE(policy.retryDue(now + 1000));
+}
+
+// The hotspot is an open network: a saved network must never bring it up by dropping out.
+static void test_hotspot_stays_closed_beside_a_saved_network() {
+  TEST_ASSERT_TRUE(NetworkPolicy::portalWanted(false, false));   // nothing saved: the only way in
+  TEST_ASSERT_FALSE(NetworkPolicy::portalWanted(false, true));   // saved network lost: keep retrying it
+  TEST_ASSERT_TRUE(NetworkPolicy::portalWanted(true, true));     // the SETUP / BOOT button or the panel
+  TEST_ASSERT_TRUE(NetworkPolicy::portalWanted(true, false));
+
+  NetworkPolicy policy;
+  uint32_t now = 0;
+  policy.reset(now);
+  for (int tries = 0; tries < 400; ++tries) {   // well over an hour of failed joins
+    TEST_ASSERT_FALSE(NetworkPolicy::portalWanted(false, true));
+    policy.failed(now);
+    now += 16000;
+    TEST_ASSERT_TRUE(policy.retryDue(now));     // and the saved network is still retried
+  }
+}
+
+static void test_hotspot_opened_by_hand_closes_when_unused() {
+  const uint32_t used = UINT32_MAX - 1000;      // across the millis() wrap
+  TEST_ASSERT_FALSE(NetworkPolicy::portalIdle(used + NetworkPolicy::PORTAL_IDLE_MS - 1, used, true));
+  TEST_ASSERT_TRUE(NetworkPolicy::portalIdle(used + NetworkPolicy::PORTAL_IDLE_MS, used, true));
+  // With no saved network there is nothing to go back to: the hotspot stays.
+  TEST_ASSERT_FALSE(NetworkPolicy::portalIdle(used + 10 * NetworkPolicy::PORTAL_IDLE_MS, used, false));
 }
 
 static void test_startup_hold_requires_release_before_factory_reset() {
@@ -126,7 +149,9 @@ static void test_shared_next_input_never_resets_wifi() {
 
 int main() {
   UNITY_BEGIN();
-  RUN_TEST(test_portal_and_retry_timing);
+  RUN_TEST(test_retry_timing);
+  RUN_TEST(test_hotspot_stays_closed_beside_a_saved_network);
+  RUN_TEST(test_hotspot_opened_by_hand_closes_when_unused);
   RUN_TEST(test_led_patterns_prioritize_setup_and_joining);
   RUN_TEST(test_startup_hold_requires_release_before_factory_reset);
   RUN_TEST(test_shared_next_input_never_resets_wifi);

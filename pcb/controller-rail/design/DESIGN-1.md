@@ -57,7 +57,7 @@ display, drives the RS-485 trunk and the ENUM wire, and takes its own 12 V from 
 | **INA226 on the 12 V input** | bus voltage always; whole-display current with an optional external shunt (§7.5, §13 Q3) |
 | **Bench port J5 stays at 2 A** (2026-11-28): about 9 modules moving (~1 A with the controller), one brief jam fine. F1 is a slow overload device, not a current limiter: 2 A hold / 4 A trip, and its datasheet trip test is 8 A for up to 2 s, so a 3 A stall can sit below the trip point (2026-11-30 review). **J5 operating limit: ≤ 1 A continuous** (about 9 modules moving with the controller), and **external current limiting on the 12 V supply is a requirement** whenever J5 feeds modules (the 1 A figure describes intended use, it is not fault protection); F1 does not guarantee a prompt trip at 3 A, and dupont wire is the weak link. Don't rely on F1 to protect the wiring. A 3 A version (bigger fuse, 1 mm feed down a new edge strip) was considered and dropped: not needed for bench work | F1 2 A, J5 fed by the 0.4 mm +12V track (§12b): measured ≈ 86 mm from Q1, ≈ 0.1 Ω, so ≈ 0.2 V / 0.4 W at 2 A |
 | **Keep the shunt input** (J6): plan a 75 mV / 50 A shunt (1.5 mΩ, matching the LRS-600-12's 50 A; PSU choice in [`hardware/rail`](../../../hardware/rail/)), fitted after the main fuse, before any split | ~1.67 mA per count on the INA226 (§7.5) |
-| **Keep SW1** (2026-11-28): Wi-Fi recovery doesn't need it (the firmware falls back to a setup hotspot when the saved network fails), but it gives a factory reset on the bench and costs pennies | GPIO16, shared with the panel's NEXT |
+| **Keep SW1** (2026-11-28): Wi-Fi recovery doesn't need it (the firmware falls back to a setup hotspot when the saved network fails), but it gives a factory reset on the bench and costs pennies. From 2026-12-31 the firmware no longer opens the hotspot by itself beside a saved network, so SW1 held at power-up is the way back in on a board with no panel | GPIO16, shared with the panel's NEXT |
 | **Keep D5** (power LED) and make every LED dim (~0.5 mA; firmware can dim the GPIO ones further) so nothing distracts from the display | R14/R15 1 k on board, panel LEDs 2.2 k / 22 k |
 | **Fan header** (2026-11-28), fitted but the fan optional | J9 + Q2/D6 on GPIO42 (§7.6) |
 | **Spare GPIOs as bare pads under the dev board**, not headers: J8 and J10, identical and mirrored | 12 spare GPIOs in total with J7's two (§7.2) |
@@ -378,8 +378,9 @@ Not this board's work, but needed to bring it up:
 * ENUM is unchanged (GPIO7, active high); the buffer is non-inverting.
 * Front panel: the OLED page / DO-action menu in §7.4 (status, Wi-Fi, power, modules, flaps, test, identify,
   reset). LED brightness by PWM.
-* Wi-Fi: if the saved network can't be joined for ~1 min, start the setup hotspot (no button needed); SW1 /
-  NEXT held at power-up also starts it; held ~10 s while running, factory reset.
+* Wi-Fi: with no saved network, start the setup hotspot. A saved network that can't be joined is retried
+  and does not start it (the hotspot has no password); SW1 / NEXT held at power-up, or the panel's Wi-Fi
+  page, starts it; held ~10 s while running, factory reset.
 * 12 V off (Shelly or PSU switch) with the ESP kept alive by USB: the INA226 sees Vbus drop, the firmware stops
   bus traffic, holds ENUM low and reports "display off"; when 12 V returns it re-addresses and homes the modules.
 * Fan: PWM on GPIO42 from a temperature reading (an I²C sensor on the panel wires), off when cool.
