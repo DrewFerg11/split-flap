@@ -93,6 +93,11 @@ Commit both files when updating them. Output, dependencies, and caches are ignor
 branch prefixes build without deploying. Manual runs are also available.
 Actions are pinned by commit; update their version comments with the pins.
 
+The workflow has three jobs. `Plan` works out where the site goes. `Build` installs the packages, runs
+the checks and builds the site with a read-only token, then hands the site over as an artifact. `Deploy`
+is the only job that can write: it runs no package code, and refuses a built site that contains
+`firmware/`, `preview/` or a symbolic link, so a build can't replace the firmware catalog.
+
 Main replaces the site root on `gh-pages`. Supported preview branches publish
 to `preview/<sanitised-branch>-<hash>/`. The readable portion is capped at
 80 characters; a 16-character SHA-256 suffix of the original branch name

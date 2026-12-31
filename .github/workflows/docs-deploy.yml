@@ -39,10 +39,10 @@ on:
   schedule:
     - cron: '17 6 * * *'
 
+# Each job asks for what it needs. Only the deploy job can write, and it runs no code from this branch's
+# packages: the build job has a read-only token and hands the built site over as an artifact.
 permissions:
-  contents: write        # push to gh-pages
-  pull-requests: write   # sticky preview-link comment
-  discussions: read      # idea vote counts (scripts/fetch-votes.mjs)
+  contents: read
 
 concurrency:
   group: pages-${{ github.ref }}
@@ -52,35 +52,31 @@ env:
   SITE_URL: https://drewferg11.github.io/split-flap
 
 jobs:
-  build-and-deploy:
-    name: Build and deploy
+  # Where this run's site goes. Worked out before any package code runs, so the deploy job can trust it.
+  plan:
+    name: Plan
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    # Fork PRs get a read-only GITHUB_TOKEN, so the gh-pages push can't work
-    # for them. Rather than skip the whole job (which would also skip the
-    # site validation and let broken docs merge unchecked),
-    # the build always runs and only the deploy steps are gated.
+    timeout-minutes: 5
+    outputs:
+      deploy_dir: ${{ steps.path.outputs.deploy_dir }}
+      url: ${{ steps.path.outputs.url }}
+      deploy: ${{ steps.path.outputs.deploy }}
     env:
+      # Fork PRs get a read-only GITHUB_TOKEN, so the gh-pages push can't work
+      # for them. The build still runs, so broken docs can't merge unchecked.
       CAN_DEPLOY: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
       # On pull_request, github.ref_name is "<n>/merge"; preview under the
       # PR's branch name instead, so the push and PR runs share one folder.
       BRANCH: ${{ github.head_ref || github.ref_name }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Check application flap data
-        run: |
-          python3 -m unittest discover -s tools/flap-sets
-          python3 tools/flap-sets/build_json.py --check
-
       - name: Set deploy path
         id: path
         run: |
+          enabled=false
           if [ "$BRANCH" = "main" ] && [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
             echo "deploy_dir=." >> "$GITHUB_OUTPUT"
             echo "url=$SITE_URL/" >> "$GITHUB_OUTPUT"
-            echo "SITE_BUILD_URL=$SITE_URL/" >> "$GITHUB_ENV"
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            enabled=true
           elif [[ "$BRANCH" == docs/* || "$BRANCH" == feat/* || "$BRANCH" == feature/* ]]; then
             # Keep this sanitiser identical to docs-cleanup.yml's, or deleting
             # the branch won't find the preview folder to remove.
@@ -92,14 +88,39 @@ jobs:
             # END preview key
             echo "deploy_dir=preview/$SAFE_BRANCH" >> "$GITHUB_OUTPUT"
             echo "url=$SITE_URL/preview/$SAFE_BRANCH/" >> "$GITHUB_OUTPUT"
-            echo "SITE_BUILD_URL=$SITE_URL/preview/$SAFE_BRANCH/" >> "$GITHUB_ENV"
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            enabled=true
           else
             # Previews only for the prefixes docs-cleanup.yml removes on branch
             # deletion; anything else (e.g. a PR from fix/foo) is build-only.
             echo "::notice::$BRANCH is not a docs/, feat/ or feature/ branch; built the site but skipped the preview."
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
           fi
+          if [ "$enabled" = true ] && [ "$CAN_DEPLOY" = true ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    name: Build
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      discussions: read    # idea vote counts (scripts/fetch-votes.mjs)
+    env:
+      # Empty outside main and the preview branches: the build then uses the site's own address.
+      SITE_BUILD_URL: ${{ needs.plan.outputs.url }}
+      SPLIT_FLAP_PREVIEW: ${{ (github.event_name == 'pull_request' || github.ref_name != 'main') && '1' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false   # nothing the packages run can read a token from .git/config
+
+      - name: Check application flap data
+        run: |
+          python3 -m unittest discover -s tools/flap-sets
+          python3 tools/flap-sets/build_json.py --check
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -121,27 +142,49 @@ jobs:
       - name: Build site
         working-directory: docs
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SPLIT_FLAP_PREVIEW: ${{ (github.event_name == 'pull_request' || github.ref_name != 'main') && '1' || '' }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}   # read-only here: contents and discussions
         run: npm run build
 
       - name: Verify built site
         working-directory: docs
-        env:
-          SPLIT_FLAP_PREVIEW: ${{ (github.event_name == 'pull_request' || github.ref_name != 'main') && '1' || '' }}
         run: npm run verify
 
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.plan.outputs.deploy == 'true'
+        with:
+          name: site
+          path: docs/dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    name: Deploy
+    needs: [plan, build]
+    if: needs.plan.outputs.deploy == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write        # push to gh-pages
+      pull-requests: write   # sticky preview-link comment
+    env:
+      BRANCH: ${{ github.head_ref || github.ref_name }}
+      DEPLOY_DIR: ${{ needs.plan.outputs.deploy_dir }}
+      URL: ${{ needs.plan.outputs.url }}
+    steps:
       # Until an admin creates gh-pages and points Settings -> Pages at it,
       # there is nothing to deploy to: skip with a notice instead of failing.
       - name: Check for gh-pages
         id: ghpages
-        if: env.CAN_DEPLOY == 'true' && steps.path.outputs.enabled == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           # --exit-code: 0 = branch found, 2 = no such branch. Anything else
           # is a failed lookup (network, auth), which must fail the job
           # rather than read as "no gh-pages" and silently skip a deploy.
           rc=0
-          git ls-remote --exit-code --heads origin gh-pages >/dev/null || rc=$?
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" ls-remote --exit-code --heads \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" gh-pages >/dev/null || rc=$?
           if [ "$rc" -eq 0 ]; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
           elif [ "$rc" -eq 2 ]; then
@@ -158,10 +201,31 @@ jobs:
           ref: gh-pages
           path: gh-pages-dir
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.ghpages.outputs.exists == 'true'
+        with:
+          name: site
+          path: site
+
+      # The built site is the only thing here that package code produced. It must not carry the paths a
+      # deploy keeps: firmware/ holds the catalog controllers and the flasher trust, preview/ other branches.
+      - name: Check the built site
+        if: steps.ghpages.outputs.exists == 'true'
+        run: |
+          for reserved in firmware preview .git .nojekyll; do
+            if [ -e "site/$reserved" ] || [ -L "site/$reserved" ]; then
+              echo "::error::The built site contains $reserved, which a deploy must never replace"
+              exit 1
+            fi
+          done
+          if [ -n "$(find site -type l -print -quit)" ]; then
+            echo "::error::The built site contains a symbolic link"
+            exit 1
+          fi
+          test -f site/index.html
+
       - name: Deploy to gh-pages
         if: steps.ghpages.outputs.exists == 'true'
-        env:
-          DEPLOY_DIR: ${{ steps.path.outputs.deploy_dir }}
         working-directory: gh-pages-dir
         run: |
           git config user.name "github-actions[bot]"
@@ -182,11 +246,11 @@ jobs:
             if [ "$DEPLOY_DIR" = "." ]; then
               # main: replace the site root but keep previews and reserved flasher assets.
               find . -maxdepth 1 ! -name '.' ! -name '.git' ! -name 'preview' ! -name '.nojekyll' ! -name 'firmware' -exec rm -rf {} +
-              cp -r ../docs/dist/. .
+              cp -r ../site/. .
             else
               rm -rf "$DEPLOY_DIR"
               mkdir -p "$DEPLOY_DIR"
-              cp -r ../docs/dist/. "$DEPLOY_DIR"
+              cp -r ../site/. "$DEPLOY_DIR"
             fi
 
             git add -A
@@ -205,16 +269,12 @@ jobs:
 
       - name: Summary
         if: steps.ghpages.outputs.exists == 'true'
-        env:
-          URL: ${{ steps.path.outputs.url }}
         run: echo "### Deployed to [$URL]($URL)" >> "$GITHUB_STEP_SUMMARY"
 
       # One comment per PR, edited in place on each push.
       - name: Comment preview link
         if: github.event_name == 'pull_request' && steps.ghpages.outputs.exists == 'true'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        env:
-          URL: ${{ steps.path.outputs.url }}
         with:
           script: |
             const marker = "<!-- docs-preview -->";
