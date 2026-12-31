@@ -27,10 +27,12 @@ static void resetNodeState() {
   dutyPct = 0;
   lastErr = aux = 0;
   moveStartMs = lastMoveMs = 0;
+  moveLimitMs = 0;
   moveStartCount = lastSeenCount = 0;
   settleUntil = 0;
   settleKind = S_STOP;
   identUntil = rxFlashUntil = 0;
+  identBlink = rxFlash = false;
   milliamps = peakmA = overSince = 0;
   testStage = 0;
   testT0 = 0;
@@ -529,6 +531,7 @@ void test_identify_turns_keep_a_homed_module_on_its_flap() {
 
 void test_identify_stops_on_time_when_the_count_runs_backwards() {
   place(3);
+  set(3, K_STALL, 60000);                     // the stall guard at its slowest, so the time limit is what ends it
   w.countsPerSecondAtFull = -4000;            // swapped encoder phases: driving forward counts down
   send(3, C_IDENT);
   run(5);
@@ -539,6 +542,223 @@ void test_identify_stops_on_time_when_the_count_runs_backwards() {
   TEST_ASSERT_EQUAL_UINT32(0, w.pwm[1]);
   TEST_ASSERT_EQUAL_UINT32(0, w.pwm[2]);
   w.countsPerSecondAtFull = 4000;
+  w.tx.clear();
+}
+
+// ------------------------------------------------------------------- limits on a move that isn't working ---
+
+// Motor off and coasting, whatever stopped it.
+static void assertMotorOff() {
+  TEST_ASSERT_EQUAL_UINT8(M_IDLE, mode);
+  TEST_ASSERT_EQUAL_UINT32(0, w.pwm[1]);
+  TEST_ASSERT_EQUAL_UINT32(0, w.pwm[2]);
+}
+
+// Swapped encoder phases: the drum turns forward and the count runs down. A count going the wrong way is not
+// headway, so every forward motion stops within the stall time instead of running on.
+void test_backwards_counts_stop_a_home_a_move_and_an_identify_turn() {
+  place(3);
+  w.countsPerSecondAtFull = -4000;
+  w.hallEdgeAt = -600;                        // the magnet is there to be found: it must not get that far
+  send(3, C_HOME);
+  run(5);
+  TEST_ASSERT_EQUAL_UINT8(M_HOMING, mode);
+  runUntilIdle(2000);
+  assertMotorOff();
+  TEST_ASSERT_EQUAL_UINT8(R_STALL, stopReason);
+  TEST_ASSERT_FALSE(homed);
+
+  homed = true;                               // as if it had homed before the fault
+  uint8_t flap = 10;
+  send(3, C_FLAP, &flap, 1);
+  run(5);
+  TEST_ASSERT_EQUAL_UINT8(M_MOVE, mode);
+  runUntilIdle(2000);
+  assertMotorOff();
+  TEST_ASSERT_EQUAL_UINT8(R_STALL, stopReason);
+
+  send(3, C_IDENT);
+  run(5);
+  TEST_ASSERT_EQUAL_UINT8(M_IDENT, mode);
+  runUntilIdle(2000);
+  assertMotorOff();
+  TEST_ASSERT_EQUAL_UINT8(R_STALL, stopReason);
+  w.countsPerSecondAtFull = 4000;
+  w.tx.clear();
+}
+
+// A jammed drum whose encoder sits on an edge: one bit toggles, the count goes 0, 1, 0, 1. That used to pass for
+// motion and keep the motor driving a stalled drum for good.
+void test_a_dithering_encoder_on_a_jammed_drum_trips_the_stall_guard() {
+  place(3);
+  homed = true;
+  w.motorFree = false;
+  uint8_t flap = 10;
+  send(3, C_FLAP, &flap, 1);
+  run(5);
+  TEST_ASSERT_EQUAL_UINT8(M_MOVE, mode);
+  for (int i = 0; i < 30 && mode != M_IDLE; i++) {   // up to 3 s, a toggle every 100 ms
+    w.encoder = i & 1;
+    run(100);
+  }
+  assertMotorOff();
+  TEST_ASSERT_EQUAL_UINT8(R_STALL, stopReason);
+  w.tx.clear();
+}
+
+// The stall setting tunes the guard; no value switches it off. Zero and negative values used to: a negative one
+// became a wait of weeks.
+void test_no_stall_setting_switches_the_guard_off() {
+  for (int32_t value : {-1, 0, INT32_MIN}) {
+    setUp();
+    place(3);
+    set(3, K_STALL, value);
+    homed = true;
+    w.motorFree = false;
+    uint8_t flap = 10;
+    send(3, C_FLAP, &flap, 1);
+    run(5);
+    runUntilIdle(1000);                       // the 400 ms start-up allowance, then the shortest stall time
+    assertMotorOff();
+    TEST_ASSERT_EQUAL_UINT8(R_STALL, stopReason);
+  }
+  setUp();                                    // the largest value is held to 60 s; the move's own time limit is sooner
+  place(3);
+  set(3, K_STALL, INT32_MAX);
+  homed = true;
+  w.motorFree = false;
+  uint8_t flap = 10;
+  send(3, C_FLAP, &flap, 1);
+  run(5);
+  runUntilIdle(65000);
+  assertMotorOff();
+  TEST_ASSERT_TRUE(stopReason == R_STALL || stopReason == R_TIMEOUT);
+  w.tx.clear();
+}
+
+// A drum that turns far slower than any real one, but steadily enough that the stall guard stays quiet: the move
+// is given up once the time its distance allows has passed.
+void test_a_move_that_takes_too_long_for_its_distance_times_out() {
+  place(3);
+  homed = true;
+  w.countsPerSecondAtFull = 100;              // 40 counts a second at the fast duty; a real drum does thousands
+  uint8_t flap = 10;                          // most of a revolution away: flap 0 is 39 flaps past the hall edge
+  send(3, C_FLAP, &flap, 1);
+  run(5);
+  TEST_ASSERT_EQUAL_UINT8(M_MOVE, mode);
+  const uint32_t limit = moveLimitMs;
+  const int32_t distance = motion::countDiff(target, 0);
+  TEST_ASSERT_TRUE(distance > 0 && distance <= cfg[K_CPR] + cfg[K_LEAD]);
+  TEST_ASSERT_EQUAL_UINT32(2000 + (uint64_t)distance * 20000 / cfg[K_CPR], limit);   // 20 s a revolution, plus 2 s
+  runUntilIdle(limit - 500);
+  TEST_ASSERT_EQUAL_UINT8(M_MOVE, mode);      // still inside its time
+  runUntilIdle(1000);
+  assertMotorOff();
+  TEST_ASSERT_EQUAL_UINT8(R_TIMEOUT, stopReason);
+  w.countsPerSecondAtFull = 4000;
+  w.tx.clear();
+}
+
+void test_a_long_move_gets_time_for_its_distance() {
+  place(3);
+  w.countsPerSecondAtFull = 8000;             // 3200 counts a second at the fast duty
+  int16_t revs = 3;                           // a calibration-style move: about 10 s at this speed
+  send(3, C_REV, &revs, sizeof revs);
+  run(5);
+  TEST_ASSERT_EQUAL_UINT8(M_MOVE, mode);
+  TEST_ASSERT_EQUAL_UINT32(3 * 20000 + 2000, moveLimitMs);
+  runUntilIdle(30000);
+  assertMotorOff();
+  TEST_ASSERT_EQUAL_UINT8(R_DONE, stopReason);
+  TEST_ASSERT_INT32_WITHIN(100, 3 * cfg[K_CPR], w.encoder);
+  w.countsPerSecondAtFull = 4000;
+  w.tx.clear();
+}
+
+// Homing gives up by count after two revolutions. If the count crawls, the time for two revolutions ends it.
+void test_homing_times_out_when_the_count_crawls() {
+  place(3);
+  w.countsPerSecondAtFull = 400;              // 100 counts a second at the home duty: two revolutions would take 217 s
+  send(3, C_HOME);
+  run(5);
+  TEST_ASSERT_EQUAL_UINT8(M_HOMING, mode);
+  runUntilIdle(41000);
+  TEST_ASSERT_EQUAL_UINT8(M_HOMING, mode);
+  runUntilIdle(2000);
+  assertMotorOff();
+  TEST_ASSERT_EQUAL_UINT8(R_TIMEOUT, stopReason);
+  TEST_ASSERT_FALSE(homed);
+  w.countsPerSecondAtFull = 4000;
+  w.tx.clear();
+}
+
+// C_ZERO moves the count's origin: a move aimed at a count on the old scale stops instead of chasing it.
+void test_zero_during_a_move_stops_it() {
+  place(3);
+  w.encoder = 500000;
+  homed = true;
+  uint8_t flap = 10;
+  send(3, C_FLAP, &flap, 1);
+  run(50);
+  TEST_ASSERT_EQUAL_UINT8(M_MOVE, mode);
+  send(3, C_ZERO);
+  runUntilIdle(1000);
+  assertMotorOff();
+  TEST_ASSERT_EQUAL_UINT8(R_USER, stopReason);
+  TEST_ASSERT_FALSE(homed);
+  TEST_ASSERT_INT32_WITHIN(400, 0, w.encoder);   // zeroed, plus what it coasted
+  w.tx.clear();
+}
+
+// Distances near the end of the 32-bit count can't be compared exactly, so they are refused, not attempted.
+void test_absurd_distances_are_refused() {
+  place(3);
+  set(3, K_CPR, 200000);                      // the calibration's temporary value
+  int16_t revs = 32767;                       // 6.5e9 counts: more than an int32 holds
+  send(3, C_REV, &revs, sizeof revs);
+  run(5);
+  TEST_ASSERT_EQUAL_UINT8(M_IDLE, mode);
+  int32_t counts = INT32_MAX;
+  send(3, C_MOVE, &counts, sizeof counts);
+  run(5);
+  TEST_ASSERT_EQUAL_UINT8(M_IDLE, mode);
+  revs = 32;                                  // the most a calibration asks for is still accepted
+  send(3, C_REV, &revs, sizeof revs);
+  run(5);
+  TEST_ASSERT_EQUAL_UINT8(M_MOVE, mode);
+  w.tx.clear();
+}
+
+// The identify blink and the traffic flash end on time when millis() wraps while they run (every 49.7 days).
+void test_led_timers_end_across_the_millis_wrap() {
+  w.nowUs = (uint64_t)(UINT32_MAX - 1000) * 1000;   // one second before the wrap
+  place(3);
+  run(600u * 3 + 600);                        // past the address blinks and past the wrap
+  TEST_ASSERT_TRUE(millis() < 5000);
+  w.nowUs = (uint64_t)UINT32_MAX * 1000 + (uint64_t)(UINT32_MAX - 1000) * 1000;   // and before the next one
+  set(3, K_REST, -1);                         // any frame: starts the 40 ms traffic flash
+  send(3, C_IDENT);
+  run(5);
+  auto toggles = [](uint32_t ms) {
+    int count = 0;
+    bool last = w.led;
+    uint64_t end = w.nowUs + (uint64_t)ms * 1000;
+    while (w.nowUs < end) {
+      loop();
+      fake::advanceUs(100);
+      if (w.led != last) { count++; last = w.led; }
+    }
+    return count;
+  };
+  TEST_ASSERT_GREATER_OR_EQUAL_INT(4, toggles(500));   // blinking at 5 Hz before the wrap
+  run(800);                                   // across the wrap
+  TEST_ASSERT_GREATER_OR_EQUAL_INT(4, toggles(500));   // and still blinking after it
+  run(1500);                                  // 3 s after the command
+  TEST_ASSERT_FALSE(identBlink);
+  runUntilIdle(30000);                        // the identify turn ends
+  run(2000);
+  TEST_ASSERT_FALSE(rxFlash);
+  TEST_ASSERT_LESS_OR_EQUAL_INT(2, toggles(900));   // the 1 Hz heartbeat, not the 5 Hz blink
   w.tx.clear();
 }
 
@@ -572,6 +792,15 @@ int main(int, char **) {
   RUN_TEST(test_identify_turns_the_drum_once_and_stops);
   RUN_TEST(test_identify_turns_keep_a_homed_module_on_its_flap);
   RUN_TEST(test_identify_stops_on_time_when_the_count_runs_backwards);
+  RUN_TEST(test_backwards_counts_stop_a_home_a_move_and_an_identify_turn);
+  RUN_TEST(test_a_dithering_encoder_on_a_jammed_drum_trips_the_stall_guard);
+  RUN_TEST(test_no_stall_setting_switches_the_guard_off);
+  RUN_TEST(test_a_move_that_takes_too_long_for_its_distance_times_out);
+  RUN_TEST(test_a_long_move_gets_time_for_its_distance);
+  RUN_TEST(test_homing_times_out_when_the_count_crawls);
+  RUN_TEST(test_zero_during_a_move_stops_it);
+  RUN_TEST(test_absurd_distances_are_refused);
+  RUN_TEST(test_led_timers_end_across_the_millis_wrap);
   RUN_TEST(test_homing_ends_on_the_blank_by_default);   // last: its long move leaves the hall-noise timer running
   return UNITY_END();
 }
