@@ -63,13 +63,14 @@
     const start = () => {
       started = true;
       current = current.then(async () => {
-        const size = root.dataset.size;
-        if (dispose && root.dataset.shown === size) return; // picked again, or another pick came first
-        if (loading) loading.hidden = false;
         try {
+          const { mountModule } = await import('../lib/module-explained.js');
+          // Read once the code is here, as the model reads it: a pick made while it loaded counts.
+          const size = root.dataset.size;
+          if (dispose && root.dataset.shown === size) return; // picked again, or another pick came first
+          if (loading) loading.hidden = false;
           dispose?.();
           dispose = undefined;
-          const { mountModule } = await import('../lib/module-explained.js');
           dispose = await mountModule(root);
           root.dataset.shown = size;
         } catch (error) {
