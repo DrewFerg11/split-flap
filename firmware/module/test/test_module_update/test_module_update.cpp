@@ -232,6 +232,155 @@ static void test_dispatch_filters_and_responds_to_update_frames() {
   TEST_ASSERT_TRUE(flash.published);
 }
 
+// ---- bootloader v2: the reset window, and what Ping says about the slot ---------------------------------
+
+// A bus for heldAtReset(): bytes become readable at their arrival time, and the clock moves 100 us a read.
+struct WindowBus {
+  struct Arrival { uint32_t us; uint8_t byte; };
+  Arrival wire[512];
+  size_t count = 0, next = 0;
+  uint32_t nowUs = 0;
+  uint32_t reads = 0;
+
+  void frame(uint32_t atMs, uint8_t addr, uint8_t cmd, const void *payload = nullptr, uint8_t length = 0) {
+    uint8_t bytes[sfbus::MAX_FRAME];
+    const size_t size = sfbus::encode(bytes, addr, cmd, payload, length);
+    for (size_t i = 0; i < size; ++i) wire[count++] = {atMs * 1000 + uint32_t(i) * 40, bytes[i]};
+  }
+  void noise(uint32_t atMs, uint8_t byte) { wire[count++] = {atMs * 1000, byte}; }
+  bool held(uint32_t startMs = 0) {
+    sfbus::Parser parser;
+    nowUs = startMs * 1000;
+    const bool result = heldAtReset(parser,
+        [&] { ++reads; nowUs += 100; return next < count && wire[next].us <= nowUs ? int(wire[next++].byte) : -1; },
+        [&] { return nowUs / 1000; });
+    return result;
+  }
+  uint32_t elapsedMs(uint32_t startMs = 0) const { return nowUs / 1000 - startMs; }
+};
+
+static void test_reset_window_holds_only_on_the_broadcast_hold() {
+  using namespace sfbus;
+  { WindowBus bus;                                    // a quiet bus: the window runs out and the application starts
+    TEST_ASSERT_FALSE(bus.held());
+    TEST_ASSERT_EQUAL_UINT32(HOLD_WINDOW_MS, bus.elapsedMs());
+    TEST_ASSERT_TRUE(bus.reads > 100); }               // it kept listening for the whole window
+  { WindowBus bus;                                    // the controller's hold, repeated: the first one inside wins
+    for (uint32_t at = 3; at < 200; at += HOLD_PERIOD_MS) bus.frame(at, ADDR_BCAST, C_UPDATE_HOLD);
+    TEST_ASSERT_TRUE(bus.held());
+    TEST_ASSERT_TRUE(bus.elapsedMs() < 10); }          // no need to wait the window out
+  { WindowBus bus;                                    // one hold late in the window still counts
+    bus.frame(HOLD_WINDOW_MS - 2, ADDR_BCAST, C_UPDATE_HOLD);
+    TEST_ASSERT_TRUE(bus.held()); }
+  { WindowBus bus;                                    // one after the window does not
+    bus.frame(HOLD_WINDOW_MS + 1, ADDR_BCAST, C_UPDATE_HOLD);
+    TEST_ASSERT_FALSE(bus.held()); }
+  { WindowBus bus;                                    // ordinary traffic at power-up never holds a module
+    const uint8_t seed = 5;
+    bus.frame(1, ADDR_BCAST, C_UNASSIGN);
+    bus.frame(6, ADDR_NEW, C_DISCOVER, &seed, 1);
+    bus.frame(12, 3, C_UPDATE_ENTER);
+    bus.frame(18, ADDR_BCAST, C_STOP);
+    bus.frame(24, ADDR_BCAST, C_UPDATE_HOLD | REPLY);
+    bus.frame(30, 3, C_UPDATE_HOLD);                   // addressed: not the broadcast
+    bus.frame(36, ADDR_BCAST, C_UPDATE_HOLD, &seed, 1);   // with a payload: not the command
+    TEST_ASSERT_FALSE(bus.held()); }
+  { WindowBus bus;                                    // noise and a damaged frame first, then a good hold
+    for (uint32_t i = 0; i < 20; ++i) bus.noise(1, uint8_t(0x5a + i));
+    bus.frame(8, ADDR_BCAST, C_UPDATE_HOLD);
+    bus.wire[bus.count - 1].byte ^= 0xff;              // its CRC is wrong
+    bus.frame(20, ADDR_BCAST, C_UPDATE_HOLD);
+    TEST_ASSERT_TRUE(bus.held());
+    TEST_ASSERT_TRUE(bus.elapsedMs() >= 20); }
+  { WindowBus bus;                                    // across the millis() wrap
+    const uint32_t start = UINT32_MAX / 1000 - 20;     // the fake clock's last 20 ms
+    TEST_ASSERT_FALSE(bus.held(start)); }
+  // The window is short next to what the controller already waits after power returns, and several holds fit.
+  TEST_ASSERT_TRUE(HOLD_WINDOW_MS / HOLD_PERIOD_MS >= 4);
+  TEST_ASSERT_TRUE(HOLD_WINDOW_MS <= 100);
+}
+
+static void test_ping_reports_no_version_once_the_slot_is_being_replaced() {
+  SlotVersions slot;
+  TEST_ASSERT_EQUAL_UINT32(0, slot.shown);            // no application: nothing to report, nothing to protect
+  TEST_ASSERT_EQUAL_UINT32(0, slot.floor);
+  slot.booted(0x0102);
+  TEST_ASSERT_EQUAL_UINT32(0x0102, slot.shown);
+  TEST_ASSERT_EQUAL_UINT32(0x0102, slot.floor);
+  slot.replacing();                                   // BEGIN accepted: the old image is gone from here on
+  TEST_ASSERT_EQUAL_UINT32(0, slot.shown);            // an interrupted transfer must not pass for "installed"
+  TEST_ASSERT_EQUAL_UINT32(0x0102, slot.floor);       // but a retry still can't go below it without the flag
+  TEST_ASSERT_TRUE(validateTarget({16, 0, 0x0101, 7, 3}, 64, 7, 3, slot.floor, false) == Validation::downgrade);
+  TEST_ASSERT_TRUE(validateTarget({16, 0, 0x0101, 7, 3}, 64, 7, 3, slot.floor, true) == Validation::ok);
+  slot.erased();                                      // ERASE: any version may follow
+  TEST_ASSERT_EQUAL_UINT32(0, slot.shown);
+  TEST_ASSERT_EQUAL_UINT32(0, slot.floor);
+  TEST_ASSERT_TRUE(validateTarget({16, 0, 0x0001, 7, 3}, 64, 7, 3, slot.floor, false) == Validation::ok);
+}
+
+// The bootloader can't be updated over the bus, so its wire format is fixed for good: v1 boards in service
+// must stay discoverable and updatable by every later controller. Pin what they rely on.
+static void test_bootloader_v1_wire_format_is_frozen() {
+  using namespace sfbus;
+  TEST_ASSERT_EQUAL_UINT32(250000, BAUD);
+  TEST_ASSERT_EQUAL_UINT(23, sizeof(Ping));
+  TEST_ASSERT_EQUAL_UINT(13, LEGACY_PING_BYTES);
+  TEST_ASSERT_EQUAL_UINT8(8, DISCOVER_SLOTS);
+  TEST_ASSERT_EQUAL_UINT32(2000, SLOT_US);
+  TEST_ASSERT_EQUAL_UINT(64, CHUNK_BYTES);
+  TEST_ASSERT_EQUAL_UINT(20, HEADER_BYTES);
+  TEST_ASSERT_EQUAL_UINT8(14, C_DISCOVER);
+  TEST_ASSERT_EQUAL_UINT8(15, C_ASSIGN);
+  TEST_ASSERT_EQUAL_UINT8(16, C_UNASSIGN);
+  TEST_ASSERT_EQUAL_UINT8(17, C_ADVANCE);
+  TEST_ASSERT_EQUAL_UINT8(18, C_UPDATE_ENTER);
+  TEST_ASSERT_EQUAL_UINT8(19, C_UPDATE_BEGIN);
+  TEST_ASSERT_EQUAL_UINT8(20, C_UPDATE_DATA);
+  TEST_ASSERT_EQUAL_UINT8(21, C_UPDATE_END);
+  TEST_ASSERT_EQUAL_UINT8(22, C_UPDATE_QUERY);
+  TEST_ASSERT_EQUAL_UINT8(23, C_UPDATE_COMMIT);
+  TEST_ASSERT_EQUAL_UINT8(24, C_UPDATE_ERASE);
+  // Added for bootloader v2, after everything a v1 bootloader knows.
+  TEST_ASSERT_EQUAL_UINT8(25, C_UPDATE_HOLD);
+  TEST_ASSERT_EQUAL_UINT8(26, C_UPDATE_EXIT);
+  // A v1 bootloader and an application both leave the new commands unanswered.
+  Receiver<1> receiver;
+  struct NoFlash {
+    uint32_t capacity() const { return 0; }
+    uint16_t chip() const { return 0; }
+    uint16_t revision() const { return 0; }
+    uint32_t installedVersion() const { return 0; }
+    bool prepare(const Image &) { return false; }
+    bool store(uint32_t, const uint8_t *, size_t) { return false; }
+    bool read(uint32_t, uint8_t *, size_t) { return false; }
+    bool publish(const Image &) { return false; }
+  } flash;
+  Frame reply{};
+  TEST_ASSERT_FALSE(dispatch(Frame{ADDR_BCAST, C_UPDATE_HOLD, 0, {}}, 3, receiver, flash, reply));
+  TEST_ASSERT_FALSE(dispatch(Frame{3, C_UPDATE_EXIT, 0, {}}, 3, receiver, flash, reply));
+  // The controller reads a v1 bootloader's Ping (23 bytes) and the first firmware's (13).
+  uint8_t bytes[sizeof(Ping)] = {5, 1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 9, 0, 0, 0, 1, 0, 0x60, 4, 3, 0};
+  Ping ping{};
+  TEST_ASSERT_TRUE(decodePing(bytes, sizeof bytes, ping));
+  TEST_ASSERT_EQUAL_UINT32(9, ping.applicationVersion);
+  TEST_ASSERT_EQUAL_UINT16(1, ping.bootloaderVersion);
+  TEST_ASSERT_EQUAL_HEX16(0x460, ping.chip);
+  TEST_ASSERT_EQUAL_UINT16(3, ping.revision);
+  TEST_ASSERT_TRUE(decodePing(bytes, LEGACY_PING_BYTES, ping));
+  TEST_ASSERT_EQUAL_UINT16(0, ping.bootloaderVersion);
+}
+
+// The application reports the bootloader it runs behind, from the word that bootloader left in the mailbox.
+static void test_application_reads_the_bootloader_version_from_the_handover() {
+  TEST_ASSERT_EQUAL_UINT16(1, bootloaderVersionFrom(0));              // a v1 bootloader clears the word
+  TEST_ASSERT_EQUAL_UINT16(2, bootloaderVersionFrom(handoverWord(2)));
+  TEST_ASSERT_EQUAL_UINT16(0xfffe, bootloaderVersionFrom(handoverWord(0xfffe)));
+  TEST_ASSERT_EQUAL_UINT16(1, bootloaderVersionFrom(0x53464254));     // the update request, never a version
+  TEST_ASSERT_EQUAL_UINT16(1, bootloaderVersionFrom(0xffffffff));
+  TEST_ASSERT_EQUAL_UINT16(1, bootloaderVersionFrom(handoverWord(0)));   // version 0 means "no bootloader" in Ping
+  TEST_ASSERT_EQUAL_UINT16(1, bootloaderVersionFrom(2));              // the tag has to be there
+}
+
 static void test_boot_requires_valid_identity_vectors_and_crc() {
   const BootSlot slot{0x08002000, 0x20000000, 8184, 7, 2};
   uint8_t application[] = {0xf8, 0x1f, 0x00, 0x20, 0x09, 0x20, 0x00, 0x08, 0x00, 0xbf};
@@ -261,6 +410,10 @@ int main() {
   RUN_TEST(test_receiver_preserves_only_valid_transfer_progress);
   RUN_TEST(test_commit_verifies_flash_before_publishing);
   RUN_TEST(test_dispatch_filters_and_responds_to_update_frames);
+  RUN_TEST(test_reset_window_holds_only_on_the_broadcast_hold);
+  RUN_TEST(test_ping_reports_no_version_once_the_slot_is_being_replaced);
+  RUN_TEST(test_bootloader_v1_wire_format_is_frozen);
+  RUN_TEST(test_application_reads_the_bootloader_version_from_the_handover);
   RUN_TEST(test_boot_requires_valid_identity_vectors_and_crc);
   return UNITY_END();
 }

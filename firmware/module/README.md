@@ -115,6 +115,8 @@ the wire format for the future bootloader and controller job. All multibyte fiel
 | QUERY | Transfer ID | Transfer ID, result, and first missing byte range (size zero when complete) |
 | COMMIT | Transfer ID | Transfer ID and result |
 | ERASE | Empty | Result with transfer ID zero |
+| HOLD (bootloader v2) | Empty, broadcast only | None |
+| EXIT (bootloader v2) | Empty | Result with transfer ID zero: `ok` and a restart into the application, or `invalid` with no valid application |
 
 The controller sends BEGIN to each selected address with the same transfer ID. Retrying BEGIN
 with the same ID and identical supported fields preserves progress. Changing those fields while
@@ -133,6 +135,30 @@ Flash read and metadata publication failures return `flashError`. A retry after 
 verifies the image again. After a successful COMMIT, retries for the active transfer return
 `ok` without reading flash or publishing metadata again. The bootloader independently verifies
 the image on boot.
+
+#### Bootloader v2: the way back in
+
+The bootloader can't be updated over the bus, so what it does at reset has to cover an application that runs
+but can't be talked to (a bad release, a broken bus handler). Bootloader v1 started any valid application
+straight away, which left such a module reachable only over SWD. From v2:
+
+- **Reset window.** After every reset the application didn't ask for, the bootloader listens for 50 ms before
+  it starts the application. A broadcast HOLD in that time keeps it in update mode, unplaced, where discovery
+  finds it and a new image can be installed. It sends nothing during the window. The controller's `fwhold`
+  repeats HOLD every 10 ms while the modules are power-cycled.
+- **EXIT.** A bootloader still holding a valid application (an image refused before the erase, a lost reply)
+  restarts into it when asked, instead of staying silent until the next power cycle.
+- **Honest version.** From the moment a transfer clears the slot, Ping reports application version 0, so an
+  interrupted update doesn't pass for an installed one. The previous version is still the floor for the
+  downgrade check.
+
+- **Version handover.** The application reports the bootloader it runs behind, not the one it was built
+  beside: a v2 bootloader leaves its version in the RAM mailbox as it starts the application, and a v1
+  bootloader leaves zero there, which reads as 1.
+
+An application and a v1 bootloader ignore HOLD and EXIT. Boards already flashed with v1 keep v1 until they are
+programmed over SWD again; the controller works with both. v2 has built and passed its host tests but has not
+run on a board yet.
 
 Build tooling can wrap an already relocated application binary using
 `python tools/release/module_image.py --help` from the repository root. Supply the application

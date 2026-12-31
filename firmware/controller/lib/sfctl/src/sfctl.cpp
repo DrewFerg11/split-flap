@@ -13,6 +13,7 @@
 #endif
 #include "calib.h"
 #include "module_update_bus.h"
+#include "module_update_dispatch.h"
 #include "board_policy.h"
 #include "board_profile.h"
 #include "runtime_timing.h"
@@ -323,8 +324,7 @@ static void runBus(void *) {
 
 // ---------------------------------------------------------------- bus ---
 
-static bool sendFrame(uint8_t addr, uint8_t cmd, const void *p, uint8_t n) {
-  if (!allowBus()) return false;
+static void transmit(uint8_t addr, uint8_t cmd, const void *p, uint8_t n) {
   uint8_t buf[MAX_FRAME];
   size_t len = encode(buf, addr, cmd, p, n);
   for (int pending = Bus->available(); pending > 0; pending--) Bus->read();   // drop stale bytes
@@ -332,6 +332,11 @@ static bool sendFrame(uint8_t addr, uint8_t cmd, const void *p, uint8_t n) {
   Bus->write(buf, len);
   Bus->flush();                                // returns after the last bit
   driveDe(false);
+}
+
+static bool sendFrame(uint8_t addr, uint8_t cmd, const void *p, uint8_t n) {
+  if (!allowBus()) return false;
+  transmit(addr, cmd, p, n);
   return true;
 }
 
@@ -768,6 +773,37 @@ static int exclusively(int (*operation)(FoundFn), FoundFn found) {
 
 int enumerate(FoundFn found) { return exclusively(enumerateOnBus, found); }
 int probeUnplaced() { return exclusively(probeOnBus, nullptr); }
+
+#ifndef SFCTL_COOPERATIVE
+// The recovery broadcast for modules whose application can't be asked for its bootloader (module_update_dispatch.h).
+// It has the bus to itself for the whole time, and goes out whether or not the modules are measured as powered:
+// a module's reset window is over long before a returning 12 V supply has been confirmed. allowBus() is still
+// called for what it does to the ENUM head, which must not feed 3.3 V into unpowered modules.
+bool holdBootloaders(uint32_t ms) {
+  if (!queueReady() || onBusTask()) return false;
+  StaticSemaphore_t storage;
+  struct Hold {
+    SemaphoreHandle_t done;
+    uint32_t ms;
+  } hold{xSemaphoreCreateBinaryStatic(&storage), ms};
+  BusJob job{};
+  job.context = &hold;
+  job.generation = busPowerGeneration();
+  job.exclusive = [](void *context, bool) {
+    auto &hold = *static_cast<Hold *>(context);
+    const uint32_t start = millis();
+    while (millis() - start < hold.ms) {
+      allowBus();
+      transmit(ADDR_BCAST, C_UPDATE_HOLD, nullptr, 0);
+      busDelay(update::HOLD_PERIOD_MS);
+    }
+    xSemaphoreGive(hold.done);
+  };
+  if (xQueueSend(jobs, &job, portMAX_DELAY) != pdPASS) return false;
+  xSemaphoreTake(hold.done, portMAX_DELAY);
+  return true;
+}
+#endif
 
 // ------------------------------------------------------------ settings ---
 

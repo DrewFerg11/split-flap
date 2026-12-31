@@ -610,3 +610,13 @@ Console equivalents: `fwlist` lists the images. `2 fwupdate name.sfp` updates mo
 LittleFS path. `fwrevert` installs an older version explicitly. `2 fwerase confirm` erases module 2's
 application and leaves it in its bootloader, where a later update recovers it. Runs queue behind one
 another; the console prints per-module results and re-enumerates after each.
+
+A module that didn't take an image is asked to go back to the application it had (bootloader v2; a module
+whose slot was already cleared stays in its bootloader, ready for the next run).
+
+**A module that runs but won't answer after an update** (bootloader v2 and later): `fwhold` broadcasts a hold
+for 30 seconds (`fwhold 60` for longer). On controller-direct and controller-mini it cycles module power
+itself; on controller-rail switch the modules' 12 V off and on while it runs. Each module's bootloader listens
+for 50 ms as it powers up and, told to hold, stays in update mode. The modules are then placed again, show no
+status, and take an image with `fwupdate` or `fwrevert`. Modules with bootloader v1 don't have this window and
+need SWD.

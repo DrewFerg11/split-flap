@@ -286,6 +286,23 @@ void test_zero_resets_the_encoder_and_forgets_home() {
   w.tx.clear();
 }
 
+// The bootloader's recovery commands (v2) are for the bootloader: a running application neither answers nor
+// acts on them, whoever they are addressed to.
+void test_application_ignores_the_bootloader_recovery_commands() {
+  place(3);
+  w.tx.clear();
+  for (int i = 0; i < 20; i++) send(ADDR_BCAST, C_UPDATE_HOLD);   // the controller repeats it for seconds
+  send(3, C_UPDATE_HOLD);
+  send(3, C_UPDATE_EXIT);
+  send(ADDR_BCAST, C_UPDATE_EXIT);
+  run(50);
+  TEST_ASSERT_EQUAL_UINT32(0, w.tx.size());
+  TEST_ASSERT_EQUAL_UINT8(3, myAddr);
+  TEST_ASSERT_EQUAL_UINT8(M_IDLE, mode);
+  Status s = statusOf(3);                              // and it still answers normally afterwards
+  TEST_ASSERT_EQUAL_UINT8(M_IDLE, s.mode);
+}
+
 // ---------------------------------------------------------------------------------------------- motion ---
 
 void test_homing_stops_at_the_hall_edge_and_coasts() {
@@ -556,6 +573,7 @@ int main(int, char **) {
   RUN_TEST(test_set_clears_fresh_and_dir_flips_the_count_sign);
   RUN_TEST(test_get_returns_the_settings_table);
   RUN_TEST(test_zero_resets_the_encoder_and_forgets_home);
+  RUN_TEST(test_application_ignores_the_bootloader_recovery_commands);
   RUN_TEST(test_homing_stops_at_the_hall_edge_and_coasts);
   RUN_TEST(test_homing_without_a_hall_edge_gives_up);
   RUN_TEST(test_flap_command_needs_a_home_first);

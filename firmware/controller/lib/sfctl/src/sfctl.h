@@ -114,6 +114,12 @@ int enumerate(FoundFn found = nullptr);
 // One discover round that unplaces nobody: how many modules are waiting for an address (plugged in or reset
 // since the last enumeration, with ENUM_IN high). Nonzero means enumerate() would find more modules.
 int probeUnplaced();
+#ifndef SFCTL_COOPERATIVE
+// Console task, blocks for ms: broadcasts C_UPDATE_HOLD every few milliseconds. A module with bootloader v2 or
+// later that is reset or powered up meanwhile stays in its bootloader, unplaced, instead of starting its
+// application. For a module whose application runs but can't be talked to. False if the bus isn't running.
+bool holdBootloaders(uint32_t ms);
+#endif
 // Console task: place every module (enumerate) and home the ones that report not homed. Returns how many
 // were placed. The web UI's Find modules and the hot-plug check use it.
 int placeModules();

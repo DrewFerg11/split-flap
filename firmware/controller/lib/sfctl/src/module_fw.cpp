@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "module_update_bus.h"
+#include "module_update_dispatch.h"
 #include "module_update_store.h"
 #include "sfctl.h"
 #include "web.h"
@@ -154,6 +155,19 @@ bool updateCommand(uint8_t address, uint8_t command) {
          read32(reply.data) == 0 && reply.data[4] == uint8_t(Result::ok);
 }
 
+// Puts a module's application into its bootloader. The application resets as it replies, so a lost reply
+// leaves the module in its bootloader with nothing to show for it. The bootloader answers the same command, so
+// ask once more after the restart instead of reporting a module that is in fact ready.
+bool enterBootloader(uint8_t address) {
+  if (updateCommand(address, C_UPDATE_ENTER)) return true;
+  vTaskDelay(pdMS_TO_TICKS(150) + 1);
+  return updateCommand(address, C_UPDATE_ENTER);
+}
+
+// How long a module takes to answer as its application again after its bootloader restarts it: the reset
+// window, the CRC of a full application slot on the slower chip (about 230 ms), and start-up.
+constexpr uint32_t RESTART_MS = HOLD_WINDOW_MS + 350;
+
 const char *skipReason(const sfbus::update::Image &image, const Ping &ping, bool revert) {
   if (!ping.bootloaderVersion) return "no bootloader";
   switch (validateTarget(image, MAX_IMAGE, ping.chip, ping.revision, ping.applicationVersion, revert)) {
@@ -199,7 +213,7 @@ void startRun(const Run &run) {
         (!info.bootloaderVersion || info.chip != image.chip || info.revision != image.revision ||
          image.version <= info.applicationVersion)) continue;
     const char *reason = answered ? skipReason(image, info, run.revert) : "no reply";
-    if (!reason && !updateCommand(candidate, C_UPDATE_ENTER)) reason = "did not enter the bootloader";
+    if (!reason && !enterBootloader(candidate)) reason = "did not enter the bootloader";
     if (reason) {
       Console.printf("[%u] %s, skipped\n", candidate, reason);
       setState(candidate, State::skipped, reason);
@@ -240,6 +254,7 @@ void startRun(const Run &run) {
     for (size_t i = 0; i < transfer->count; ++i) {
       Console.printf(" %u", transfer->addresses[i]);
       setState(transfer->addresses[i], State::failed, "could not start the transfer");
+      updateCommand(transfer->addresses[i], C_UPDATE_EXIT);   // nothing was erased: back to the application (bootloader v2)
     }
     Console.println(". Run the update again to install the image.");
     printSkipped();
@@ -267,7 +282,15 @@ void finishRun() {
     if (outcome == UpdateJob::Outcome::committed) setState(address, State::installed);
     else setState(address, State::failed,
                   outcome == UpdateJob::Outcome::rejected ? resultName(active->results[i]) : outcomeName(outcome));
+    // A module that didn't take the image is still in its bootloader. If its slot was never touched (the
+    // image was refused before the erase, or the bus dropped) a v2 bootloader restarts its application on
+    // this; with no application it refuses and stays, and a v1 bootloader doesn't answer. Either way the
+    // module is no worse off, and one that can run again isn't left silent until the next power cycle.
+    if (outcome != UpdateJob::Outcome::committed && updateCommand(address, C_UPDATE_EXIT))
+      Console.printf("[%u] restarted with the application it had\n", address);
   }
+  // The caller places the modules again next. Give the ones that just restarted time to be listening.
+  vTaskDelay(pdMS_TO_TICKS(RESTART_MS));
   active.reset();
   std::lock_guard<std::mutex> lock(statusLock);
   currentImage = "";
@@ -450,7 +473,7 @@ const char *erase(uint8_t address) {
   Ping ping{};
   if (!sfctl::ping(address, ping, 2)) return "No module reply";
   if (!ping.bootloaderVersion) return "This module has no bootloader";
-  if (!updateCommand(address, C_UPDATE_ENTER)) return "Module did not enter the bootloader";
+  if (!enterBootloader(address)) return "Module did not enter the bootloader";
   vTaskDelay(pdMS_TO_TICKS(150) + 1);
   if (!updateCommand(address, C_UPDATE_ERASE)) return "Erase not acknowledged";
   Ping refreshed{};

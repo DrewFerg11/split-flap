@@ -46,6 +46,9 @@ enum Cmd : uint8_t {
   C_UPDATE_QUERY,   // addressed; report the first missing range
   C_UPDATE_COMMIT,  // addressed; verify and activate the image
   C_UPDATE_ERASE,   // addressed; invalidate the application and stay in the bootloader
+  // Bootloader v2 and later. An application and a v1 bootloader ignore both.
+  C_UPDATE_HOLD,    // broadcast only; a bootloader in its reset window stays in update mode, unplaced
+  C_UPDATE_EXIT,    // addressed; a bootloader holding a valid application restarts into it
 };
 
 // Auto-addressing: every module runs the same firmware and powers up unplaced (address 0). The host holds the

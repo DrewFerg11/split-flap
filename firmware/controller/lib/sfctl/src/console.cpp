@@ -269,6 +269,7 @@ static void printHelp() {
     "  fwupdate <image>  update the selected module, or * for all it fits (name from fwlist or a path)\n"
     "  fwrevert <image>  explicitly install an older version\n"
     "  fwerase confirm   erase the selected module's application\n"
+    "  fwhold [seconds]  keep modules in their bootloader as they power up (when one won't answer after an update)\n"
     "  wifi forget     return to Wi-Fi setup\n"
     "  radio on|off    start Wi-Fi at boot, or never (restart to apply)\n"
     "  power [on|off|cycle]  module power (controller-direct and controller-mini)\n"
@@ -303,6 +304,21 @@ static void handle(const std::string &raw) {
     }
     const char *why = sfctl::modulefw::queue(rest.c_str(), addr, cmd == "fwrevert");
     Console.println(why ? why : "Update queued");
+    return;
+  }
+  if (cmd == "fwhold") {
+    // For modules whose application runs but can't be reached. A bootloader (v2 and later) listens briefly after
+    // every reset: told to hold, it stays in update mode and can be given a new image.
+    const long seconds = hasArg ? arg : 30;
+    if (seconds < 5 || seconds > 120 || sfctl::modulefw::busy()) {
+      Console.println(sfctl::modulefw::busy() ? "A module update is running" : "usage: fwhold [seconds]   (5 to 120, default 30)");
+      return;
+    }
+    const char *noSwitch = sfctl::carrier::modulePower(sfctl::carrier::PowerCommand::cycle);
+    Console.printf(noSwitch ? "Holding bootloaders for %ld s: switch the modules' 12 V off and on now\n"
+                            : "Holding bootloaders for %ld s while module power cycles\n", seconds);
+    if (!sfctl::holdBootloaders(uint32_t(seconds) * 1000)) { Console.println("Module bus unavailable"); return; }
+    Console.println("Done. Modules that were held are placed again without a status: install an image with fwupdate.");
     return;
   }
   if (cmd == "fwerase") {

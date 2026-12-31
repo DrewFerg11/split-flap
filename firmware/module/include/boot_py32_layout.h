@@ -16,11 +16,16 @@ constexpr uint32_t PAGE_BYTES = 128;
 constexpr uint32_t SECTOR_BYTES = 4096;
 constexpr uint32_t RAM_BASE = 0x20000000;
 constexpr uint32_t RAM_SIZE = 8184;
-constexpr uint16_t VERSION = 1;
+// The bootloader's own version; an application reads the one it runs behind from the mailbox.
+// 2: reset window (C_UPDATE_HOLD), C_UPDATE_EXIT, Ping reports no version for an invalid slot, version handover.
+constexpr uint16_t VERSION = 2;
 // The board revision is compiled into the bootloader, which is flashed once over SWD per board: a later PY32
 // board revision gets its own bootloader build (DESIGN-v0.3).
 constexpr uint16_t REVISION = 3;
 constexpr uint32_t REQUEST = 0x53464254;
+static_assert(sfbus::update::bootloaderVersionFrom(REQUEST) == 1 &&
+              sfbus::update::bootloaderVersionFrom(sfbus::update::handoverWord(VERSION)) == VERSION,
+              "the update request and the version handover share mailbox word 0");
 
 static_assert(APPLICATION % SECTOR_BYTES == 0 && METADATA % PAGE_BYTES == 0, "PY32 erase alignment");
 
