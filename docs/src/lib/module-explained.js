@@ -619,10 +619,10 @@ export async function mountModule(root) {
   describe(null);
   say('Assembled. Drag to turn the model; use the slider or Exploded to pull it apart.');
   // ?film hands the 33 mm viewer to the film (module-film.js), which sets every frame itself; ?film=league
-  // to the league board's film (league-film.js).
+  // to the league board's film (league-film.js), ?film=lineup to the size lineup's (lineup-film.js).
   const film = new URLSearchParams(location.search).get('film');
   if (!wide && film !== null) {
-    const { startFilm } = await (film === 'league' ? import('./league-film.js') : film === 'build' || film === 'landing' ? import('./build-film.js') : import('./module-film.js'));
+    const { startFilm } = await (film === 'league' ? import('./league-film.js') : film === 'lineup' ? import('./lineup-film.js') : film === 'build' || film === 'landing' ? import('./build-film.js') : import('./module-film.js'));
     controls.enabled = false;
     window.mxFilm = await startFilm({
       THREE, renderer, root, stageEl, camera, key, rim, floor, parts,
