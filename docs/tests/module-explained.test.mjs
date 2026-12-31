@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  FLAPS, STEP, CPR, AFTER_HALL, REST, HALL_EDGE, EXPLODE, EXPLODES, BOARD, FOOTPRINTS, SLOT, FLAP, FACE,
+  FLAPS, STEP, CPR, AFTER_HALL, REST, HALL_EDGE, EXPLODE, BOARD, UNIT, MODULE_SIZES, unitExplode, unitReach, unitFaces, FOOTPRINTS, SLOT, FLAP, FACE,
   flapDirection, hallActive, shownIndex, explodeOffset, boardYZ, faceLayout,
 } from '../src/lib/module-data.js';
 import art from '../src/lib/module-board-art.js';
@@ -38,8 +38,8 @@ test('module model: homing lands on the blank, with the firmware numbers', () =>
   assert.equal(shownIndex(STEP), 1);
 });
 
-test('module model: parts sit assembled at 0 and come out by the end of the slider, both sizes', () => {
-  for (const table of Object.values(EXPLODES)) {
+test('module model: parts sit assembled at 0 and come out by the end of the slider, every size', () => {
+  for (const table of [EXPLODE, ...MODULE_SIZES.map(({ id }) => unitExplode(Number(id)))]) {
     for (const id of Object.keys(table)) {
       assert.deepEqual(explodeOffset(id, 0, table), [0, 0, 0], id);
       const end = explodeOffset(id, 1, table);
@@ -47,16 +47,41 @@ test('module model: parts sit assembled at 0 and come out by the end of the slid
       assert.deepEqual(explodeOffset(id, 1.5, table), end, `${id} holds still past the end`);
     }
   }
-  // The 200 mm drum comes out clear of the far end (lugs to z 216) and lifts above its flaps (tips at
-  // r ≈ 43), which stay below; the end cap stays level, past the flaps' far end (z 207.6).
-  const w = EXPLODES[200];
-  assert(explodeOffset('drumFlange', 1, w)[2] + 7.3 > 216, 'drum-near clear of the far end');
-  for (const id of ['drumFlange', 'drumRing']) assert(explodeOffset(id, 1, w)[1] - 22.3 > 43, `${id} above the flaps`);
-  assert(explodeOffset('drum', 1, w)[1] - 22.3 > 43, 'drum-far above the flaps');
-  assert.equal(explodeOffset('rotor', 1, w)[1], 0, 'the flaps stay down');
-  const cap = explodeOffset('endCap', 1, w);
-  assert(cap[1] === 0 && cap[2] + 208.4 > 207.6 + explodeOffset('rotor', 1, w)[2] + 20, 'the end cap level, past the flaps');
-  assert(!('plate' in w), 'no wall plate on the 200 mm module');
+});
+
+test('module sizes: 1U to 6U on the 41 mm grid, pulled apart with every part clear of the next', () => {
+  assert.deepEqual(MODULE_SIZES.map(({ label, flap }) => [label, flap]), [['1U', 33], ['2U', 74], ['3U', 115], ['4U', 156], ['5U', 197], ['6U', 238]]);
+  for (let n = 1; n <= 6; n++) {
+    const far = UNIT * n, table = unitExplode(n), at = (id, e = 1) => explodeOffset(id, e, table);
+    // The drum comes out clear of the far end's lugs and lifts above its flaps (tips at r 43), which stay down.
+    assert(at('drumFlange')[2] + 7.1 > far + 8, `${n}U: the drum-flange clear of the far end`);
+    for (const id of ['drum', 'drumFlange', ...(n >= 4 ? ['drumRing'] : [])]) assert(at(id)[1] - 22.3 > 43, `${n}U: ${id} above the flaps`);
+    assert.equal(at('rotor')[1], 0, `${n}U: the flaps stay down`);
+    // The end cap, with its pin on the long ones, stays level and past the flaps' far end.
+    const cap = at('endCap'), pin = n > 1 ? 20.1 : 0;
+    assert(cap[1] === 0 && far - pin + cap[2] > far - 0.6 + at('rotor')[2] + 20, `${n}U: the end cap past the flaps`);
+    assert.equal(cap[2], unitReach(n).cap);
+    // On the way out too: the drum never catches the cap up.
+    for (let e = 0; e <= 1; e += 0.01) assert(at('endCap', e)[2] >= at('rotor', e)[2] - 1e-9, `${n}U: the cap ahead of the drum at ${e.toFixed(2)}`);
+    // The wall plate is above the board screw's line (y 18.6, head r 3.1) before the screw starts back.
+    assert(at('plate', table.boardScrew[0][1][0])[1] - 40.4 > 18.6 + 3.1, `${n}U: the plate clear of the board screw`);
+    assert.equal('drumRing' in table, n >= 4);
+    assert.equal(unitFaces(n)[25], n < 4 ? '26' : 'TWENTY-SIX');
+  }
+});
+
+test('module sizes: every lug has its screw, and goes into a pocket of the next module', async () => {
+  const { UNIT_LUGS, UNIT_SCREWS, unitPocketLinings, unitSize } = await import('../src/lib/module-units.js');
+  assert.deepEqual(UNIT_LUGS.map(([, x]) => x), UNIT_SCREWS.map(([x]) => x));
+  const lining = unitPocketLinings(), p = lining.attributes.position;
+  for (const [outline] of UNIT_LUGS) {
+    for (const [x, y] of outline) {
+      let near = Infinity;
+      for (let i = 0; i < p.count; i++) near = Math.min(near, Math.hypot(p.getX(i) - x, p.getY(i) - y));
+      assert(near < 6, `lug corner ${x}, ${y} is ${near.toFixed(1)} from a pocket wall`);
+    }
+  }
+  for (let n = 1; n <= 6; n++) assert.equal(unitSize(n).flap, MODULE_SIZES[n - 1].flap);
 });
 
 test('module model: the access slot sits over the programming pads, which show on the board’s back', () => {

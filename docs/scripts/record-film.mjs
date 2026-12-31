@@ -75,7 +75,7 @@ try {
   await page.goto(url);
   // Bring the viewer near the screen so it mounts (it loads lazily). Plain DOM scrolling: film mode hides the
   // page around the stage, so a visibility-checked scroll could wait on a hidden element.
-  await page.evaluate(() => document.querySelector('[data-module-explained][data-size="33"]')?.scrollIntoView());
+  await page.evaluate(() => document.querySelector('[data-module-explained]')?.scrollIntoView());
   await page.waitForFunction(() => window.mxFilm?.ready, null, { timeout: 180_000 });
   const { frames, fps, chapters } = await page.evaluate(() => ({ frames: window.mxFilm.frames, fps: window.mxFilm.fps, chapters: window.mxFilm.chapters }));
   // Chapters (the league film), for the video's description.

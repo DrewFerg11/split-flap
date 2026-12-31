@@ -1,4 +1,4 @@
-// Numbers for the "Inside a module" model of the 33 mm module, and the pure kinematics that use them.
+// Numbers for the 3D modules ("Inside a module", the build guide and the films), and the pure kinematics that use them.
 // No three.js here, so tests can load it in Node.
 //
 // Coordinates are the design's own, in millimetres: x is depth (front face +22, back -48), y is up
@@ -242,32 +242,43 @@ export const EXPLODE = {
   drum: [[[0, 0, 50], [0.82, 0.96]]],
 };
 
-// The 200 mm module comes apart the same way at the motor end; at the far end the end cap and its screws
-// come off first and go, level, past where the flaps' far end will be. Then the drum and its flaps slide
-// out of the far end; the drum lifts clear above the flaps (they hang below, turning as if it were still
-// there) and comes apart into its three parts: drum-near, the drum-ring and drum-far. `drum` moves
-// drum-far within the rotor, so the flaps stay put. It has no wall plate.
-export const WIDE_OUT = 240; // mm the drum and flaps slide out of the far end
+// The page's modules, 1U to 6U: one unit is 41 mm of row width (`row`), a flap is 8 mm less than that, and the
+// enclosure is 8 mm more, tabs included (they go into the next module).
+export const UNIT = 41;
+export const MODULE_SIZES = [1, 2, 3, 4, 5, 6].map((n) => ({ id: String(n), label: `${n}U`, flap: UNIT * n - 8, row: UNIT * n, enclosure: UNIT * n + 8 }));
 export const DRUM_LIFT = 80; // mm the drum rises: its bottom (r 22.3) clears the flaps' tips (r ≈ 43)
-export const DRUM_SPLIT = 30; // mm drum-near and drum-far each draw away from the drum-ring
-const CAP_OUT = 280; // mm the end cap goes: past the flaps' far end (207.6 + WIDE_OUT), level
-export const EXPLODE_WIDE = (() => {
-  const { plate, rotor, drumFlange, drum, ...motorEnd } = EXPLODE;
-  const out = [[0, 0, WIDE_OUT], [0.44, 0.78]], lift = [[0, DRUM_LIFT, 0], [0.78, 0.9]], split = [0.88, 1];
+export const DRUM_SPLIT = 30; // mm its parts draw apart
+/** How far a size's parts go along the axis: the drum and flaps out of the far end, and the end cap past them. */
+export const unitReach = (n) => {
+  const out = UNIT * n + 32;
+  return { out, cap: out + (n > 1 ? 45 : 25) }; // the long modules' cap has a pin, 20 long
+};
+/**
+ * Pulling a module of n units apart: the motor end as above. At the far end the end cap and its screws come
+ * off first and go, level, past where the flaps' far end will be. The wall plates come off and up. Then the
+ * drum and its flaps slide out of the far end; the drum lifts clear above the flaps (they hang below, turning
+ * as if it were still there) and comes apart: the drum-flange from the drum, or on the 4U to 6U drum-near,
+ * the drum-ring and drum-far. `drum` moves the drum (drum-far) within the rotor, so the flaps stay put.
+ */
+export function unitExplode(n) {
+  const { out: far, cap } = unitReach(n), ringed = n >= 4;
+  const out = [[0, 0, far], [0.44, 0.78]], lift = [[0, DRUM_LIFT, 0], [0.78, 0.9]], split = [0.88, 1];
   return {
-    ...motorEnd,
-    endCapScrews: [[[0, 24, 0], [0.0, 0.16]], [[0, 0, CAP_OUT], [0.24, 0.44]]],
-    endCapScrewBottom: [[[0, -24, 0], [0.0, 0.16]], [[0, 0, CAP_OUT], [0.24, 0.44]]],
-    endCap: [[[0, 0, 30], [0.1, 0.24]], [[0, 0, CAP_OUT - 30], [0.24, 0.44]]],
+    ...EXPLODE,
+    plate: [[[0, 0, -PLATE_RELEASE], [0.0, 0.1]], [[-14, 0, 0], [0.1, 0.18]], [[0, 85, 0], [0.18, 0.32]]],
+    boardScrew: [[[-24, 0, 0], [0.3, 0.4]]],
+    board: [[[0, 0, -50], [0.4, 0.62]], [[0, 30, 0], [0.62, 0.76]]],
+    endCapScrews: [[[0, 24, 0], [0.0, 0.16]], [[0, 0, cap], [0.24, 0.44]]],
+    endCapScrewBottom: [[[0, -24, 0], [0.0, 0.16]], [[0, 0, cap], [0.24, 0.44]]],
+    endCap: [[[0, 0, 30], [0.1, 0.24]], [[0, 0, cap - 30], [0.24, 0.44]]],
     rotor: [out],
-    drum: [lift, [[0, 0, DRUM_SPLIT], split]],
-    drumRing: [out, lift],
+    drum: ringed ? [lift, [[0, 0, DRUM_SPLIT], split]] : [lift],
     drumFlange: [out, lift, [[0, 0, -DRUM_SPLIT], split]],
+    ...(ringed && { drumRing: [out, lift] }),
   };
-})();
-export const EXPLODES = { 33: EXPLODE, 200: EXPLODE_WIDE };
+}
 
-// Two modules side by side: a module's far rim (z 41–42) slides over the next one's stepped motor wall
+// Two 1U modules side by side: a module's far rim (z 41–42) slides over the next one's stepped motor wall
 // (z 0–1.1) and its lugs (z 42–49, screw holes at z 45.5) into that wall's pockets, where the next module's
 // tab screws go in at z 4.5. So the next module sits PITCH further along the axis. Joining, on the slider:
 // it slides on from JOIN_GAP away, then its three tab screws go in (from TAB_OUT above and below).
@@ -366,3 +377,5 @@ export const GUIDE_FACES = {
   33: Array.from({ length: FLAPS }, (_, k) => String(k + 1)),
   200: Array.from({ length: FLAPS }, (_, k) => spellOut(k + 1)),
 };
+/** "Inside a module" uses the same: figures up to 3U, words on the sizes with room for them. */
+export const unitFaces = (n) => GUIDE_FACES[n < 4 ? 33 : 200];

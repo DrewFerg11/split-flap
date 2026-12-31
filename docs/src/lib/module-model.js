@@ -236,12 +236,14 @@ const POCKETS = [
  * Thin linings of the motor wall's three lug pockets (z 0–6.8), each a little proud of the pocket's
  * walls, so a viewer can light the pockets where two modules join.
  */
-export function pocketLinings() {
+export const pocketLinings = () => liningsOf(POCKETS, 6.8);
+/** Thin linings for pockets with these outlines, `depth` deep from the motor face. */
+export function liningsOf(pockets, depth) {
   const grow = (poly, d) => {
     const cx = poly.reduce((s, [x]) => s + x, 0) / poly.length, cy = poly.reduce((s, [, y]) => s + y, 0) / poly.length;
     return poly.map(([x, y]) => { const l = Math.hypot(x - cx, y - cy) || 1; return [x + ((x - cx) / l) * d, y + ((y - cy) / l) * d]; });
   };
-  return mergeGeometries(POCKETS.map((p) => prism(grow(p, 0.5), -0.03, 6.8, [grow(p, -0.06)])));
+  return mergeGeometries(pockets.map((p) => prism(grow(p, 0.5), -0.03, depth, [grow(p, -0.06)])));
 }
 const OUTER = rect(-47.9, -40.4, 22, 34);
 // The retainer bar's two screws, and the hex traps for their nuts on the wall's inside face: 5.7 across
@@ -1145,7 +1147,8 @@ export const PLATE = {
 };
 // The plate's two wall screws: [y, z], heads in the face toward the enclosure.
 const PLATE_SCREWS = [[3.5, 30], [-8.5, 10]];
-function buildPlate(m) {
+const plateScrews = (m) => screws(m, PLATE_SCREWS.map(([y, z]) => [[-48, y, z], [-1, 0, 0]]), 18, { wood: true });
+function buildPlate(m, withScrews = false) {
   const g = new THREE.Group();
   // Slab behind the enclosure, the module's full length, with the two grooves (see PLATE); a key at the
   // motor end and a notch at the far end, so plates side by side lock together.
@@ -1157,6 +1160,7 @@ function buildPlate(m) {
   g.add(mesh(boxGeo(-53.8, -6.5, -1.9, -48, 1.5, 1.1), m.plate));
   // Countersunk holes right through the plate for its two wall screws (see PLATE_SCREWS).
   drill(g, PLATE_SCREWS.map(([y, z]) => ({ at: [-47.95, y, z], axis: [-1, 0, 0], sink: 3.0, sinkDepth: 1.7, bore: 1.7, depth: 8 })));
+  if (withScrews) g.add(plateScrews(m));
   return g;
 }
 
@@ -1243,7 +1247,7 @@ export async function buildModule({ size = '33', faces, faceWidth, icons, iconSc
     parts.endCap = part('endCap', cap);
   }
   // Wall plate screws travel with the plate.
-  parts.plate.add(screws(m, PLATE_SCREWS.map(([y, z]) => [[-48, y, z], [-1, 0, 0]]), 18, { wood: true }));
+  parts.plate.add(plateScrews(m));
   // Rotor: the drum turns; the flaps hang from its pins but lie according to gravity, so they sit beside it.
   const spin = extra ? buildWideFar(m) : buildDrum(m);
   // `faces` (52 texts, flap 0 first) replaces what the size's flaps normally show.
@@ -1262,5 +1266,5 @@ export async function buildModule({ size = '33', faces, faceWidth, icons, iconSc
 export {
   arc, circle, rect, prism, zCyl, boxGeo, drill, mesh, Bin, screws, lathe, pinHoles, lugWithHole as lugSolid,
   BODY, BAY, VOID, WALL_BAY, HALL_POCKET_EDGE, MOTOR_POCKET, SCREW_AT, trap, BOARD_SCREW,
-  buildDrum, buildFlange, buildWideRing, buildCap, buildNuts, buildFlaps, buildMotor, buildHall, buildRetainer, buildBoard, buildWires,
+  buildDrum, buildFlange, buildWideRing, buildCap, buildNuts, buildFlaps, buildMotor, buildHall, buildRetainer, buildBoard, buildWires, buildPlate,
 };

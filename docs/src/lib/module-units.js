@@ -4,14 +4,14 @@
 // and the flaps. Coordinates are module-data.js's: z runs from the outer face of the motor wall (0) to the
 // far end (41 n), where the next module's motor wall goes on.
 import * as THREE from 'three';
-import { BOARD, FACE, FLAP, FLAPS, HALL, MAGNET_AT_REST, MAGNET_POCKET, SLOT, WIDE } from './module-data.js';
+import { BOARD, FACE, FLAP, FLAPS, HALL, MAGNET_AT_REST, MAGNET_POCKET, SLOT, UNIT, WIDE, WIDE_KEY_AT } from './module-data.js';
 import {
   makeMaterials, arc, circle, rect, prism, zCyl, boxGeo, drill, mesh, Bin, screws, lathe, pinHoles, lugSolid,
   BODY, BAY, VOID, WALL_BAY, HALL_POCKET_EDGE, MOTOR_POCKET, SCREW_AT, trap, BOARD_SCREW,
-  buildDrum, buildFlange, buildWideRing, buildCap, buildNuts, buildFlaps, buildMotor, buildHall, buildRetainer, buildBoard, buildWires, ITEMS,
+  buildDrum, buildFlange, buildWideRing, buildCap, buildNuts, buildFlaps, buildMotor, buildHall, buildRetainer, buildBoard, buildWires, buildPlate, liningsOf, ITEMS,
 } from './module-model.js';
 
-export const UNIT = 41;
+export { UNIT };
 export const UNITS = [1, 2, 3, 4, 5, 6];
 /** The numbers that follow from a size of n units. */
 export function unitSize(n) {
@@ -71,19 +71,21 @@ function bodyOpen(hole, y0, y1) {
   return [...BODY.slice(0, back + 1), [-47.9, y1], [wall, y1], ...hole.slice(top), ...hole.slice(0, top), [wall, y0], [-47.9, y0], ...BODY.slice(back + 1)];
 }
 
-/** Text engraved in a flat face: a small plane to turn and place. */
-function engraved(text, width, height) {
-  const canvas = document.createElement('canvas');
+/** Text engraved in a flat face, its digits `size` tall: a small plane to turn and place. */
+function engraved(text, size) {
+  const canvas = document.createElement('canvas'), width = size * (0.9 * text.length + 0.5), height = size * 1.5;
   canvas.width = Math.round(width * 24); canvas.height = Math.round(height * 24);
   const c = canvas.getContext('2d');
-  c.fillStyle = 'rgba(12,13,16,0.9)';
-  c.font = `700 ${height * 22}px "Archivo", sans-serif`;
-  c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillText(text, canvas.width / 2, canvas.height * 0.54);
+  c.fillStyle = '#fff';
+  c.font = '700 100px "Archivo", sans-serif';
+  const digit = c.measureText('0').actualBoundingBoxAscent || 70;
+  c.font = `700 ${(100 * size * 24) / digit}px "Archivo", sans-serif`;
+  c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+  c.fillText(text, canvas.width / 2, canvas.height / 2 + (size * 24) / 2);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   return new THREE.Mesh(new THREE.PlaneGeometry(width, height),
-    new THREE.MeshStandardMaterial({ map, alphaTest: 0.5, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }));
+    new THREE.MeshStandardMaterial({ name: 'engraving', color: '#0c0d10', map, alphaTest: 0.5, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }));
 }
 
 function buildEnclosure(m, { n, far, extra, version }) {
@@ -137,7 +139,7 @@ function buildEnclosure(m, { n, far, extra, version }) {
     add(prism(lower, 2.5 + z, 21 + z, [], 0.15));
     add(prism(upper, 22 + z, 42 + z, [], 0.15));
   }
-  const label = engraved(version, 22, 4.6);
+  const label = engraved(version.replace(' ', '  '), 4);
   label.rotation.set(Math.PI / 2, 0, Math.PI / 2);
   label.position.set(-42.5, -40.42, 20.5);
   g.add(label);
@@ -318,33 +320,77 @@ const LETTER = 37.19;
  * What is printed on a size's flaps. `items`: up to 52 faces, '' for a blank, 'c:<colour>' a colour flap; the
  * rest of the drum is blank. The 1U has the character drum unless told otherwise.
  */
-function flapSet(size, items = size.n === 1 ? ITEMS : []) {
+function flapSet(size, items = size.n === 1 ? ITEMS : [], atlas = 8192) {
   if (items.length > FLAPS) throw new Error(`${size.n}U: ${items.length} faces, a drum has ${FLAPS}`);
   const flap = unitFlap(size), wide = flap.z1 - flap.z0;
   // The faces in a grid of cells, as sharp as fits, with the same pixels per mm across as up: letters keep their shape.
-  const [maxW, maxH, sharpest] = [8192, 4096, 7.8];
+  const [maxW, maxH, sharpest] = [atlas, 4096, 7.8];
   const rowsFor = (cols) => Math.ceil((2 * FLAPS + 1) / cols);
   const sharpness = (cols) => Math.min(sharpest, Math.floor(maxW / cols) / wide, Math.floor(maxH / rowsFor(cols)) / flap.length);
-  const cols = [4, 5, 6, 7, 8, 9, 10, 12, 14].reduce((best, c) => (sharpness(c) > sharpness(best) + 0.01 ? c : best)), rows = rowsFor(cols);
+  const cols = [3, 4, 5, 6, 7, 8, 9, 10, 12, 14].reduce((best, c) => (sharpness(c) > sharpness(best) + 0.01 ? c : best)), rows = rowsFor(cols);
   const cellW = Math.floor(wide * sharpness(cols)), cellH = Math.round((flap.length * cellW) / wide);
   return { flap, items: Array.from({ length: FLAPS }, (_, k) => items[k] ?? ''), cols, rows, cellW, cellH,
     face: { letter: LETTER, band: FACE.band, maxWidth: size.n === 1 ? 26.6 : size.flap - 12.3 } };
 }
 
+// ---- labels, wall plates, retainer -----------------------------------------------------------------
+// In the CAD the drum's parts are drawn with the magnet at the hall sensor; this turns them to rest.
+const DRUM_TURN = WIDE_KEY_AT - Math.PI / 4;
+/** Labels cut into a drum part's flat face at z, facing the far side (dir 1) or the motor: [text, x, y, size, turn]. */
+function labelDrum(part, z, dir, labels) {
+  const g = new THREE.Group();
+  g.rotation.z = DRUM_TURN;
+  for (const [text, x, y, size, turn = 0] of labels) {
+    const label = engraved(text, size);
+    label.position.set(x, y, z + dir * 0.02);
+    label.rotation.set(0, dir > 0 ? 0 : Math.PI, turn);
+    g.add(label);
+  }
+  part.add(g);
+}
+/** The version on every part that has one, and the size on the parts made for one size, where the CAD has them. */
+function labelParts({ parts, spin, flangeSpin, ringSpin }, { n, far, ring }, version) {
+  const unit = `${n}U`;
+  if (n === 1) labelDrum(spin, 40.7, 1, [[version, 0, 11, 4], [unit, 15, 0, 4]]);
+  else labelDrum(spin, far - 0.3, 1, [[version, 0, 17.1, 3], [unit, 17.2, 0, 3, -Math.PI / 2]]);
+  labelDrum(flangeSpin, 7.1, -1, ring ? [[version, 0, 15, 4], [unit, 15, 0, 4]] : [[version, 0, 15, 4]]);
+  if (ring) labelDrum(ringSpin, ring + 1.6, 1, [[version, 0, 13.5, 4]]);
+  // The end cap's, on the floor of its hollow, seen from the module's side.
+  for (const [text, y] of n === 1 ? [[version, -24], [unit, -18]] : [[version, -24]]) {
+    const label = engraved(text, 4);
+    label.position.set(-36, y, far + 5.98);
+    label.rotation.y = Math.PI;
+    parts.endCap.add(label);
+  }
+  for (const plate of parts.plate.children) {
+    const label = engraved(version, 4);
+    label.position.set(-53.82, -24, 20);
+    label.rotation.y = -Math.PI / 2;
+    plate.add(label);
+  }
+}
+/** The lining of the motor wall's three pockets, to light them where the previous module's lugs go in. */
+export const unitPocketLinings = () => liningsOf(POCKETS, 6.2);
+
 // ---- module ----------------------------------------------------------------------------------------
 /**
  * A module of `n` units. Its root maps the design into the scene as module-model.js does (x toward the
  * viewer, y up, z to the left), but with the motor face at scene x 0, so in a row the next module sits
- * 41 n to the left. `materials` can be shared between modules.
+ * 41 n to the left. `materials` can be shared between modules. `version` ("v1.0") labels every part with it
+ * in place of the enclosure's own version. `complete` adds what stands round a single module: its wall
+ * plates (one at each end of a long module), the end cap and the tab screws. `atlas` (pixels) limits the
+ * flaps' texture.
  */
-export async function buildUnit(n, { faces, materials: m = makeMaterials() } = {}) {
+export async function buildUnit(n, { faces, materials: m = makeMaterials(), version, complete = false, atlas } = {}) {
   const size = unitSize(n);
+  if (version) size.version = `${n}U ${version}`;
   const root = new THREE.Group();
   root.matrix.set(0, 0, -1, 0, 0, 1, 0, 3, 1, 0, 0, 13, 0, 0, 0, 1);
   root.matrixAutoUpdate = false;
   const part = (id, object) => { const g = new THREE.Group(); g.name = id; g.add(object); root.add(g); return g; };
   const long = n > 1, ringed = n >= 4;
   const retainer = buildRetainer(m);
+  retainer.add(mesh(prism(rect(-6.4, -14.3, 0.04, -11.55), 0.25, 4.45), m.retainer)); // the pad behind the hall sensor
   retainer.position.z = 0.2; // it sits a little inside the wall's face
   const parts = {
     enclosure: part('enclosure', buildEnclosure(m, size)),
@@ -362,8 +408,22 @@ export async function buildUnit(n, { faces, materials: m = makeMaterials() } = {
   };
   if (ringed) parts.drumRing = part('drumRing', buildWideRing(m, { ring: { ...WIDE.ring, z0: size.ring, z1: size.ring + 1.6 }, hole: joint(9.55) }));
   const spin = ringed ? buildFar(m, size) : long ? buildLongDrum(m, size) : buildDrum(m);
-  const flaps = await buildFlaps(m, flapSet(size, faces));
+  if (complete) {
+    parts.plate = part('plate', new THREE.Group());
+    parts.plate.clear();
+    for (const z of long ? [0, size.extra] : [0]) {
+      const plate = buildPlate(m, true);
+      plate.position.z = z;
+      parts.plate.add(plate);
+    }
+    parts.endCap = part('endCap', buildUnitCap(m, size));
+    for (const [id, end] of [['tabScrews', 0], ['endCapScrews', size.far]]) parts[id] = part(id, unitScrews(m, end, true));
+    for (const [id, end] of [['tabScrewBottom', 0], ['endCapScrewBottom', size.far]]) parts[id] = part(id, unitScrews(m, end, false));
+  }
+  const flaps = await buildFlaps(m, flapSet(size, faces, atlas));
   parts.rotor.add(spin, flaps);
   const flangeSpin = parts.drumFlange.children[0];
-  return { n, size, root, parts, spin, flaps, flangeSpin, ringSpin: parts.drumRing?.children[0] || null, magnet: flangeSpin.getObjectByName('magnet'), materials: m };
+  const ringSpin = parts.drumRing?.children[0] || null;
+  if (version && complete) labelParts({ parts, spin, flangeSpin, ringSpin }, size, version);
+  return { n, size, root, parts, spin, flaps, flangeSpin, ringSpin, magnet: flangeSpin.getObjectByName('magnet'), materials: m };
 }
