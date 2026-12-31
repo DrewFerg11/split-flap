@@ -506,6 +506,7 @@ uint8_t addressForUid(const ModuleUid &uid) {
 bool known(uint8_t addr) { return inRange(addr) && modules[addr].known; }
 
 static void noteReply(uint8_t addr) {
+  statusSchedule.answered(addr);
   modules[addr].known = true;
   modules[addr].lastSeen = millis();
   lastBusReply.store(modules[addr].lastSeen);
@@ -522,6 +523,14 @@ uint8_t pollStatus(Status &s) {
   if (!addr) return 0;
   const bool received = getStatus(addr, s);
   statusSchedule.defer(addr, millis());
+  // A module that reset or was unplugged mid-move never reports idle. Left flagged as moving it would be
+  // polled at the motion rate for good, and the hot-plug check, which waits for every module to be idle,
+  // would never run again to find it.
+  if (!received && statusSchedule.missed(addr) && modules[addr].moving) {
+    modules[addr].moving = false;
+    say("[%u] no reply to %u status polls: no longer waiting for it to finish moving\n", addr,
+        unsigned(MOTION_POLL_MISSES));
+  }
   return received ? addr : 0;
 }
 

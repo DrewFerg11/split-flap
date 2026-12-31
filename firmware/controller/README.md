@@ -124,6 +124,10 @@ the controller places all the modules again and homes the new one. A module that
 a placement can't be placed (check its ENUM wiring); the check then waits twice as long each time, up to
 10 minutes, until the bus is quiet again.
 
+A module that resets or is unplugged while it is moving never reports that it has stopped. After five status
+polls in a row with no reply (about half a second) the controller stops waiting for it, so it can't hold
+this check off, and the check then finds it if it is back on the bus without an address.
+
 The Modules page lists modules in board order (row, then column; modules without a cell after them).
 The **Flap cycle test** panel on the Modules page is a bench test: it homes every module, then steps them all together
 by the chosen number of flaps, with the chosen pause after each step, until **Stop cycle** or **Stop all**,
