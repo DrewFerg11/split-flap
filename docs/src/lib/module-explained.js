@@ -683,9 +683,10 @@ export async function mountModule(root) {
 
   return () => {
     cancelAnimationFrame(frame);
-    // Leave the controls as the next size starts: one module, not playing.
+    // Leave the controls as the next size starts: one module, not playing. Two modules may be picked and still
+    // loading; this drops that too.
     stopPlay();
-    if (pair) setPair(false);
+    if (chosen('modules') === '2') setPair(false);
     onResize.disconnect();
     onView.disconnect();
     themeWatch.disconnect();

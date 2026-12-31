@@ -54,6 +54,7 @@
   // Load three.js and build the model only when the viewer is about to scroll into view.
   for (const root of document.querySelectorAll<HTMLElement>('[data-module-explained]')) {
     const loading = root.querySelector<HTMLElement>('[data-loading]');
+    const fallback = root.querySelector<HTMLElement>('[data-fallback]');
     const show = (size: string) => {
       root.dataset.size = size;
       for (const el of root.querySelectorAll<HTMLElement>('[data-only-size]')) el.hidden = el.dataset.onlySize !== size;
@@ -69,12 +70,12 @@
           const size = root.dataset.size;
           if (dispose && root.dataset.shown === size) return; // picked again, or another pick came first
           if (loading) loading.hidden = false;
+          if (fallback) fallback.hidden = true; // from a load that failed before
           dispose?.();
           dispose = undefined;
           dispose = await mountModule(root);
           root.dataset.shown = size;
         } catch (error) {
-          const fallback = root.querySelector<HTMLElement>('[data-fallback]');
           if (fallback) fallback.hidden = false;
           console.error(error);
         }
