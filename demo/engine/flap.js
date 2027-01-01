@@ -36,6 +36,10 @@ export function createFlapRenderer(metrics, { colours = {}, icons = {} } = {}) {
       const text = document.createElement('span');
       text.className = 'sf-text';
       text.textContent = item;
+      if (type.align) {   // 'left' or 'right': the lettering starts at that side's margin instead of the middle
+        face.classList.add('sf-' + type.align);
+        text.style.setProperty('--margin', (type.flapWidth - type.faceWidth) / 2);
+      }
       text.style.setProperty('--fs', metrics.fontSize);
       text.style.setProperty('--sq', metrics.squeeze(item, item.length > 1 ? (type.multiFaceWidth || type.faceWidth) : type.faceWidth));
       face.append(text);
