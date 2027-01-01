@@ -1,6 +1,6 @@
 <div align="center">
 
-# Split-Flap Display
+# Split-Flap
 
 **A modular split-flap display: 3D-printed modules, custom electronics, and the firmware that runs them.**
 
