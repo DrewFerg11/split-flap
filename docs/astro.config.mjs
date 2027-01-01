@@ -74,6 +74,8 @@ export default defineConfig({
             { label: 'Premier League', link: '/demo/premier-league/' },
           ],
         },
+        // Whole displays: in the menus, not on the home board.
+        { label: 'Builds', items: [{ label: 'Premier League board', slug: 'guide/premier-league-board' }] },
       ],
     }),
     mdx(),

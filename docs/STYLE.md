@@ -36,7 +36,7 @@ for release announcements.
 
 | Area | Colour | README badge |
 |---|---|---|
-| Whole project | yellow `#e2b754` | none |
+| Whole project, and Builds | yellow `#e2b754` | none |
 | Hardware | orange `#d98a5b` | none yet |
 | Boards | green `#7fb296` | `#3f7d5e` |
 | Firmware | blue `#7d9cc9` | `#3f68a3` |

@@ -101,8 +101,8 @@
 .starlight-aside { border: 0; border-radius: 4px; background: var(--sf-card); color: var(--sl-color-gray-1); border-inline-start: 4px solid var(--section); }
 .starlight-aside__title { color: var(--sl-color-white); }
 
-/* The home page is as wide as its board. */
-:root:has(.home-hero) { --sl-content-width: 74rem; }
+/* The home page is as wide as its board, and the 3D plan of a whole display needs the room too. */
+:root:has(.home-hero), :root:has([data-board-model]) { --sl-content-width: 74rem; }
 /* On a phone the light button is in the menu. Pages with no menu (home, demos) keep it in the header. */
 @media (max-width: 49.99rem) {
   :root:not([data-has-sidebar]) .header .right-group { display: flex; }

@@ -350,6 +350,9 @@ function flapSet(size, items = size.n === 1 ? ITEMS : [], atlas = 8192, bend = f
     face: { letter: LETTER, band: FACE.band, maxWidth: size.n === 1 ? 26.6 : size.flap - 12.3 } };
 }
 
+/** A drum's 52 flaps on their own, for a board of many modules that share the rest. */
+export const unitFlaps = (m, n, faces, atlas) => buildFlaps(m, flapSet(unitSize(n), faces, atlas));
+
 // ---- labels, wall plates, retainer -----------------------------------------------------------------
 /** Labels cut into a drum part's flat face at z, facing the far side (dir 1) or the motor: [text, x, y, size, turn]. */
 function labelDrum(part, z, dir, labels) {
