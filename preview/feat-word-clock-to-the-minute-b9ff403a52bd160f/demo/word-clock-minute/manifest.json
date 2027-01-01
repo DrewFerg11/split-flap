@@ -1,8 +1,0 @@
-{
-  "title": "Word clock (to the minute)",
-  "description": "The time to the minute on one row of three word modules, like IT'S FOUR / TWENTY / SIX.",
-  "category": "art",
-  "status": "future",
-  "parent": "word-clock",
-  "tab": "To the minute"
-}
