@@ -56,6 +56,10 @@
 .sf-flap { position: relative; width: 100%; height: 100%; background: var(--sf-flap); color: var(--sf-ink); display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: calc(var(--u) * 1.2px); }
 .sf-flap::after { content: ''; position: absolute; inset-inline: 0; top: 50%; height: max(1px, calc(var(--u) * 0.5px)); background: #000; opacity: 0.85; }
 .sf-text { display: inline-block; font: 400 calc(var(--u) * var(--fs, 40) * 1px) / 1 var(--sf-flap-font, 'League Gothic'); white-space: nowrap; transform: scaleX(var(--sq, 1)); transform-origin: center; padding-top: calc(var(--u) * 1.5px); }
+.sf-left { justify-content: flex-start; }
+.sf-right { justify-content: flex-end; }
+.sf-left > .sf-text { margin-left: calc(var(--u) * var(--margin) * 1px); transform-origin: left; }
+.sf-right > .sf-text { margin-right: calc(var(--u) * var(--margin) * 1px); transform-origin: right; }
 .sf-divider { width: 78%; height: calc(var(--u) * 3px); background: var(--sf-ink); position: relative; top: calc(var(--u) * -6px); }
 .sf-flap svg { width: 70%; height: 70%; }
 .sf-flap svg.wide { width: 94%; height: auto; }

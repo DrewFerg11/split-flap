@@ -57,7 +57,7 @@ word or a name. The sizes between suit short words. The 1U is built, 2U to 6U ar
 |---|---|---|
 | [`drawing-prompts/`](drawing-prompts/) | Future | Drawing prompts: a subject and a constraint, each on its own module |
 | [`seed-city/`](seed-city/) | Future | Seed City: a one-module sculpture that grows from a seed to a city and back |
-| [`word-clock/`](word-clock/) | Future | Word clock: the time as a sentence on three 5U word modules |
+| [`word-clock/`](word-clock/) | Future | Word clock: the time as a sentence on three 5U word modules, or to the minute on one row (4U and 3U) |
 
 ## Naming
 
